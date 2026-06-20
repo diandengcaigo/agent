@@ -641,7 +641,7 @@ Expected: one spec-only commit.
 - Create: `src/server/capability-registry.ts`
 - Test: `src/server/capability-registry.test.ts`
 
-- [ ] **Step 1: Write failing registry tests**
+- [x] **Step 1: Write failing registry tests**
 
 Create `src/server/capability-registry.test.ts`:
 
@@ -686,7 +686,7 @@ describe('capability-registry', () => {
 })
 ```
 
-- [ ] **Step 2: Run failing test**
+- [x] **Step 2: Run failing test**
 
 Run:
 
@@ -696,7 +696,7 @@ pnpm exec vitest run src/server/capability-registry.test.ts
 
 Expected: FAIL because `src/server/capability-registry.ts` does not exist.
 
-- [ ] **Step 3: Implement registry**
+- [x] **Step 3: Implement registry**
 
 Create `src/server/capability-registry.ts`:
 
@@ -800,7 +800,7 @@ export function normalizeActionIds(
 }
 ```
 
-- [ ] **Step 4: Add shared type contracts**
+- [x] **Step 4: Add shared type contracts**
 
 Modify `src/shared/types.ts` by adding these exports near the dispatch plan section:
 
@@ -936,7 +936,7 @@ export interface PendingHandoff {
 }
 ```
 
-- [ ] **Step 5: Add typed task event union**
+- [x] **Step 5: Add typed task event union**
 
 Add this after the `PendingHandoff` interface in `src/shared/types.ts`:
 
@@ -983,7 +983,7 @@ export type TaskEvent = {
 }[keyof TaskEventPayloadMap]
 ```
 
-- [ ] **Step 6: Extend StreamEvent union**
+- [x] **Step 6: Extend StreamEvent union**
 
 Add these variants to the `StreamEvent` union in `src/shared/types.ts`:
 
@@ -1000,7 +1000,7 @@ export type StreamEvent =
   | (StreamEventBase & { type: 'dispatch.task_queued'; dispatchTaskRowId: string; taskId: string })
 ```
 
-- [ ] **Step 7: Run tests and typecheck**
+- [x] **Step 7: Run tests and typecheck**
 
 Run:
 
@@ -1011,7 +1011,7 @@ pnpm typecheck
 
 Expected: capability registry tests PASS. `pnpm typecheck` may fail only where code has not yet been updated to handle new StreamEvent variants; fix type exhaustiveness by adding ignored cases in reducers if needed.
 
-- [ ] **Step 8: Commit contracts**
+- [x] **Step 8: Commit contracts**
 
 Run:
 

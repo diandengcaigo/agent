@@ -270,6 +270,179 @@ export interface TaskResultReport {
   blockers?: string[]
 }
 
+export type AgentTaskResultReport = TaskResultReport
+
+export type AgentReportType = 'progress' | 'blocked' | 'handoff_requested'
+
+export type DispatchTaskState =
+  | 'queued'
+  | 'assigned'
+  | 'running'
+  | 'waiting_dependency'
+  | 'waiting_input'
+  | 'waiting_approval'
+  | 'verifying'
+  | 'handed_off'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+
+export type BlockerType =
+  | 'dependency'
+  | 'user_input'
+  | 'approval'
+  | 'missing_capability'
+  | 'missing_tool'
+  | 'external_condition'
+  | 'unrecoverable'
+
+export type RiskLevel = 'low' | 'medium' | 'high'
+
+export interface TaskEvidence {
+  type: 'command' | 'file' | 'artifact' | 'note'
+  label: string
+  command?: string
+  path?: string
+  artifactId?: string
+  passed?: boolean
+}
+
+export interface RiskReason {
+  code: string
+  message: string
+  weight?: number
+}
+
+export interface AgentHandoffToolInput {
+  suggestedToAgentId?: string | null
+  suggestedToAgentMention?: string
+  objective: string
+  summary: string
+  reason: string
+  completed: string[]
+  pending: string[]
+  acceptanceCriteria: string[]
+  relevantFiles: string[]
+  changedFiles: string[]
+  artifactIds: string[]
+  evidence: TaskEvidence[]
+  requiredCapabilities: string[]
+  requestedTools: string[]
+  requestedPermissions: string[]
+  requestedActions: string[]
+  agentSuggestedRisk?: RiskLevel
+}
+
+export interface AgentHandoffRequest extends AgentHandoffToolInput {
+  id: string
+  sourceTaskId: string
+  parentRunId: string
+  fromAgentId: string
+  lineage: string[]
+  handoffDepth: number
+  requestKey: string
+  dispatchKey?: string
+}
+
+export interface AgentTaskStatusToolReport {
+  type: AgentReportType
+  summary: string
+  blockerType?: BlockerType
+  blockers?: string[]
+  completed?: string[]
+  pending?: string[]
+  changedFiles?: string[]
+  artifactIds?: string[]
+  evidence?: TaskEvidence[]
+  handoff?: AgentHandoffToolInput
+}
+
+export interface AgentTaskStatusReport extends Omit<AgentTaskStatusToolReport, 'handoff'> {
+  handoff?: AgentHandoffRequest
+}
+
+export interface HandoffDecision {
+  requestId: string
+  resolvedToAgentId: string | null
+  decision: 'auto_approved' | 'pending_approval' | 'rejected'
+  systemRiskLevel: RiskLevel
+  systemRiskReasons: RiskReason[]
+}
+
+export interface PendingHandoff {
+  id: string
+  conversationId: string
+  parentRunId: string
+  sourceTaskId: string
+  fromAgentId: string
+  suggestedToAgentId: string | null
+  resolvedToAgentId: string | null
+  originalRequest: AgentHandoffRequest
+  editableDraft: {
+    resolvedToAgentId: string | null
+    pending: string[]
+    acceptanceCriteria: string[]
+    instructions: string
+  }
+  agentSuggestedRisk?: RiskLevel
+  systemRiskLevel: RiskLevel
+  systemRiskReasons: RiskReason[]
+  lineage: string[]
+  handoffDepth: number
+  requestKey: string
+  dispatchKey?: string
+  requestedEventId: string
+  pendingApprovalEventId?: string
+  status: 'pending' | 'approved' | 'rejected' | 'dispatched'
+  version: number
+  resolvedBy?: string
+  dispatchedTaskId?: string
+  dispatchAttemptedAt?: number
+  createdAt: number
+  resolvedAt?: number
+}
+
+export type TaskEventActorType = 'system' | 'agent' | 'user' | 'orchestrator'
+
+export interface TaskEventBase {
+  id: string
+  conversationId: string
+  dispatchTaskRowId: string
+  runId: string
+  taskId: string
+  agentId?: string
+  sequence: number
+  eventOrdinal: number
+  schemaVersion: 1
+  actorType: TaskEventActorType
+  actorId?: string
+  correlationId: string
+  causationId?: string
+  idempotencyKey?: string
+  createdAt: number
+}
+
+export interface TaskEventPayloadMap {
+  task_created: { task: DispatchPlanItem }
+  task_assigned: { assignedAgentId: string }
+  task_started: { childRunId: string }
+  progress_reported: AgentTaskStatusReport
+  task_blocked: AgentTaskStatusReport
+  handoff_requested: AgentHandoffRequest
+  handoff_pending_approval: { pendingHandoffId: string }
+  handoff_approved: { pendingHandoffId?: string; resolvedToAgentId: string; approvalSource: 'policy' | 'user' }
+  handoff_rejected: { pendingHandoffId?: string; reason?: string }
+  handoff_dispatched: { pendingHandoffId?: string; dispatchedTaskId: string }
+  result_submitted: AgentTaskResultReport
+  verification_started: { requiredCommands: number }
+  task_completed: { summary: string; evidenceCount: number }
+  task_failed: { reason: string }
+}
+
+export type TaskEvent = {
+  [K in keyof TaskEventPayloadMap]: TaskEventBase & { type: K; payload: TaskEventPayloadMap[K] }
+}[keyof TaskEventPayloadMap]
+
 export type DispatchTaskStatus =
   | 'pending'
   | 'running'
@@ -385,12 +558,12 @@ export interface AskUserAnswer {
 }
 
 // ─── StreamEvent 联合 ─────────────────────────────────────
-interface BaseEvent {
+export interface StreamEventBase {
   conversationId: string
   timestamp: number
 }
 
-export type StreamEvent = BaseEvent &
+export type StreamEvent = StreamEventBase &
   (
     | { type: 'run.start'; runId: string; agentId: string; triggerMessageId: string; parentRunId?: string }
     | { type: 'run.end'; runId: string; status: 'complete' | 'failed' | 'aborted'; error?: string }
@@ -420,6 +593,15 @@ export type StreamEvent = BaseEvent &
         status: DispatchTaskEndStatus
         error?: string
       }
+    | { type: 'task.event'; event: TaskEvent }
+    | { type: 'handoff.pending'; pendingHandoff: PendingHandoff }
+    | {
+        type: 'handoff.resolved'
+        pendingId?: string
+        dispatchedTaskId?: string
+        status: 'approved' | 'rejected' | 'dispatched'
+      }
+    | { type: 'dispatch.task_queued'; dispatchTaskRowId: string; taskId: string }
     | { type: 'fs_write.pending'; pendingWrite: PendingWrite }
     | { type: 'fs_write.resolved'; pendingId: string; applied: boolean }
     | { type: 'bash_command.pending'; pendingCommand: PendingBashCommand }
