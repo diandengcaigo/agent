@@ -9,6 +9,8 @@ import type { AgentRow, ArtifactRow, MessageRow, WorkspaceRow } from '@/db/schem
 import type {
   AgentHandoffRequest,
   AgentHandoffToolInput,
+  AgentTaskStatusReport,
+  AgentTaskStatusToolReport,
   ArtifactContent,
   BlockerType,
   DispatchTaskState,
@@ -17,8 +19,11 @@ import type {
   DispatchPlanItem,
   DispatchTaskInput,
   DispatchTaskEndStatus,
+  HandoffDecision,
   MessagePart,
   StreamEvent,
+  TaskEvent,
+  TaskEventPayloadMap,
   TaskResultReport,
 } from '@/shared/types'
 import { estimateTokens, getModelLimits } from '@/shared/model-registry'
@@ -65,8 +70,14 @@ import {
   type ReplanTaskView,
 } from './dispatch-plan'
 import { eventBus } from './event-bus'
-import { buildRequestKey, type RiskClassifierOptions } from './handoff-risk'
+import { buildRequestKey, classifyHandoffRisk, type RiskClassifierOptions } from './handoff-risk'
 import { newArtifactId, newId, newRunId } from './ids'
+import {
+  buildPendingHandoffDraft,
+  createPendingHandoffInTransaction,
+  dispatchHandoffInTransaction,
+  type PersistedHandoffResult,
+} from './pending-handoff-service'
 import { pendingDispatchPlans, type PlanReviewOutcome } from './pending-dispatch-plans'
 import { buildProjectFiles } from './project-artifact'
 import { getAppSettings } from './settings-service'
@@ -110,6 +121,9 @@ export interface RunArgs {
   requireTaskReport?: boolean
   /** 父 run 的 AbortSignal — 用于级联中止：parent abort → child abort */
   parentSignal?: AbortSignal
+  /** Orchestrator child task bookkeeping; only set for dispatched sub-task runs. */
+  dispatchTaskRowId?: string
+  childTaskContext?: ChildTaskContext
 }
 
 export interface RunResult {
@@ -120,6 +134,7 @@ export interface RunResult {
   outputMessageIds: string[]
   outputArtifacts: Record<string, string>
   taskReport?: TaskResultReport
+  taskStatusReport?: AgentTaskStatusToolReport
 }
 
 interface RunExecutionResult {
@@ -127,6 +142,7 @@ interface RunExecutionResult {
   outputMessageIds: string[]
   outputArtifacts: Record<string, string>
   taskReport?: TaskResultReport
+  taskStatusReport?: AgentTaskStatusToolReport
 }
 
 interface DispatchTaskResult {
@@ -138,6 +154,7 @@ interface DispatchTaskResult {
   outputMessageIds: string[]
   outputArtifacts: Record<string, string>
   taskReport?: TaskResultReport
+  taskStatusReport?: AgentTaskStatusToolReport
 }
 
 interface ChildAttemptEvaluation {
@@ -374,11 +391,11 @@ export function materializeHandoffRequest(
   }
 }
 
-export async function buildHandoffRiskContext(
+export function buildHandoffRiskContext(
   request: AgentHandoffRequest,
   childContext: ChildTaskContext,
   registryUnknowns: MaterializedHandoff['registryUnknowns'],
-): Promise<RiskClassifierOptions> {
+): RiskClassifierOptions {
   const unknownRegistryValues = Object.values(registryUnknowns).flat()
   return {
     autoDispatchEnabled: childContext.autoDispatchEnabled,
@@ -566,7 +583,20 @@ async function executeSimpleRun(
     signal,
   )
 
-  const result = await consumeStream(stream, args.agentId, runId)
+  const result = await consumeStream(
+    stream,
+    args.agentId,
+    runId,
+    undefined,
+    args.dispatchTaskRowId && args.childTaskContext
+      ? (toolReport) =>
+          processTaskStatusToolReport({
+            dispatchTaskRowId: args.dispatchTaskRowId!,
+            childTaskContext: args.childTaskContext!,
+            toolReport,
+          })
+      : undefined,
+  )
   if (args.parentRunId) return result
 
   try {
@@ -721,6 +751,13 @@ async function executeOrchestratorRun(
       signal,
       seedResults: mergedResults,
       externalPlanItems: [...planItemsById.values()],
+      agents: [agent, ...otherAgents].map((item) => ({
+        id: item.id,
+        name: item.name,
+        isOrchestrator: item.isOrchestrator,
+        capabilities: item.capabilities,
+        toolNames: item.toolNames,
+      })),
     })
     for (const [taskId, r] of results) mergedResults.set(taskId, r)
     lastConflicts = conflicts
@@ -935,6 +972,14 @@ function publishTaskEvents(events: Extract<StreamEvent, { type: 'task.event' }>[
   }
 }
 
+async function appendAndPublishTaskEvent<K extends keyof TaskEventPayloadMap>(
+  args: Parameters<typeof appendTaskEvent<K>>[0],
+): Promise<TaskEvent> {
+  const event = await appendTaskEvent(args)
+  publishTaskEvents([event])
+  return event
+}
+
 function compileAndValidateDispatchPlan(
   rawPlan: DispatchPlanItem[],
   availableAgents: readonly { id: string }[],
@@ -1000,6 +1045,7 @@ interface DagContext {
   seedResults?: Map<string, DispatchTaskResult>
   externalPlanItems?: readonly DispatchPlanItem[]
   dispatchTaskRowIds?: Map<string, string>
+  agents: ChildTaskContext['agents']
 }
 
 async function executeDag(
@@ -1219,6 +1265,18 @@ async function runChildTask(
 
       if (currentEvaluation.result.status === 'complete') {
         publishDispatchEnd(ctx, task.id, currentEvaluation.result)
+        if (dispatchTaskRowId && currentEvaluation.result.taskStatusReport?.type !== 'handoff_requested') {
+          await appendAndPublishTaskEvent({
+            dispatchTaskRowId,
+            toState: 'completed',
+            type: 'task_completed',
+            payload: {
+              summary: currentEvaluation.result.taskReport?.summary ?? 'Task completed',
+              evidenceCount: aggregateEvidence.fileWrites.length + aggregateEvidence.commands.length,
+            },
+            actorType: 'system',
+          })
+        }
         return mergeAttemptAggregate(currentEvaluation.result, aggregate)
       }
 
@@ -1249,6 +1307,16 @@ async function runChildTask(
           ? result.error
           : `Task "${task.id}" did not satisfy completion gates after ${MAX_CHILD_TASK_ATTEMPTS} attempt(s). Last error: ${result.error ?? 'unknown error'}`,
       runIds: [...attemptRunIds],
+    }
+    const exhaustedDispatchTaskRowId = ctx.dispatchTaskRowIds?.get(task.id)
+    if (exhaustedDispatchTaskRowId && exhausted.status !== 'complete') {
+      await appendAndPublishTaskEvent({
+        dispatchTaskRowId: exhaustedDispatchTaskRowId,
+        toState: 'failed',
+        type: 'task_failed',
+        payload: { reason: exhausted.error ?? 'Task failed after retry exhaustion' },
+        actorType: 'system',
+      })
     }
     publishDispatchEnd(ctx, task.id, exhausted)
 
@@ -1320,6 +1388,23 @@ async function runChildTaskAttempt(
   ctx: DagContext,
   dispatchTaskRowId?: string,
 ): Promise<ChildAttemptEvaluation> {
+  const childTaskContext: ChildTaskContext | undefined = dispatchTaskRowId
+    ? {
+        conversationId: ctx.conversationId,
+        parentRunId: ctx.parentRunId,
+        childRunId: '',
+        taskId: task.id,
+        agentId: task.agentId,
+        lineage: [],
+        handoffDepth: 0,
+        workspaceId: ctx.workspace.id,
+        currentBlockers: [],
+        autoDispatchEnabled: true,
+        allowedAutoDispatchKinds: ['read_only', 'artifact_only'],
+        maxHandoffDepth: 3,
+        agents: ctx.agents,
+      }
+    : undefined
   const { runId: childRunId, promise } = AgentRunner.run({
     agentId: task.agentId,
     conversationId: ctx.conversationId,
@@ -1328,7 +1413,9 @@ async function runChildTaskAttempt(
     overridePrompt: prompt,
     requireTaskReport: true,
     parentSignal: ctx.signal,
+    ...(dispatchTaskRowId && childTaskContext ? { dispatchTaskRowId, childTaskContext } : {}),
   })
+  if (childTaskContext) childTaskContext.childRunId = childRunId
 
   if (dispatchTaskRowId) {
     const startedEvent = await appendTaskEvent({
@@ -1352,13 +1439,65 @@ async function runChildTaskAttempt(
   })
 
   const raw = await promise
+  const normalizedRaw = normalizeStatusControlledDispatchResult(raw)
+  if (dispatchTaskRowId && raw.taskReport) {
+    const currentTask = await db.query.dispatchTasks.findFirst({
+      where: eq(schema.dispatchTasks.id, dispatchTaskRowId),
+    })
+    await appendAndPublishTaskEvent({
+      dispatchTaskRowId,
+      ...(currentTask?.currentState === 'running' ? { toState: 'verifying' as const } : {}),
+      type: 'result_submitted',
+      payload: raw.taskReport,
+      actorType: 'agent',
+      actorId: task.agentId,
+    })
+    await appendAndPublishTaskEvent({
+      dispatchTaskRowId,
+      type: 'verification_started',
+      payload: { requiredCommands: task.requiredCommands?.length ?? 0 },
+      actorType: 'system',
+    })
+  }
   const verificationResults =
-    raw.status === 'aborted'
+    normalizedRaw.status === 'aborted'
       ? []
       : await runRequiredCommands(task, childRunId, ctx)
   const evidence = getRunToolEvidence(childRunId)
-  const result = evaluateChildTaskResult(task, raw, evidence)
-  return { rawResult: raw, result, evidence, verificationResults }
+  const result =
+    normalizedRaw.taskStatusReport?.type === 'handoff_requested'
+      ? normalizedRaw
+      : evaluateChildTaskResult(task, normalizedRaw, evidence)
+  return { rawResult: normalizedRaw, result, evidence, verificationResults }
+}
+
+function normalizeStatusControlledDispatchResult(result: DispatchTaskResult): DispatchTaskResult {
+  if (result.taskStatusReport?.type === 'blocked') {
+    return {
+      ...result,
+      status: 'failed',
+      error: result.taskStatusReport.summary,
+      taskReport: {
+        status: 'blocked',
+        summary: result.taskStatusReport.summary,
+        blockers: result.taskStatusReport.blockers,
+      },
+    }
+  }
+
+  if (result.taskStatusReport?.type === 'handoff_requested') {
+    return {
+      ...result,
+      status: 'complete',
+      error: undefined,
+      taskReport: {
+        status: 'complete',
+        summary: result.taskStatusReport.summary,
+      },
+    }
+  }
+
+  return result
 }
 
 function evaluateChildTaskResult(
@@ -1811,6 +1950,172 @@ function publishDispatchEnd(
   })
 }
 
+async function processTaskStatusToolReport(args: {
+  dispatchTaskRowId: string
+  childTaskContext: ChildTaskContext
+  toolReport: AgentTaskStatusToolReport
+}): Promise<void> {
+  if (args.toolReport.type === 'progress') {
+    const event = await appendTaskEvent({
+      dispatchTaskRowId: args.dispatchTaskRowId,
+      type: 'progress_reported',
+      payload: taskStatusReportWithoutToolHandoff(args.toolReport),
+      actorType: 'agent',
+      actorId: args.childTaskContext.agentId,
+    })
+    publishTaskEvents([event])
+    return
+  }
+
+  if (args.toolReport.type === 'blocked') {
+    if (!args.toolReport.blockerType) throw new Error('blocked report requires blockerType')
+    const resolution = resolveBlockedReport(args.toolReport.blockerType)
+    const blockedEvent = await appendTaskEvent({
+      dispatchTaskRowId: args.dispatchTaskRowId,
+      toState: resolution.action === 'transition' ? resolution.state : undefined,
+      type: 'task_blocked',
+      payload: taskStatusReportWithoutToolHandoff(args.toolReport),
+      actorType: 'agent',
+      actorId: args.childTaskContext.agentId,
+    })
+    publishTaskEvents([blockedEvent])
+
+    if (resolution.action === 'fail') {
+      const failedEvent = await appendTaskEvent({
+        dispatchTaskRowId: args.dispatchTaskRowId,
+        toState: 'failed',
+        type: 'task_failed',
+        payload: { reason: resolution.reason },
+        actorType: 'orchestrator',
+        causationId: blockedEvent.id,
+      })
+      publishTaskEvents([failedEvent])
+    }
+
+    return
+  }
+
+  if (args.toolReport.type !== 'handoff_requested' || !args.toolReport.handoff) return
+
+  const materialized = materializeHandoffRequest(args.toolReport.handoff, args.childTaskContext)
+  const request = materialized.request
+  const targetOutcome = resolveHandoffTargetOutcome(materialized.targetResolution, args.childTaskContext)
+  const result = db.transaction((tx): PersistedHandoffResult => {
+    const requestedEvent = appendTaskEventInTransaction(tx, {
+      dispatchTaskRowId: args.dispatchTaskRowId,
+      type: 'handoff_requested',
+      payload: request,
+      actorType: 'agent',
+      actorId: args.childTaskContext.agentId,
+      idempotencyKey: `${request.requestKey}:requested`,
+    })
+    const taskEvents: TaskEvent[] = [requestedEvent]
+
+    if (targetOutcome.action === 'replan') {
+      return { taskEvents, sourceFinalState: 'running' }
+    }
+
+    if (targetOutcome.action === 'reject') {
+      const rejectedEvent = appendTaskEventInTransaction(tx, {
+        dispatchTaskRowId: args.dispatchTaskRowId,
+        toState: 'waiting_input',
+        type: 'handoff_rejected',
+        payload: { reason: targetOutcome.reason },
+        actorType: 'orchestrator',
+        causationId: requestedEvent.id,
+        idempotencyKey: `${request.requestKey}:target_rejected`,
+      })
+      return { taskEvents: [...taskEvents, rejectedEvent], sourceFinalState: 'waiting_input' }
+    }
+
+    const riskOptions = buildHandoffRiskContext(request, args.childTaskContext, materialized.registryUnknowns)
+    if (targetOutcome.forceHighRisk) {
+      riskOptions.hasAmbiguousTarget = true
+    }
+    const decision: HandoffDecision = targetOutcome.forcePending
+      ? {
+          requestId: request.id,
+          resolvedToAgentId: null,
+          decision: 'pending_approval',
+          systemRiskLevel: 'high',
+          systemRiskReasons: [{ code: 'target_resolution', message: 'Target requires manual approval', weight: 5 }],
+        }
+      : classifyHandoffRisk(request, riskOptions)
+
+    if (decision.decision === 'auto_approved' && decision.resolvedToAgentId) {
+      const dispatched = dispatchHandoffInTransaction({
+        tx,
+        conversationId: args.childTaskContext.conversationId,
+        parentRunId: args.childTaskContext.parentRunId,
+        sourceDispatchTaskRowId: args.dispatchTaskRowId,
+        approvalCauseEventId: requestedEvent.id,
+        originalRequest: request,
+        resolvedToAgentId: decision.resolvedToAgentId,
+        editedDraft: buildPendingHandoffDraft({
+          suggestedToAgentId: decision.resolvedToAgentId,
+          pending: request.pending,
+          acceptanceCriteria: request.acceptanceCriteria,
+        }),
+        decisionSource: 'policy',
+      })
+      return { ...dispatched, taskEvents: [...taskEvents, ...dispatched.taskEvents] }
+    }
+
+    const pending = createPendingHandoffInTransaction({
+      tx,
+      sourceDispatchTaskRowId: args.dispatchTaskRowId,
+      requestedEventId: requestedEvent.id,
+      conversationId: args.childTaskContext.conversationId,
+      parentRunId: args.childTaskContext.parentRunId,
+      request,
+      decision,
+    })
+    return { ...pending, taskEvents: [...taskEvents, ...pending.taskEvents] }
+  })
+
+  emitPersistedHandoffResult(result)
+}
+
+function taskStatusReportWithoutToolHandoff(report: AgentTaskStatusToolReport): AgentTaskStatusReport {
+  const { handoff: _handoff, ...rest } = report
+  return rest
+}
+
+function emitPersistedHandoffResult(result: PersistedHandoffResult): void {
+  publishTaskEvents(result.taskEvents)
+  const timestamp = Date.now()
+  const conversationId = result.pendingHandoff?.conversationId ?? result.taskEvents[0]?.conversationId
+  if (!conversationId) throw new Error('Persisted handoff result has no conversation id')
+
+  if (result.pendingHandoff) {
+    publish({
+      type: 'handoff.pending',
+      conversationId: result.pendingHandoff.conversationId,
+      pendingHandoff: result.pendingHandoff,
+      timestamp,
+    })
+  }
+  if (result.dispatchedTaskId) {
+    publish({
+      type: 'handoff.resolved',
+      conversationId,
+      pendingId: result.pendingHandoff?.id,
+      dispatchedTaskId: result.dispatchedTaskId,
+      status: 'dispatched',
+      timestamp,
+    })
+  }
+  if (result.dispatchTaskRowId && result.dispatchedTaskId) {
+    publish({
+      type: 'dispatch.task_queued',
+      conversationId,
+      dispatchTaskRowId: result.dispatchTaskRowId,
+      taskId: result.dispatchedTaskId,
+      timestamp,
+    })
+  }
+}
+
 // ─── 流消费 + 持久化 ─────────────────────────────────────
 type ToolCallEvent = Extract<StreamEvent, { type: 'tool.call' }>
 type ToolCallControl =
@@ -1826,6 +2131,7 @@ async function consumeStream(
   agentId: string,
   runId: string,
   onToolCall?: (event: ToolCallEvent) => ToolCallControl,
+  onTaskStatusReport?: (report: AgentTaskStatusToolReport) => Promise<void>,
 ): Promise<RunExecutionResult> {
   const partsBuffer = new Map<string, MessagePart[]>()
   const artifactIds: string[] = []
@@ -1834,6 +2140,7 @@ async function consumeStream(
   const outputKeyByArtifactId = new Map<string, string>()
   const toolNameByCallId = new Map<string, string>()
   let taskReport: TaskResultReport | undefined
+  let taskStatusReport: AgentTaskStatusToolReport | undefined
   let currentMessageId: string | null = null
 
   for await (const event of stream) {
@@ -1893,7 +2200,12 @@ async function consumeStream(
     if (event.type === 'tool.result') {
       const toolName = toolNameByCallId.get(event.callId)
       if (toolName && !event.isError && isTaskStatusReportToolName(toolName)) {
-        readTaskStatusReportFromToolResult(event.result)
+        const report = readTaskStatusReportFromToolResult(event.result)
+        if (report) {
+          taskStatusReport = report
+          await onTaskStatusReport?.(report)
+          if (report.type === 'blocked' || report.type === 'handoff_requested') break
+        }
       }
       if (toolName && !event.isError && isTaskResultReportToolName(toolName)) {
         const report = readTaskResultReportFromToolResult(event.result)
@@ -1933,7 +2245,13 @@ async function consumeStream(
     }
   }
 
-  return { artifactIds, outputMessageIds, outputArtifacts, ...(taskReport ? { taskReport } : {}) }
+  return {
+    artifactIds,
+    outputMessageIds,
+    outputArtifacts,
+    ...(taskReport ? { taskReport } : {}),
+    ...(taskStatusReport ? { taskStatusReport } : {}),
+  }
 }
 
 function readArtifactHandoffResult(result: unknown): { artifactId: string; outputKey: string } | null {
@@ -2112,6 +2430,7 @@ async function finalize(
     outputMessageIds: result.outputMessageIds,
     outputArtifacts: result.outputArtifacts,
     ...(result.taskReport ? { taskReport: result.taskReport } : {}),
+    ...(result.taskStatusReport ? { taskStatusReport: result.taskStatusReport } : {}),
   }
 }
 

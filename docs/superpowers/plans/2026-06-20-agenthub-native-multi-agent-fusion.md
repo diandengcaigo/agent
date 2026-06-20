@@ -2891,7 +2891,7 @@ const toolNames = args.requireTaskReport
   : baseToolNames
 ```
 
-- [ ] **Step 4: Process task status reports immediately from tool results**
+- [x] **Step 4: Process task status reports immediately from tool results**
 
 In the event consumption path where `readTaskResultReportFromToolResult` is used, also call the status handler immediately. Do not accumulate status reports for post-attempt batch processing:
 
@@ -2911,7 +2911,7 @@ if (isTaskStatusReportToolName(event.toolName)) {
 
 `processTaskStatusToolReport()` must validate, persist a task event, update scheduler state when needed, publish SSE immediately, and request the child run to stop or pause when the report is `blocked` or `handoff_requested`.
 
-- [ ] **Step 5: Emit result_submitted before verification**
+- [x] **Step 5: Emit result_submitted before verification**
 
 In `runChildTaskAttempt`, after raw child run returns and before `runRequiredCommands`, insert task event creation:
 
@@ -3027,7 +3027,7 @@ await appendAndPublishTaskEvent({
 
 `handed_off` source tasks must count as source-agent terminal, but Parent Run completion must wait for all dynamically created downstream tasks. Add downstream handoff tasks to the current run task set before final aggregation.
 
-- [ ] **Step 7: Implement immediate blocked and handoff status handling**
+- [x] **Step 7: Implement immediate blocked and handoff status handling**
 
 Add `processTaskStatusToolReport()` and call it as soon as the tool result arrives:
 
@@ -3215,7 +3215,7 @@ if (tools.has(REPORT_TASK_STATUS_TOOL_NAME)) {
 }
 ```
 
-- [ ] **Step 9: Run AgentRunner checks**
+- [x] **Step 9: Run AgentRunner checks**
 
 Run:
 
