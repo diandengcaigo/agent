@@ -2113,7 +2113,7 @@ Expected: one tool commit.
 - Create: `src/server/pending-handoff-service.ts`
 - Test: `src/server/pending-handoff-service.test.ts`
 
-- [ ] **Step 1: Write service tests for idempotent approval**
+- [x] **Step 1: Write service tests for idempotent approval**
 
 Create `src/server/pending-handoff-service.test.ts`:
 
@@ -2185,7 +2185,7 @@ describe('pending-handoff-service', () => {
 })
 ```
 
-- [ ] **Step 2: Run failing test**
+- [x] **Step 2: Run failing test**
 
 Run:
 
@@ -2195,7 +2195,7 @@ pnpm exec vitest run src/server/pending-handoff-service.test.ts
 
 Expected: FAIL because service file does not exist.
 
-- [ ] **Step 3: Implement pure helpers**
+- [x] **Step 3: Implement pure helpers**
 
 Create `src/server/pending-handoff-service.ts`:
 
@@ -2288,7 +2288,7 @@ export const pendingHandoffService = createPendingHandoffService({
 
 Implementation rule: exported production helpers may be thin wrappers around `createPendingHandoffService({ db, eventPublisher, scheduler })`, but core service methods used by tests must receive `deps.db`. Do not let SQLite integration tests seed one database while service code writes to a module-global database.
 
-- [ ] **Step 4: Implement transactional pending creation**
+- [x] **Step 4: Implement transactional pending creation**
 
 Add:
 
@@ -2380,7 +2380,7 @@ AgentRunner should call this inside the same transaction that writes `handoff_re
 handoff_requested -> pending_handoffs insert -> source task waiting_approval -> handoff_pending_approval
 ```
 
-- [ ] **Step 5: Implement shared dispatch core, auto dispatch, and user approval**
+- [x] **Step 5: Implement shared dispatch core, auto dispatch, and user approval**
 
 Add:
 
@@ -2573,7 +2573,7 @@ export async function buildPersistedHandoffRiskContext(
 
 Keep the pending row update, downstream task insert, source-task `handoff_approved`, source-task `handoff_dispatched`, and downstream `task_created` event inserts inside one transaction.
 
-- [ ] **Step 6: Implement transactional rejection**
+- [x] **Step 6: Implement transactional rejection**
 
 Add this to `src/server/pending-handoff-service.ts`:
 
@@ -2636,7 +2636,7 @@ async function rejectPendingHandoffWithDeps(deps: PendingHandoffServiceDeps, arg
 }
 ```
 
-- [ ] **Step 7: Run service tests**
+- [x] **Step 7: Run service tests**
 
 Run:
 
@@ -2647,7 +2647,7 @@ pnpm typecheck
 
 Expected: tests PASS and typecheck PASS.
 
-- [ ] **Step 8: Commit handoff service**
+- [x] **Step 8: Commit handoff service**
 
 Run:
 
