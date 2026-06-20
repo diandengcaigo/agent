@@ -76,6 +76,7 @@ import {
   readTaskResultReportFromToolResult,
   REPORT_TASK_RESULT_TOOL_NAME,
 } from './task-result-report'
+import { appendTaskEvent, appendTaskEventInTransaction, claimQueuedDispatchTask } from './task-event-service'
 import {
   isTaskStatusReportToolName,
   readTaskStatusReportFromToolResult,
@@ -864,6 +865,76 @@ function mergeExternalPlanItems(
   return [...byId.values()]
 }
 
+async function ensureQueuedDispatchTasks(
+  plan: DispatchPlanItem[],
+  ctx: DagContext,
+): Promise<{
+  dispatchTaskRowIds: Map<string, string>
+  taskEvents: Extract<StreamEvent, { type: 'task.event' }>['event'][]
+  queuedTasks: Array<{ dispatchTaskRowId: string; taskId: string }>
+}> {
+  return db.transaction((tx) => {
+    const dispatchTaskRowIds = new Map<string, string>()
+    const taskEvents: Extract<StreamEvent, { type: 'task.event' }>['event'][] = []
+    const queuedTasks: Array<{ dispatchTaskRowId: string; taskId: string }> = []
+    const now = Date.now()
+
+    for (const task of plan) {
+      const existing = tx
+        .select()
+        .from(schema.dispatchTasks)
+        .where(and(eq(schema.dispatchTasks.parentRunId, ctx.parentRunId), eq(schema.dispatchTasks.taskId, task.id)))
+        .get()
+      if (existing) {
+        dispatchTaskRowIds.set(task.id, existing.id)
+        continue
+      }
+
+      const dispatchTaskRowId = newId('dtask')
+      tx
+        .insert(schema.dispatchTasks)
+        .values({
+          id: dispatchTaskRowId,
+          conversationId: ctx.conversationId,
+          parentRunId: ctx.parentRunId,
+          taskId: task.id,
+          agentId: task.agentId,
+          planItem: task,
+          currentState: 'queued',
+          stateVersion: 0,
+          lastEventSequence: 0,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run()
+
+      const event = appendTaskEventInTransaction(tx, {
+        dispatchTaskRowId,
+        type: 'task_created',
+        payload: { task },
+        actorType: 'orchestrator',
+        idempotencyKey: `${ctx.parentRunId}:${task.id}:task_created`,
+      })
+      dispatchTaskRowIds.set(task.id, dispatchTaskRowId)
+      taskEvents.push(event)
+      queuedTasks.push({ dispatchTaskRowId, taskId: task.id })
+    }
+
+    return { dispatchTaskRowIds, taskEvents, queuedTasks }
+  })
+}
+
+function publishTaskEvents(events: Extract<StreamEvent, { type: 'task.event' }>['event'][]): void {
+  for (const event of events) {
+    publish({
+      type: 'task.event',
+      conversationId: event.conversationId,
+      timestamp: Date.now(),
+      event,
+    })
+  }
+}
+
 function compileAndValidateDispatchPlan(
   rawPlan: DispatchPlanItem[],
   availableAgents: readonly { id: string }[],
@@ -928,15 +999,32 @@ interface DagContext {
   signal: AbortSignal
   seedResults?: Map<string, DispatchTaskResult>
   externalPlanItems?: readonly DispatchPlanItem[]
+  dispatchTaskRowIds?: Map<string, string>
 }
 
 async function executeDag(
   plan: DispatchPlanItem[],
   ctx: DagContext,
 ): Promise<{ results: Map<string, DispatchTaskResult>; conflicts: FileWriteConflict[] }> {
+  const dispatchSetup = await ensureQueuedDispatchTasks(plan, ctx)
+  const dagCtx: DagContext = {
+    ...ctx,
+    dispatchTaskRowIds: dispatchSetup.dispatchTaskRowIds,
+  }
+  publishTaskEvents(dispatchSetup.taskEvents)
+  for (const queued of dispatchSetup.queuedTasks) {
+    publish({
+      type: 'dispatch.task_queued',
+      conversationId: ctx.conversationId,
+      timestamp: Date.now(),
+      dispatchTaskRowId: queued.dispatchTaskRowId,
+      taskId: queued.taskId,
+    })
+  }
+
   const currentTaskIds = new Set(plan.map((t) => t.id))
   const results = new Map<string, DispatchTaskResult>(
-    [...(ctx.seedResults ?? new Map<string, DispatchTaskResult>())].filter(
+    [...(dagCtx.seedResults ?? new Map<string, DispatchTaskResult>())].filter(
       ([taskId]) => !currentTaskIds.has(taskId),
     ),
   )
@@ -945,8 +1033,8 @@ async function executeDag(
   const planContext = mergeExternalPlanItems(ctx.externalPlanItems ?? [], plan)
 
   while (remaining.size > 0) {
-    if (ctx.signal.aborted) {
-      markRemainingTasksAborted(plan, remaining, results, ctx)
+    if (dagCtx.signal.aborted) {
+      markRemainingTasksAborted(plan, remaining, results, dagCtx)
       throw new Error('Orchestrator run aborted')
     }
 
@@ -961,7 +1049,7 @@ async function executeDag(
       const result = skippedTaskResult(task, blockers)
       results.set(task.id, result)
       remaining.delete(task.id)
-      publishDispatchEnd(ctx, task.id, result)
+      publishDispatchEnd(dagCtx, task.id, result)
     }
 
     if (remaining.size === 0) break
@@ -975,7 +1063,7 @@ async function executeDag(
       throw new Error('Circular dependency or unresolved task in plan')
     }
 
-    const wave = await Promise.all(ready.map((t) => runChildTask(t, results, planContext, ctx)))
+    const wave = await Promise.all(ready.map((t) => runChildTask(t, results, planContext, dagCtx)))
     for (let i = 0; i < ready.length; i++) {
       results.set(ready[i].id, wave[i])
       remaining.delete(ready[i].id)
@@ -1054,6 +1142,12 @@ async function runChildTask(
   }
 
   try {
+    const dispatchTaskRowId = ctx.dispatchTaskRowIds?.get(task.id)
+    if (dispatchTaskRowId) {
+      const claimed = await claimQueuedDispatchTask(dispatchTaskRowId)
+      if (claimed) publishTaskEvents([claimed.event])
+    }
+
     const basePrompt = await buildSubAgentPrompt(
       task,
       upstream,
@@ -1079,7 +1173,12 @@ async function runChildTask(
       const prompt = continuationContext
         ? buildContinuationPrompt(basePrompt, task, attempt, continuationContext)
         : basePrompt
-      const attemptEvaluation = await runChildTaskAttempt(task, prompt, ctx)
+      const attemptEvaluation = await runChildTaskAttempt(
+        task,
+        prompt,
+        ctx,
+        attempt === 1 ? dispatchTaskRowId : undefined,
+      )
       if (attemptEvaluation.rawResult.runId) attemptRunIds.push(attemptEvaluation.rawResult.runId)
       mergeRunExecutionResult(aggregate, attemptEvaluation.rawResult)
       mergeRunToolEvidence(aggregateEvidence, attemptEvaluation.evidence)
@@ -1219,6 +1318,7 @@ async function runChildTaskAttempt(
   task: DispatchPlanItem,
   prompt: string,
   ctx: DagContext,
+  dispatchTaskRowId?: string,
 ): Promise<ChildAttemptEvaluation> {
   const { runId: childRunId, promise } = AgentRunner.run({
     agentId: task.agentId,
@@ -1229,6 +1329,17 @@ async function runChildTaskAttempt(
     requireTaskReport: true,
     parentSignal: ctx.signal,
   })
+
+  if (dispatchTaskRowId) {
+    const startedEvent = await appendTaskEvent({
+      dispatchTaskRowId,
+      toState: 'running',
+      type: 'task_started',
+      payload: { childRunId },
+      actorType: 'system',
+    })
+    publishTaskEvents([startedEvent])
+  }
 
   publish({
     type: 'dispatch.start',
