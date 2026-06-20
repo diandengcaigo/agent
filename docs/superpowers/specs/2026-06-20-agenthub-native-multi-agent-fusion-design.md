@@ -125,6 +125,14 @@ Mapping rules:
 
 `waiting_input` is intentionally separate from `waiting_approval`: waiting for a product/user answer is not the same as waiting for permission to perform a risky operation.
 
+`handed_off` is a normal terminal state for the source task after a handoff is legally transferred. It is not the same as `completed`: `completed` means the original task scope passed verification, while `handed_off` means the current agent's execution boundary ended and remaining work moved to another dispatch task.
+
+Handoff lifecycle state transitions:
+
+- Auto-approved handoff: `running -> handed_off`.
+- User-approved handoff: `waiting_approval -> handed_off`.
+- Rejected handoff: `waiting_approval -> assigned` when Orchestrator should continue or revise the source task, or `waiting_approval -> waiting_input` when more user input is required.
+
 Correct completion flow:
 
 ```text
@@ -150,6 +158,7 @@ type DispatchTaskState =
   | 'waiting_input'
   | 'waiting_approval'
   | 'verifying'
+  | 'handed_off'
   | 'completed'
   | 'failed'
   | 'cancelled'
@@ -221,6 +230,7 @@ interface AgentHandoffToolInput {
   requiredCapabilities: string[]
   requestedTools: string[]
   requestedPermissions: string[]
+  requestedActions: string[]
 
   agentSuggestedRisk?: RiskLevel
 }
@@ -463,6 +473,7 @@ interface TaskEventBase {
   agentId?: string
 
   sequence: number
+  eventOrdinal: number
   schemaVersion: number
 
   actorType: 'system' | 'agent' | 'user' | 'orchestrator'
@@ -475,29 +486,37 @@ interface TaskEventBase {
   createdAt: number
 }
 
-type TaskEvent =
-  | (TaskEventBase & { type: 'task_created'; payload: { task: DispatchPlanItem } })
-  | (TaskEventBase & { type: 'task_assigned'; payload: { assignedAgentId: string } })
-  | (TaskEventBase & { type: 'task_started'; payload: { childRunId: string } })
-  | (TaskEventBase & { type: 'progress_reported'; payload: AgentTaskStatusReport })
-  | (TaskEventBase & { type: 'task_blocked'; payload: AgentTaskStatusReport })
-  | (TaskEventBase & { type: 'handoff_requested'; payload: AgentHandoffRequest })
-  | (TaskEventBase & { type: 'handoff_pending_approval'; payload: { pendingHandoffId: string } })
-  | (TaskEventBase & { type: 'handoff_approved'; payload: { pendingHandoffId: string } })
-  | (TaskEventBase & { type: 'handoff_rejected'; payload: { pendingHandoffId: string; reason?: string } })
-  | (TaskEventBase & { type: 'handoff_dispatched'; payload: { pendingHandoffId: string; dispatchedTaskId: string } })
-  | (TaskEventBase & { type: 'result_submitted'; payload: { status: 'complete' | 'failed' | 'blocked'; summary: string } })
-  | (TaskEventBase & { type: 'verification_started'; payload: { requiredCommands: number } })
-  | (TaskEventBase & { type: 'task_completed'; payload: { summary: string } })
-  | (TaskEventBase & { type: 'task_failed'; payload: { error: string } })
+interface TaskEventPayloadMap {
+  task_created: { task: DispatchPlanItem }
+  task_assigned: { assignedAgentId: string }
+  task_started: { childRunId: string }
+  progress_reported: AgentTaskStatusReport
+  task_blocked: AgentTaskStatusReport
+  handoff_requested: AgentHandoffRequest
+  handoff_pending_approval: { pendingHandoffId: string }
+  handoff_approved: { pendingHandoffId?: string; resolvedToAgentId: string; approvalSource: 'policy' | 'user' }
+  handoff_rejected: { pendingHandoffId: string; reason?: string }
+  handoff_dispatched: { pendingHandoffId?: string; dispatchedTaskId: string }
+  result_submitted: AgentTaskResultReport
+  verification_started: { requiredCommands: number }
+  task_completed: { summary: string; evidenceCount: number }
+  task_failed: { reason: string }
+}
+
+type TaskEvent = {
+  [K in keyof TaskEventPayloadMap]: TaskEventBase & { type: K; payload: TaskEventPayloadMap[K] }
+}[keyof TaskEventPayloadMap]
 ```
 
 Required event metadata:
 
 - `sequence`: stable per-task ordering.
+- `eventOrdinal`: stable per-conversation ordering for replay and chat projection.
 - `schemaVersion`: payload compatibility for future migrations.
 - `correlationId`: groups all tasks and handoffs under the same user goal or parent run.
 - `causationId`: points to the event that caused the current event, such as `handoff_requested -> handoff_approved -> handoff_dispatched`.
+
+Task-local audit ordering uses `(taskId, sequence)`. Conversation-level execution replay must use `eventOrdinal`, a monotonically increasing integer assigned at insert time, so events from multiple tasks render in one stable stream after refresh.
 - `idempotencyKey`: prevents duplicate event effects for repeated requests.
 
 Database ownership:
