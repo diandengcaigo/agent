@@ -4,9 +4,22 @@
  * 修改本文件后必须运行 `pnpm db:push` 同步到 SQLite。
  */
 
-import { sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import type { ArtifactContent, ArtifactType, AdapterName, MessagePart, ModelProvider } from '@/shared/types'
+import { isNotNull, sql } from 'drizzle-orm'
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import type {
+  AdapterName,
+  AgentHandoffRequest,
+  ArtifactContent,
+  ArtifactType,
+  DispatchPlanItem,
+  DispatchTaskState,
+  MessagePart,
+  ModelProvider,
+  PendingHandoff,
+  RiskLevel,
+  RiskReason,
+  TaskEvent,
+} from '@/shared/types'
 
 // ─── Agents ──────────────────────────────────────────────────
 export const agents = sqliteTable('agents', {
@@ -209,6 +222,110 @@ export const agentRuns = sqliteTable(
   (t) => [index('idx_runs_parent').on(t.parentRunId)],
 )
 
+export const dispatchTasks = sqliteTable(
+  'dispatch_tasks',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    parentRunId: text('parent_run_id').notNull(),
+    childRunId: text('child_run_id'),
+    taskId: text('task_id').notNull(),
+    agentId: text('agent_id').references(() => agents.id),
+    planItem: text('plan_item', { mode: 'json' }).$type<DispatchPlanItem>().notNull(),
+    currentState: text('current_state').$type<DispatchTaskState>().notNull(),
+    stateVersion: integer('state_version').notNull().default(0),
+    lastEventSequence: integer('last_event_sequence').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_dispatch_tasks_conv').on(t.conversationId),
+    index('idx_dispatch_tasks_parent').on(t.parentRunId),
+    uniqueIndex('uq_dispatch_tasks_parent_task').on(t.parentRunId, t.taskId),
+  ],
+)
+
+export const taskEvents = sqliteTable(
+  'task_events',
+  {
+    eventOrdinal: integer('event_ordinal').primaryKey({ autoIncrement: true }),
+    id: text('id').notNull().unique(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    dispatchTaskRowId: text('dispatch_task_row_id')
+      .notNull()
+      .references(() => dispatchTasks.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull(),
+    taskId: text('task_id').notNull(),
+    agentId: text('agent_id').references(() => agents.id),
+    sequence: integer('sequence').notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    type: text('type').notNull(),
+    actorType: text('actor_type').notNull(),
+    actorId: text('actor_id'),
+    correlationId: text('correlation_id').notNull(),
+    causationId: text('causation_id'),
+    idempotencyKey: text('idempotency_key'),
+    payload: text('payload', { mode: 'json' }).$type<TaskEvent['payload']>().notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('uq_task_events_task_sequence').on(t.dispatchTaskRowId, t.sequence),
+    uniqueIndex('uq_task_events_task_idempotency')
+      .on(t.dispatchTaskRowId, t.idempotencyKey)
+      .where(isNotNull(t.idempotencyKey)),
+    index('idx_task_events_conv_created').on(t.conversationId, t.createdAt),
+    index('idx_task_events_conv_ordinal').on(t.conversationId, t.eventOrdinal),
+  ],
+)
+
+export const pendingHandoffs = sqliteTable(
+  'pending_handoffs',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    parentRunId: text('parent_run_id').notNull(),
+    sourceTaskId: text('source_task_id').notNull(),
+    fromAgentId: text('from_agent_id')
+      .notNull()
+      .references(() => agents.id),
+    suggestedToAgentId: text('suggested_to_agent_id').references(() => agents.id),
+    resolvedToAgentId: text('resolved_to_agent_id').references(() => agents.id),
+    originalRequest: text('original_request', { mode: 'json' }).$type<AgentHandoffRequest>().notNull(),
+    editableDraft: text('editable_draft', { mode: 'json' })
+      .$type<PendingHandoff['editableDraft']>()
+      .notNull(),
+    agentSuggestedRisk: text('agent_suggested_risk').$type<PendingHandoff['agentSuggestedRisk']>(),
+    systemRiskLevel: text('system_risk_level').$type<RiskLevel>().notNull(),
+    systemRiskReasons: text('system_risk_reasons', { mode: 'json' }).$type<RiskReason[]>().notNull(),
+    lineage: text('lineage', { mode: 'json' }).$type<string[]>().notNull(),
+    handoffDepth: integer('handoff_depth').notNull(),
+    requestKey: text('request_key').notNull(),
+    dispatchKey: text('dispatch_key'),
+    requestedEventId: text('requested_event_id').notNull(),
+    pendingApprovalEventId: text('pending_approval_event_id'),
+    status: text('status', { enum: ['pending', 'approved', 'rejected', 'dispatched'] }).notNull(),
+    version: integer('version').notNull().default(0),
+    resolvedBy: text('resolved_by'),
+    dispatchedTaskId: text('dispatched_task_id'),
+    dispatchAttemptedAt: integer('dispatch_attempted_at'),
+    createdAt: integer('created_at').notNull(),
+    resolvedAt: integer('resolved_at'),
+  },
+  (t) => [
+    index('idx_pending_handoffs_conv_status').on(t.conversationId, t.status),
+    uniqueIndex('uq_pending_handoffs_request_key').on(t.requestKey),
+    uniqueIndex('uq_pending_handoffs_dispatch_key')
+      .on(t.dispatchKey)
+      .where(isNotNull(t.dispatchKey)),
+  ],
+)
+
 /** RunUsage —— 一次 run 累计的 token 用量。所有字段 0+ 整数；不返回的字段 0 不是 null（聚合好处理）。 */
 export interface RunUsage {
   inputTokens: number
@@ -301,6 +418,15 @@ export type AttachmentInsert = typeof attachments.$inferInsert
 
 export type AgentRunRow = typeof agentRuns.$inferSelect
 export type AgentRunInsert = typeof agentRuns.$inferInsert
+
+export type DispatchTaskRow = typeof dispatchTasks.$inferSelect
+export type DispatchTaskInsert = typeof dispatchTasks.$inferInsert
+
+export type TaskEventRow = typeof taskEvents.$inferSelect
+export type TaskEventInsert = typeof taskEvents.$inferInsert
+
+export type PendingHandoffRow = typeof pendingHandoffs.$inferSelect
+export type PendingHandoffInsert = typeof pendingHandoffs.$inferInsert
 
 export type ContextSummaryRow = typeof contextSummaries.$inferSelect
 export type ContextSummaryInsert = typeof contextSummaries.$inferInsert

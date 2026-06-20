@@ -1032,7 +1032,7 @@ Expected: one contracts commit.
 - Modify: `specs/08-db-schema.md`
 - Test: `src/db/bootstrap.test.ts`
 
-- [ ] **Step 1: Add schema tables**
+- [x] **Step 1: Add schema tables**
 
 Modify `src/db/schema.ts` after `agentRuns`:
 
@@ -1164,7 +1164,7 @@ export type PendingHandoffRow = typeof pendingHandoffs.$inferSelect
 export type PendingHandoffInsert = typeof pendingHandoffs.$inferInsert
 ```
 
-- [ ] **Step 2: Add bootstrap DDL**
+- [x] **Step 2: Add bootstrap DDL**
 
 Modify `src/db/bootstrap.ts` by adding DDL entries after `agent_runs`:
 
@@ -1241,7 +1241,7 @@ Modify `src/db/bootstrap.ts` by adding DDL entries after `agent_runs`:
 `CREATE UNIQUE INDEX IF NOT EXISTS uq_pending_handoffs_dispatch_key ON pending_handoffs(dispatch_key) WHERE dispatch_key IS NOT NULL`,
 ```
 
-- [ ] **Step 3: Add bootstrap smoke test**
+- [x] **Step 3: Add bootstrap smoke test**
 
 Append this test to `src/db/bootstrap.test.ts` or create the file if it does not exist:
 
@@ -1275,7 +1275,7 @@ export function bootstrapDatabaseForTest(sqlite: Database.Database): void {
 }
 ```
 
-- [ ] **Step 4: Add reusable native handoff test utilities**
+- [x] **Step 4: Add reusable native handoff test utilities**
 
 Create:
 
@@ -1292,7 +1292,7 @@ Requirements:
 - Failure injection must support event insert failures by event type to verify transaction rollback.
 - Route test helpers must call actual route handlers with realistic `Request` objects and route params.
 
-- [ ] **Step 5: Run database checks**
+- [x] **Step 5: Run database checks**
 
 Run:
 
@@ -1303,7 +1303,7 @@ pnpm typecheck
 
 Expected: tests PASS and typecheck PASS.
 
-- [ ] **Step 6: Commit database schema**
+- [x] **Step 6: Commit database schema**
 
 Run:
 

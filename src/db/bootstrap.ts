@@ -135,6 +135,82 @@ const DDL: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_runs_parent ON agent_runs(parent_run_id)`,
 
+  // ─── dispatch_tasks ───────────────────────────
+  `CREATE TABLE IF NOT EXISTS dispatch_tasks (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    parent_run_id TEXT NOT NULL,
+    child_run_id TEXT,
+    task_id TEXT NOT NULL,
+    agent_id TEXT REFERENCES agents(id),
+    plan_item TEXT NOT NULL,
+    current_state TEXT NOT NULL,
+    state_version INTEGER NOT NULL DEFAULT 0,
+    last_event_sequence INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_dispatch_tasks_conv ON dispatch_tasks(conversation_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_dispatch_tasks_parent ON dispatch_tasks(parent_run_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_dispatch_tasks_parent_task ON dispatch_tasks(parent_run_id, task_id)`,
+
+  // ─── task_events ──────────────────────────────
+  `CREATE TABLE IF NOT EXISTS task_events (
+    event_ordinal INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    dispatch_task_row_id TEXT NOT NULL REFERENCES dispatch_tasks(id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    agent_id TEXT REFERENCES agents(id),
+    sequence INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    actor_type TEXT NOT NULL,
+    actor_id TEXT,
+    correlation_id TEXT NOT NULL,
+    causation_id TEXT,
+    idempotency_key TEXT,
+    payload TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_task_events_task_sequence ON task_events(dispatch_task_row_id, sequence)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_task_events_task_idempotency ON task_events(dispatch_task_row_id, idempotency_key) WHERE idempotency_key IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS idx_task_events_conv_created ON task_events(conversation_id, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_task_events_conv_ordinal ON task_events(conversation_id, event_ordinal)`,
+
+  // ─── pending_handoffs ─────────────────────────
+  `CREATE TABLE IF NOT EXISTS pending_handoffs (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    parent_run_id TEXT NOT NULL,
+    source_task_id TEXT NOT NULL,
+    from_agent_id TEXT NOT NULL REFERENCES agents(id),
+    suggested_to_agent_id TEXT REFERENCES agents(id),
+    resolved_to_agent_id TEXT REFERENCES agents(id),
+    original_request TEXT NOT NULL,
+    editable_draft TEXT NOT NULL,
+    agent_suggested_risk TEXT,
+    system_risk_level TEXT NOT NULL,
+    system_risk_reasons TEXT NOT NULL,
+    lineage TEXT NOT NULL,
+    handoff_depth INTEGER NOT NULL,
+    request_key TEXT NOT NULL,
+    dispatch_key TEXT,
+    requested_event_id TEXT NOT NULL,
+    pending_approval_event_id TEXT,
+    status TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0,
+    resolved_by TEXT,
+    dispatched_task_id TEXT,
+    dispatch_attempted_at INTEGER,
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_pending_handoffs_conv_status ON pending_handoffs(conversation_id, status)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_pending_handoffs_request_key ON pending_handoffs(request_key)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_pending_handoffs_dispatch_key ON pending_handoffs(dispatch_key) WHERE dispatch_key IS NOT NULL`,
+
   // ─── conversation_context_summaries ─────────────────────────
   `CREATE TABLE IF NOT EXISTS conversation_context_summaries (
     id TEXT PRIMARY KEY,
