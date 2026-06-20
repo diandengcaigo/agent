@@ -32,6 +32,7 @@
 - Modify `src/shared/types.ts` StreamEvent union: add `task.event`, `handoff.pending`, and `handoff.resolved`.
 - Create `src/app/api/conversations/[id]/pending-handoffs/route.ts`: list pending handoffs for a conversation.
 - Create `src/app/api/conversations/[id]/pending-handoffs/[handoffId]/route.ts`: approve or reject pending handoffs.
+- Create `src/app/api/conversations/[id]/task-events/route.ts`: reload durable task events for a conversation after refresh.
 - Create `src/components/pending-handoff-card.tsx`: compact editable handoff approval card.
 - Modify `src/components/chat-panel.tsx` and `src/components/stream-provider.tsx`: surface pending handoff cards and task events using existing pending flows.
 - Add focused tests beside implementation files with `*.test.ts`.
@@ -192,7 +193,7 @@ type TaskEventPayloadMap = {
   progress_reported: AgentTaskStatusReport
   task_blocked: AgentTaskStatusReport
   handoff_requested: AgentHandoffRequest
-  handoff_pending_approval: PendingHandoff
+  handoff_pending_approval: { pendingHandoffId: string }
   handoff_approved: { pendingHandoffId: string; resolvedToAgentId: string }
   handoff_rejected: { pendingHandoffId: string; reason?: string }
   handoff_dispatched: { pendingHandoffId: string; dispatchedTaskId: string }
@@ -535,7 +536,7 @@ export interface RiskReason {
 }
 
 export interface AgentHandoffToolInput {
-  suggestedToAgentId: string | null
+  suggestedToAgentId?: string | null
   suggestedToAgentMention?: string
   objective: string
   summary: string
@@ -564,7 +565,7 @@ export interface AgentHandoffRequest extends AgentHandoffToolInput {
   dispatchKey?: string
 }
 
-export interface AgentTaskStatusReport {
+export interface AgentTaskStatusToolReport {
   type: AgentReportType
   summary: string
   blockerType?: BlockerType
@@ -574,6 +575,10 @@ export interface AgentTaskStatusReport {
   changedFiles?: string[]
   artifactIds?: string[]
   evidence?: TaskEvidence[]
+  handoff?: AgentHandoffToolInput
+}
+
+export interface AgentTaskStatusReport extends Omit<AgentTaskStatusToolReport, 'handoff'> {
   handoff?: AgentHandoffRequest
 }
 
@@ -601,7 +606,7 @@ export interface PendingHandoff {
     instructions: string
   }
   agentSuggestedRisk?: RiskLevel
-  systemRiskLevel: 'medium' | 'high'
+  systemRiskLevel: RiskLevel
   systemRiskReasons: RiskReason[]
   lineage: string[]
   handoffDepth: number
@@ -647,6 +652,7 @@ export type TaskEvent =
   | (TaskEventBase & { type: 'progress_reported'; payload: AgentTaskStatusReport })
   | (TaskEventBase & { type: 'task_blocked'; payload: AgentTaskStatusReport })
   | (TaskEventBase & { type: 'handoff_requested'; payload: AgentHandoffRequest })
+  | (TaskEventBase & { type: 'handoff_pending_approval'; payload: { pendingHandoffId: string } })
   | (TaskEventBase & { type: 'handoff_approved'; payload: { pendingHandoffId: string } })
   | (TaskEventBase & { type: 'handoff_rejected'; payload: { pendingHandoffId: string; reason?: string } })
   | (TaskEventBase & { type: 'handoff_dispatched'; payload: { pendingHandoffId: string; dispatchedTaskId: string } })
@@ -711,6 +717,7 @@ import type {
   DispatchPlanItem,
   DispatchTaskState,
   PendingHandoff,
+  RiskLevel,
   RiskReason,
   TaskEvent,
 } from '@/shared/types'
@@ -787,7 +794,7 @@ export const pendingHandoffs = sqliteTable(
     originalRequest: text('original_request', { mode: 'json' }).$type<AgentHandoffRequest>().notNull(),
     editableDraft: text('editable_draft', { mode: 'json' }).$type<PendingHandoff['editableDraft']>().notNull(),
     agentSuggestedRisk: text('agent_suggested_risk').$type<PendingHandoff['agentSuggestedRisk']>(),
-    systemRiskLevel: text('system_risk_level').$type<'medium' | 'high'>().notNull(),
+    systemRiskLevel: text('system_risk_level').$type<RiskLevel>().notNull(),
     systemRiskReasons: text('system_risk_reasons', { mode: 'json' }).$type<RiskReason[]>().notNull(),
     lineage: text('lineage', { mode: 'json' }).$type<string[]>().notNull(),
     handoffDepth: integer('handoff_depth').notNull(),
@@ -999,7 +1006,7 @@ Expected: FAIL because service file does not exist.
 Create `src/server/task-event-service.ts`:
 
 ```ts
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import { newId } from '@/server/ids'
@@ -1117,7 +1124,13 @@ export async function appendTaskEventInTransaction<K extends keyof TaskEventPayl
         stateVersion: task.stateVersion + 1,
         updatedAt: now,
       })
-      .where(eq(schema.dispatchTasks.id, task.id))
+      .where(
+        and(
+          eq(schema.dispatchTasks.id, task.id),
+          eq(schema.dispatchTasks.stateVersion, task.stateVersion),
+          eq(schema.dispatchTasks.lastEventSequence, task.lastEventSequence),
+        ),
+      )
     if (updateResult.changes !== 1) throw new Error('Dispatch task CAS update failed')
 
     return event
@@ -1258,6 +1271,11 @@ export interface RiskClassifierOptions {
   hasCrossWorkspaceTarget?: boolean
   hasCrossConversationTarget?: boolean
   hasAmbiguousTarget?: boolean
+  hasFailedEvidence?: boolean
+  hasUpstreamBlockers?: boolean
+  hasMissingTargetPaths?: boolean
+  hasMajorPhaseBoundary?: boolean
+  modifiesExistingFiles?: boolean
   missingCapabilities?: string[]
   unknownRegistryValues?: string[]
   duplicateRequest?: boolean
@@ -1345,6 +1363,34 @@ export function classifyHandoffRisk(
   if (options.hasFileConflict) {
     reasons.push({ code: 'file_conflict', message: 'Parallel task may touch the same file', weight: 4 })
     score += 4
+  }
+  if (options.hasCrossWorkspaceTarget) {
+    reasons.push({ code: 'cross_workspace', message: 'Handoff target crosses workspace boundary', weight: 5 })
+    score += 5
+  }
+  if (options.hasCrossConversationTarget) {
+    reasons.push({ code: 'cross_conversation', message: 'Handoff target crosses conversation boundary', weight: 5 })
+    score += 5
+  }
+  if (options.hasFailedEvidence) {
+    reasons.push({ code: 'failed_evidence', message: 'Upstream evidence includes a failed check', weight: 4 })
+    score += 4
+  }
+  if (options.hasUpstreamBlockers) {
+    reasons.push({ code: 'upstream_blockers', message: 'Source task reported unresolved blockers', weight: 3 })
+    score += 3
+  }
+  if (options.hasMissingTargetPaths) {
+    reasons.push({ code: 'target_paths_missing', message: 'Target paths were not declared for the handoff', weight: 3 })
+    score += 3
+  }
+  if (options.hasMajorPhaseBoundary) {
+    reasons.push({ code: 'major_phase_boundary', message: 'Handoff crosses a major implementation phase', weight: 2 })
+    score += 2
+  }
+  if (options.modifiesExistingFiles) {
+    reasons.push({ code: 'existing_file_modification', message: 'Handoff continues work on existing files', weight: 2 })
+    score += 2
   }
   if (options.duplicateRequest) {
     reasons.push({ code: 'duplicate_handoff', message: 'Same handoff request was already seen', weight: 4 })
@@ -1490,7 +1536,7 @@ Create `src/server/task-status-report.ts`:
 ```ts
 import { z } from 'zod'
 
-import type { AgentTaskStatusReport } from '@/shared/types'
+import type { AgentTaskStatusToolReport } from '@/shared/types'
 
 export const REPORT_TASK_STATUS_TOOL_NAME = 'report_task_status'
 
@@ -1580,7 +1626,7 @@ function cleanList(values: string[] | undefined): string[] | undefined {
   return out && out.length > 0 ? out : undefined
 }
 
-export function normalizeTaskStatusReport(data: ParsedTaskStatusReport): AgentTaskStatusReport {
+export function normalizeTaskStatusReport(data: ParsedTaskStatusReport): AgentTaskStatusToolReport {
   return {
     type: data.type,
     summary: data.summary.trim(),
@@ -1733,6 +1779,37 @@ describe('pending-handoff-service', () => {
       ensurePendingHandoffCanResolve({ status: 'pending', version: 2 }, 1),
     ).toThrow('Pending handoff version mismatch')
   })
+
+  it('approves handoff atomically with downstream task and lifecycle events using in-memory sqlite', async () => {
+    const db = createInMemoryAgentHubDb()
+    const fixture = await seedPendingHandoffFixture(db)
+    await approveAndDispatchPendingHandoff({
+      conversationId: fixture.conversationId,
+      pendingHandoffId: fixture.pendingHandoffId,
+      expectedVersion: 0,
+      resolvedToAgentId: fixture.targetAgentId,
+      editedDraft: fixture.editableDraft,
+      resolvedBy: 'user',
+    })
+    expect(await countRows(db, 'dispatch_tasks')).toBe(2)
+    expect(await countEvents(db, ['handoff_approved', 'handoff_dispatched'])).toBe(2)
+  })
+
+  it('rolls back pending update and downstream task when event insert fails', async () => {
+    const db = createInMemoryAgentHubDb({ failOnEventType: 'handoff_dispatched' })
+    const fixture = await seedPendingHandoffFixture(db)
+    await expect(approveAndDispatchPendingHandoff({ ...fixture.approvalArgs })).rejects.toThrow()
+    expect(await readPendingHandoff(db, fixture.pendingHandoffId)).toMatchObject({ status: 'pending', dispatchedTaskId: null })
+    expect(await countRows(db, 'dispatch_tasks')).toBe(1)
+  })
+
+  it('rejects duplicate same-version approval with 409 conflict semantics', async () => {
+    const db = createInMemoryAgentHubDb()
+    const fixture = await seedPendingHandoffFixture(db)
+    await approveAndDispatchPendingHandoff(fixture.approvalArgs)
+    await expect(approveAndDispatchPendingHandoff(fixture.approvalArgs)).rejects.toBeInstanceOf(PendingHandoffVersionConflictError)
+    expect(await countRows(db, 'dispatch_tasks')).toBe(2)
+  })
 })
 ```
 
@@ -1757,7 +1834,13 @@ import { db, schema } from '@/db/client'
 import { newId } from '@/server/ids'
 import { appendTaskEventInTransaction } from '@/server/task-event-service'
 import { buildDispatchKey, classifyHandoffRisk } from '@/server/handoff-risk'
-import type { AgentHandoffRequest, HandoffDecision, PendingHandoff } from '@/shared/types'
+import type { AgentHandoffRequest, DispatchPlanItem, HandoffDecision, PendingHandoff } from '@/shared/types'
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+export class PendingHandoffNotFoundError extends Error {}
+export class PendingHandoffVersionConflictError extends Error {}
+export class ConversationMismatchError extends Error {}
 
 export function buildPendingHandoffDraft(input: {
   suggestedToAgentId: string | null
@@ -1777,27 +1860,55 @@ export function ensurePendingHandoffCanResolve(
   expectedVersion: number,
 ): void {
   if (row.status !== 'pending') {
-    throw new Error('Pending handoff is not pending')
+    throw new PendingHandoffVersionConflictError('Pending handoff is not pending')
   }
   if (row.version !== expectedVersion) {
-    throw new Error('Pending handoff version mismatch')
+    throw new PendingHandoffVersionConflictError('Pending handoff version mismatch')
+  }
+}
+
+export function buildHandoffDispatchPlanItem(args: {
+  originalRequest: AgentHandoffRequest
+  editedDraft: PendingHandoff['editableDraft']
+  resolvedToAgentId: string
+  sourceTaskId: string
+}): DispatchPlanItem {
+  return {
+    id: newId('task'),
+    agentId: args.resolvedToAgentId,
+    objective: args.originalRequest.objective,
+    instructions: [
+      args.editedDraft.instructions,
+      `Source agent: ${args.originalRequest.fromAgentId}`,
+      `Source task: ${args.sourceTaskId}`,
+      `Completed:\n${args.originalRequest.completed.join('\n')}`,
+      `Pending:\n${args.editedDraft.pending.join('\n')}`,
+      `Relevant files:\n${args.originalRequest.relevantFiles.join('\n')}`,
+      `Changed files:\n${args.originalRequest.changedFiles.join('\n')}`,
+      `Artifacts:\n${args.originalRequest.artifactIds.join('\n')}`,
+      `Evidence:\n${args.originalRequest.evidence.map((item) => item.label).join('\n')}`,
+      `Lineage:\n${args.originalRequest.lineage.join(' -> ')}`,
+    ].filter(Boolean).join('\n\n'),
+    acceptanceCriteria: args.editedDraft.acceptanceCriteria,
   }
 }
 ```
 
-- [ ] **Step 4: Implement creation**
+- [ ] **Step 4: Implement transactional pending creation**
 
 Add:
 
 ```ts
-export async function createPendingHandoff(args: {
+export async function createPendingHandoffInTransaction(args: {
+  tx: Transaction
+  sourceDispatchTaskRowId: string
   conversationId: string
   parentRunId: string
   request: AgentHandoffRequest
   decision: HandoffDecision
 }): Promise<PendingHandoff> {
-  if (decision.systemRiskLevel === 'low') {
-    throw new Error('Low-risk handoffs should auto-dispatch instead of creating pending approval')
+  if (decision.decision !== 'pending_approval') {
+    throw new Error('Only pending approval decisions create pending handoff rows')
   }
   const now = Date.now()
   const row: PendingHandoff = {
@@ -1815,7 +1926,7 @@ export async function createPendingHandoff(args: {
       acceptanceCriteria: args.request.acceptanceCriteria,
     }),
     agentSuggestedRisk: args.request.agentSuggestedRisk,
-    systemRiskLevel: decision.systemRiskLevel === 'high' ? 'high' : 'medium',
+    systemRiskLevel: decision.systemRiskLevel,
     systemRiskReasons: decision.systemRiskReasons,
     lineage: args.request.lineage,
     handoffDepth: args.request.handoffDepth,
@@ -1825,7 +1936,7 @@ export async function createPendingHandoff(args: {
     version: 0,
     createdAt: now,
   }
-  await db.insert(schema.pendingHandoffs).values({
+  await args.tx.insert(schema.pendingHandoffs).values({
     id: row.id,
     conversationId: row.conversationId,
     parentRunId: row.parentRunId,
@@ -1846,15 +1957,131 @@ export async function createPendingHandoff(args: {
     version: row.version,
     createdAt: row.createdAt,
   })
+  await appendTaskEventInTransaction(args.tx, {
+    dispatchTaskRowId: args.sourceDispatchTaskRowId,
+    toState: 'waiting_approval',
+    type: 'handoff_pending_approval',
+    payload: { pendingHandoffId: row.id },
+    actorType: 'orchestrator',
+    idempotencyKey: row.requestKey,
+  })
   return row
 }
 ```
 
-- [ ] **Step 5: Implement server-owned transactional approval and dispatch**
+AgentRunner should call this inside the same transaction that writes `handoff_requested`; the durable order is:
+
+```text
+handoff_requested -> pending_handoffs insert -> source task waiting_approval -> handoff_pending_approval
+```
+
+- [ ] **Step 5: Implement shared dispatch core, auto dispatch, and user approval**
 
 Add:
 
 ```ts
+export async function dispatchHandoffInTransaction(args: {
+  tx: Transaction
+  conversationId: string
+  parentRunId: string
+  sourceDispatchTaskRowId: string
+  originalRequest: AgentHandoffRequest
+  resolvedToAgentId: string
+  editedDraft: PendingHandoff['editableDraft']
+  pendingHandoffId?: string
+  decisionSource: 'policy' | 'user'
+  actorId?: string
+}): Promise<{ dispatchedTaskId: string; dispatchTaskRowId: string; dispatchKey: string }> {
+  const dispatchKey = buildDispatchKey(args.originalRequest, {
+    resolvedToAgentId: args.resolvedToAgentId,
+    pending: args.editedDraft.pending,
+    acceptanceCriteria: args.editedDraft.acceptanceCriteria,
+  })
+  const planItem = buildHandoffDispatchPlanItem({
+    originalRequest: args.originalRequest,
+    editedDraft: args.editedDraft,
+    resolvedToAgentId: args.resolvedToAgentId,
+    sourceTaskId: args.originalRequest.sourceTaskId,
+  })
+  const dispatchTaskRowId = newId('dtask')
+  const now = Date.now()
+
+  await args.tx.insert(schema.dispatchTasks).values({
+    id: dispatchTaskRowId,
+    conversationId: args.conversationId,
+    parentRunId: args.parentRunId,
+    taskId: planItem.id,
+    agentId: args.resolvedToAgentId,
+    planItem,
+    currentState: 'queued',
+    stateVersion: 0,
+    lastEventSequence: 0,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  if (args.pendingHandoffId) {
+    await appendTaskEventInTransaction(args.tx, {
+      dispatchTaskRowId: args.sourceDispatchTaskRowId,
+      type: 'handoff_approved',
+      payload: { pendingHandoffId: args.pendingHandoffId, resolvedToAgentId: args.resolvedToAgentId },
+      actorType: args.decisionSource === 'user' ? 'user' : 'orchestrator',
+      actorId: args.actorId,
+      causationId: args.originalRequest.requestKey,
+      idempotencyKey: `${dispatchKey}:approved`,
+    })
+    await appendTaskEventInTransaction(args.tx, {
+      dispatchTaskRowId: args.sourceDispatchTaskRowId,
+      type: 'handoff_dispatched',
+      payload: { pendingHandoffId: args.pendingHandoffId, dispatchedTaskId: planItem.id },
+      actorType: args.decisionSource === 'user' ? 'user' : 'orchestrator',
+      actorId: args.actorId,
+      causationId: `${dispatchKey}:approved`,
+      idempotencyKey: dispatchKey,
+    })
+  }
+
+  await appendTaskEventInTransaction(args.tx, {
+    dispatchTaskRowId,
+    type: 'task_created',
+    payload: { task: planItem },
+    actorType: 'orchestrator',
+    causationId: dispatchKey,
+    idempotencyKey: `${dispatchKey}:task_created`,
+  })
+
+  return { dispatchedTaskId: planItem.id, dispatchTaskRowId, dispatchKey }
+}
+
+export async function autoDispatchHandoff(args: {
+  conversationId: string
+  parentRunId: string
+  sourceDispatchTaskRowId: string
+  request: AgentHandoffRequest
+  decision: HandoffDecision
+}): Promise<{ dispatchedTaskId: string; dispatchTaskRowId: string }> {
+  if (args.decision.decision !== 'auto_approved' || !args.decision.resolvedToAgentId) {
+    throw new Error('Handoff decision is not auto-approved')
+  }
+  return await db.transaction(async (tx) => {
+    const result = await dispatchHandoffInTransaction({
+      tx,
+      conversationId: args.conversationId,
+      parentRunId: args.parentRunId,
+      sourceDispatchTaskRowId: args.sourceDispatchTaskRowId,
+      originalRequest: args.request,
+      resolvedToAgentId: args.decision.resolvedToAgentId,
+      editedDraft: buildPendingHandoffDraft({
+        suggestedToAgentId: args.decision.resolvedToAgentId,
+        pending: args.request.pending,
+        acceptanceCriteria: args.request.acceptanceCriteria,
+      }),
+      decisionSource: 'policy',
+    })
+    return { dispatchedTaskId: result.dispatchedTaskId, dispatchTaskRowId: result.dispatchTaskRowId }
+  })
+}
+
 export async function approveAndDispatchPendingHandoff(args: {
   conversationId: string
   pendingHandoffId: string
@@ -1867,9 +2094,16 @@ export async function approveAndDispatchPendingHandoff(args: {
     const row = await tx.query.pendingHandoffs.findFirst({
       where: eq(schema.pendingHandoffs.id, args.pendingHandoffId),
     })
-    if (!row) throw new Error(`Pending handoff not found: ${args.pendingHandoffId}`)
-    if (row.conversationId !== args.conversationId) throw new Error('Pending handoff conversation mismatch')
+    if (!row) throw new PendingHandoffNotFoundError(`Pending handoff not found: ${args.pendingHandoffId}`)
+    if (row.conversationId !== args.conversationId) throw new ConversationMismatchError('Pending handoff conversation mismatch')
     ensurePendingHandoffCanResolve(row, args.expectedVersion)
+    const sourceTask = await tx.query.dispatchTasks.findFirst({
+      where: and(
+        eq(schema.dispatchTasks.parentRunId, row.parentRunId),
+        eq(schema.dispatchTasks.taskId, row.sourceTaskId),
+      ),
+    })
+    if (!sourceTask) throw new Error(`Source dispatch task not found: ${row.sourceTaskId}`)
 
     const originalRequest = row.originalRequest
     const request: AgentHandoffRequest = {
@@ -1882,32 +2116,18 @@ export async function approveAndDispatchPendingHandoff(args: {
       autoDispatchEnabled: false,
       allowedAutoDispatchKinds: [],
     })
-    const dispatchKey = buildDispatchKey(request, {
-      resolvedToAgentId: args.resolvedToAgentId,
-      pending: args.editedDraft.pending,
-      acceptanceCriteria: args.editedDraft.acceptanceCriteria,
-    })
-    const dispatchedTaskId = newId('task')
-    const dispatchTaskRowId = newId('dtask')
     const now = Date.now()
-    await tx.insert(schema.dispatchTasks).values({
-      id: dispatchTaskRowId,
+    const dispatched = await dispatchHandoffInTransaction({
+      tx,
       conversationId: row.conversationId,
       parentRunId: row.parentRunId,
-      taskId: dispatchedTaskId,
-      agentId: args.resolvedToAgentId,
-      planItem: {
-        id: dispatchedTaskId,
-        agentId: args.resolvedToAgentId,
-        objective: originalRequest.objective,
-        instructions: args.editedDraft.instructions,
-        acceptanceCriteria: args.editedDraft.acceptanceCriteria,
-      },
-      currentState: 'queued',
-      stateVersion: 0,
-      lastEventSequence: 0,
-      createdAt: now,
-      updatedAt: now,
+      sourceDispatchTaskRowId: sourceTask.id,
+      originalRequest: request,
+      resolvedToAgentId: args.resolvedToAgentId,
+      editedDraft: args.editedDraft,
+      pendingHandoffId: row.id,
+      decisionSource: 'user',
+      actorId: args.resolvedBy,
     })
 
     const updateResult = await tx
@@ -1918,38 +2138,22 @@ export async function approveAndDispatchPendingHandoff(args: {
         resolvedBy: args.resolvedBy,
         resolvedToAgentId: args.resolvedToAgentId,
         editableDraft: args.editedDraft,
-        systemRiskLevel: decision.systemRiskLevel === 'high' ? 'high' : 'medium',
+        systemRiskLevel: decision.systemRiskLevel,
         systemRiskReasons: decision.systemRiskReasons,
-        dispatchKey,
-        dispatchedTaskId,
+        dispatchKey: dispatched.dispatchKey,
+        dispatchedTaskId: dispatched.dispatchedTaskId,
         dispatchAttemptedAt: now,
         resolvedAt: now,
       })
       .where(and(eq(schema.pendingHandoffs.id, row.id), eq(schema.pendingHandoffs.version, row.version)))
-    if (updateResult.changes !== 1) throw new Error('Pending handoff CAS update failed')
+    if (updateResult.changes !== 1) throw new PendingHandoffVersionConflictError('Pending handoff CAS update failed')
 
-    await appendTaskEventInTransaction(tx, {
-      dispatchTaskRowId,
-      type: 'handoff_approved',
-      payload: { pendingHandoffId: row.id, resolvedToAgentId: args.resolvedToAgentId },
-      actorType: 'user',
-      actorId: args.resolvedBy,
-      idempotencyKey: `${dispatchKey}:approved`,
-    })
-    await appendTaskEventInTransaction(tx, {
-      dispatchTaskRowId,
-      type: 'handoff_dispatched',
-      payload: { pendingHandoffId: row.id, dispatchedTaskId },
-      actorType: 'user',
-      actorId: args.resolvedBy,
-      idempotencyKey: dispatchKey,
-    })
-    return { dispatchedTaskId, dispatchTaskRowId }
+    return { dispatchedTaskId: dispatched.dispatchedTaskId, dispatchTaskRowId: dispatched.dispatchTaskRowId }
   })
 }
 ```
 
-Keep the pending row update, downstream task insert, `handoff_approved`, and `handoff_dispatched` event inserts inside one transaction.
+Keep the pending row update, downstream task insert, source-task `handoff_approved`, source-task `handoff_dispatched`, and downstream `task_created` event inserts inside one transaction.
 
 - [ ] **Step 6: Implement transactional rejection**
 
@@ -1967,8 +2171,8 @@ export async function rejectPendingHandoff(args: {
     const row = await tx.query.pendingHandoffs.findFirst({
       where: eq(schema.pendingHandoffs.id, args.pendingHandoffId),
     })
-    if (!row) throw new Error(`Pending handoff not found: ${args.pendingHandoffId}`)
-    if (row.conversationId !== args.conversationId) throw new Error('Pending handoff conversation mismatch')
+    if (!row) throw new PendingHandoffNotFoundError(`Pending handoff not found: ${args.pendingHandoffId}`)
+    if (row.conversationId !== args.conversationId) throw new ConversationMismatchError('Pending handoff conversation mismatch')
     ensurePendingHandoffCanResolve(row, args.expectedVersion)
     const sourceTask = await tx.query.dispatchTasks.findFirst({
       where: and(
@@ -1988,7 +2192,7 @@ export async function rejectPendingHandoff(args: {
         resolvedAt: now,
       })
       .where(and(eq(schema.pendingHandoffs.id, row.id), eq(schema.pendingHandoffs.version, row.version)))
-    if (updateResult.changes !== 1) throw new Error('Pending handoff CAS update failed')
+    if (updateResult.changes !== 1) throw new PendingHandoffVersionConflictError('Pending handoff CAS update failed')
 
     await appendTaskEventInTransaction(tx, {
       dispatchTaskRowId: sourceTask.id,
@@ -2033,26 +2237,56 @@ Expected: one service commit.
 - Modify: `src/server/task-result-report.ts`
 - Test: `src/server/agent-runner-handoff.test.ts`
 
-- [ ] **Step 1: Add focused test for blocker mapping**
+- [ ] **Step 1: Add focused tests for blocker resolution and handoff materialization**
 
 Create `src/server/agent-runner-handoff.test.ts` with pure helper expectations:
 
 ```ts
 import { describe, expect, it } from 'vitest'
 
-import { mapBlockedReportToTaskState } from './agent-runner'
+import { materializeHandoffRequest, resolveBlockedReport } from './agent-runner'
 
 describe('AgentRunner native handoff helpers', () => {
   it('maps user input blockers to waiting_input', () => {
-    expect(mapBlockedReportToTaskState('user_input')).toBe('waiting_input')
+    expect(resolveBlockedReport('user_input')).toEqual({ action: 'transition', state: 'waiting_input' })
   })
 
   it('maps approval blockers to waiting_approval', () => {
-    expect(mapBlockedReportToTaskState('approval')).toBe('waiting_approval')
+    expect(resolveBlockedReport('approval')).toEqual({ action: 'transition', state: 'waiting_approval' })
+  })
+
+  it('asks orchestrator to replan missing capability blockers', () => {
+    expect(resolveBlockedReport('missing_capability')).toEqual({ action: 'replan' })
   })
 
   it('maps unrecoverable blockers to failed', () => {
-    expect(mapBlockedReportToTaskState('unrecoverable')).toBe('failed')
+    expect(resolveBlockedReport('unrecoverable')).toEqual({ action: 'fail', reason: 'Task reported unrecoverable blocker' })
+  })
+
+  it('materializes model handoff input with scheduler-owned fields', () => {
+    const request = materializeHandoffRequest(
+      {
+        suggestedToAgentMention: '@Reviewer',
+        objective: 'Review implementation',
+        summary: 'Ready for review',
+        reason: 'Implementation boundary complete',
+        completed: ['Implemented'],
+        pending: ['Review'],
+        acceptanceCriteria: ['No blockers'],
+        relevantFiles: ['src/button.tsx'],
+        changedFiles: ['src/button.tsx'],
+        artifactIds: [],
+        evidence: [],
+        requiredCapabilities: ['code_review'],
+        requestedTools: ['fs_read'],
+        requestedPermissions: ['workspace_read'],
+      },
+      childTaskContextFixture(),
+    )
+    expect(request.id).toMatch(/^hr_/)
+    expect(request.sourceTaskId).toBe('task_1')
+    expect(request.requestKey).toMatch(/^handoff:/)
+    expect(request.handoffDepth).toBe(1)
   })
 })
 ```
@@ -2067,29 +2301,64 @@ import {
   readTaskStatusReportFromToolResult,
   REPORT_TASK_STATUS_TOOL_NAME,
 } from './task-status-report'
-import type { BlockerType, DispatchTaskState } from '@/shared/types'
+import {
+  normalizeCapabilityIds,
+  normalizePermissionIds,
+  normalizeRequestedToolIds,
+} from './capability-registry'
+import { buildRequestKey } from './handoff-risk'
+import type { AgentHandoffRequest, AgentHandoffToolInput, BlockerType, DispatchTaskState } from '@/shared/types'
 ```
 
 Add exported helper near other pure helpers:
 
 ```ts
-export function mapBlockedReportToTaskState(blockerType: BlockerType | undefined): DispatchTaskState {
+export type BlockerResolution =
+  | { action: 'transition'; state: DispatchTaskState }
+  | { action: 'replan' }
+  | { action: 'redispatch' }
+  | { action: 'fail'; reason: string }
+
+export function resolveBlockedReport(blockerType: BlockerType): BlockerResolution {
   switch (blockerType) {
     case 'dependency':
     case 'external_condition':
-      return 'waiting_dependency'
+      return { action: 'transition', state: 'waiting_dependency' }
     case 'user_input':
-      return 'waiting_input'
+      return { action: 'transition', state: 'waiting_input' }
     case 'approval':
-      return 'waiting_approval'
+      return { action: 'transition', state: 'waiting_approval' }
     case 'missing_capability':
+      return { action: 'replan' }
     case 'missing_tool':
-      return 'waiting_dependency'
+      return { action: 'redispatch' }
     case 'unrecoverable':
-      return 'failed'
-    default:
-      return 'waiting_input'
+      return { action: 'fail', reason: 'Task reported unrecoverable blocker' }
   }
+}
+
+export function materializeHandoffRequest(
+  input: AgentHandoffToolInput,
+  context: ChildTaskContext,
+): AgentHandoffRequest {
+  const capabilities = normalizeCapabilityIds(input.requiredCapabilities)
+  const tools = normalizeRequestedToolIds(input.requestedTools)
+  const permissions = normalizePermissionIds(input.requestedPermissions)
+  const request: AgentHandoffRequest = {
+    ...input,
+    suggestedToAgentId: resolveAgentMention(input.suggestedToAgentId, input.suggestedToAgentMention, context.agents),
+    id: newId('hr'),
+    sourceTaskId: context.taskId,
+    parentRunId: context.parentRunId,
+    fromAgentId: context.agentId,
+    requiredCapabilities: capabilities.known,
+    requestedTools: tools.known,
+    requestedPermissions: permissions.known,
+    lineage: [...context.lineage, context.taskId],
+    handoffDepth: context.handoffDepth + 1,
+    requestKey: '',
+  }
+  return { ...request, requestKey: buildRequestKey(request) }
 }
 ```
 
@@ -2111,20 +2380,25 @@ const toolNames = args.requireTaskReport
   : baseToolNames
 ```
 
-- [ ] **Step 4: Capture task status reports from tool results**
+- [ ] **Step 4: Process task status reports immediately from tool results**
 
-In the event consumption path where `readTaskResultReportFromToolResult` is used, also call:
+In the event consumption path where `readTaskResultReportFromToolResult` is used, also call the status handler immediately. Do not accumulate status reports for post-attempt batch processing:
 
 ```ts
 if (isTaskStatusReportToolName(event.toolName)) {
-  const statusReport = readTaskStatusReportFromToolResult(event.result)
-  if (statusReport) {
-    execution.taskStatusReports.push(statusReport)
+  const toolReport = readTaskStatusReportFromToolResult(event.result)
+  if (toolReport) {
+    await processTaskStatusToolReport({
+      dispatchTaskRowId,
+      childTaskContext,
+      toolReport,
+      emitStreamEvent,
+    })
   }
 }
 ```
 
-Add `taskStatusReports: AgentTaskStatusReport[]` to the run execution result accumulator.
+`processTaskStatusToolReport()` must validate, persist a task event, update scheduler state when needed, publish SSE immediately, and request the child run to stop or pause when the report is `blocked` or `handoff_requested`.
 
 - [ ] **Step 5: Emit result_submitted before verification**
 
@@ -2167,36 +2441,97 @@ await appendTaskEvent({
 })
 ```
 
-- [ ] **Step 7: Process blocked and handoff status reports**
+- [ ] **Step 7: Implement immediate blocked and handoff status handling**
 
-After a child attempt, inspect `raw.taskStatusReports`:
+Add `processTaskStatusToolReport()` and call it as soon as the tool result arrives:
 
 ```ts
-for (const report of raw.taskStatusReports) {
-  if (report.type === 'blocked') {
+async function processTaskStatusToolReport(args: {
+  dispatchTaskRowId: string
+  childTaskContext: ChildTaskContext
+  toolReport: AgentTaskStatusToolReport
+  emitStreamEvent: (event: StreamEvent) => void
+}): Promise<void> {
+  if (args.toolReport.type === 'progress') {
     await appendTaskEvent({
-      dispatchTaskRowId,
-      toState: mapBlockedReportToTaskState(report.blockerType),
-      type: 'task_blocked',
-      payload: report,
+      dispatchTaskRowId: args.dispatchTaskRowId,
+      type: 'progress_reported',
+      payload: args.toolReport,
       actorType: 'agent',
-      actorId: task.agentId,
+      actorId: args.childTaskContext.agentId,
     })
+    return
   }
-  if (report.type === 'handoff_requested' && report.handoff) {
-    await appendTaskEvent({
-      dispatchTaskRowId,
-      type: 'handoff_requested',
-      payload: report.handoff,
-      actorType: 'agent',
-      actorId: task.agentId,
-      idempotencyKey: report.handoff.requestKey,
+
+  if (args.toolReport.type === 'blocked') {
+    if (!args.toolReport.blockerType) throw new Error('blocked report requires blockerType')
+    const resolution = resolveBlockedReport(args.toolReport.blockerType)
+    if (resolution.action === 'transition') {
+      await appendTaskEvent({
+        dispatchTaskRowId: args.dispatchTaskRowId,
+        toState: resolution.state,
+        type: 'task_blocked',
+        payload: args.toolReport,
+        actorType: 'agent',
+        actorId: args.childTaskContext.agentId,
+      })
+      return
+    }
+    await requestOrchestratorRemediation(args.childTaskContext, resolution)
+    return
+  }
+
+  if (args.toolReport.type === 'handoff_requested' && args.toolReport.handoff) {
+    const request = materializeHandoffRequest(args.toolReport.handoff, args.childTaskContext)
+    const decision = classifyHandoffRisk(request, {
+      autoDispatchEnabled: args.childTaskContext.autoDispatchEnabled,
+      allowedAutoDispatchKinds: args.childTaskContext.allowedAutoDispatchKinds,
+      unknownRegistryValues: collectUnknownRegistryValues(args.toolReport.handoff),
     })
+    await db.transaction(async (tx) => {
+      await appendTaskEventInTransaction(tx, {
+        dispatchTaskRowId: args.dispatchTaskRowId,
+        type: 'handoff_requested',
+        payload: request,
+        actorType: 'agent',
+        actorId: args.childTaskContext.agentId,
+        idempotencyKey: request.requestKey,
+      })
+      if (decision.decision === 'auto_approved') {
+        await dispatchHandoffInTransaction({
+          tx,
+          conversationId: args.childTaskContext.conversationId,
+          parentRunId: args.childTaskContext.parentRunId,
+          sourceDispatchTaskRowId: args.dispatchTaskRowId,
+          originalRequest: request,
+          resolvedToAgentId: decision.resolvedToAgentId!,
+          editedDraft: buildPendingHandoffDraft({
+            suggestedToAgentId: decision.resolvedToAgentId,
+            pending: request.pending,
+            acceptanceCriteria: request.acceptanceCriteria,
+          }),
+          decisionSource: 'policy',
+        })
+      } else {
+        const pending = await createPendingHandoffInTransaction({
+          tx,
+          sourceDispatchTaskRowId: args.dispatchTaskRowId,
+          conversationId: args.childTaskContext.conversationId,
+          parentRunId: args.childTaskContext.parentRunId,
+          request,
+          decision,
+        })
+        args.emitStreamEvent({ type: 'handoff.pending', conversationId: pending.conversationId, pendingHandoff: pending, timestamp: Date.now() })
+      }
+    })
+    await requestChildRunStop(args.childTaskContext.childRunId, 'handoff_requested')
   }
 }
 ```
 
-Then call the risk classifier and pending handoff service. Publish `handoff.pending` when approval is required.
+`collectUnknownRegistryValues()` must reuse the registry helpers so unknown capabilities, tools, and permissions flow into the risk classifier as `unknown_registry_value` reasons. `handoff_requested`, pending creation, waiting state, and auto dispatch must occur in the same transaction.
+
+Remove post-attempt status-report accumulation entirely. Status reports are stream-time control messages, not child-run completion artifacts.
 
 - [ ] **Step 8: Update tool guidance**
 
@@ -2243,6 +2578,7 @@ Expected: one integration commit.
 **Files:**
 - Create: `src/app/api/conversations/[id]/pending-handoffs/route.ts`
 - Create: `src/app/api/conversations/[id]/pending-handoffs/[handoffId]/route.ts`
+- Create: `src/app/api/conversations/[id]/task-events/route.ts`
 - Create: `src/components/pending-handoff-card.tsx`
 - Modify: `src/components/chat-panel.tsx`
 - Modify: `src/stores/app-store.ts`
@@ -2365,7 +2701,13 @@ Create `src/app/api/conversations/[id]/pending-handoffs/[handoffId]/route.ts`:
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { approveAndDispatchPendingHandoff, rejectPendingHandoff } from '@/server/pending-handoff-service'
+import {
+  approveAndDispatchPendingHandoff,
+  ConversationMismatchError,
+  PendingHandoffNotFoundError,
+  PendingHandoffVersionConflictError,
+  rejectPendingHandoff,
+} from '@/server/pending-handoff-service'
 
 const BodySchema = z.object({
   action: z.enum(['approve', 'reject']),
@@ -2386,37 +2728,69 @@ export async function PATCH(
   if (!body.success) {
     return NextResponse.json({ error: body.error.message }, { status: 400 })
   }
-  if (body.data.action === 'approve') {
-    if (!body.data.resolvedToAgentId || !body.data.pending || !body.data.acceptanceCriteria) {
-      return NextResponse.json({ error: 'resolvedToAgentId, pending, and acceptanceCriteria are required for approve' }, { status: 400 })
+  try {
+    if (body.data.action === 'approve') {
+      if (!body.data.resolvedToAgentId || !body.data.pending || !body.data.acceptanceCriteria) {
+        return NextResponse.json({ error: 'resolvedToAgentId, pending, and acceptanceCriteria are required for approve' }, { status: 400 })
+      }
+      await approveAndDispatchPendingHandoff({
+        conversationId: id,
+        pendingHandoffId: handoffId,
+        expectedVersion: body.data.version,
+        resolvedToAgentId: body.data.resolvedToAgentId,
+        editedDraft: {
+          resolvedToAgentId: body.data.resolvedToAgentId,
+          pending: body.data.pending,
+          acceptanceCriteria: body.data.acceptanceCriteria,
+          instructions: body.data.instructions ?? '',
+        },
+        resolvedBy: 'user',
+      })
+      return NextResponse.json({ ok: true })
     }
-    await approveAndDispatchPendingHandoff({
+    await rejectPendingHandoff({
       conversationId: id,
       pendingHandoffId: handoffId,
       expectedVersion: body.data.version,
-      resolvedToAgentId: body.data.resolvedToAgentId,
-      editedDraft: {
-        resolvedToAgentId: body.data.resolvedToAgentId,
-        pending: body.data.pending,
-        acceptanceCriteria: body.data.acceptanceCriteria,
-        instructions: body.data.instructions ?? '',
-      },
       resolvedBy: 'user',
+      reason: body.data.reason,
     })
     return NextResponse.json({ ok: true })
+  } catch (error) {
+    if (error instanceof PendingHandoffVersionConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 })
+    }
+    if (error instanceof PendingHandoffNotFoundError || error instanceof ConversationMismatchError) {
+      return NextResponse.json({ error: 'Pending handoff not found' }, { status: 404 })
+    }
+    throw error
   }
-  await rejectPendingHandoff({
-    conversationId: id,
-    pendingHandoffId: handoffId,
-    expectedVersion: body.data.version,
-    resolvedBy: 'user',
-    reason: body.data.reason,
-  })
-  return NextResponse.json({ ok: true })
 }
 ```
 
-- [ ] **Step 5: Create compact card component**
+- [ ] **Step 5: Implement task event reload API**
+
+Create `src/app/api/conversations/[id]/task-events/route.ts`:
+
+```ts
+import { NextResponse } from 'next/server'
+import { asc, eq } from 'drizzle-orm'
+
+import { db, schema } from '@/db/client'
+
+export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const rows = await db.query.taskEvents.findMany({
+    where: eq(schema.taskEvents.conversationId, id),
+    orderBy: [asc(schema.taskEvents.createdAt), asc(schema.taskEvents.sequence)],
+  })
+  return NextResponse.json({ taskEvents: rows })
+}
+```
+
+The current conversation initial-load path should call this endpoint or merge the same rows into the existing conversation payload before subscribing to SSE.
+
+- [ ] **Step 6: Create compact card component**
 
 Create `src/components/pending-handoff-card.tsx`:
 
@@ -2431,10 +2805,12 @@ export function PendingHandoffCard({
   conversationId,
   handoff,
   agents,
+  onResolved,
 }: {
   conversationId: string
   handoff: PendingHandoff
   agents: Array<{ id: string; name: string }>
+  onResolved: (pendingId: string, status: 'approved' | 'rejected' | 'dispatched') => void
 }) {
   const [resolvedToAgentId, setResolvedToAgentId] = useState(
     handoff.editableDraft.resolvedToAgentId ?? handoff.suggestedToAgentId ?? '',
@@ -2466,6 +2842,7 @@ export function PendingHandoffCard({
       return
     }
     if (!res.ok) setError(await res.text())
+    else onResolved(handoff.id, action === 'approve' ? 'dispatched' : 'rejected')
   }
 
   return (
@@ -2516,19 +2893,25 @@ export function PendingHandoffCard({
 
 Keep the first component compact and avoid a graph editor, but the approval/rejection loop must be functional in this task.
 
-- [ ] **Step 6: Render pending cards in chat panel**
+- [ ] **Step 7: Render pending cards in chat panel**
 
 In `src/components/chat-panel.tsx`, select current conversation pending handoffs from store and render:
 
 ```tsx
 {pendingHandoffIds.map((id) => (
-  <PendingHandoffCard key={id} conversationId={conversation.id} handoff={pendingHandoffs[id]} agents={agents} />
+  <PendingHandoffCard
+    key={id}
+    conversationId={conversation.id}
+    handoff={pendingHandoffs[id]}
+    agents={agents}
+    onResolved={(pendingId, status) => applyEvent({ type: 'handoff.resolved', conversationId: conversation.id, pendingId, status, timestamp: Date.now() })}
+  />
 ))}
 ```
 
 Place the block near existing pending writes/questions so approval work is visible before the message input.
 
-- [ ] **Step 7: Run UI checks**
+- [ ] **Step 8: Run UI checks**
 
 Run:
 
@@ -2540,12 +2923,12 @@ pnpm lint
 
 Expected: tests PASS, typecheck PASS, lint PASS.
 
-- [ ] **Step 8: Commit UI/API**
+- [ ] **Step 9: Commit UI/API**
 
 Run:
 
 ```powershell
-git add src/app/api/conversations/[id]/pending-handoffs src/components/pending-handoff-card.tsx src/components/chat-panel.tsx src/stores/app-store.ts src/stores/app-store.test.ts
+git add src/app/api/conversations/[id]/pending-handoffs src/app/api/conversations/[id]/task-events src/components/pending-handoff-card.tsx src/components/chat-panel.tsx src/stores/app-store.ts src/stores/app-store.test.ts
 git commit -m "feat(ui): add pending handoff approval surface"
 ```
 
@@ -2642,6 +3025,37 @@ describe('native multi-agent handoff flow', () => {
     expect(decision.systemRiskLevel).toBe('low')
     expect(decision.decision).toBe('pending_approval')
   })
+
+  it('creates pending approval for low risk when auto dispatch is disabled', async () => {
+    const db = createInMemoryAgentHubDb()
+    const fixture = await seedHandoffRequestFixture(db, { autoDispatchEnabled: false })
+    await processTaskStatusToolReport(fixture.toolReportArgs)
+    expect(await countRows(db, 'pending_handoffs')).toBe(1)
+    expect(await latestTaskState(db, fixture.sourceDispatchTaskRowId)).toBe('waiting_approval')
+    expect(await countEvents(db, ['handoff_requested', 'handoff_pending_approval'])).toBe(2)
+  })
+
+  it('auto dispatches low risk when policy allows it', async () => {
+    const db = createInMemoryAgentHubDb()
+    const fixture = await seedHandoffRequestFixture(db, { autoDispatchEnabled: true, allowedAutoDispatchKinds: ['read_only'] })
+    await processTaskStatusToolReport(fixture.toolReportArgs)
+    expect(await countRows(db, 'pending_handoffs')).toBe(0)
+    expect(await countRows(db, 'dispatch_tasks')).toBe(2)
+    expect(await countEvents(db, ['handoff_dispatched', 'task_created'])).toBe(2)
+  })
+
+  it('reloads durable task events in sequence order after page refresh', async () => {
+    const db = createInMemoryAgentHubDb()
+    const fixture = await seedTaskEventsFixture(db)
+    const response = await GETTaskEventsRoute(fixture.conversationId)
+    expect(response.taskEvents.map((event) => event.type)).toEqual([
+      'task_created',
+      'task_assigned',
+      'task_started',
+      'handoff_requested',
+      'handoff_pending_approval',
+    ])
+  })
 })
 ```
 
@@ -2690,8 +3104,17 @@ Expected: one validation commit.
 - [ ] `requestKey` and `dispatchKey` are both present and used for separate idempotency checks.
 - [ ] `TaskEvent` is a typed union with per-event payload shapes.
 - [ ] Task event insert and current state update are atomic.
+- [ ] Task event CAS uses task id, stateVersion, and lastEventSequence.
+- [ ] `AgentTaskStatusToolReport` is model-facing; `AgentTaskStatusReport` is internal after AgentRunner materializes system fields.
+- [ ] `handoff_requested`, pending creation, source task `waiting_approval`, and `handoff_pending_approval` are one transaction.
+- [ ] `handoff_approved` and `handoff_dispatched` are written on the source task event stream.
+- [ ] Low-risk handoffs create pending approval when auto-dispatch is disabled.
+- [ ] Auto-dispatch and user approval share `dispatchHandoffInTransaction`.
+- [ ] Missing capability/tool blockers return remediation actions, not `waiting_dependency`.
 - [ ] Risk classifier has deterministic hard-risk rules, scoring, and feature-flag gating.
 - [ ] Capabilities, requested tools, and permissions are normalized through registries.
+- [ ] Unknown registry values flow into risk reasons.
+- [ ] Conversation reload can fetch durable task events.
 - [ ] UI never shows green completed state until `task_completed` exists.
 - [ ] All new tests pass.
 

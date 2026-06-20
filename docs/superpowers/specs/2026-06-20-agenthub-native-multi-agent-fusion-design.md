@@ -167,6 +167,19 @@ interface AgentTaskStatusReport {
   handoff?: AgentHandoffRequest
 }
 
+interface AgentTaskStatusToolReport {
+  type: AgentReportType
+  summary: string
+  blockerType?: BlockerType
+  completed?: string[]
+  pending?: string[]
+  blockers?: string[]
+  changedFiles?: string[]
+  artifactIds?: string[]
+  evidence?: TaskEvidence[]
+  handoff?: AgentHandoffToolInput
+}
+
 interface TaskEvidence {
   type: 'command' | 'file' | 'artifact' | 'note'
   label: string
@@ -188,13 +201,8 @@ In structured form, the source report stores `suggestedToAgentId`; in UI text, t
 Example:
 
 ```ts
-interface AgentHandoffRequest {
-  id: string
-  sourceTaskId: string
-  parentRunId: string
-
-  fromAgentId: string
-  suggestedToAgentId: string | null
+interface AgentHandoffToolInput {
+  suggestedToAgentId?: string | null
   suggestedToAgentMention?: string
 
   objective: string
@@ -214,12 +222,19 @@ interface AgentHandoffRequest {
   requestedTools: string[]
   requestedPermissions: string[]
 
+  agentSuggestedRisk?: RiskLevel
+}
+
+interface AgentHandoffRequest extends AgentHandoffToolInput {
+  id: string
+  sourceTaskId: string
+  parentRunId: string
+  fromAgentId: string
+
   lineage: string[]
   handoffDepth: number
   requestKey: string
   dispatchKey?: string
-
-  agentSuggestedRisk?: RiskLevel
 }
 
 type RiskLevel = 'low' | 'medium' | 'high'
@@ -240,6 +255,7 @@ interface RiskReason {
 
 Rules:
 
+- Trust boundary: `AgentHandoffToolInput` is model-supplied and may only contain business handoff fields; `AgentHandoffRequest` is AgentHub-internal and must be materialized by AgentRunner from the current child task context.
 - Missing target mention: do not auto-dispatch; create a pending handoff requiring user or Orchestrator clarification.
 - Unknown target mention: reject the handoff and ask for a valid target.
 - Multiple target mentions: create a high-risk pending handoff by default.
@@ -378,7 +394,7 @@ interface PendingHandoff {
     instructions: string
   }
   agentSuggestedRisk?: RiskLevel
-  systemRiskLevel: 'medium' | 'high'
+  systemRiskLevel: RiskLevel
   systemRiskReasons: RiskReason[]
   lineage: string[]
   handoffDepth: number
@@ -466,6 +482,7 @@ type TaskEvent =
   | (TaskEventBase & { type: 'progress_reported'; payload: AgentTaskStatusReport })
   | (TaskEventBase & { type: 'task_blocked'; payload: AgentTaskStatusReport })
   | (TaskEventBase & { type: 'handoff_requested'; payload: AgentHandoffRequest })
+  | (TaskEventBase & { type: 'handoff_pending_approval'; payload: { pendingHandoffId: string } })
   | (TaskEventBase & { type: 'handoff_approved'; payload: { pendingHandoffId: string } })
   | (TaskEventBase & { type: 'handoff_rejected'; payload: { pendingHandoffId: string; reason?: string } })
   | (TaskEventBase & { type: 'handoff_dispatched'; payload: { pendingHandoffId: string; dispatchedTaskId: string } })
