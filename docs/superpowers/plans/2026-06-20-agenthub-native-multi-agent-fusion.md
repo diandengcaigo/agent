@@ -1524,7 +1524,7 @@ Expected: one service commit.
 - Create: `src/server/handoff-risk.ts`
 - Test: `src/server/handoff-risk.test.ts`
 
-- [ ] **Step 1: Write failing classifier tests**
+- [x] **Step 1: Write failing classifier tests**
 
 Create `src/server/handoff-risk.test.ts`:
 
@@ -1603,7 +1603,7 @@ describe('handoff-risk', () => {
 })
 ```
 
-- [ ] **Step 2: Run failing test**
+- [x] **Step 2: Run failing test**
 
 Run:
 
@@ -1613,7 +1613,7 @@ pnpm exec vitest run src/server/handoff-risk.test.ts
 
 Expected: FAIL because classifier file does not exist.
 
-- [ ] **Step 3: Implement key builders and classifier**
+- [x] **Step 3: Implement key builders and classifier**
 
 Create `src/server/handoff-risk.ts`:
 
@@ -1812,7 +1812,7 @@ export function classifyHandoffRisk(
 }
 ```
 
-- [ ] **Step 4: Run classifier tests**
+- [x] **Step 4: Run classifier tests**
 
 Run:
 
@@ -1823,7 +1823,7 @@ pnpm typecheck
 
 Expected: tests PASS and typecheck PASS.
 
-- [ ] **Step 5: Commit classifier**
+- [x] **Step 5: Commit classifier**
 
 Run:
 
