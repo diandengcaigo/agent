@@ -38,6 +38,195 @@
 
 ---
 
+## Task 0: Implementation Plan Hardening
+
+**Purpose:** Apply these corrections before starting Task 1 implementation. This task turns the design baseline into an executable implementation plan and supersedes any later snippet that conflicts with it.
+
+**Files:**
+- Modify: `docs/superpowers/plans/2026-06-20-agenthub-native-multi-agent-fusion.md`
+- Reference: `docs/superpowers/specs/2026-06-20-agenthub-native-multi-agent-fusion-design.md`
+
+- [ ] **Step 1: Separate tool input from internal handoff request**
+
+Use two contracts:
+
+```ts
+interface AgentHandoffToolInput {
+  suggestedToAgentId?: string | null
+  suggestedToAgentMention?: string
+  objective: string
+  summary: string
+  reason: string
+  completed: string[]
+  pending: string[]
+  acceptanceCriteria: string[]
+  relevantFiles?: string[]
+  changedFiles?: string[]
+  artifactIds?: string[]
+  evidence?: TaskEvidence[]
+  requiredCapabilities?: string[]
+  requestedTools?: string[]
+  requestedPermissions?: string[]
+  agentSuggestedRisk?: 'low' | 'medium' | 'high'
+}
+
+interface AgentHandoffRequest extends AgentHandoffToolInput {
+  id: string
+  sourceTaskId: string
+  parentRunId: string
+  fromAgentId: string
+  lineage: string[]
+  handoffDepth: number
+  requestKey: string
+  dispatchKey?: string
+}
+```
+
+The model-facing `report_task_status` schema MUST accept only `AgentHandoffToolInput`. `AgentRunner` creates `id`, `sourceTaskId`, `parentRunId`, `fromAgentId`, `lineage`, `handoffDepth`, `requestKey`, and `dispatchKey` after validation and before persistence.
+
+- [ ] **Step 2: Harden status report validation**
+
+`blocked` reports MUST require `blockerType`. `handoff_requested` reports MUST include a handoff object and at least one of `suggestedToAgentId` or `suggestedToAgentMention`.
+
+```ts
+.superRefine((value, ctx) => {
+  if (value.type === 'blocked' && !value.blockerType) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['blockerType'], message: 'blockerType is required when type is blocked' })
+  }
+  if (value.type === 'handoff_requested') {
+    if (!value.handoff) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['handoff'], message: 'handoff is required when type is handoff_requested' })
+    } else if (!value.handoff.suggestedToAgentId && !value.handoff.suggestedToAgentMention) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['handoff'], message: 'handoff target is required' })
+    }
+  }
+})
+```
+
+- [ ] **Step 3: Keep registry unknowns visible**
+
+Registry helpers MUST return `{ known, unknown }`, never silently discard unknown values. Risk classification consumes `unknown` values and adds `unknown_registry_value` reasons with weight `3`.
+
+```ts
+interface RegistryNormalizationResult<T extends string> {
+  known: T[]
+  unknown: string[]
+}
+```
+
+- [ ] **Step 4: Replace approval service with server-owned approve-and-dispatch**
+
+Do not implement a client-driven `approvePendingHandoff` that accepts `dispatchKey`, `dispatchedTaskId`, `dispatchTaskRowId`, or `resolvedBy` from the browser. Implement a server-owned service:
+
+```ts
+export async function approveAndDispatchPendingHandoff(args: {
+  conversationId: string
+  pendingHandoffId: string
+  expectedVersion: number
+  resolvedToAgentId: string
+  editedDraft: PendingHandoffEditableDraft
+  resolvedBy: 'user'
+}): Promise<{ dispatchedTaskId: string; dispatchTaskRowId: string }>
+```
+
+Inside one transaction the service MUST:
+
+1. Load the pending handoff and validate `row.conversationId === args.conversationId`.
+2. Check `status === 'pending'` and `version === expectedVersion`.
+3. Merge the edited draft into a new downstream dispatch plan item.
+4. Recompute target resolution, risk, `requestKey`, and `dispatchKey` server-side.
+5. Insert the downstream `dispatch_tasks` row.
+6. CAS update the pending handoff row and check affected row count is exactly `1`.
+7. Write `handoff_approved` and `handoff_dispatched` task events.
+8. Return generated task identifiers.
+
+The task-event service MUST expose `appendTaskEventInTransaction(tx, args)` so approval/rejection does not nest transactions.
+
+- [ ] **Step 5: Restrict pending handoff API inputs**
+
+The browser may send only editable approval data:
+
+```ts
+const BodySchema = z.object({
+  action: z.enum(['approve', 'reject']),
+  version: z.number().int().nonnegative(),
+  resolvedToAgentId: z.string().min(1).optional(),
+  pending: z.array(z.string().min(1)).optional(),
+  acceptanceCriteria: z.array(z.string().min(1)).optional(),
+  instructions: z.string().optional(),
+  reason: z.string().optional(),
+})
+```
+
+The API MUST derive user identity server-side, validate the route conversation id against `pendingHandoff.conversationId`, and call `approveAndDispatchPendingHandoff` or `rejectPendingHandoff` with server-derived identifiers only.
+
+- [ ] **Step 6: Make database idempotency enforceable**
+
+Use unique indexes in Drizzle and bootstrap DDL:
+
+```text
+uq_task_events_task_sequence ON task_events(task_id, sequence)
+uq_task_events_task_idempotency ON task_events(task_id, idempotency_key) WHERE idempotency_key IS NOT NULL
+uq_pending_handoffs_request_key ON pending_handoffs(request_key)
+uq_pending_handoffs_dispatch_key ON pending_handoffs(dispatch_key) WHERE dispatch_key IS NOT NULL
+uq_dispatch_tasks_parent_task ON dispatch_tasks(parent_run_id, task_id)
+```
+
+- [ ] **Step 7: Harden risk classification**
+
+Risk classifier MUST apply hard high-risk rules before scoring:
+
+```text
+delete_file, move_file, dependency_install, database_migration, deploy,
+external_publish, security_policy_change, cross_workspace, cross_conversation
+```
+
+`deploy_artifact` and `deploy_workspace` are hard high-risk actions. `allowedAutoDispatchKinds` MUST gate auto-dispatch. Missing, ambiguous, unknown, cross-conversation, or cross-workspace target resolution MUST prevent auto-dispatch.
+
+- [ ] **Step 8: Preserve type/payload relation for task events**
+
+Use a payload map and generic append args:
+
+```ts
+type TaskEventPayloadMap = {
+  progress_reported: AgentTaskStatusReport
+  task_blocked: AgentTaskStatusReport
+  handoff_requested: AgentHandoffRequest
+  handoff_pending_approval: PendingHandoff
+  handoff_approved: { pendingHandoffId: string; resolvedToAgentId: string }
+  handoff_rejected: { pendingHandoffId: string; reason?: string }
+  handoff_dispatched: { pendingHandoffId: string; dispatchedTaskId: string }
+  result_submitted: AgentTaskResultReport
+  task_completed: { resultTaskId: string; evidenceCount: number }
+  task_failed: { reason: string }
+}
+
+type AppendTaskEventArgs<K extends keyof TaskEventPayloadMap = keyof TaskEventPayloadMap> = {
+  dispatchTaskRowId: string
+  toState?: DispatchTaskState
+  type: K
+  payload: TaskEventPayloadMap[K]
+  actorType: TaskEventActorType
+  actorId?: string
+  causationId?: string
+  idempotencyKey?: string
+}
+```
+
+- [ ] **Step 9: Complete state machine remediation paths**
+
+`queued` and `assigned` MUST be able to transition to `failed` for child-run startup failures. `verifying` MUST support failed verification remediation by transitioning back to `assigned`, `running`, `waiting_input`, or `waiting_dependency`, or by adding a dedicated `remediation` state before implementation.
+
+`missing_capability` and `missing_tool` blockers MUST return a resolver action such as `replan`, `redispatch`, `fail`, or a state transition; they must not blindly map to `waiting_dependency`.
+
+- [ ] **Step 10: Complete UI approval loop and integration tests**
+
+The pending handoff card MUST include receiving-agent selection, editable pending work, editable acceptance criteria, editable instructions, Approve, Reject, loading/error states, API calls, and version-conflict handling.
+
+Test coverage MUST include SQLite integration for approval dispatch, rollback on failed event insert, duplicate approval/idempotency, unique constraints, route conversation mismatch, registry unknown values, blocked schema validation, UI approval/rejection flow, and the separation between `result_submitted` and `task_completed`.
+
+---
+
 ## Task 1: Specs And Contract Baseline
 
 **Files:**
@@ -122,7 +311,7 @@ AgentHub MUST persist dispatch task current state, append-only task events, and 
 
 #### Scenario: Duplicate approval request arrives
 - **WHEN** the same pending handoff approval is submitted twice
-- **THEN** AgentHub uses `version`, `dispatchKey`, and `dispatchedTaskId` to avoid creating duplicate downstream tasks.
+- **THEN** AgentHub uses `version` plus server-generated `dispatchKey` and `dispatchedTaskId` to avoid creating duplicate downstream tasks.
 ```
 
 - [ ] **Step 4: Update numbered specs**
@@ -180,25 +369,25 @@ import {
 } from './capability-registry'
 
 describe('capability-registry', () => {
-  it('keeps canonical capability ids and drops unknown values', () => {
-    expect(normalizeCapabilityIds(['code_review', 'front-end', 'testing'])).toEqual([
-      'code_review',
-      'testing',
-    ])
+  it('keeps canonical capability ids and returns unknown values for risk classification', () => {
+    expect(normalizeCapabilityIds(['code_review', 'front-end', 'testing'])).toEqual({
+      known: ['code_review', 'testing'],
+      unknown: ['front-end'],
+    })
   })
 
-  it('keeps canonical tool ids and drops display names', () => {
-    expect(normalizeRequestedToolIds(['fs_read', 'read_file', 'bash'])).toEqual([
-      'fs_read',
-      'bash',
-    ])
+  it('keeps canonical tool ids and returns unknown display names', () => {
+    expect(normalizeRequestedToolIds(['fs_read', 'read_file', 'bash'])).toEqual({
+      known: ['fs_read', 'bash'],
+      unknown: ['read_file'],
+    })
   })
 
   it('keeps canonical permission ids', () => {
-    expect(normalizePermissionIds(['workspace_read', 'external_publish', 'publish'])).toEqual([
-      'workspace_read',
-      'external_publish',
-    ])
+    expect(normalizePermissionIds(['workspace_read', 'external_publish', 'publish'])).toEqual({
+      known: ['workspace_read', 'external_publish'],
+      unknown: ['publish'],
+    })
   })
 })
 ```
@@ -258,25 +447,44 @@ const CAPABILITIES = new Set<string>(CAPABILITY_IDS)
 const TOOLS = new Set<string>(REQUESTED_TOOL_IDS)
 const PERMISSIONS = new Set<string>(PERMISSION_IDS)
 
-function normalizeIds<T extends string>(values: string[] | undefined, allowed: Set<string>): T[] {
-  const out: T[] = []
-  for (const value of values ?? []) {
-    const trimmed = value.trim()
-    if (!allowed.has(trimmed) || out.includes(trimmed as T)) continue
-    out.push(trimmed as T)
-  }
-  return out
+export interface RegistryNormalizationResult<T extends string> {
+  known: T[]
+  unknown: string[]
 }
 
-export function normalizeCapabilityIds(values: string[] | undefined): CapabilityId[] {
+function normalizeIds<T extends string>(
+  values: string[] | undefined,
+  allowed: Set<string>,
+): RegistryNormalizationResult<T> {
+  const known: T[] = []
+  const unknown: string[] = []
+  for (const value of values ?? []) {
+    const trimmed = value.trim()
+    if (!trimmed) continue
+    if (!allowed.has(trimmed)) {
+      if (!unknown.includes(trimmed)) unknown.push(trimmed)
+      continue
+    }
+    if (!known.includes(trimmed as T)) known.push(trimmed as T)
+  }
+  return { known, unknown }
+}
+
+export function normalizeCapabilityIds(
+  values: string[] | undefined,
+): RegistryNormalizationResult<CapabilityId> {
   return normalizeIds<CapabilityId>(values, CAPABILITIES)
 }
 
-export function normalizeRequestedToolIds(values: string[] | undefined): RequestedToolId[] {
+export function normalizeRequestedToolIds(
+  values: string[] | undefined,
+): RegistryNormalizationResult<RequestedToolId> {
   return normalizeIds<RequestedToolId>(values, TOOLS)
 }
 
-export function normalizePermissionIds(values: string[] | undefined): PermissionId[] {
+export function normalizePermissionIds(
+  values: string[] | undefined,
+): RegistryNormalizationResult<PermissionId> {
   return normalizeIds<PermissionId>(values, PERMISSIONS)
 }
 ```
@@ -326,11 +534,7 @@ export interface RiskReason {
   weight?: number
 }
 
-export interface AgentHandoffRequest {
-  id: string
-  sourceTaskId: string
-  parentRunId: string
-  fromAgentId: string
+export interface AgentHandoffToolInput {
   suggestedToAgentId: string | null
   suggestedToAgentMention?: string
   objective: string
@@ -346,11 +550,18 @@ export interface AgentHandoffRequest {
   requiredCapabilities: string[]
   requestedTools: string[]
   requestedPermissions: string[]
+  agentSuggestedRisk?: RiskLevel
+}
+
+export interface AgentHandoffRequest extends AgentHandoffToolInput {
+  id: string
+  sourceTaskId: string
+  parentRunId: string
+  fromAgentId: string
   lineage: string[]
   handoffDepth: number
   requestKey: string
   dispatchKey?: string
-  agentSuggestedRisk?: RiskLevel
 }
 
 export interface AgentTaskStatusReport {
@@ -445,6 +656,8 @@ export type TaskEvent =
   | (TaskEventBase & { type: 'task_failed'; payload: { error: string } })
 ```
 
+When implementing the service layer, prefer the `TaskEventPayloadMap` form from Task 0 so append arguments remain discriminated by event type.
+
 - [ ] **Step 6: Extend StreamEvent union**
 
 Add these variants to the `StreamEvent` union in `src/shared/types.ts`:
@@ -492,6 +705,7 @@ Expected: one contracts commit.
 Modify `src/db/schema.ts` after `agentRuns`:
 
 ```ts
+import { uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type {
   AgentHandoffRequest,
   DispatchPlanItem,
@@ -526,6 +740,7 @@ export const dispatchTasks = sqliteTable(
   (t) => [
     index('idx_dispatch_tasks_conv').on(t.conversationId),
     index('idx_dispatch_tasks_parent').on(t.parentRunId),
+    uniqueIndex('uq_dispatch_tasks_parent_task').on(t.parentRunId, t.taskId),
   ],
 )
 
@@ -551,7 +766,8 @@ export const taskEvents = sqliteTable(
     createdAt: integer('created_at').notNull(),
   },
   (t) => [
-    index('idx_task_events_task_sequence').on(t.taskId, t.sequence),
+    uniqueIndex('uq_task_events_task_sequence').on(t.taskId, t.sequence),
+    uniqueIndex('uq_task_events_task_idempotency').on(t.taskId, t.idempotencyKey),
     index('idx_task_events_conv_created').on(t.conversationId, t.createdAt),
   ],
 )
@@ -587,11 +803,13 @@ export const pendingHandoffs = sqliteTable(
   },
   (t) => [
     index('idx_pending_handoffs_conv_status').on(t.conversationId, t.status),
-    index('idx_pending_handoffs_request_key').on(t.requestKey),
-    index('idx_pending_handoffs_dispatch_key').on(t.dispatchKey),
+    uniqueIndex('uq_pending_handoffs_request_key').on(t.requestKey),
+    uniqueIndex('uq_pending_handoffs_dispatch_key').on(t.dispatchKey),
   ],
 )
 ```
+
+For SQLite partial uniqueness, use raw bootstrap DDL for nullable idempotency and dispatch keys. If Drizzle cannot express partial indexes in the current version, keep the Drizzle unique index only where it is semantically safe and document the partial raw DDL as the enforcement source.
 
 Export row types:
 
@@ -625,6 +843,7 @@ Modify `src/db/bootstrap.ts` by adding DDL entries after `agent_runs`:
 )`,
 `CREATE INDEX IF NOT EXISTS idx_dispatch_tasks_conv ON dispatch_tasks(conversation_id)`,
 `CREATE INDEX IF NOT EXISTS idx_dispatch_tasks_parent ON dispatch_tasks(parent_run_id)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS uq_dispatch_tasks_parent_task ON dispatch_tasks(parent_run_id, task_id)`,
 `CREATE TABLE IF NOT EXISTS task_events (
   id TEXT PRIMARY KEY,
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
@@ -642,7 +861,8 @@ Modify `src/db/bootstrap.ts` by adding DDL entries after `agent_runs`:
   payload TEXT NOT NULL,
   created_at INTEGER NOT NULL
 )`,
-`CREATE INDEX IF NOT EXISTS idx_task_events_task_sequence ON task_events(task_id, sequence)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_events_task_sequence ON task_events(task_id, sequence)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_events_task_idempotency ON task_events(task_id, idempotency_key) WHERE idempotency_key IS NOT NULL`,
 `CREATE INDEX IF NOT EXISTS idx_task_events_conv_created ON task_events(conversation_id, created_at)`,
 `CREATE TABLE IF NOT EXISTS pending_handoffs (
   id TEXT PRIMARY KEY,
@@ -670,8 +890,8 @@ Modify `src/db/bootstrap.ts` by adding DDL entries after `agent_runs`:
   resolved_at INTEGER
 )`,
 `CREATE INDEX IF NOT EXISTS idx_pending_handoffs_conv_status ON pending_handoffs(conversation_id, status)`,
-`CREATE INDEX IF NOT EXISTS idx_pending_handoffs_request_key ON pending_handoffs(request_key)`,
-`CREATE INDEX IF NOT EXISTS idx_pending_handoffs_dispatch_key ON pending_handoffs(dispatch_key)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS uq_pending_handoffs_request_key ON pending_handoffs(request_key)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS uq_pending_handoffs_dispatch_key ON pending_handoffs(dispatch_key) WHERE dispatch_key IS NOT NULL`,
 ```
 
 - [ ] **Step 3: Add bootstrap smoke test**
@@ -785,14 +1005,16 @@ import { db, schema } from '@/db/client'
 import { newId } from '@/server/ids'
 import type { DispatchTaskState, TaskEvent, TaskEventActorType } from '@/shared/types'
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
 const ALLOWED_TRANSITIONS: Record<DispatchTaskState, DispatchTaskState[]> = {
-  queued: ['assigned', 'cancelled'],
-  assigned: ['running', 'waiting_dependency', 'waiting_input', 'waiting_approval', 'cancelled'],
+  queued: ['assigned', 'failed', 'cancelled'],
+  assigned: ['running', 'waiting_dependency', 'waiting_input', 'waiting_approval', 'failed', 'cancelled'],
   running: ['waiting_dependency', 'waiting_input', 'waiting_approval', 'verifying', 'failed', 'cancelled'],
   waiting_dependency: ['queued', 'assigned', 'failed', 'cancelled'],
   waiting_input: ['assigned', 'failed', 'cancelled'],
   waiting_approval: ['assigned', 'failed', 'cancelled'],
-  verifying: ['completed', 'failed', 'cancelled'],
+  verifying: ['assigned', 'running', 'waiting_dependency', 'waiting_input', 'completed', 'failed', 'cancelled'],
   completed: [],
   failed: [],
   cancelled: [],
@@ -809,11 +1031,15 @@ export function nextTaskSequence(lastEventSequence: number): number {
   return lastEventSequence + 1
 }
 
-export interface AppendTaskEventArgs {
+export type TaskEventPayloadMap = {
+  [Event in TaskEvent as Event['type']]: Event['payload']
+}
+
+export interface AppendTaskEventArgs<K extends keyof TaskEventPayloadMap = keyof TaskEventPayloadMap> {
   dispatchTaskRowId: string
   toState?: DispatchTaskState
-  type: TaskEvent['type']
-  payload: TaskEvent['payload']
+  type: K
+  payload: TaskEventPayloadMap[K]
   actorType: TaskEventActorType
   actorId?: string
   causationId?: string
@@ -826,8 +1052,16 @@ export interface AppendTaskEventArgs {
 Add this to `src/server/task-event-service.ts`:
 
 ```ts
-export async function appendTaskEvent(args: AppendTaskEventArgs): Promise<TaskEvent> {
-  return db.transaction(async (tx) => {
+export async function appendTaskEvent<K extends keyof TaskEventPayloadMap>(
+  args: AppendTaskEventArgs<K>,
+): Promise<TaskEvent> {
+  return db.transaction((tx) => appendTaskEventInTransaction(tx, args))
+}
+
+export async function appendTaskEventInTransaction<K extends keyof TaskEventPayloadMap>(
+  tx: Transaction,
+  args: AppendTaskEventArgs<K>,
+): Promise<TaskEvent> {
     const task = await tx.query.dispatchTasks.findFirst({
       where: eq(schema.dispatchTasks.id, args.dispatchTaskRowId),
     })
@@ -875,7 +1109,7 @@ export async function appendTaskEvent(args: AppendTaskEventArgs): Promise<TaskEv
       createdAt: now,
     })
 
-    await tx
+    const updateResult = await tx
       .update(schema.dispatchTasks)
       .set({
         ...(args.toState ? { currentState: args.toState } : {}),
@@ -884,9 +1118,9 @@ export async function appendTaskEvent(args: AppendTaskEventArgs): Promise<TaskEv
         updatedAt: now,
       })
       .where(eq(schema.dispatchTasks.id, task.id))
+    if (updateResult.changes !== 1) throw new Error('Dispatch task CAS update failed')
 
     return event
-  })
 }
 ```
 
@@ -1021,7 +1255,11 @@ export interface RiskClassifierOptions {
   autoDispatchEnabled: boolean
   allowedAutoDispatchKinds: Array<'read_only' | 'artifact_only'>
   hasFileConflict?: boolean
+  hasCrossWorkspaceTarget?: boolean
+  hasCrossConversationTarget?: boolean
+  hasAmbiguousTarget?: boolean
   missingCapabilities?: string[]
+  unknownRegistryValues?: string[]
   duplicateRequest?: boolean
   maxHandoffDepth?: number
 }
@@ -1056,12 +1294,29 @@ export function buildDispatchKey(
   ])}`
 }
 
-const HIGH_RISK_PERMISSIONS = new Set([
+const HARD_HIGH_RISK_VALUES = new Set([
+  'delete_file',
+  'move_file',
   'dependency_install',
+  'database_migration',
+  'deploy',
   'external_publish',
+  'security_policy_change',
+  'cross_workspace',
+  'cross_conversation',
+  'deploy_artifact',
+  'deploy_workspace',
 ])
 
-const WRITE_TOOLS = new Set(['fs_write', 'bash', 'deploy_artifact', 'deploy_workspace'])
+const MEDIUM_RISK_TOOLS = new Set(['fs_write', 'bash'])
+
+function hasHardHighRisk(request: AgentHandoffRequest, options: RiskClassifierOptions): boolean {
+  return (
+    request.requestedPermissions.some((permission) => HARD_HIGH_RISK_VALUES.has(permission)) ||
+    request.requestedTools.some((tool) => HARD_HIGH_RISK_VALUES.has(tool)) ||
+    Boolean(options.hasCrossWorkspaceTarget || options.hasCrossConversationTarget)
+  )
+}
 
 export function classifyHandoffRisk(
   request: AgentHandoffRequest,
@@ -1071,14 +1326,17 @@ export function classifyHandoffRisk(
   let score = 0
 
   for (const permission of request.requestedPermissions) {
-    if (HIGH_RISK_PERMISSIONS.has(permission)) {
+    if (HARD_HIGH_RISK_VALUES.has(permission)) {
       reasons.push({ code: `permission.${permission}`, message: `Requested permission: ${permission}`, weight: 5 })
       score += 5
     }
   }
 
   for (const tool of request.requestedTools) {
-    if (WRITE_TOOLS.has(tool)) {
+    if (HARD_HIGH_RISK_VALUES.has(tool)) {
+      reasons.push({ code: `tool.${tool}`, message: `Requested high-risk tool: ${tool}`, weight: 5 })
+      score += 5
+    } else if (MEDIUM_RISK_TOOLS.has(tool)) {
       reasons.push({ code: `tool.${tool}`, message: `Requested write-capable tool: ${tool}`, weight: 2 })
       score += 2
     }
@@ -1100,17 +1358,35 @@ export function classifyHandoffRisk(
     })
     score += 3
   }
+  for (const value of options.unknownRegistryValues ?? []) {
+    reasons.push({ code: 'unknown_registry_value', message: `Unknown registry value: ${value}`, weight: 3 })
+    score += 3
+  }
+  if (options.hasAmbiguousTarget || !request.suggestedToAgentId) {
+    reasons.push({ code: 'target_not_resolved', message: 'Handoff target is missing or ambiguous', weight: 5 })
+    score += 5
+  }
   if (request.handoffDepth >= (options.maxHandoffDepth ?? 3)) {
     reasons.push({ code: 'handoff_depth', message: 'Handoff depth limit reached', weight: 5 })
     score += 5
   }
 
-  const systemRiskLevel = score >= 5 ? 'high' : score >= 2 ? 'medium' : 'low'
+  const systemRiskLevel = hasHardHighRisk(request, options) || score >= 5 ? 'high' : score >= 2 ? 'medium' : 'low'
+  const isReadOnlyAllowed = options.allowedAutoDispatchKinds.includes('read_only')
+  const isArtifactOnlyAllowed =
+    options.allowedAutoDispatchKinds.includes('artifact_only') &&
+    request.requestedTools.every((tool) => tool === 'read_artifact' || tool === 'write_artifact')
   const canAutoDispatch =
     options.autoDispatchEnabled &&
     systemRiskLevel === 'low' &&
+    Boolean(request.suggestedToAgentId) &&
+    !options.hasAmbiguousTarget &&
+    !options.hasCrossWorkspaceTarget &&
+    !options.hasCrossConversationTarget &&
     request.requestedPermissions.every((permission) => permission === 'workspace_read') &&
-    request.requestedTools.every((tool) => tool === 'fs_read' || tool === 'fs_list' || tool === 'read_artifact')
+    ((isReadOnlyAllowed &&
+      request.requestedTools.every((tool) => tool === 'fs_read' || tool === 'fs_list' || tool === 'read_artifact')) ||
+      isArtifactOnlyAllowed)
 
   return {
     requestId: request.id,
@@ -1227,11 +1503,7 @@ const TaskEvidenceSchema = z.object({
   passed: z.boolean().optional(),
 })
 
-const HandoffRequestSchema = z.object({
-  id: z.string().min(1),
-  sourceTaskId: z.string().min(1),
-  parentRunId: z.string().min(1),
-  fromAgentId: z.string().min(1),
+const AgentHandoffToolInputSchema = z.object({
   suggestedToAgentId: z.string().nullable(),
   suggestedToAgentMention: z.string().optional(),
   objective: z.string().min(1),
@@ -1247,10 +1519,6 @@ const HandoffRequestSchema = z.object({
   requiredCapabilities: z.array(z.string().min(1)),
   requestedTools: z.array(z.string().min(1)),
   requestedPermissions: z.array(z.string().min(1)),
-  lineage: z.array(z.string().min(1)),
-  handoffDepth: z.number().int().nonnegative(),
-  requestKey: z.string().optional(),
-  dispatchKey: z.string().optional(),
   agentSuggestedRisk: z.enum(['low', 'medium', 'high']).optional(),
 })
 
@@ -1275,14 +1543,32 @@ export const ReportTaskStatusArgsSchema = z
     changedFiles: z.array(z.string().min(1)).optional(),
     artifactIds: z.array(z.string().min(1)).optional(),
     evidence: z.array(TaskEvidenceSchema).optional(),
-    handoff: HandoffRequestSchema.optional(),
+    handoff: AgentHandoffToolInputSchema.optional(),
   })
   .superRefine((value, ctx) => {
+    if (value.type === 'blocked' && !value.blockerType) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['blockerType'],
+        message: 'blockerType is required when type is blocked',
+      })
+    }
     if (value.type === 'handoff_requested' && !value.handoff) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['handoff'],
         message: 'handoff is required when type is handoff_requested',
+      })
+    } else if (
+      value.type === 'handoff_requested' &&
+      value.handoff &&
+      !value.handoff.suggestedToAgentId &&
+      !value.handoff.suggestedToAgentMention
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['handoff'],
+        message: 'handoff target is required',
       })
     }
   })
@@ -1469,7 +1755,8 @@ import { and, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import { newId } from '@/server/ids'
-import { appendTaskEvent } from '@/server/task-event-service'
+import { appendTaskEventInTransaction } from '@/server/task-event-service'
+import { buildDispatchKey, classifyHandoffRisk } from '@/server/handoff-risk'
 import type { AgentHandoffRequest, HandoffDecision, PendingHandoff } from '@/shared/types'
 
 export function buildPendingHandoffDraft(input: {
@@ -1563,53 +1850,106 @@ export async function createPendingHandoff(args: {
 }
 ```
 
-- [ ] **Step 5: Implement transactional approval skeleton**
+- [ ] **Step 5: Implement server-owned transactional approval and dispatch**
 
 Add:
 
 ```ts
-export async function approvePendingHandoff(args: {
+export async function approveAndDispatchPendingHandoff(args: {
+  conversationId: string
   pendingHandoffId: string
   expectedVersion: number
-  resolvedBy: string
-  dispatchKey: string
-  dispatchedTaskId: string
-  dispatchTaskRowId: string
-}): Promise<void> {
-  await db.transaction(async (tx) => {
+  resolvedToAgentId: string
+  editedDraft: PendingHandoff['editableDraft']
+  resolvedBy: 'user'
+}): Promise<{ dispatchedTaskId: string; dispatchTaskRowId: string }> {
+  return await db.transaction(async (tx) => {
     const row = await tx.query.pendingHandoffs.findFirst({
       where: eq(schema.pendingHandoffs.id, args.pendingHandoffId),
     })
     if (!row) throw new Error(`Pending handoff not found: ${args.pendingHandoffId}`)
+    if (row.conversationId !== args.conversationId) throw new Error('Pending handoff conversation mismatch')
     ensurePendingHandoffCanResolve(row, args.expectedVersion)
 
+    const originalRequest = row.originalRequest
+    const request: AgentHandoffRequest = {
+      ...originalRequest,
+      suggestedToAgentId: args.resolvedToAgentId,
+      pending: args.editedDraft.pending,
+      acceptanceCriteria: args.editedDraft.acceptanceCriteria,
+    }
+    const decision = classifyHandoffRisk(request, {
+      autoDispatchEnabled: false,
+      allowedAutoDispatchKinds: [],
+    })
+    const dispatchKey = buildDispatchKey(request, {
+      resolvedToAgentId: args.resolvedToAgentId,
+      pending: args.editedDraft.pending,
+      acceptanceCriteria: args.editedDraft.acceptanceCriteria,
+    })
+    const dispatchedTaskId = newId('task')
+    const dispatchTaskRowId = newId('dtask')
     const now = Date.now()
-    await tx
+    await tx.insert(schema.dispatchTasks).values({
+      id: dispatchTaskRowId,
+      conversationId: row.conversationId,
+      parentRunId: row.parentRunId,
+      taskId: dispatchedTaskId,
+      agentId: args.resolvedToAgentId,
+      planItem: {
+        id: dispatchedTaskId,
+        agentId: args.resolvedToAgentId,
+        objective: originalRequest.objective,
+        instructions: args.editedDraft.instructions,
+        acceptanceCriteria: args.editedDraft.acceptanceCriteria,
+      },
+      currentState: 'queued',
+      stateVersion: 0,
+      lastEventSequence: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    const updateResult = await tx
       .update(schema.pendingHandoffs)
       .set({
         status: 'dispatched',
         version: row.version + 1,
         resolvedBy: args.resolvedBy,
-        dispatchKey: args.dispatchKey,
-        dispatchedTaskId: args.dispatchedTaskId,
+        resolvedToAgentId: args.resolvedToAgentId,
+        editableDraft: args.editedDraft,
+        systemRiskLevel: decision.systemRiskLevel === 'high' ? 'high' : 'medium',
+        systemRiskReasons: decision.systemRiskReasons,
+        dispatchKey,
+        dispatchedTaskId,
         dispatchAttemptedAt: now,
         resolvedAt: now,
       })
       .where(and(eq(schema.pendingHandoffs.id, row.id), eq(schema.pendingHandoffs.version, row.version)))
+    if (updateResult.changes !== 1) throw new Error('Pending handoff CAS update failed')
 
-    await appendTaskEvent({
-      dispatchTaskRowId: args.dispatchTaskRowId,
-      type: 'handoff_dispatched',
-      payload: { pendingHandoffId: row.id, dispatchedTaskId: args.dispatchedTaskId },
+    await appendTaskEventInTransaction(tx, {
+      dispatchTaskRowId,
+      type: 'handoff_approved',
+      payload: { pendingHandoffId: row.id, resolvedToAgentId: args.resolvedToAgentId },
       actorType: 'user',
       actorId: args.resolvedBy,
-      idempotencyKey: args.dispatchKey,
+      idempotencyKey: `${dispatchKey}:approved`,
     })
+    await appendTaskEventInTransaction(tx, {
+      dispatchTaskRowId,
+      type: 'handoff_dispatched',
+      payload: { pendingHandoffId: row.id, dispatchedTaskId },
+      actorType: 'user',
+      actorId: args.resolvedBy,
+      idempotencyKey: dispatchKey,
+    })
+    return { dispatchedTaskId, dispatchTaskRowId }
   })
 }
 ```
 
-If nested Drizzle transactions are not supported in the current setup, split `appendTaskEvent` into a transaction-aware internal helper before wiring this method. Keep the approval row update, downstream task insert, and event insert inside one transaction.
+Keep the pending row update, downstream task insert, `handoff_approved`, and `handoff_dispatched` event inserts inside one transaction.
 
 - [ ] **Step 6: Implement transactional rejection**
 
@@ -1617,21 +1957,29 @@ Add this to `src/server/pending-handoff-service.ts`:
 
 ```ts
 export async function rejectPendingHandoff(args: {
+  conversationId: string
   pendingHandoffId: string
   expectedVersion: number
-  resolvedBy: string
+  resolvedBy: 'user'
   reason?: string
-  dispatchTaskRowId: string
 }): Promise<void> {
   await db.transaction(async (tx) => {
     const row = await tx.query.pendingHandoffs.findFirst({
       where: eq(schema.pendingHandoffs.id, args.pendingHandoffId),
     })
     if (!row) throw new Error(`Pending handoff not found: ${args.pendingHandoffId}`)
+    if (row.conversationId !== args.conversationId) throw new Error('Pending handoff conversation mismatch')
     ensurePendingHandoffCanResolve(row, args.expectedVersion)
+    const sourceTask = await tx.query.dispatchTasks.findFirst({
+      where: and(
+        eq(schema.dispatchTasks.parentRunId, row.parentRunId),
+        eq(schema.dispatchTasks.taskId, row.sourceTaskId),
+      ),
+    })
+    if (!sourceTask) throw new Error(`Source dispatch task not found: ${row.sourceTaskId}`)
 
     const now = Date.now()
-    await tx
+    const updateResult = await tx
       .update(schema.pendingHandoffs)
       .set({
         status: 'rejected',
@@ -1640,9 +1988,10 @@ export async function rejectPendingHandoff(args: {
         resolvedAt: now,
       })
       .where(and(eq(schema.pendingHandoffs.id, row.id), eq(schema.pendingHandoffs.version, row.version)))
+    if (updateResult.changes !== 1) throw new Error('Pending handoff CAS update failed')
 
-    await appendTaskEvent({
-      dispatchTaskRowId: args.dispatchTaskRowId,
+    await appendTaskEventInTransaction(tx, {
+      dispatchTaskRowId: sourceTask.id,
       type: 'handoff_rejected',
       payload: { pendingHandoffId: row.id, reason: args.reason },
       actorType: 'user',
@@ -2016,15 +2365,15 @@ Create `src/app/api/conversations/[id]/pending-handoffs/[handoffId]/route.ts`:
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { approvePendingHandoff, rejectPendingHandoff } from '@/server/pending-handoff-service'
+import { approveAndDispatchPendingHandoff, rejectPendingHandoff } from '@/server/pending-handoff-service'
 
 const BodySchema = z.object({
   action: z.enum(['approve', 'reject']),
   version: z.number().int().nonnegative(),
-  resolvedBy: z.string().min(1).default('user'),
-  dispatchKey: z.string().optional(),
-  dispatchedTaskId: z.string().optional(),
-  dispatchTaskRowId: z.string().optional(),
+  resolvedToAgentId: z.string().min(1).optional(),
+  pending: z.array(z.string().min(1)).optional(),
+  acceptanceCriteria: z.array(z.string().min(1)).optional(),
+  instructions: z.string().optional(),
   reason: z.string().optional(),
 })
 
@@ -2032,34 +2381,36 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string; handoffId: string }> },
 ) {
-  const { handoffId } = await params
+  const { id, handoffId } = await params
   const body = BodySchema.safeParse(await req.json())
   if (!body.success) {
     return NextResponse.json({ error: body.error.message }, { status: 400 })
   }
   if (body.data.action === 'approve') {
-    if (!body.data.dispatchKey || !body.data.dispatchedTaskId || !body.data.dispatchTaskRowId) {
-      return NextResponse.json({ error: 'dispatch fields are required for approve' }, { status: 400 })
+    if (!body.data.resolvedToAgentId || !body.data.pending || !body.data.acceptanceCriteria) {
+      return NextResponse.json({ error: 'resolvedToAgentId, pending, and acceptanceCriteria are required for approve' }, { status: 400 })
     }
-    await approvePendingHandoff({
+    await approveAndDispatchPendingHandoff({
+      conversationId: id,
       pendingHandoffId: handoffId,
       expectedVersion: body.data.version,
-      resolvedBy: body.data.resolvedBy,
-      dispatchKey: body.data.dispatchKey,
-      dispatchedTaskId: body.data.dispatchedTaskId,
-      dispatchTaskRowId: body.data.dispatchTaskRowId,
+      resolvedToAgentId: body.data.resolvedToAgentId,
+      editedDraft: {
+        resolvedToAgentId: body.data.resolvedToAgentId,
+        pending: body.data.pending,
+        acceptanceCriteria: body.data.acceptanceCriteria,
+        instructions: body.data.instructions ?? '',
+      },
+      resolvedBy: 'user',
     })
     return NextResponse.json({ ok: true })
   }
-  if (!body.data.dispatchTaskRowId) {
-    return NextResponse.json({ error: 'dispatchTaskRowId is required for reject' }, { status: 400 })
-  }
   await rejectPendingHandoff({
+    conversationId: id,
     pendingHandoffId: handoffId,
     expectedVersion: body.data.version,
-    resolvedBy: body.data.resolvedBy,
+    resolvedBy: 'user',
     reason: body.data.reason,
-    dispatchTaskRowId: body.data.dispatchTaskRowId,
   })
   return NextResponse.json({ ok: true })
 }
@@ -2076,10 +2427,46 @@ import { useState } from 'react'
 
 import type { PendingHandoff } from '@/shared/types'
 
-export function PendingHandoffCard({ handoff }: { handoff: PendingHandoff }) {
+export function PendingHandoffCard({
+  conversationId,
+  handoff,
+  agents,
+}: {
+  conversationId: string
+  handoff: PendingHandoff
+  agents: Array<{ id: string; name: string }>
+}) {
+  const [resolvedToAgentId, setResolvedToAgentId] = useState(
+    handoff.editableDraft.resolvedToAgentId ?? handoff.suggestedToAgentId ?? '',
+  )
   const [pending, setPending] = useState(handoff.editableDraft.pending.join('\n'))
   const [criteria, setCriteria] = useState(handoff.editableDraft.acceptanceCriteria.join('\n'))
   const [instructions, setInstructions] = useState(handoff.editableDraft.instructions)
+  const [isSubmitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function resolve(action: 'approve' | 'reject') {
+    setSubmitting(true)
+    setError(null)
+    const res = await fetch(`/api/conversations/${conversationId}/pending-handoffs/${handoff.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action,
+        version: handoff.version,
+        resolvedToAgentId,
+        pending: pending.split('\n').map((line) => line.trim()).filter(Boolean),
+        acceptanceCriteria: criteria.split('\n').map((line) => line.trim()).filter(Boolean),
+        instructions,
+      }),
+    })
+    setSubmitting(false)
+    if (res.status === 409) {
+      setError('This handoff was updated elsewhere. Refresh before trying again.')
+      return
+    }
+    if (!res.ok) setError(await res.text())
+  }
 
   return (
     <section className="rounded-md border bg-background p-3 text-sm">
@@ -2097,6 +2484,14 @@ export function PendingHandoffCard({ handoff }: { handoff: PendingHandoff }) {
           </ul>
         </div>
         <label className="block">
+          <span className="text-xs text-muted-foreground">Receiving agent</span>
+          <select className="mt-1 w-full rounded-md border p-2" value={resolvedToAgentId} onChange={(event) => setResolvedToAgentId(event.target.value)}>
+            {agents.map((agent) => (
+              <option key={agent.id} value={agent.id}>{agent.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
           <span className="text-xs text-muted-foreground">Pending work</span>
           <textarea className="mt-1 min-h-20 w-full rounded-md border p-2" value={pending} onChange={(event) => setPending(event.target.value)} />
         </label>
@@ -2108,13 +2503,18 @@ export function PendingHandoffCard({ handoff }: { handoff: PendingHandoff }) {
           <span className="text-xs text-muted-foreground">Additional instructions</span>
           <textarea className="mt-1 min-h-16 w-full rounded-md border p-2" value={instructions} onChange={(event) => setInstructions(event.target.value)} />
         </label>
+        {error ? <div className="text-xs text-destructive">{error}</div> : null}
+        <div className="flex justify-end gap-2">
+          <button type="button" disabled={isSubmitting} onClick={() => resolve('reject')}>Reject</button>
+          <button type="button" disabled={isSubmitting || !resolvedToAgentId} onClick={() => resolve('approve')}>Approve</button>
+        </div>
       </div>
     </section>
   )
 }
 ```
 
-Wire approve/reject buttons after the API service has stable request payloads from Task 7. Keep the first component compact and avoid a graph editor.
+Keep the first component compact and avoid a graph editor, but the approval/rejection loop must be functional in this task.
 
 - [ ] **Step 6: Render pending cards in chat panel**
 
@@ -2122,7 +2522,7 @@ In `src/components/chat-panel.tsx`, select current conversation pending handoffs
 
 ```tsx
 {pendingHandoffIds.map((id) => (
-  <PendingHandoffCard key={id} handoff={pendingHandoffs[id]} />
+  <PendingHandoffCard key={id} conversationId={conversation.id} handoff={pendingHandoffs[id]} agents={agents} />
 ))}
 ```
 
@@ -2167,12 +2567,14 @@ Create `src/server/native-handoff-flow.test.ts`:
 import { describe, expect, it } from 'vitest'
 
 import { buildDispatchKey, buildRequestKey, classifyHandoffRisk } from './handoff-risk'
-import { mapBlockedReportToTaskState } from './agent-runner'
+import { canTransitionDispatchTaskState } from './task-event-service'
 import type { AgentHandoffRequest } from '@/shared/types'
 
 describe('native multi-agent handoff flow', () => {
   it('keeps result submission separate from completion', () => {
-    expect(mapBlockedReportToTaskState('user_input')).toBe('waiting_input')
+    expect(canTransitionDispatchTaskState('running', 'verifying')).toBe(true)
+    expect(canTransitionDispatchTaskState('running', 'completed')).toBe(false)
+    expect(canTransitionDispatchTaskState('verifying', 'completed')).toBe(true)
   })
 
   it('uses separate request and dispatch keys after user edits', () => {

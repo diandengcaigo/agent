@@ -147,6 +147,7 @@ type DispatchTaskState =
   | 'assigned'
   | 'running'
   | 'waiting_dependency'
+  | 'waiting_input'
   | 'waiting_approval'
   | 'verifying'
   | 'completed'
@@ -156,6 +157,7 @@ type DispatchTaskState =
 interface AgentTaskStatusReport {
   type: AgentReportType
   summary: string
+  blockerType?: BlockerType
   completed?: string[]
   pending?: string[]
   blockers?: string[]
