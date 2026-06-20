@@ -7,7 +7,11 @@ import type { ChatCompletionMessageParam } from 'openai/resources/chat/completio
 import { db, schema } from '@/db/client'
 import type { AgentRow, ArtifactRow, MessageRow, WorkspaceRow } from '@/db/schema'
 import type {
+  AgentHandoffRequest,
+  AgentHandoffToolInput,
   ArtifactContent,
+  BlockerType,
+  DispatchTaskState,
   DispatchExpectedOutputType,
   DispatchExpectedOutput,
   DispatchPlanItem,
@@ -22,6 +26,12 @@ import { estimateTokens, getModelLimits } from '@/shared/model-registry'
 import { agentRegistry } from './adapters/registry'
 import type { AdapterAttachment, AdapterInput } from './adapters/types'
 import { getAttachmentAbsolutePath } from './attachment-service'
+import {
+  normalizeActionIds,
+  normalizeCapabilityIds,
+  normalizePermissionIds,
+  normalizeRequestedToolIds,
+} from './capability-registry'
 import {
   getLatestContextSummary,
   prefixPromptWithContextSummary,
@@ -55,7 +65,8 @@ import {
   type ReplanTaskView,
 } from './dispatch-plan'
 import { eventBus } from './event-bus'
-import { newArtifactId, newRunId } from './ids'
+import { buildRequestKey, type RiskClassifierOptions } from './handoff-risk'
+import { newArtifactId, newId, newRunId } from './ids'
 import { pendingDispatchPlans, type PlanReviewOutcome } from './pending-dispatch-plans'
 import { buildProjectFiles } from './project-artifact'
 import { getAppSettings } from './settings-service'
@@ -65,6 +76,11 @@ import {
   readTaskResultReportFromToolResult,
   REPORT_TASK_RESULT_TOOL_NAME,
 } from './task-result-report'
+import {
+  isTaskStatusReportToolName,
+  readTaskStatusReportFromToolResult,
+  REPORT_TASK_STATUS_TOOL_NAME,
+} from './task-status-report'
 import { executeBashCommand } from './tools/bash'
 import { assertPathWithinWorkspace, getEffectiveCwd } from './workspace-utils'
 
@@ -229,8 +245,183 @@ const DEFAULT_PREPARE_TIMEOUT_MS = 10 * 60_000
 const activeRuns = new Map<string, AbortController>()
 const subAgentRunSemaphore = new Semaphore(MAX_CONCURRENT_SUB_AGENT_RUNS)
 
+export type BlockerResolution =
+  | { action: 'transition'; state: DispatchTaskState }
+  | { action: 'replan' }
+  | { action: 'redispatch' }
+  | { action: 'fail'; reason: string }
+
+export type AgentTargetResolution =
+  | { status: 'resolved'; agentId: string }
+  | { status: 'missing' }
+  | { status: 'unknown'; mention: string }
+  | { status: 'ambiguous'; candidateIds: string[] }
+  | { status: 'orchestrator' }
+
+export type HandoffTargetOutcome =
+  | { action: 'continue'; forcePending?: boolean; forceHighRisk?: boolean }
+  | { action: 'reject'; reason: string }
+  | { action: 'replan'; reason: string }
+
+export interface ChildTaskContext {
+  conversationId: string
+  parentRunId: string
+  childRunId: string
+  taskId: string
+  agentId: string
+  lineage: string[]
+  handoffDepth: number
+  workspaceId: string
+  currentBlockers: string[]
+  autoDispatchEnabled: boolean
+  allowedAutoDispatchKinds: Array<'read_only' | 'artifact_only'>
+  maxHandoffDepth: number
+  agents: Array<{
+    id: string
+    name: string
+    isOrchestrator: boolean
+    capabilities: string[]
+    toolNames: string[]
+  }>
+}
+
+export interface MaterializedHandoff {
+  request: AgentHandoffRequest
+  targetResolution: AgentTargetResolution
+  registryUnknowns: {
+    capabilities: string[]
+    tools: string[]
+    permissions: string[]
+    actions: string[]
+  }
+}
+
 function emptyRunExecutionResult(): RunExecutionResult {
   return { artifactIds: [], outputMessageIds: [], outputArtifacts: {} }
+}
+
+export function resolveHandoffTargetOutcome(
+  resolution: AgentTargetResolution,
+  _context: ChildTaskContext,
+): HandoffTargetOutcome {
+  switch (resolution.status) {
+    case 'resolved':
+      return { action: 'continue' }
+    case 'missing':
+      return { action: 'continue', forcePending: true }
+    case 'ambiguous':
+      return { action: 'continue', forcePending: true, forceHighRisk: true }
+    case 'unknown':
+      return { action: 'reject', reason: `Unknown target Agent: ${resolution.mention}` }
+    case 'orchestrator':
+      return { action: 'replan', reason: 'Handoff target is Orchestrator' }
+  }
+}
+
+export function resolveBlockedReport(blockerType: BlockerType): BlockerResolution {
+  switch (blockerType) {
+    case 'dependency':
+    case 'external_condition':
+      return { action: 'transition', state: 'waiting_dependency' }
+    case 'user_input':
+      return { action: 'transition', state: 'waiting_input' }
+    case 'approval':
+      return { action: 'transition', state: 'waiting_approval' }
+    case 'missing_capability':
+      return { action: 'replan' }
+    case 'missing_tool':
+      return { action: 'redispatch' }
+    case 'unrecoverable':
+      return { action: 'fail', reason: 'Task reported unrecoverable blocker' }
+  }
+}
+
+export function materializeHandoffRequest(
+  input: AgentHandoffToolInput,
+  context: ChildTaskContext,
+): MaterializedHandoff {
+  const capabilities = normalizeCapabilityIds(input.requiredCapabilities)
+  const tools = normalizeRequestedToolIds(input.requestedTools)
+  const permissions = normalizePermissionIds(input.requestedPermissions)
+  const actions = normalizeActionIds(input.requestedActions)
+  const targetResolution = resolveAgentTarget(input.suggestedToAgentId, input.suggestedToAgentMention, context.agents)
+  const request: AgentHandoffRequest = {
+    ...input,
+    suggestedToAgentId: targetResolution.status === 'resolved' ? targetResolution.agentId : null,
+    id: newId('hr'),
+    sourceTaskId: context.taskId,
+    parentRunId: context.parentRunId,
+    fromAgentId: context.agentId,
+    requiredCapabilities: capabilities.known,
+    requestedTools: tools.known,
+    requestedPermissions: permissions.known,
+    requestedActions: actions.known,
+    lineage: [...context.lineage, context.taskId],
+    handoffDepth: context.handoffDepth + 1,
+    requestKey: '',
+  }
+
+  return {
+    request: { ...request, requestKey: buildRequestKey(request) },
+    targetResolution,
+    registryUnknowns: {
+      capabilities: capabilities.unknown,
+      tools: tools.unknown,
+      permissions: permissions.unknown,
+      actions: actions.unknown,
+    },
+  }
+}
+
+export async function buildHandoffRiskContext(
+  request: AgentHandoffRequest,
+  childContext: ChildTaskContext,
+  registryUnknowns: MaterializedHandoff['registryUnknowns'],
+): Promise<RiskClassifierOptions> {
+  const unknownRegistryValues = Object.values(registryUnknowns).flat()
+  return {
+    autoDispatchEnabled: childContext.autoDispatchEnabled,
+    allowedAutoDispatchKinds: childContext.allowedAutoDispatchKinds,
+    hasFileConflict: false,
+    hasCrossWorkspaceTarget: false,
+    hasCrossConversationTarget: false,
+    hasFailedEvidence: request.evidence.some((item) => item.passed === false),
+    hasUpstreamBlockers: childContext.currentBlockers.length > 0,
+    hasMissingTargetPaths: request.relevantFiles.length === 0 && request.changedFiles.length === 0,
+    hasMajorPhaseBoundary: false,
+    modifiesExistingFiles: request.changedFiles.some((file) => existsSync(path.join(childContext.workspaceId, file))),
+    missingCapabilities: missingTargetCapabilities(request, childContext),
+    unknownRegistryValues,
+    duplicateRequest: false,
+    maxHandoffDepth: childContext.maxHandoffDepth,
+  }
+}
+
+function resolveAgentTarget(
+  suggestedToAgentId: string | null | undefined,
+  suggestedToAgentMention: string | undefined,
+  agents: ChildTaskContext['agents'],
+): AgentTargetResolution {
+  if (suggestedToAgentId) {
+    const byId = agents.find((agent) => agent.id === suggestedToAgentId)
+    if (!byId) return { status: 'unknown', mention: suggestedToAgentId }
+    return byId.isOrchestrator ? { status: 'orchestrator' } : { status: 'resolved', agentId: byId.id }
+  }
+
+  const mention = suggestedToAgentMention?.trim()
+  if (!mention) return { status: 'missing' }
+  const normalized = mention.replace(/^@/, '').trim().toLowerCase()
+  const matches = agents.filter((agent) => agent.name.trim().toLowerCase() === normalized)
+  if (matches.length === 0) return { status: 'unknown', mention }
+  if (matches.length > 1) return { status: 'ambiguous', candidateIds: matches.map((agent) => agent.id) }
+  return matches[0].isOrchestrator ? { status: 'orchestrator' } : { status: 'resolved', agentId: matches[0].id }
+}
+
+function missingTargetCapabilities(request: AgentHandoffRequest, context: ChildTaskContext): string[] {
+  if (!request.suggestedToAgentId) return request.requiredCapabilities
+  const target = context.agents.find((agent) => agent.id === request.suggestedToAgentId)
+  if (!target) return request.requiredCapabilities
+  return request.requiredCapabilities.filter((capability) => !target.capabilities.includes(capability))
 }
 
 export const AgentRunner = {
@@ -356,7 +547,7 @@ async function executeSimpleRun(
 ): Promise<RunExecutionResult> {
   const baseToolNames = args.overrideToolNames ?? agent.toolNames
   const toolNames = args.requireTaskReport
-    ? ensureIncludes(baseToolNames, REPORT_TASK_RESULT_TOOL_NAME)
+    ? ensureIncludes(ensureIncludes(baseToolNames, REPORT_TASK_STATUS_TOOL_NAME), REPORT_TASK_RESULT_TOOL_NAME)
     : baseToolNames
 
   const adapter = agentRegistry.getAdapter(agent)
@@ -1590,6 +1781,9 @@ async function consumeStream(
     if (event.type === 'message.end') currentMessageId = null
     if (event.type === 'tool.result') {
       const toolName = toolNameByCallId.get(event.callId)
+      if (toolName && !event.isError && isTaskStatusReportToolName(toolName)) {
+        readTaskStatusReportFromToolResult(event.result)
+      }
       if (toolName && !event.isError && isTaskResultReportToolName(toolName)) {
         const report = readTaskResultReportFromToolResult(event.result)
         if (report) taskReport = report
@@ -2273,6 +2467,15 @@ function buildAgentHubToolGuidance(
       '字段名必须是 agentId、dependsOn、expectedOutputs、acceptanceCriteria、taskKind、targetPaths、expectedWorkspaceChanges、requiredCommands、requiredEvidence；不要写 snake_case。',
       '文字型审查/诊断任务不要声明 expectedOutputs；把完成条件写进 acceptanceCriteria。',
       '代码任务正确案例：{ taskKind: "code", expectedOutputs: [{ id: "project", type: "project", required: true }], targetPaths: ["frontend/"], acceptanceCriteria: ["项目构建/编译验证通过"], requiredCommands: [{ command: "pnpm build", cwd: "frontend", timeoutMs: 300000 }], requiredEvidence: ["至少一条构建/编译/测试/类型检查命令 exitCode=0"] }。',
+    ])
+  }
+
+  if (tools.has(REPORT_TASK_STATUS_TOOL_NAME)) {
+    add([
+      '### report_task_status',
+      '用途：报告被分派子任务的非最终状态。progress 用于可见进展，blocked 用于阻塞，handoff_requested 用于明确 @ 接手 Agent 的交接请求。',
+      '不要用 report_task_status 上报最终完成；最终提交必须调用 report_task_result。',
+      'handoff_requested 必须包含 handoff 包，且目标 Agent 只是建议目标，Orchestrator 保留最终派发权。',
     ])
   }
 

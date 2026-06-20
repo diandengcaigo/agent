@@ -166,3 +166,53 @@ export function normalizeTaskStatusReport(data: ParsedTaskStatusReport): AgentTa
     ...(data.handoff ? { handoff: normalizeHandoff(data.handoff) } : {}),
   }
 }
+
+export function parseTaskStatusReport(value: unknown): AgentTaskStatusToolReport | null {
+  const parsed = ReportTaskStatusArgsSchema.safeParse(value)
+  return parsed.success ? normalizeTaskStatusReport(parsed.data) : null
+}
+
+export function readTaskStatusReportFromToolResult(result: unknown): AgentTaskStatusToolReport | null {
+  return readTaskStatusReportFromUnknown(result, 0)
+}
+
+export function isTaskStatusReportToolName(toolName: string): boolean {
+  return (
+    toolName === REPORT_TASK_STATUS_TOOL_NAME ||
+    toolName.endsWith(`__${REPORT_TASK_STATUS_TOOL_NAME}`) ||
+    toolName.endsWith(`_${REPORT_TASK_STATUS_TOOL_NAME}`)
+  )
+}
+
+function readTaskStatusReportFromUnknown(value: unknown, depth: number): AgentTaskStatusToolReport | null {
+  if (depth > 4) return null
+  const direct = parseTaskStatusReport(value)
+  if (direct) return direct
+
+  if (typeof value === 'string') {
+    return readTaskStatusReportFromJsonText(value, depth + 1)
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const parsed = readTaskStatusReportFromUnknown(item, depth + 1)
+      if (parsed) return parsed
+    }
+    return null
+  }
+
+  if (value === null || typeof value !== 'object') return null
+  for (const key of ['value', 'result', 'content', 'data', 'output']) {
+    const parsed = readTaskStatusReportFromUnknown((value as Record<string, unknown>)[key], depth + 1)
+    if (parsed) return parsed
+  }
+  return null
+}
+
+function readTaskStatusReportFromJsonText(text: string, depth: number): AgentTaskStatusToolReport | null {
+  try {
+    return readTaskStatusReportFromUnknown(JSON.parse(text), depth)
+  } catch {
+    return null
+  }
+}

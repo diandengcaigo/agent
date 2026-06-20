@@ -2667,7 +2667,7 @@ Expected: one service commit.
 - Modify: `src/server/task-result-report.ts`
 - Test: `src/server/agent-runner-handoff.test.ts`
 
-- [ ] **Step 1: Add focused tests for blocker resolution and handoff materialization**
+- [x] **Step 1: Add focused tests for blocker resolution and handoff materialization**
 
 Create `src/server/agent-runner-handoff.test.ts` with pure helper expectations:
 
@@ -2724,7 +2724,7 @@ describe('AgentRunner native handoff helpers', () => {
 })
 ```
 
-- [ ] **Step 2: Add helper exports**
+- [x] **Step 2: Add helper exports**
 
 Modify `src/server/agent-runner.ts`:
 
@@ -2873,7 +2873,7 @@ export async function buildHandoffRiskContext(
 }
 ```
 
-- [ ] **Step 3: Ensure child task tool set includes status tool**
+- [x] **Step 3: Ensure child task tool set includes status tool**
 
 In `runAgent`, change:
 
@@ -3200,7 +3200,7 @@ function emitPersistedHandoffResult(
 
 Remove post-attempt status-report accumulation entirely. Status reports are stream-time control messages, not child-run completion artifacts.
 
-- [ ] **Step 8: Update tool guidance**
+- [x] **Step 8: Update tool guidance**
 
 In `buildToolGuidance`, add:
 
