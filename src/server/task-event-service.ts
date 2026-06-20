@@ -1,6 +1,8 @@
 import { and, eq } from 'drizzle-orm'
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 
 import { db, schema } from '@/db/client'
+import type * as dbSchema from '@/db/schema'
 import { newId } from '@/server/ids'
 import type {
   DispatchTaskState,
@@ -10,6 +12,7 @@ import type {
 } from '@/shared/types'
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+type DatabaseClient = BetterSQLite3Database<typeof dbSchema>
 
 const ALLOWED_TRANSITIONS: Record<DispatchTaskState, DispatchTaskState[]> = {
   queued: ['assigned', 'failed', 'cancelled'],
@@ -136,4 +139,34 @@ export function appendTaskEventInTransaction<K extends keyof TaskEventPayloadMap
   if (updateResult.changes !== 1) throw new Error('Dispatch task CAS update failed')
 
   return { ...eventWithoutOrdinal, eventOrdinal: insertedEvent.eventOrdinal } as TaskEvent
+}
+
+export async function claimQueuedDispatchTask(
+  dispatchTaskRowId: string,
+  database: DatabaseClient = db,
+): Promise<{ task: dbSchema.DispatchTaskRow; event: TaskEvent } | null> {
+  return database.transaction((tx) => {
+    const task = tx
+      .select()
+      .from(schema.dispatchTasks)
+      .where(eq(schema.dispatchTasks.id, dispatchTaskRowId))
+      .get()
+    if (!task || task.currentState !== 'queued') return null
+    if (!task.agentId) throw new Error(`Queued dispatch task has no assigned agent: ${dispatchTaskRowId}`)
+
+    const event = appendTaskEventInTransaction(tx, {
+      dispatchTaskRowId,
+      toState: 'assigned',
+      type: 'task_assigned',
+      payload: { assignedAgentId: task.agentId },
+      actorType: 'system',
+    })
+    const assignedTask = tx
+      .select()
+      .from(schema.dispatchTasks)
+      .where(eq(schema.dispatchTasks.id, dispatchTaskRowId))
+      .get()
+    if (!assignedTask) throw new Error(`Dispatch task disappeared after claim: ${dispatchTaskRowId}`)
+    return { task: assignedTask, event }
+  })
 }

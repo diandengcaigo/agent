@@ -7,6 +7,7 @@ import { seedNativeHandoffFixture } from '@/test/native-handoff-fixtures'
 
 import {
   appendTaskEventInTransaction,
+  claimQueuedDispatchTask,
   canTransitionDispatchTaskState,
   nextTaskSequence,
 } from './task-event-service'
@@ -48,5 +49,24 @@ describe('task-event-service', () => {
       where: eq(schema.dispatchTasks.id, fixture.sourceDispatchTaskRowId),
     })
     expect(task).toMatchObject({ lastEventSequence: 1, stateVersion: 1 })
+  })
+
+  it('claims a queued dispatch task with one assigned event transactionally', async () => {
+    const { db, sqlite } = createInMemoryAgentHubDb()
+    const fixture = seedNativeHandoffFixture(sqlite)
+    db
+      .update(schema.dispatchTasks)
+      .set({ currentState: 'queued' })
+      .where(eq(schema.dispatchTasks.id, fixture.sourceDispatchTaskRowId))
+      .run()
+
+    const claimed = await claimQueuedDispatchTask(fixture.sourceDispatchTaskRowId, db)
+
+    expect(claimed?.task.currentState).toBe('assigned')
+    expect(claimed?.event.type).toBe('task_assigned')
+    expect(claimed?.event.sequence).toBe(1)
+
+    const secondClaim = await claimQueuedDispatchTask(fixture.sourceDispatchTaskRowId, db)
+    expect(secondClaim).toBeNull()
   })
 })
