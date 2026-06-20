@@ -1844,7 +1844,7 @@ Expected: one classifier commit.
 - Modify: `src/server/tools/registry.ts`
 - Test: `src/server/task-status-report.test.ts`
 
-- [ ] **Step 1: Write failing normalization tests**
+- [x] **Step 1: Write failing normalization tests**
 
 Create `src/server/task-status-report.test.ts`:
 
@@ -1887,7 +1887,7 @@ describe('task-status-report', () => {
 })
 ```
 
-- [ ] **Step 2: Run failing test**
+- [x] **Step 2: Run failing test**
 
 Run:
 
@@ -1897,7 +1897,7 @@ pnpm exec vitest run src/server/task-status-report.test.ts
 
 Expected: FAIL because report schema file does not exist.
 
-- [ ] **Step 3: Implement report schema**
+- [x] **Step 3: Implement report schema**
 
 Create `src/server/task-status-report.ts`:
 
@@ -2011,7 +2011,7 @@ export function normalizeTaskStatusReport(data: ParsedTaskStatusReport): AgentTa
 }
 ```
 
-- [ ] **Step 4: Implement tool**
+- [x] **Step 4: Implement tool**
 
 Create `src/server/tools/report-task-status.ts`:
 
@@ -2068,7 +2068,7 @@ export const reportTaskStatusTool: ToolDef = {
 }
 ```
 
-- [ ] **Step 5: Register tool**
+- [x] **Step 5: Register tool**
 
 Modify `src/server/tools/registry.ts`:
 
@@ -2083,7 +2083,7 @@ reg.register(reportTaskStatusTool)
 reg.register(reportTaskResultTool)
 ```
 
-- [ ] **Step 6: Run tool tests**
+- [x] **Step 6: Run tool tests**
 
 Run:
 
@@ -2094,7 +2094,7 @@ pnpm typecheck
 
 Expected: tests PASS and typecheck PASS.
 
-- [ ] **Step 7: Commit status tool**
+- [x] **Step 7: Commit status tool**
 
 Run:
 

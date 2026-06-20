@@ -9,6 +9,7 @@ import { planTasksTool } from './plan-tasks'
 import { readArtifactTool } from './read-artifact'
 import { readAttachmentTool } from './read-attachment'
 import { reportTaskResultTool } from './report-task-result'
+import { reportTaskStatusTool } from './report-task-status'
 import type { ToolContext, ToolDef, ToolResult } from './types'
 import { writeArtifactTool } from './write-artifact'
 
@@ -67,6 +68,7 @@ function buildRegistry(): ToolRegistry {
   reg.register(deployWorkspaceTool)
   reg.register(readAttachmentTool)
   reg.register(planTasksTool)
+  reg.register(reportTaskStatusTool)
   reg.register(reportTaskResultTool)
   reg.register(fsListTool)
   reg.register(fsReadTool)
