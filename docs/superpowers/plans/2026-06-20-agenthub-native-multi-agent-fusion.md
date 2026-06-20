@@ -2982,7 +2982,7 @@ if (verification.ok) {
 }
 ```
 
-- [ ] **Step 6: Emit assigned and started events**
+- [x] **Step 6: Emit assigned and started events**
 
 When a dispatch task is queued from the approved plan, insert `dispatch_tasks` row with `currentState='queued'` and a `task_created` event. After transaction commit, publish `dispatch.task_queued` and enqueue the row id into the scheduler queue.
 

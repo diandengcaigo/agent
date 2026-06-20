@@ -5,7 +5,7 @@ import { and, desc, eq, gt, inArray } from 'drizzle-orm'
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
 
 import { db, schema } from '@/db/client'
-import type { AgentRow, ArtifactRow, MessageRow, WorkspaceRow } from '@/db/schema'
+import type { AgentRow, ArtifactRow, DispatchTaskRow, MessageRow, WorkspaceRow } from '@/db/schema'
 import type {
   AgentHandoffRequest,
   AgentHandoffToolInput,
@@ -262,6 +262,9 @@ const DEFAULT_PREPARE_TIMEOUT_MS = 10 * 60_000
 
 const activeRuns = new Map<string, AbortController>()
 const subAgentRunSemaphore = new Semaphore(MAX_CONCURRENT_SUB_AGENT_RUNS)
+const nativeDispatchQueue = new Set<string>()
+let nativeDispatchQueueDraining = false
+let nativeDispatchRecoveryStarted = false
 
 export type BlockerResolution =
   | { action: 'transition'; state: DispatchTaskState }
@@ -979,6 +982,210 @@ async function appendAndPublishTaskEvent<K extends keyof TaskEventPayloadMap>(
   const event = await appendTaskEvent(args)
   publishTaskEvents([event])
   return event
+}
+
+export function enqueueNativeDispatchTask(dispatchTaskRowId: string): void {
+  nativeDispatchQueue.add(dispatchTaskRowId)
+  void drainNativeDispatchQueue()
+}
+
+export async function recoverQueuedNativeDispatchTasks(): Promise<void> {
+  if (nativeDispatchRecoveryStarted) return
+  nativeDispatchRecoveryStarted = true
+  const queued = await db.query.dispatchTasks.findMany({
+    where: eq(schema.dispatchTasks.currentState, 'queued'),
+  })
+  for (const task of queued) nativeDispatchQueue.add(task.id)
+  void drainNativeDispatchQueue()
+}
+
+async function drainNativeDispatchQueue(): Promise<void> {
+  if (nativeDispatchQueueDraining) return
+  nativeDispatchQueueDraining = true
+  try {
+    while (nativeDispatchQueue.size > 0) {
+      const [dispatchTaskRowId] = nativeDispatchQueue
+      nativeDispatchQueue.delete(dispatchTaskRowId)
+      try {
+        await executeQueuedNativeDispatchTask(dispatchTaskRowId)
+      } catch (error) {
+        console.error('[AgentRunner] queued native dispatch failed', error)
+      }
+    }
+  } finally {
+    nativeDispatchQueueDraining = false
+    if (nativeDispatchQueue.size > 0) void drainNativeDispatchQueue()
+  }
+}
+
+async function executeQueuedNativeDispatchTask(dispatchTaskRowId: string): Promise<void> {
+  const claimed = await claimQueuedDispatchTask(dispatchTaskRowId)
+  if (!claimed) return
+  publishTaskEvents([claimed.event])
+
+  const task = claimed.task
+  const parentRun = await db.query.agentRuns.findFirst({
+    where: eq(schema.agentRuns.id, task.parentRunId),
+  })
+  if (!parentRun?.triggerMessageId) {
+    await appendAndPublishTaskEvent({
+      dispatchTaskRowId,
+      toState: 'failed',
+      type: 'task_failed',
+      payload: { reason: `Parent run missing trigger message: ${task.parentRunId}` },
+      actorType: 'system',
+    })
+    return
+  }
+
+  const agents = await loadConversationAgents(task.conversationId)
+  const workspace = await db.query.workspaces.findFirst({
+    where: eq(schema.workspaces.conversationId, task.conversationId),
+  })
+  const childTaskContext: ChildTaskContext = {
+    conversationId: task.conversationId,
+    parentRunId: task.parentRunId,
+    childRunId: '',
+    taskId: task.taskId,
+    agentId: task.agentId!,
+    lineage: [],
+    handoffDepth: deriveHandoffDepth(task),
+    workspaceId: workspace?.id ?? '',
+    currentBlockers: [],
+    autoDispatchEnabled: true,
+    allowedAutoDispatchKinds: ['read_only', 'artifact_only'],
+    maxHandoffDepth: 3,
+    agents,
+  }
+  const { runId: childRunId, promise } = AgentRunner.run({
+    agentId: task.agentId!,
+    conversationId: task.conversationId,
+    triggerMessageId: parentRun.triggerMessageId,
+    parentRunId: task.parentRunId,
+    overridePrompt: task.planItem.task,
+    requireTaskReport: true,
+    dispatchTaskRowId,
+    childTaskContext,
+  })
+  childTaskContext.childRunId = childRunId
+  const runArgs = { dispatchTaskRowId, childRunId, task }
+  await markQueuedNativeDispatchStarted(runArgs)
+  publish({
+    type: 'dispatch.start',
+    conversationId: task.conversationId,
+    timestamp: Date.now(),
+    parentRunId: task.parentRunId,
+    childRunId,
+    taskId: task.taskId,
+    agentId: task.agentId!,
+  })
+
+  const result = await promise
+  await finalizeQueuedNativeDispatchResult(dispatchTaskRowId, task, result)
+  publish({
+    type: 'dispatch.end',
+    conversationId: task.conversationId,
+    timestamp: Date.now(),
+    parentRunId: task.parentRunId,
+    childRunId,
+    taskId: task.taskId,
+    status: result.taskStatusReport?.type === 'handoff_requested' ? 'complete' : result.status,
+    error: result.error,
+  })
+}
+
+async function markQueuedNativeDispatchStarted(args: {
+  dispatchTaskRowId: string
+  childRunId: string
+  task: DispatchTaskRow
+}): Promise<void> {
+  await db
+    .update(schema.dispatchTasks)
+    .set({ childRunId: args.childRunId })
+    .where(eq(schema.dispatchTasks.id, args.dispatchTaskRowId))
+  await appendAndPublishTaskEvent({
+    dispatchTaskRowId: args.dispatchTaskRowId,
+    toState: 'running',
+    type: 'task_started',
+    payload: { childRunId: args.childRunId },
+    actorType: 'system',
+  })
+}
+
+async function finalizeQueuedNativeDispatchResult(
+  dispatchTaskRowId: string,
+  task: DispatchTaskRow,
+  result: RunResult,
+): Promise<void> {
+  if (result.taskReport) {
+    const currentTask = await db.query.dispatchTasks.findFirst({
+      where: eq(schema.dispatchTasks.id, dispatchTaskRowId),
+    })
+    await appendAndPublishTaskEvent({
+      dispatchTaskRowId,
+      ...(currentTask?.currentState === 'running' ? { toState: 'verifying' as const } : {}),
+      type: 'result_submitted',
+      payload: result.taskReport,
+      actorType: 'agent',
+      actorId: task.agentId ?? undefined,
+    })
+    await appendAndPublishTaskEvent({
+      dispatchTaskRowId,
+      type: 'verification_started',
+      payload: { requiredCommands: task.planItem.requiredCommands?.length ?? 0 },
+      actorType: 'system',
+    })
+  }
+
+  if (result.taskStatusReport?.type === 'handoff_requested') return
+
+  if (result.status === 'complete' && result.taskReport?.status === 'complete') {
+    await appendAndPublishTaskEvent({
+      dispatchTaskRowId,
+      toState: 'completed',
+      type: 'task_completed',
+      payload: {
+        summary: result.taskReport.summary,
+        evidenceCount: getRunToolEvidence(result.runId).fileWrites.length + getRunToolEvidence(result.runId).commands.length,
+      },
+      actorType: 'system',
+    })
+    return
+  }
+
+  await appendAndPublishTaskEvent({
+    dispatchTaskRowId,
+    toState: 'failed',
+    type: 'task_failed',
+    payload: { reason: result.error ?? result.taskReport?.summary ?? 'Queued native dispatch failed' },
+    actorType: 'system',
+  })
+}
+
+async function loadConversationAgents(conversationId: string): Promise<ChildTaskContext['agents']> {
+  const conversation = await db.query.conversations.findFirst({
+    where: eq(schema.conversations.id, conversationId),
+  })
+  if (!conversation || conversation.agentIds.length === 0) return []
+  const agents = await db.query.agents.findMany({
+    where: inArray(schema.agents.id, conversation.agentIds),
+  })
+  return agents.map((agent) => ({
+    id: agent.id,
+    name: agent.name,
+    isOrchestrator: agent.isOrchestrator,
+    capabilities: agent.capabilities,
+    toolNames: agent.toolNames,
+  }))
+}
+
+function deriveHandoffDepth(task: DispatchTaskRow): number {
+  const lineage = task.planItem.task.match(/Lineage:\n([\s\S]*?)(?:\n\n|$)/)?.[1]
+  if (!lineage) return 0
+  return lineage
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean).length
 }
 
 function compileAndValidateDispatchPlan(
@@ -2116,6 +2323,7 @@ function emitPersistedHandoffResult(result: PersistedHandoffResult): void {
     })
   }
   if (result.dispatchTaskRowId && result.dispatchedTaskId) {
+    enqueueNativeDispatchTask(result.dispatchTaskRowId)
     publish({
       type: 'dispatch.task_queued',
       conversationId,

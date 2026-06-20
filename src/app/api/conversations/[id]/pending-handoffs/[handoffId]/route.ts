@@ -7,6 +7,7 @@ import {
   PendingHandoffNotFoundError,
   PendingHandoffVersionConflictError,
 } from '@/server/pending-handoff-service'
+import { enqueueNativeDispatchTask } from '@/server/agent-runner'
 
 interface RouteContext {
   params: Promise<{ id: string; handoffId: string }>
@@ -52,6 +53,7 @@ export async function PATCH(req: Request, ctx: RouteContext) {
         },
         resolvedBy: 'user',
       })
+      if (result.dispatchTaskRowId) enqueueNativeDispatchTask(result.dispatchTaskRowId)
       return NextResponse.json({ ok: true, result })
     }
 

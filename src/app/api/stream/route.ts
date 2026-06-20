@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 
+import { recoverQueuedNativeDispatchTasks } from '@/server/agent-runner'
 import { eventBus } from '@/server/event-bus'
 
 /**
@@ -9,6 +10,7 @@ import { eventBus } from '@/server/event-bus'
  * 前端按 id 分发到对应桶。详见 specs/02-stream-events.md。
  */
 export async function GET(req: NextRequest) {
+  void recoverQueuedNativeDispatchTasks()
   const encoder = new TextEncoder()
 
   const stream = new ReadableStream<Uint8Array>({
