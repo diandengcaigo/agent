@@ -98,6 +98,7 @@ Scheduler-owned task state should remain separate:
 - `waiting_input`
 - `waiting_approval`
 - `verifying`
+- `handed_off`
 - `completed`
 - `failed`
 - `cancelled`
@@ -273,6 +274,14 @@ Registry classes:
 - Action Registry: semantic high-impact actions, such as `delete_file`, `move_file`, `database_migration`, `deploy`, and `security_policy_change`.
 
 `requestedActions` must be normalized through the Action Registry and evaluated by risk classification before unknown values are downgraded to generic unknown-registry reasons.
+
+```ts
+interface ActionDefinition {
+  id: string
+  riskClass: RiskLevel
+  requiresConfirmation: boolean
+}
+```
 
 Rules:
 
@@ -479,6 +488,7 @@ Task events must be a typed discriminated union. Each event type owns a specific
 interface TaskEventBase {
   id: string
   conversationId: string
+  dispatchTaskRowId: string
   runId: string
   taskId: string
   agentId?: string

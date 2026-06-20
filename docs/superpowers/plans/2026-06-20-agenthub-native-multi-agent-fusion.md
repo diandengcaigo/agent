@@ -168,8 +168,8 @@ The API MUST derive user identity server-side, validate the route conversation i
 Use unique indexes in Drizzle and bootstrap DDL:
 
 ```text
-uq_task_events_task_sequence ON task_events(task_id, sequence)
-uq_task_events_task_idempotency ON task_events(task_id, idempotency_key) WHERE idempotency_key IS NOT NULL
+uq_task_events_task_sequence ON task_events(dispatch_task_row_id, sequence)
+uq_task_events_task_idempotency ON task_events(dispatch_task_row_id, idempotency_key) WHERE idempotency_key IS NOT NULL
 uq_pending_handoffs_request_key ON pending_handoffs(request_key)
 uq_pending_handoffs_dispatch_key ON pending_handoffs(dispatch_key) WHERE dispatch_key IS NOT NULL
 uq_dispatch_tasks_parent_task ON dispatch_tasks(parent_run_id, task_id)
@@ -490,7 +490,7 @@ Manual approval can proceed with high risk, but persisted risk level and reasons
 
 - [ ] **Step 8: Publish API approval/rejection events after commit**
 
-`approveAndDispatchPendingHandoff()` and `rejectPendingHandoff()` must return `PersistedHandoffResult`. API routes must publish `task.event` and `handoff.resolved` after successful transaction commit so all open conversation views update.
+`approveAndDispatchPendingHandoff()` and `rejectPendingHandoff()` must return `PersistedHandoffResult`. The service/application layer must publish `task.event` and `handoff.resolved` after successful transaction commit using the injected publisher and scheduler, so API routes do not call an undefined publish helper and all open conversation views update.
 
 - [ ] **Step 9: Connect `handed_off` to DAG completion**
 
@@ -946,6 +946,7 @@ export type TaskEventActorType = 'system' | 'agent' | 'user' | 'orchestrator'
 export interface TaskEventBase {
   id: string
   conversationId: string
+  dispatchTaskRowId: string
   runId: string
   taskId: string
   agentId?: string
@@ -987,10 +988,16 @@ export type TaskEvent = {
 Add these variants to the `StreamEvent` union in `src/shared/types.ts`:
 
 ```ts
-| { type: 'task.event'; event: TaskEvent }
-| { type: 'handoff.pending'; pendingHandoff: PendingHandoff }
-| { type: 'handoff.resolved'; pendingId?: string; dispatchedTaskId?: string; status: 'approved' | 'rejected' | 'dispatched' }
-| { type: 'dispatch.task_queued'; dispatchTaskRowId: string; taskId: string }
+export interface StreamEventBase {
+  timestamp: number
+  conversationId: string
+}
+
+export type StreamEvent =
+  | (StreamEventBase & { type: 'task.event'; event: TaskEvent })
+  | (StreamEventBase & { type: 'handoff.pending'; pendingHandoff: PendingHandoff })
+  | (StreamEventBase & { type: 'handoff.resolved'; pendingId?: string; dispatchedTaskId?: string; status: 'approved' | 'rejected' | 'dispatched' })
+  | (StreamEventBase & { type: 'dispatch.task_queued'; dispatchTaskRowId: string; taskId: string })
 ```
 
 - [ ] **Step 7: Run tests and typecheck**
@@ -1078,6 +1085,9 @@ export const taskEvents = sqliteTable(
     conversationId: text('conversation_id')
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
+    dispatchTaskRowId: text('dispatch_task_row_id')
+      .notNull()
+      .references(() => dispatchTasks.id, { onDelete: 'cascade' }),
     runId: text('run_id').notNull(),
     taskId: text('task_id').notNull(),
     agentId: text('agent_id').references(() => agents.id),
@@ -1093,8 +1103,10 @@ export const taskEvents = sqliteTable(
     createdAt: integer('created_at').notNull(),
   },
   (t) => [
-    uniqueIndex('uq_task_events_task_sequence').on(t.taskId, t.sequence),
-    uniqueIndex('uq_task_events_task_idempotency').on(t.taskId, t.idempotencyKey),
+    uniqueIndex('uq_task_events_task_sequence').on(t.dispatchTaskRowId, t.sequence),
+    uniqueIndex('uq_task_events_task_idempotency')
+      .on(t.dispatchTaskRowId, t.idempotencyKey)
+      .where(isNotNull(t.idempotencyKey)),
     index('idx_task_events_conv_created').on(t.conversationId, t.createdAt),
     index('idx_task_events_conv_ordinal').on(t.conversationId, t.eventOrdinal),
   ],
@@ -1158,8 +1170,7 @@ Modify `src/db/bootstrap.ts` by adding DDL entries after `agent_runs`:
 
 ```ts
 `CREATE TABLE IF NOT EXISTS dispatch_tasks (
-  event_ordinal INTEGER PRIMARY KEY AUTOINCREMENT,
-  id TEXT NOT NULL UNIQUE,
+  id TEXT PRIMARY KEY,
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
   parent_run_id TEXT NOT NULL,
   child_run_id TEXT,
@@ -1176,8 +1187,10 @@ Modify `src/db/bootstrap.ts` by adding DDL entries after `agent_runs`:
 `CREATE INDEX IF NOT EXISTS idx_dispatch_tasks_parent ON dispatch_tasks(parent_run_id)`,
 `CREATE UNIQUE INDEX IF NOT EXISTS uq_dispatch_tasks_parent_task ON dispatch_tasks(parent_run_id, task_id)`,
 `CREATE TABLE IF NOT EXISTS task_events (
-  id TEXT PRIMARY KEY,
+  event_ordinal INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
   conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  dispatch_task_row_id TEXT NOT NULL REFERENCES dispatch_tasks(id) ON DELETE CASCADE,
   run_id TEXT NOT NULL,
   task_id TEXT NOT NULL,
   agent_id TEXT REFERENCES agents(id),
@@ -1192,8 +1205,8 @@ Modify `src/db/bootstrap.ts` by adding DDL entries after `agent_runs`:
   payload TEXT NOT NULL,
   created_at INTEGER NOT NULL
 )`,
-`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_events_task_sequence ON task_events(task_id, sequence)`,
-`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_events_task_idempotency ON task_events(task_id, idempotency_key) WHERE idempotency_key IS NOT NULL`,
+`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_events_task_sequence ON task_events(dispatch_task_row_id, sequence)`,
+`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_events_task_idempotency ON task_events(dispatch_task_row_id, idempotency_key) WHERE idempotency_key IS NOT NULL`,
 `CREATE INDEX IF NOT EXISTS idx_task_events_conv_created ON task_events(conversation_id, created_at)`,
 `CREATE INDEX IF NOT EXISTS idx_task_events_conv_ordinal ON task_events(conversation_id, event_ordinal)`,
 `CREATE TABLE IF NOT EXISTS pending_handoffs (
@@ -1424,6 +1437,7 @@ export async function appendTaskEventInTransaction<K extends keyof TaskEventPayl
     const eventWithoutOrdinal = {
       id: newId('tev'),
       conversationId: task.conversationId,
+      dispatchTaskRowId: task.id,
       runId: task.childRunId ?? task.parentRunId,
       taskId: task.taskId,
       ...(task.agentId ? { agentId: task.agentId } : {}),
@@ -1442,6 +1456,7 @@ export async function appendTaskEventInTransaction<K extends keyof TaskEventPayl
     const inserted = await tx.insert(schema.taskEvents).values({
       id: eventWithoutOrdinal.id,
       conversationId: eventWithoutOrdinal.conversationId,
+      dispatchTaskRowId: eventWithoutOrdinal.dispatchTaskRowId,
       runId: eventWithoutOrdinal.runId,
       taskId: eventWithoutOrdinal.taskId,
       agentId: eventWithoutOrdinal.agentId,
@@ -1635,6 +1650,7 @@ function stableHash(parts: unknown[]): string {
 
 export function buildRequestKey(request: AgentHandoffRequest): string {
   return `handoff:${stableHash([
+    request.parentRunId,
     request.sourceTaskId,
     request.pending.map(normalizeText),
     request.suggestedToAgentId,
@@ -2261,6 +2277,12 @@ export function createPendingHandoffService(deps: PendingHandoffServiceDeps) {
       rejectPendingHandoffWithDeps(deps, args),
   }
 }
+
+export const pendingHandoffService = createPendingHandoffService({
+  db,
+  eventPublisher,
+  scheduler,
+})
 ```
 
 Implementation rule: exported production helpers may be thin wrappers around `createPendingHandoffService({ db, eventPublisher, scheduler })`, but core service methods used by tests must receive `deps.db`. Do not let SQLite integration tests seed one database while service code writes to a module-global database.
@@ -2346,7 +2368,8 @@ export async function createPendingHandoffInTransaction(args: {
     .update(schema.pendingHandoffs)
     .set({ pendingApprovalEventId: event.id })
     .where(eq(schema.pendingHandoffs.id, row.id))
-  return { taskEvents: [event], pendingHandoff: row, sourceFinalState: 'waiting_approval' }
+  const persistedRow = { ...row, pendingApprovalEventId: event.id }
+  return { taskEvents: [event], pendingHandoff: persistedRow, sourceFinalState: 'waiting_approval' }
 }
 ```
 
@@ -2472,7 +2495,7 @@ export async function autoDispatchHandoff(args: {
   })
 }
 
-export async function approveAndDispatchPendingHandoff(args: {
+async function approveAndDispatchPendingHandoffWithDeps(deps: PendingHandoffServiceDeps, args: {
   conversationId: string
   pendingHandoffId: string
   expectedVersion: number
@@ -2480,7 +2503,7 @@ export async function approveAndDispatchPendingHandoff(args: {
   editedDraft: PendingHandoff['editableDraft']
   resolvedBy: 'user'
 }): Promise<PersistedHandoffResult> {
-  return await db.transaction(async (tx) => {
+  const result = await deps.db.transaction(async (tx) => {
     const row = await tx.query.pendingHandoffs.findFirst({
       where: eq(schema.pendingHandoffs.id, args.pendingHandoffId),
     })
@@ -2543,6 +2566,9 @@ export async function approveAndDispatchPendingHandoff(args: {
 
     return dispatched
   })
+  deps.eventPublisher.publishPersistedHandoffResult(result)
+  if (result.dispatchTaskRowId) deps.scheduler.enqueueQueuedDispatchTask(result.dispatchTaskRowId)
+  return result
 }
 
 export async function buildPersistedHandoffRiskContext(
@@ -2561,7 +2587,7 @@ export async function buildPersistedHandoffRiskContext(
     hasCrossWorkspaceTarget: await persistedCrossWorkspaceTarget(tx, args),
     hasCrossConversationTarget: await persistedCrossConversationTarget(tx, args),
     hasFailedEvidence: args.pendingHandoff.originalRequest.evidence.some((item) => item.passed === false),
-    hasUpstreamBlockers: args.pendingHandoff.originalRequest.pending.length > 0,
+    hasUpstreamBlockers: await sourceTaskHasUnresolvedBlockers(tx, args.pendingHandoff.sourceTaskId),
     hasMissingTargetPaths:
       args.pendingHandoff.originalRequest.relevantFiles.length === 0 &&
       args.pendingHandoff.originalRequest.changedFiles.length === 0,
@@ -2577,7 +2603,7 @@ Keep the pending row update, downstream task insert, source-task `handoff_approv
 Add this to `src/server/pending-handoff-service.ts`:
 
 ```ts
-export async function rejectPendingHandoff(args: {
+async function rejectPendingHandoffWithDeps(deps: PendingHandoffServiceDeps, args: {
   conversationId: string
   pendingHandoffId: string
   expectedVersion: number
@@ -2585,7 +2611,7 @@ export async function rejectPendingHandoff(args: {
   rejectionResolution: 'resume_source' | 'request_input' | 'cancel_source'
   reason?: string
 }): Promise<PersistedHandoffResult> {
-  return await db.transaction(async (tx) => {
+  const result = await deps.db.transaction(async (tx) => {
     const row = await tx.query.pendingHandoffs.findFirst({
       where: eq(schema.pendingHandoffs.id, args.pendingHandoffId),
     })
@@ -2630,6 +2656,8 @@ export async function rejectPendingHandoff(args: {
     })
     return { taskEvents: [event], sourceFinalState: nextState }
   })
+  deps.eventPublisher.publishPersistedHandoffResult(result)
+  return result
 }
 ```
 
@@ -2973,7 +3001,9 @@ When a dispatch task is queued from the approved plan, insert `dispatch_tasks` r
 Add a scheduler claim helper:
 
 ```ts
-export async function claimQueuedDispatchTask(dispatchTaskRowId: string): Promise<DispatchTaskRow | null> {
+export async function claimQueuedDispatchTask(
+  dispatchTaskRowId: string,
+): Promise<{ task: DispatchTaskRow; event: TaskEvent } | null> {
   return db.transaction(async (tx) => {
     const task = await tx.query.dispatchTasks.findFirst({
       where: eq(schema.dispatchTasks.id, dispatchTaskRowId),
@@ -2988,21 +3018,21 @@ export async function claimQueuedDispatchTask(dispatchTaskRowId: string): Promis
         eq(schema.dispatchTasks.stateVersion, task.stateVersion),
       ))
     if (updateResult.changes !== 1) return null
-    return { ...task, currentState: 'assigned', stateVersion: task.stateVersion + 1 }
+    const assignedTask = { ...task, currentState: 'assigned', stateVersion: task.stateVersion + 1 }
+    const event = await appendTaskEventInTransaction(tx, {
+      dispatchTaskRowId,
+      type: 'task_assigned',
+      payload: { assignedAgentId: task.agentId! },
+      actorType: 'system',
+    })
+    return { task: assignedTask, event }
   })
 }
 ```
 
-On app startup and Orchestrator recovery, scan `dispatch_tasks` where `current_state='queued'` and enqueue them. When `dispatch.start` is about to publish, transition to `assigned` and then `running` with:
+On app startup and Orchestrator recovery, scan `dispatch_tasks` where `current_state='queued'` and enqueue them. Publish the returned `task_assigned` event after the claim transaction commits. When `dispatch.start` is about to publish, transition from assigned to running with:
 
 ```ts
-await appendTaskEvent({
-  dispatchTaskRowId,
-  toState: 'assigned',
-  type: 'task_assigned',
-  payload: { assignedAgentId: task.agentId },
-  actorType: 'system',
-})
 await appendTaskEvent({
   dispatchTaskRowId,
   toState: 'running',
@@ -3033,7 +3063,7 @@ async function processTaskStatusToolReport(args: {
       actorType: 'agent',
       actorId: args.childTaskContext.agentId,
     })
-    args.emitStreamEvent({ type: 'task.event', event, timestamp: Date.now() })
+    args.emitStreamEvent({ type: 'task.event', conversationId: event.conversationId, event, timestamp: Date.now() })
     return
   }
 
@@ -3049,7 +3079,7 @@ async function processTaskStatusToolReport(args: {
         actorType: 'agent',
         actorId: args.childTaskContext.agentId,
       })
-      args.emitStreamEvent({ type: 'task.event', event, timestamp: Date.now() })
+      args.emitStreamEvent({ type: 'task.event', conversationId: event.conversationId, event, timestamp: Date.now() })
       await requestChildRunStop(args.childTaskContext.childRunId, 'blocked')
       return
     }
@@ -3133,8 +3163,10 @@ function emitPersistedHandoffResult(
   scheduler: SchedulerQueue,
 ): void {
   const timestamp = Date.now()
+  const conversationId = result.pendingHandoff?.conversationId ?? result.taskEvents[0]?.conversationId
+  if (!conversationId) throw new Error('Persisted handoff result has no conversation id')
   for (const event of result.taskEvents) {
-    emitStreamEvent({ type: 'task.event', event, timestamp })
+    emitStreamEvent({ type: 'task.event', conversationId: event.conversationId, event, timestamp })
   }
   if (result.pendingHandoff) {
     emitStreamEvent({
@@ -3147,6 +3179,7 @@ function emitPersistedHandoffResult(
   if (result.dispatchedTaskId) {
     emitStreamEvent({
       type: 'handoff.resolved',
+      conversationId,
       pendingId: result.pendingHandoff?.id,
       dispatchedTaskId: result.dispatchedTaskId,
       status: 'dispatched',
@@ -3157,6 +3190,7 @@ function emitPersistedHandoffResult(
     scheduler.enqueueQueuedDispatchTask(result.dispatchTaskRowId)
     emitStreamEvent({
       type: 'dispatch.task_queued',
+      conversationId,
       dispatchTaskRowId: result.dispatchTaskRowId,
       taskId: result.dispatchedTaskId!,
       timestamp,
@@ -3315,8 +3349,10 @@ case 'handoff.pending': {
   break
 }
 case 'handoff.resolved': {
-  const pending = state.pendingHandoffs[event.pendingId]
-  if (pending) pending.status = event.status
+  if (event.pendingId) {
+    const pending = state.pendingHandoffs[event.pendingId]
+    if (pending) pending.status = event.status
+  }
   break
 }
 ```
@@ -3349,11 +3385,10 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 import {
-  approveAndDispatchPendingHandoff,
   ConversationMismatchError,
+  pendingHandoffService,
   PendingHandoffNotFoundError,
   PendingHandoffVersionConflictError,
-  rejectPendingHandoff,
 } from '@/server/pending-handoff-service'
 
 const BodySchema = z.object({
@@ -3363,6 +3398,7 @@ const BodySchema = z.object({
   pending: z.array(z.string().min(1)).optional(),
   acceptanceCriteria: z.array(z.string().min(1)).optional(),
   instructions: z.string().optional(),
+  rejectionResolution: z.enum(['resume_source', 'request_input', 'cancel_source']).optional(),
   reason: z.string().optional(),
 })
 
@@ -3380,7 +3416,7 @@ export async function PATCH(
       if (!body.data.resolvedToAgentId || !body.data.pending || !body.data.acceptanceCriteria) {
         return NextResponse.json({ error: 'resolvedToAgentId, pending, and acceptanceCriteria are required for approve' }, { status: 400 })
       }
-      const result = await approveAndDispatchPendingHandoff({
+      const result = await pendingHandoffService.approveAndDispatchPendingHandoff({
         conversationId: id,
         pendingHandoffId: handoffId,
         expectedVersion: body.data.version,
@@ -3393,10 +3429,9 @@ export async function PATCH(
         },
         resolvedBy: 'user',
       })
-      publishPersistedHandoffResult(result)
-      return NextResponse.json({ ok: true })
+      return NextResponse.json({ ok: true, result })
     }
-    const result = await rejectPendingHandoff({
+    const result = await pendingHandoffService.rejectPendingHandoff({
       conversationId: id,
       pendingHandoffId: handoffId,
       expectedVersion: body.data.version,
@@ -3404,8 +3439,7 @@ export async function PATCH(
       rejectionResolution: body.data.rejectionResolution ?? 'resume_source',
       reason: body.data.reason,
     })
-    publishPersistedHandoffResult(result)
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, result })
   } catch (error) {
     if (error instanceof PendingHandoffVersionConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 })
