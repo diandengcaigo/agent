@@ -133,6 +133,8 @@ Handoff lifecycle state transitions:
 - User-approved handoff: `waiting_approval -> handed_off`.
 - Rejected handoff: `waiting_approval -> assigned` when Orchestrator should continue or revise the source task, or `waiting_approval -> waiting_input` when more user input is required.
 
+`handed_off` participates in DAG completion differently from `completed`: the source agent lifecycle is terminal, but the parent run is not complete until the downstream dispatch task created by the handoff reaches a terminal result. The downstream task must join the active task set and dependency graph before aggregation can finish.
+
 Correct completion flow:
 
 ```text
@@ -262,6 +264,15 @@ interface RiskReason {
   message: string
 }
 ```
+
+Registry classes:
+
+- Capability Registry: durable agent capabilities, such as `code_review` or `testing`.
+- Tool Registry: callable tool ids, such as `fs_read` or `report_task_status`.
+- Permission Registry: permission scopes, such as `workspace_write` or `external_publish`.
+- Action Registry: semantic high-impact actions, such as `delete_file`, `move_file`, `database_migration`, `deploy`, and `security_policy_change`.
+
+`requestedActions` must be normalized through the Action Registry and evaluated by risk classification before unknown values are downgraded to generic unknown-registry reasons.
 
 Rules:
 
@@ -516,7 +527,7 @@ Required event metadata:
 - `correlationId`: groups all tasks and handoffs under the same user goal or parent run.
 - `causationId`: points to the event that caused the current event, such as `handoff_requested -> handoff_approved -> handoff_dispatched`.
 
-Task-local audit ordering uses `(taskId, sequence)`. Conversation-level execution replay must use `eventOrdinal`, a monotonically increasing integer assigned at insert time, so events from multiple tasks render in one stable stream after refresh.
+Task-local audit ordering uses `(taskId, sequence)`. Conversation-level execution replay must use `eventOrdinal`, a monotonically increasing integer assigned by SQLite as a global autoincrement value at insert time, so events from multiple tasks render in one stable stream after refresh without `MAX()+1` races. `eventOrdinal` may have gaps and does not need to restart per conversation.
 - `idempotencyKey`: prevents duplicate event effects for repeated requests.
 
 Database ownership:
