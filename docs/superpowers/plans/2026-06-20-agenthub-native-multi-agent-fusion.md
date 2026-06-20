@@ -3227,7 +3227,7 @@ pnpm test
 
 Expected: focused tests PASS, typecheck PASS, full test suite PASS.
 
-- [ ] **Step 10: Commit AgentRunner integration**
+- [x] **Step 10: Commit AgentRunner integration**
 
 Run:
 
@@ -3647,7 +3647,7 @@ Expected: one UI/API commit.
 - Create: `src/server/native-handoff-flow.test.ts`
 - Modify: `docs/superpowers/specs/2026-06-20-agenthub-native-multi-agent-fusion-design.md` only if implementation reveals a confirmed contract correction.
 
-- [ ] **Step 1: Write deterministic flow test**
+- [x] **Step 1: Write deterministic flow test**
 
 Create `src/server/native-handoff-flow.test.ts`:
 
@@ -3810,7 +3810,7 @@ describe('native multi-agent handoff flow', () => {
 })
 ```
 
-- [ ] **Step 2: Run full validation**
+- [x] **Step 2: Run full validation**
 
 Run:
 
@@ -3823,7 +3823,7 @@ pnpm lint
 
 Expected: all commands PASS.
 
-- [ ] **Step 3: Run build if local native bindings allow it**
+- [x] **Step 3: Run build if local native bindings allow it**
 
 Run:
 
@@ -3833,7 +3833,7 @@ pnpm build
 
 Expected: PASS. If it fails because local Electron `better-sqlite3` native binding is locked or missing Visual Studio C++ build tools, record the exact error in the final handoff and keep `pnpm test`, `pnpm typecheck`, and `pnpm lint` as the verified gates.
 
-- [ ] **Step 4: Commit validation**
+- [x] **Step 4: Commit validation**
 
 Run:
 
