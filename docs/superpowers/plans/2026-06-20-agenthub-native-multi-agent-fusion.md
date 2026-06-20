@@ -1322,7 +1322,7 @@ Expected: one database commit.
 - Create: `src/server/task-event-service.ts`
 - Test: `src/server/task-event-service.test.ts`
 
-- [ ] **Step 1: Write failing transition tests**
+- [x] **Step 1: Write failing transition tests**
 
 Create `src/server/task-event-service.test.ts`:
 
@@ -1348,7 +1348,7 @@ describe('task-event-service', () => {
 })
 ```
 
-- [ ] **Step 2: Run failing test**
+- [x] **Step 2: Run failing test**
 
 Run:
 
@@ -1358,7 +1358,7 @@ pnpm exec vitest run src/server/task-event-service.test.ts
 
 Expected: FAIL because service file does not exist.
 
-- [ ] **Step 3: Implement pure transition helpers**
+- [x] **Step 3: Implement pure transition helpers**
 
 Create `src/server/task-event-service.ts`:
 
@@ -1408,7 +1408,7 @@ export interface AppendTaskEventArgs<K extends keyof TaskEventPayloadMap = keyof
 }
 ```
 
-- [ ] **Step 4: Implement transactional event append**
+- [x] **Step 4: Implement transactional event append**
 
 Add this to `src/server/task-event-service.ts`:
 
@@ -1494,7 +1494,7 @@ export async function appendTaskEventInTransaction<K extends keyof TaskEventPayl
 }
 ```
 
-- [ ] **Step 5: Run service tests**
+- [x] **Step 5: Run service tests**
 
 Run:
 
@@ -1505,7 +1505,7 @@ pnpm typecheck
 
 Expected: tests PASS and typecheck PASS. If Drizzle transaction typing differs, adapt the callback to the repository's existing transaction pattern while preserving one transaction.
 
-- [ ] **Step 6: Commit event service**
+- [x] **Step 6: Commit event service**
 
 Run:
 

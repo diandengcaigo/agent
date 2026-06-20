@@ -3,6 +3,7 @@ import { customAlphabet } from 'nanoid'
 // 12 字符，base62（字母+数字），冲突概率足够低
 const nano = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', 12)
 
+export const newId = (prefix: string) => `${prefix}_${nano()}`
 export const newAgentId = () => `ag_${nano()}`
 export const newConversationId = () => `conv_${nano()}`
 export const newMessageId = () => `msg_${nano()}`
