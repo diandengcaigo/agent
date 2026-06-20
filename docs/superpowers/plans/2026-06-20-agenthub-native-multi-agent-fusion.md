@@ -2286,7 +2286,7 @@ Expected: one validation commit.
 - [ ] `blocked` maps to `waiting_dependency`, `waiting_input`, `waiting_approval`, replanning, or `failed`.
 - [ ] Pending handoff approval and dispatch use a database transaction.
 - [ ] `requestKey` and `dispatchKey` are both present and used for separate idempotency checks.
-- [ ] `TaskEvent` is a typed union, not `payload: unknown`.
+- [ ] `TaskEvent` is a typed union with per-event payload shapes.
 - [ ] Task event insert and current state update are atomic.
 - [ ] Risk classifier has deterministic hard-risk rules, scoring, and feature-flag gating.
 - [ ] Capabilities, requested tools, and permissions are normalized through registries.

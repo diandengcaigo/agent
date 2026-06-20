@@ -95,11 +95,35 @@ Scheduler-owned task state should remain separate:
 - `assigned`
 - `running`
 - `waiting_dependency`
+- `waiting_input`
 - `waiting_approval`
 - `verifying`
 - `completed`
 - `failed`
 - `cancelled`
+
+Blocked reports must include a blocker type so AgentHub can make deterministic scheduler transitions:
+
+```ts
+type BlockerType =
+  | 'dependency'
+  | 'user_input'
+  | 'approval'
+  | 'missing_capability'
+  | 'missing_tool'
+  | 'external_condition'
+  | 'unrecoverable'
+```
+
+Mapping rules:
+
+- `dependency` and `external_condition` -> `waiting_dependency`.
+- `user_input` -> `waiting_input`.
+- `approval` -> `waiting_approval`.
+- `missing_capability` and `missing_tool` -> Orchestrator replan or re-dispatch; if no valid target exists, `failed`.
+- `unrecoverable` -> `failed`.
+
+`waiting_input` is intentionally separate from `waiting_approval`: waiting for a product/user answer is not the same as waiting for permission to perform a risky operation.
 
 Correct completion flow:
 
@@ -190,7 +214,8 @@ interface AgentHandoffRequest {
 
   lineage: string[]
   handoffDepth: number
-  handoffKey: string
+  requestKey: string
+  dispatchKey?: string
 
   agentSuggestedRisk?: RiskLevel
 }
@@ -218,12 +243,62 @@ Rules:
 - Multiple target mentions: create a high-risk pending handoff by default.
 - `@Orchestrator`: return control to Orchestrator for replanning.
 - Store stable `agentId` values. UI labels use current agent names and may also show the historical name snapshot in details.
-- Use `lineage`, `handoffDepth`, and `handoffKey` to prevent repeated or cyclic handoffs.
+- Use `lineage`, `handoffDepth`, `requestKey`, and `dispatchKey` to prevent repeated or cyclic handoffs.
 - Select the final recipient by capability, tools, current conflicts, user edits, and Orchestrator policy, not just the source agent's suggestion.
+
+Use two idempotency keys:
+
+- `requestKey`: generated from the original agent request, using `sourceTaskId`, normalized original pending work, `suggestedToAgentId`, and relevant files. It prevents an agent from repeatedly submitting the same handoff request and helps detect loops.
+- `dispatchKey`: generated after approval from the final dispatch content, using `sourceTaskId`, normalized edited pending work, `resolvedToAgentId`, acceptance criteria, and relevant files. It prevents duplicate downstream task creation after user edits or repeated approval clicks.
 
 ## Risk Classification
 
 The source agent may suggest a risk level, but AgentHub must compute the authoritative risk level. Do not allow an agent to mark its own handoff as low risk and bypass policy.
+
+Risk classification should be deterministic and testable:
+
+```ts
+interface RiskAssessment {
+  level: RiskLevel
+  score: number
+  reasons: RiskReason[]
+  hardBlockReasons: RiskReason[]
+  autoDispatchEligible: boolean
+}
+```
+
+Hard high-risk reasons always require confirmation:
+
+- `delete_file`
+- `move_file`
+- `dependency_install`
+- `database_migration`
+- `deploy`
+- `external_publish`
+- `security_policy_change`
+- `cross_workspace`
+- `cross_conversation`
+
+Scored reasons:
+
+- Existing file modification: `+2`
+- Incomplete or undeclared target paths: `+2`
+- Write-capable shell command: `+2`
+- Major phase boundary: `+2`
+- Failed evidence: `+3`
+- Upstream blockers: `+3`
+- Capability or tool mismatch: `+3`
+- Parallel file conflict: `+4`
+- Duplicate handoff: `+4`
+- Maximum handoff depth reached: `+5`
+
+Score bands:
+
+- `0-1`: `low`
+- `2-4`: `medium`
+- `5+`: `high`
+
+Feature flags still gate auto-dispatch: even when `level="low"`, only explicitly allowed low-risk task kinds may auto-dispatch during the first implementation.
 
 Low-risk handoffs may auto-dispatch when all conditions are true:
 
@@ -305,12 +380,33 @@ interface PendingHandoff {
   systemRiskReasons: RiskReason[]
   lineage: string[]
   handoffDepth: number
-  handoffKey: string
+  requestKey: string
+  dispatchKey?: string
   status: 'pending' | 'approved' | 'rejected' | 'dispatched'
+  version: number
+  resolvedBy?: string
+  dispatchedTaskId?: string
+  dispatchAttemptedAt?: number
   createdAt: number
   resolvedAt?: number
 }
 ```
+
+Approval and dispatch must be transactional. The approval path must run as one SQLite transaction:
+
+```text
+BEGIN TRANSACTION
+1. Check PendingHandoff.status === 'pending'.
+2. Check optimistic-lock version.
+3. Update the handoff as approved or dispatched.
+4. Create the downstream dispatch task.
+5. Insert handoff_approved event.
+6. Insert handoff_dispatched event.
+7. Store dispatchedTaskId, dispatchKey, resolvedBy, dispatchAttemptedAt, and increment version.
+COMMIT
+```
+
+Any failure rolls back all changes. This prevents approved handoffs without child tasks, duplicate child tasks from repeated clicks, state updates without events, and events without matching state.
 
 ## Dispatch Integration
 
@@ -330,42 +426,60 @@ AgentHub should prevent handoff loops:
 - A handoff-generated task carries source lineage.
 - Repeated handoff between the same agents for the same pending work should require Orchestrator review.
 - A completed task report must not be routed again as a new user request.
-- `handoffKey` should be derived from source task id, normalized pending work, suggested target, and relevant files.
+- `requestKey` should be derived from source task id, normalized original pending work, suggested target, and relevant files.
+- `dispatchKey` should be derived from source task id, normalized edited pending work, resolved target, acceptance criteria, and relevant files.
 - `handoffDepth` should have a conservative limit; reaching it requires user or Orchestrator intervention.
 
 ## Task Event Log
 
 The group chat execution stream should be a projection of durable task events. AgentHub should maintain a current-state table for fast lookup and a task event log for audit, replay, UI timelines, and recovery.
 
-Example event shape:
+Task events must be a typed discriminated union. Each event type owns a specific payload shape.
 
 ```ts
-interface TaskEvent {
+interface TaskEventBase {
   id: string
   conversationId: string
   runId: string
   taskId: string
   agentId?: string
 
-  type:
-    | 'task_created'
-    | 'task_assigned'
-    | 'task_started'
-    | 'progress_reported'
-    | 'task_blocked'
-    | 'handoff_requested'
-    | 'handoff_approved'
-    | 'handoff_rejected'
-    | 'handoff_dispatched'
-    | 'result_submitted'
-    | 'verification_started'
-    | 'task_completed'
-    | 'task_failed'
+  sequence: number
+  schemaVersion: number
 
-  payload: unknown
+  actorType: 'system' | 'agent' | 'user' | 'orchestrator'
+  actorId?: string
+
+  correlationId: string
+  causationId?: string
+  idempotencyKey?: string
+
   createdAt: number
 }
+
+type TaskEvent =
+  | (TaskEventBase & { type: 'task_created'; payload: { task: DispatchPlanItem } })
+  | (TaskEventBase & { type: 'task_assigned'; payload: { assignedAgentId: string } })
+  | (TaskEventBase & { type: 'task_started'; payload: { childRunId: string } })
+  | (TaskEventBase & { type: 'progress_reported'; payload: AgentTaskStatusReport })
+  | (TaskEventBase & { type: 'task_blocked'; payload: AgentTaskStatusReport })
+  | (TaskEventBase & { type: 'handoff_requested'; payload: AgentHandoffRequest })
+  | (TaskEventBase & { type: 'handoff_approved'; payload: { pendingHandoffId: string } })
+  | (TaskEventBase & { type: 'handoff_rejected'; payload: { pendingHandoffId: string; reason?: string } })
+  | (TaskEventBase & { type: 'handoff_dispatched'; payload: { pendingHandoffId: string; dispatchedTaskId: string } })
+  | (TaskEventBase & { type: 'result_submitted'; payload: { status: 'complete' | 'failed' | 'blocked'; summary: string } })
+  | (TaskEventBase & { type: 'verification_started'; payload: { requiredCommands: number } })
+  | (TaskEventBase & { type: 'task_completed'; payload: { summary: string } })
+  | (TaskEventBase & { type: 'task_failed'; payload: { error: string } })
 ```
+
+Required event metadata:
+
+- `sequence`: stable per-task ordering.
+- `schemaVersion`: payload compatibility for future migrations.
+- `correlationId`: groups all tasks and handoffs under the same user goal or parent run.
+- `causationId`: points to the event that caused the current event, such as `handoff_requested -> handoff_approved -> handoff_dispatched`.
+- `idempotencyKey`: prevents duplicate event effects for repeated requests.
 
 Database ownership:
 
@@ -373,7 +487,62 @@ Database ownership:
 - `task_events` stores append-only events for timelines and audit.
 - `pending_handoffs` stores editable handoff approvals and decisions.
 
+Task state and events must also update atomically:
+
+```text
+BEGIN TRANSACTION
+1. Validate the current state allows the requested transition.
+2. Update dispatch_tasks.current_state.
+3. Increment stateVersion and lastEventSequence.
+4. Insert the typed task event with the next sequence.
+COMMIT
+```
+
 The UI should consume task events and pending handoffs rather than infer workflow state from agent message text.
+
+## Capability, Tool, And Permission Registry
+
+Handoff capability, tool, and permission fields are stored as strings, but values must be validated and normalized through registries. Free-form strings are not acceptable for matching or risk decisions.
+
+```ts
+interface CapabilityDefinition {
+  id: string
+  label: string
+  description: string
+}
+
+interface ToolDefinition {
+  id: string
+  riskClass: RiskLevel
+  requiredPermissions: string[]
+}
+
+interface PermissionDefinition {
+  id: string
+  scope: 'workspace' | 'system' | 'network' | 'external'
+}
+```
+
+Initial capability ids should include:
+
+- `code_analysis`
+- `code_write`
+- `code_review`
+- `documentation`
+- `testing`
+- `ui_design`
+- `database_design`
+
+Initial permission ids should include:
+
+- `workspace_read`
+- `workspace_write`
+- `shell_execute`
+- `network_access`
+- `dependency_install`
+- `external_publish`
+
+Handoff requests that include unknown capabilities, tools, or permissions must either normalize to known ids or be classified as at least medium risk with a clear `unknown_registry_value` reason.
 
 ## UI Behavior
 
@@ -382,6 +551,15 @@ The conversation should support three display layers:
 - Compact project manager summary: Orchestrator plan, current phase, blockers, and final result.
 - Expandable execution stream: per-agent status cards for received, running, complete, blocked, and handoff.
 - Handoff confirmation card: editable high-risk handoff review.
+
+The UI must distinguish submitted results from verified completion:
+
+- `result_submitted`: show "submitted, waiting for verification" and do not mark the task green.
+- `verification_started`: show "verifying".
+- `task_completed`: show green "verified complete".
+- `task_failed`: show failed state with error or blocker details.
+
+Do not show a green completed state immediately after `report_task_result`; completion belongs to the scheduler after verification.
 
 Status card examples:
 
@@ -431,7 +609,9 @@ The first implementation should include deterministic tests before broad UI work
 - User-edited handoff approval producing a child task.
 - Loop suppression for repeated handoff or completed reports.
 - Capability and requested-tool mismatch classification.
-- Idempotency through `handoffKey`.
+- Idempotency through `requestKey` and `dispatchKey`.
+- Transaction rollback for handoff approval and dispatch.
+- Typed task event payload handling.
 - Regression cases adapted from the previous offline smoke cases, but without Feishu events.
 
 ## Migration Notes
@@ -456,8 +636,14 @@ Rejected source ideas for this phase:
 These decisions are accepted for the first implementation plan:
 
 - Add `report_task_status` for `progress`, `blocked`, and `handoff_requested`; keep `report_task_result` for final result submission.
+- Add `BlockerType` and `waiting_input`; map blocked reports deterministically to scheduler states or replanning.
 - Add a dedicated `pending_handoffs` SQLite table.
+- Require transaction boundaries for pending handoff approval, downstream task creation, task state updates, and task event insertion.
+- Use separate original-request and final-dispatch idempotency keys.
 - Add a durable task event log instead of deriving the execution stream from prose messages.
+- Model `TaskEvent` as a typed discriminated union with sequence, schema version, actor, correlation, causation, and idempotency metadata.
+- Add deterministic `RiskAssessment` with hard high-risk reasons, scoring, and feature-flag gating.
+- Validate capability, requested tool, and permission ids through registries.
 - Build a compact editable handoff card, not a full visual workflow editor.
 - Gate low-risk auto-dispatch behind an app setting or feature flag and initially enable only extremely low-risk cases.
 
