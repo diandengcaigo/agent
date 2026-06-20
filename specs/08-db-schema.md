@@ -1,8 +1,8 @@
 # Spec 08 — 数据库 Schema
 
-> Drizzle ORM + SQLite。本 spec 描述 9 张表的字段、索引、外键级联策略，是 Spec 01 实体的物理映射。**修改字段需先讨论。**
+> Drizzle ORM + SQLite。本 spec 描述核心表的字段、索引、外键级联策略，是 Spec 01 实体和 native multi-agent 调度状态的物理映射。**修改字段需先讨论。**
 >
-> 7 张「业务表」（agents / conversations / messages / artifacts / workspaces / attachments / agent_runs）映射 Spec 01 的 7 个实体；`conversation_context_summaries` 是上下文压缩基础设施表；`app_settings` 是单行配置表，不对应实体。
+> 7 张「业务表」（agents / conversations / messages / artifacts / workspaces / attachments / agent_runs）映射 Spec 01 的 7 个实体；`conversation_context_summaries` 是上下文压缩基础设施表；`app_settings` 是单行配置表；`dispatch_tasks` / `task_events` / `pending_handoffs` 是 native multi-agent 调度基础设施表。
 
 源文件：`src/db/schema.ts`
 
@@ -268,6 +268,110 @@ app_settings {
 **索引**：无（单行查询不需要）。
 
 **桌面版（Electron）兼容**：本表是「全局 key」的唯一持久化点，**不**引入 keychain / safeStorage 等第三方存储，详见 CLAUDE.md §5.4 与 Spec 11。Electron 下 DB 文件位置改为 `app.getPath('userData')`，本表语义不变。
+
+---
+
+## 10. dispatch_tasks
+
+`dispatch_tasks` 存储每个计划任务或 handoff 下游任务的 scheduler-owned 当前状态。
+
+```ts
+dispatch_tasks {
+  id                   text PK
+  conversation_id      text FK conversations(id) ON DELETE CASCADE
+  parent_run_id        text
+  child_run_id         text nullable
+  task_id              text
+  agent_id             text FK agents(id)
+  plan_item            json DispatchPlanItem
+  current_state        text DispatchTaskState
+  state_version        integer
+  last_event_sequence  integer
+  created_at           integer
+  updated_at           integer
+}
+UNIQUE(parent_run_id, task_id)
+INDEX(parent_run_id)
+```
+
+`DispatchTaskState`：
+
+```text
+queued | assigned | running | waiting_dependency | waiting_input | waiting_approval | verifying | handed_off | completed | failed | cancelled
+```
+
+只有 AgentHub 可以更新 `current_state`；agent report 是调度策略输入，不是直接状态写入。
+
+## 11. task_events
+
+`task_events` 是 dispatch task 的 append-only 审计、回放和 UI 时间线。
+
+```ts
+task_events {
+  event_ordinal        integer PK autoincrement
+  id                   text UNIQUE
+  conversation_id      text FK conversations(id) ON DELETE CASCADE
+  dispatch_task_row_id text FK dispatch_tasks(id) ON DELETE CASCADE
+  run_id               text
+  task_id              text
+  agent_id             text nullable
+  type                 text
+  sequence             integer
+  schema_version       integer
+  actor_type           text
+  actor_id             text nullable
+  correlation_id       text
+  causation_id         text nullable
+  idempotency_key      text nullable
+  payload              json TaskEventPayloadMap[type]
+  created_at           integer
+}
+UNIQUE(dispatch_task_row_id, sequence)
+UNIQUE(dispatch_task_row_id, idempotency_key) WHERE idempotency_key IS NOT NULL
+INDEX(conversation_id, event_ordinal)
+```
+
+Task-local ordering 使用 `(dispatchTaskRowId, sequence)`。Conversation-level replay 使用 SQLite 全局 autoincrement 的 `eventOrdinal`。`causationId` 指向真实的上游 `TaskEvent.id`；`idempotencyKey` 是 event-level key，不能复用裸 request/dispatch key。
+
+`TaskEvent` 是 typed discriminated union，派生自 `TaskEventPayloadMap`，并带有 sequence、eventOrdinal、schemaVersion、actorType、correlationId、causationId 和 event-level idempotencyKey。
+
+## 12. pending_handoffs
+
+`pending_handoffs` 存储可编辑交接审批卡和最终派发决策。
+
+```ts
+pending_handoffs {
+  id                         text PK
+  conversation_id            text FK conversations(id) ON DELETE CASCADE
+  parent_run_id              text
+  source_task_id             text
+  from_agent_id              text
+  suggested_to_agent_id      text nullable
+  resolved_to_agent_id       text nullable
+  original_request           json AgentHandoffRequest
+  editable_draft             json PendingHandoffEditableDraft
+  agent_suggested_risk       text nullable
+  system_risk_level          text
+  system_risk_reasons        json RiskReason[]
+  lineage                    json string[]
+  handoff_depth              integer
+  request_key                text
+  dispatch_key               text nullable
+  requested_event_id         text
+  pending_approval_event_id  text nullable
+  status                     text
+  version                    integer
+  resolved_by                text nullable
+  dispatched_task_id         text nullable
+  dispatch_attempted_at      integer nullable
+  created_at                 integer
+  resolved_at                integer nullable
+}
+UNIQUE(request_key)
+UNIQUE(dispatch_key) WHERE dispatch_key IS NOT NULL
+```
+
+审批使用 `version` 乐观锁。审批事务必须原子更新 pending row、创建下游 `dispatch_tasks` row、写入 `handoff_approved` / `handoff_dispatched` task events，并记录 `dispatchedTaskId` / `dispatchKey`。重复审批不得创建重复下游任务。
 
 ---
 

@@ -83,6 +83,38 @@ AgentRunner MUST execute dispatch tasks as a DAG and skip dependent tasks when p
 - **THEN** AgentRunner treats that previous task as a resolved external dependency
 - **AND** validates and executes the remediation plan without requiring the previous task to be repeated in the new plan.
 
+### Requirement: Dispatch task state SHALL be scheduler-owned
+
+AgentHub MUST store scheduler-owned dispatch task state separately from agent-reported status. Agent reports may request progress, blocked, handoff, or final-result submission, but only AgentHub may transition a task to `completed`, `failed`, or `cancelled`.
+
+#### Scenario: Child submits final result
+- **WHEN** a child task calls `report_task_result`
+- **THEN** AgentHub records a `result_submitted` task event
+- **AND** transitions the task to `verifying`
+- **AND** only transitions to `completed` after evidence and acceptance gates pass.
+
+#### Scenario: Child reports blocked
+- **WHEN** a child task calls `report_task_status` with `type="blocked"`
+- **THEN** AgentHub maps the blocker to `waiting_dependency`, `waiting_input`, `waiting_approval`, a replan, or `failed`
+- **AND** records a typed `task_blocked` event.
+
+### Requirement: Handoff requests SHALL preserve Orchestrator dispatch authority
+
+Agent handoff reports MUST be treated as requests with suggested recipients. Orchestrator policy, user edits, capability matching, conflicts, and risk classification determine the final recipient.
+
+#### Scenario: Agent requests handoff to Reviewer
+- **WHEN** a child task reports `handoff_requested` with `suggestedToAgentId`
+- **THEN** AgentHub computes system risk and a handoff decision
+- **AND** either auto-dispatches a low-risk task or creates a pending handoff approval.
+
+### Requirement: Task events SHALL be durable and typed
+
+AgentHub MUST write typed task events transactionally with task state changes. The execution stream UI SHALL render from task events and pending handoffs, not from natural-language parsing.
+
+#### Scenario: Task state changes
+- **WHEN** dispatch task state changes
+- **THEN** AgentHub updates current state and inserts the corresponding task event in the same database transaction.
+
 ### Requirement: Child task context SHALL include transitive upstream artifacts
 
 AgentRunner MUST include artifact summaries from the full dependency closure in child prompts.

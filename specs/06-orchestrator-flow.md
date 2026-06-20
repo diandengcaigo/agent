@@ -236,6 +236,54 @@ const planTasksTool: ToolDef = {
 
 **结果上报**：子 Agent 收尾时必须调用 `report_task_result`。AgentRunner 不再把“child run 成功结束”或“artifact 已产出”直接等同于“任务完成”；只有 report 的 `status='complete'` 且 `acceptanceCriteria` 全部通过时，任务才可能进入 `complete`。代码实现任务还必须有至少一条非 prepare 的成功验证命令 evidence（如 build/test/typecheck/compile exitCode=0），并且 required project output 已由 workspace 写入产物化并绑定。未调用该工具、report 为 `failed/blocked`、任一 acceptance result 失败 / 缺失、代码任务无成功验证命令、或代码任务缺少 required project output，都会把该任务判为 `failed`。
 
+**native multi-agent 状态与交接事件**：AgentHub v1.0 仍由 Orchestrator 独占调度权。子 Agent 可以上报进度、阻塞和交接请求，但调度状态只能由 AgentHub 写入。
+
+```text
+AgentReportType: progress | blocked | handoff_requested
+DispatchTaskState: queued | assigned | running | waiting_dependency | waiting_input | waiting_approval | verifying | handed_off | completed | failed | cancelled
+BlockerType: dependency | user_input | approval | missing_capability | missing_tool | external_condition | unrecoverable
+```
+
+`report_task_result` 只代表最终结果提交。AgentRunner 在最终验证前先记录 `result_submitted`，把任务转入 `verifying`；只有 evidence gates 和 acceptance results 通过后，AgentHub 才能写 `task_completed -> completed`。失败路径写 `task_failed -> failed`。
+
+`TaskEvent` 是持久化执行时间线，而不是从自然语言消息推断：
+
+```text
+TaskEvent: typed discriminated union derived from TaskEventPayloadMap with sequence, eventOrdinal, schemaVersion, actorType, correlationId, causationId, and event-level idempotencyKey
+```
+
+task event 与 `dispatch_tasks.current_state` 必须在同一个 SQLite 事务里更新。会话级回放按 `eventOrdinal` 排序；任务内局部顺序按 `(dispatchTaskRowId, sequence)` 约束。
+
+Handoff 是请求，不是 Agent 自行派发：
+
+```text
+handoff_requested -> handoff_pending_approval -> handoff_approved -> handoff_dispatched
+handoff_requested -> handoff_approved(policy) -> handoff_dispatched
+handoff_requested -> handoff_rejected
+```
+
+`handed_off` 对 source agent task 是终态，但不等于 parent run 已完成。handoff 创建的下游 dispatch task 必须加入同一个 parent run，并在聚合前到达终态。
+
+待审批交接持久化为：
+
+```text
+PendingHandoff: versioned row with requestKey, dispatchKey, requestedEventId, pendingApprovalEventId, resolvedBy, dispatchedTaskId, and dispatchAttemptedAt
+```
+
+交接卡允许编辑接收 Agent、待办、验收标准和附加说明；上游已完成内容、证据、改动文件和原始 source agent/task 是不可变的上游记录。
+
+target resolution 必须确定性处理：
+
+```text
+resolved -> risk classification
+missing -> pending clarification
+unknown -> handoff_rejected / waiting_input
+ambiguous -> high-risk pending approval
+orchestrator -> replan
+```
+
+所有 handoff 和 blocker 路径必须先写审计事件（`handoff_requested` 或 `task_blocked`），再执行 reject、replan、redispatch 或 fail。
+
 **artifact 注入**：
 - `upstream_artifacts`：来自当前任务 `dependsOn` 的传递闭包上游结果，按 artifact id 去重后全部列出。例：`t4 -> t3 -> t2 -> t1` 时，t4 能看到 t1/t2/t3 的产物摘要。
 - `existing_artifacts`：来自当前会话其它产物，排除 `upstream_artifacts` 中已经列过的 id，只保留最近 N 个（默认 5，按 `createdAt desc`），避免长会话把所有产物重复塞给每个子 agent。

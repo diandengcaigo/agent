@@ -53,3 +53,15 @@ Global API settings MUST be stored in the single-row `app_settings` table and SH
 - **WHEN** the settings API receives `deployment_publish_enabled`, `deployment_publish_dir`, or `deployment_public_base_url`
 - **THEN** it normalizes empty strings to null
 - **AND** stores the values in the single `app_settings` row.
+
+### Requirement: Multi-agent dispatch state SHALL be persisted
+
+AgentHub MUST persist dispatch task current state, append-only task events, and pending handoff approvals in SQLite.
+
+#### Scenario: Pending handoff is approved
+- **WHEN** a pending handoff is approved
+- **THEN** AgentHub updates the pending handoff row, creates the downstream dispatch task, stores `handoff_approved` and `handoff_dispatched` events, and records `dispatchedTaskId` in one transaction.
+
+#### Scenario: Duplicate approval request arrives
+- **WHEN** the same pending handoff approval is submitted twice
+- **THEN** AgentHub uses `version` plus server-generated `dispatchKey` and `dispatchedTaskId` to avoid creating duplicate downstream tasks.

@@ -160,3 +160,17 @@ AgentHub MUST provide a `report_task_result` tool for Orchestrator-dispatched ch
 - **WHEN** a child run calls `report_task_result` with `status="blocked"`
 - **THEN** the dispatch task is treated as not complete
 - **AND** blocker details remain available to aggregation.
+
+### Requirement: Child tasks SHALL report non-final status separately from final results
+
+AgentHub MUST provide `report_task_status` for progress, blocked, and handoff-request reports. `report_task_result` remains the final result-submission tool and SHALL NOT be used for progress updates.
+
+#### Scenario: Child reports handoff request
+- **WHEN** `report_task_status` receives `type="handoff_requested"`
+- **THEN** AgentHub validates the handoff package
+- **AND** returns a normalized report to AgentRunner for risk classification and dispatch handling.
+
+#### Scenario: Child submits final result
+- **WHEN** `report_task_result` succeeds
+- **THEN** AgentRunner emits `result_submitted`
+- **AND** runs verification before task completion.

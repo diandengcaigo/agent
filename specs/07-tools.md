@@ -75,6 +75,7 @@ export const toolRegistry = buildRegistry()
 | `read_attachment` | 读用户上传附件 | 读文件系统 | 处理用户文档 / 文本附件的 agent |
 | `ask_user` | 向用户发起结构化选择题 | 等待用户回答（in-memory pending） | 需要澄清范围 / 风格 / 平台 / 风险选择的 agent |
 | `plan_tasks` | Orchestrator 拆解子任务 | 无（输出端工具） | **仅 Orchestrator** |
+| `report_task_status` | 子任务上报非最终进度、阻塞和交接请求 | 无（输出端工具） | Orchestrator 派发的子 agent（AgentRunner 自动注入） |
 | `report_task_result` | 子任务上报最终语义结果 | 无（输出端工具） | Orchestrator 派发的子 agent（AgentRunner 自动注入） |
 | `fs_read` | 读 workspace 内文本文件 | 读文件系统 | 需要看用户项目代码的 agent |
 | `fs_write` | 写 workspace 内文本文件 | 写文件系统 | 需要生成 / 修改文件的 agent |
@@ -257,6 +258,35 @@ write_artifact({
 
 **装备约束**：只有 `isOrchestrator=true` 的 agent 才应装备 `plan_tasks`（service 层未强制，但前端 UI 不允许给非 Orchestrator agent 勾选）。
 
+### report_task_status
+
+源文件：`src/server/tools/report-task-status.ts`
+
+**用途**：子任务执行中上报非最终状态。它用于进度、阻塞和 handoff 请求，不用于最终完成判断。
+
+```typescript
+type AgentReportType = 'progress' | 'blocked' | 'handoff_requested'
+
+type BlockerType =
+  | 'dependency'
+  | 'user_input'
+  | 'approval'
+  | 'missing_capability'
+  | 'missing_tool'
+  | 'external_condition'
+  | 'unrecoverable'
+```
+
+`handoff_requested` 输入只表达业务交接意图；最终接收 Agent、风险等级、是否自动派发、是否需要用户审批，都由 AgentHub materialize 后决定。高风险动作通过 Action Registry 单独建模：
+
+```text
+ActionRegistry: semantic high-risk actions normalized separately from tools and permissions
+```
+
+`requestedActions` 和 `requestedTools` 不是同一类字段：前者描述删除文件、移动文件、数据库迁移、部署等语义动作；后者描述 agent 希望使用的工具能力。
+
+阻塞路径必须先记录 `task_blocked` 事件，再执行 replan、redispatch、等待输入或失败。Handoff 路径必须先记录 `handoff_requested` 事件，再执行 target resolution、risk classification、pending approval 或 dispatch。
+
 ### report_task_result
 
 源文件：`src/server/tools/report-task-result.ts`
@@ -284,7 +314,8 @@ write_artifact({
 - `status='failed'` 表示已尝试但未满足任务；`status='blocked'` 表示缺少外部输入 / 前置条件导致无法推进。
 - 如果测试失败、实现不完整、有未解决错误、找不到必要文件 / 依赖，必须上报 `failed` 或 `blocked`，不能上报 `complete`。
 - 当 plan 含 `acceptanceCriteria` 时，child agent 必须在 `acceptanceResults` 中复制每条 criterion 原文，并给出 `passed/evidence`。AgentRunner 缺项或发现 `passed=false` 时，把该任务判为 `failed`。
-- 由于 `DispatchTaskStatus` 当前没有 `blocked`，`blocked` report 在 dispatch 层映射为 `failed`，错误原因保留 blocked summary / blockers；下游任务照常 skipped。
+- `report_task_result` 只表示最终结果提交。AgentRunner 会先写 `result_submitted`，进入 `verifying`，再依据 evidence gates 和 acceptance results 写 `task_completed` 或 `task_failed`。
+- 非最终的 `blocked` 与 `handoff_requested` 必须通过 `report_task_status` 上报，不应复用 `report_task_result`。
 
 ### fs_read
 

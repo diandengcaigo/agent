@@ -523,7 +523,7 @@ Production injects the real DB and event bus; tests inject in-memory DB and fake
 - Modify: `specs/08-db-schema.md`
 - Reference: `docs/superpowers/specs/2026-06-20-agenthub-native-multi-agent-fusion-design.md`
 
-- [ ] **Step 1: Update OpenSpec orchestrator requirements**
+- [x] **Step 1: Update OpenSpec orchestrator requirements**
 
 Add these requirements to `openspec/specs/orchestrator/spec.md` after the existing child task report requirements:
 
@@ -561,7 +561,7 @@ AgentHub MUST write typed task events transactionally with task state changes. T
 - **THEN** AgentHub updates current state and inserts the corresponding task event in the same database transaction.
 ```
 
-- [ ] **Step 2: Update OpenSpec tools requirements**
+- [x] **Step 2: Update OpenSpec tools requirements**
 
 Add this to `openspec/specs/tools/spec.md` near `report_task_result`:
 
@@ -581,7 +581,7 @@ AgentHub MUST provide `report_task_status` for progress, blocked, and handoff-re
 - **AND** runs verification before task completion.
 ```
 
-- [ ] **Step 3: Update persistence requirements**
+- [x] **Step 3: Update persistence requirements**
 
 Add this to `openspec/specs/persistence/spec.md`:
 
@@ -599,7 +599,7 @@ AgentHub MUST persist dispatch task current state, append-only task events, and 
 - **THEN** AgentHub uses `version` plus server-generated `dispatchKey` and `dispatchedTaskId` to avoid creating duplicate downstream tasks.
 ```
 
-- [ ] **Step 4: Update numbered specs**
+- [x] **Step 4: Update numbered specs**
 
 Add matching sections to:
 
@@ -620,7 +620,7 @@ PendingHandoff: versioned row with requestKey, dispatchKey, requestedEventId, pe
 ActionRegistry: semantic high-risk actions normalized separately from tools and permissions
 ```
 
-- [ ] **Step 5: Commit specs**
+- [x] **Step 5: Commit specs**
 
 Run:
 
