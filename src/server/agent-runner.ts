@@ -320,8 +320,9 @@ function emptyRunExecutionResult(): RunExecutionResult {
 
 export function resolveHandoffTargetOutcome(
   resolution: AgentTargetResolution,
-  _context: ChildTaskContext,
+  context: ChildTaskContext,
 ): HandoffTargetOutcome {
+  void context
   switch (resolution.status) {
     case 'resolved':
       return { action: 'continue' }
@@ -2077,8 +2078,17 @@ async function processTaskStatusToolReport(args: {
 }
 
 function taskStatusReportWithoutToolHandoff(report: AgentTaskStatusToolReport): AgentTaskStatusReport {
-  const { handoff: _handoff, ...rest } = report
-  return rest
+  return {
+    type: report.type,
+    summary: report.summary,
+    ...(report.blockerType ? { blockerType: report.blockerType } : {}),
+    ...(report.blockers ? { blockers: report.blockers } : {}),
+    ...(report.completed ? { completed: report.completed } : {}),
+    ...(report.pending ? { pending: report.pending } : {}),
+    ...(report.changedFiles ? { changedFiles: report.changedFiles } : {}),
+    ...(report.artifactIds ? { artifactIds: report.artifactIds } : {}),
+    ...(report.evidence ? { evidence: report.evidence } : {}),
+  }
 }
 
 function emitPersistedHandoffResult(result: PersistedHandoffResult): void {

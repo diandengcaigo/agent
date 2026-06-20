@@ -11,7 +11,9 @@ import type {
   MessagePart,
   PendingBashCommand,
   PendingDispatchPlan,
+  PendingHandoff,
   PendingQuestion,
+  TaskEvent,
   PendingWrite,
   StreamEvent,
 } from '@/shared/types'
@@ -82,6 +84,12 @@ interface AppState {
 
   // ─── Agent ask_user 结构化问答等待队列（按 conversationId 分桶）─
   pendingQuestionsByConv: Record<string, PendingQuestion[]>
+
+  // ─── Native handoff / dispatch task events ─────────────────
+  pendingHandoffs: Record<string, PendingHandoff>
+  pendingHandoffIdsByConv: Record<string, string[]>
+  taskEvents: Record<string, TaskEvent>
+  taskEventIdsByConversation: Record<string, string[]>
 
   // ─── 未读计数（流式响应到达时，非 active 会话 +1；切到该会话清零）
   unreadByConv: Record<string, number>
@@ -187,6 +195,10 @@ export const useAppStore = create<AppState>()(
     pendingWritesByConv: {},
     pendingBashCommandsByConv: {},
     pendingQuestionsByConv: {},
+    pendingHandoffs: {},
+    pendingHandoffIdsByConv: {},
+    taskEvents: {},
+    taskEventIdsByConversation: {},
     unreadByConv: {},
     mobileSidebarOpen: false,
     pendingQuoteForInput: null,
@@ -219,6 +231,10 @@ export const useAppStore = create<AppState>()(
         delete s.pendingWritesByConv[id]
         delete s.pendingBashCommandsByConv[id]
         delete s.pendingQuestionsByConv[id]
+        for (const pendingId of s.pendingHandoffIdsByConv[id] ?? []) delete s.pendingHandoffs[pendingId]
+        delete s.pendingHandoffIdsByConv[id]
+        for (const eventId of s.taskEventIdsByConversation[id] ?? []) delete s.taskEvents[eventId]
+        delete s.taskEventIdsByConversation[id]
         if (s.activeConversationId === id) s.activeConversationId = null
       }),
 
@@ -381,6 +397,10 @@ export const useAppStore = create<AppState>()(
         delete s.pendingWritesByConv[conversationId]
         delete s.pendingBashCommandsByConv[conversationId]
         delete s.pendingQuestionsByConv[conversationId]
+        for (const pendingId of s.pendingHandoffIdsByConv[conversationId] ?? []) delete s.pendingHandoffs[pendingId]
+        delete s.pendingHandoffIdsByConv[conversationId]
+        for (const eventId of s.taskEventIdsByConversation[conversationId] ?? []) delete s.taskEvents[eventId]
+        delete s.taskEventIdsByConversation[conversationId]
         delete s.unreadByConv[conversationId]
         if (s.highlightedMessageId && messageIds.has(s.highlightedMessageId)) {
           s.highlightedMessageId = null
@@ -804,6 +824,30 @@ export const useAppStore = create<AppState>()(
             return
           }
 
+          case 'task.event': {
+            s.taskEvents[event.event.id] = event.event
+            const ids = s.taskEventIdsByConversation[event.event.conversationId] ?? []
+            if (!ids.includes(event.event.id)) ids.push(event.event.id)
+            ids.sort((a, b) => s.taskEvents[a].eventOrdinal - s.taskEvents[b].eventOrdinal)
+            s.taskEventIdsByConversation[event.event.conversationId] = ids
+            return
+          }
+
+          case 'handoff.pending': {
+            s.pendingHandoffs[event.pendingHandoff.id] = event.pendingHandoff
+            const ids = s.pendingHandoffIdsByConv[event.conversationId] ?? []
+            if (!ids.includes(event.pendingHandoff.id)) ids.push(event.pendingHandoff.id)
+            s.pendingHandoffIdsByConv[event.conversationId] = ids
+            return
+          }
+
+          case 'handoff.resolved': {
+            if (!event.pendingId) return
+            const pending = s.pendingHandoffs[event.pendingId]
+            if (pending) pending.status = event.status
+            return
+          }
+
           case 'fs_write.pending': {
             const list = s.pendingWritesByConv[event.conversationId] ?? []
             if (list.some((p) => p.id === event.pendingWrite.id)) return
@@ -1148,6 +1192,30 @@ export const useActiveTab = (conversationId: string): string =>
 /** 该会话当前所有待审批的 fs_write（review 模式下 agent 想改文件，等用户决定）。 */
 export const usePendingWrites = (conversationId: string | null): PendingWrite[] =>
   useAppStore(useShallow((s) => (conversationId ? s.pendingWritesByConv[conversationId] ?? [] : [])))
+
+/** 该会话当前所有待人工处理的 Agent 交接。 */
+export const usePendingHandoffs = (conversationId: string | null): PendingHandoff[] =>
+  useAppStore(
+    useShallow((s) =>
+      conversationId
+        ? (s.pendingHandoffIdsByConv[conversationId] ?? [])
+            .map((id) => s.pendingHandoffs[id])
+            .filter(Boolean)
+        : [],
+    ),
+  )
+
+/** 该会话的持久化 task event，按 eventOrdinal 升序。 */
+export const useTaskEventsForConversation = (conversationId: string | null): TaskEvent[] =>
+  useAppStore(
+    useShallow((s) =>
+      conversationId
+        ? (s.taskEventIdsByConversation[conversationId] ?? [])
+            .map((id) => s.taskEvents[id])
+            .filter(Boolean)
+        : [],
+    ),
+  )
 
 /** 该会话当前所有待审批的关键 bash 命令。 */
 export const usePendingBashCommands = (conversationId: string | null): PendingBashCommand[] =>

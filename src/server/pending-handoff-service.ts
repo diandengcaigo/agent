@@ -452,28 +452,34 @@ export function buildPersistedHandoffRiskContext(
 }
 
 function persistedFileConflict(
-  _tx: Transaction,
-  _args: {
+  tx: Transaction,
+  args: {
     pendingHandoff: PendingHandoff
     editedDraft: PendingHandoff['editableDraft']
     resolvedToAgentId: string
   },
 ): boolean {
+  void tx
+  void args
   return false
 }
 
 function persistedMissingCapabilities(
-  _tx: Transaction,
-  _args: {
+  tx: Transaction,
+  args: {
     pendingHandoff: PendingHandoff
     editedDraft: PendingHandoff['editableDraft']
     resolvedToAgentId: string
   },
 ): string[] {
+  void tx
+  void args
   return []
 }
 
-function sourceTaskHasUnresolvedBlockers(_tx: Transaction, _sourceTaskId: string): boolean {
+function sourceTaskHasUnresolvedBlockers(tx: Transaction, sourceTaskId: string): boolean {
+  void tx
+  void sourceTaskId
   return false
 }
 

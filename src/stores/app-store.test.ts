@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { MessageRow } from '@/db/schema'
-import type { DispatchPlanItem } from '@/shared/types'
+import type { DispatchPlanItem, PendingHandoff, TaskEvent } from '@/shared/types'
 
 import { selectDispatchForMessage, useAppStore } from './app-store'
 
@@ -33,6 +33,10 @@ function resetStore(): void {
     pendingWritesByConv: {},
     pendingBashCommandsByConv: {},
     pendingQuestionsByConv: {},
+    pendingHandoffs: {},
+    pendingHandoffIdsByConv: {},
+    taskEvents: {},
+    taskEventIdsByConversation: {},
     unreadByConv: {},
     mobileSidebarOpen: false,
     highlightedMessageId: null,
@@ -116,6 +120,124 @@ describe('app-store dispatch plan binding', () => {
     expect(selectDispatchForMessage(state, 'msg_plan')?.pendingPlanId).toBe('pdp_1')
   })
 })
+
+describe('app-store native handoff events', () => {
+  beforeEach(() => {
+    resetStore()
+  })
+
+  it('stores pending handoff events', () => {
+    const pending: PendingHandoff = {
+      id: 'phf_1',
+      conversationId: 'conv_1',
+      parentRunId: 'run_1',
+      sourceTaskId: 't1',
+      fromAgentId: 'ag_frontend',
+      suggestedToAgentId: 'ag_reviewer',
+      resolvedToAgentId: null,
+      originalRequest: {
+        id: 'hr_1',
+        sourceTaskId: 't1',
+        parentRunId: 'run_1',
+        fromAgentId: 'ag_frontend',
+        suggestedToAgentId: 'ag_reviewer',
+        objective: 'Review',
+        summary: 'Ready',
+        reason: 'Implementation done',
+        completed: ['Implemented'],
+        pending: ['Review'],
+        acceptanceCriteria: ['No blockers'],
+        relevantFiles: [],
+        changedFiles: [],
+        artifactIds: [],
+        evidence: [],
+        requiredCapabilities: ['code_review'],
+        requestedTools: ['fs_read'],
+        requestedPermissions: ['workspace_read'],
+        requestedActions: [],
+        lineage: ['t1'],
+        handoffDepth: 1,
+        requestKey: 'handoff:abc',
+      },
+      editableDraft: {
+        resolvedToAgentId: 'ag_reviewer',
+        pending: ['Review'],
+        acceptanceCriteria: ['No blockers'],
+        instructions: '',
+      },
+      systemRiskLevel: 'medium',
+      systemRiskReasons: [],
+      lineage: ['t1'],
+      handoffDepth: 1,
+      requestKey: 'handoff:abc',
+      requestedEventId: 'tev_requested',
+      status: 'pending',
+      version: 0,
+      createdAt: 1,
+    }
+
+    useAppStore.getState().applyEvent({
+      type: 'handoff.pending',
+      conversationId: 'conv_1',
+      timestamp: 1,
+      pendingHandoff: pending,
+    })
+
+    expect(useAppStore.getState().pendingHandoffs[pending.id]).toEqual(pending)
+    expect(useAppStore.getState().pendingHandoffIdsByConv.conv_1).toEqual([pending.id])
+
+    useAppStore.getState().applyEvent({
+      type: 'handoff.resolved',
+      conversationId: 'conv_1',
+      timestamp: 2,
+      pendingId: pending.id,
+      status: 'dispatched',
+      dispatchedTaskId: 'task_child',
+    })
+
+    expect(useAppStore.getState().pendingHandoffs[pending.id].status).toBe('dispatched')
+  })
+
+  it('stores task events ordered by event ordinal', () => {
+    const later = taskEvent('tev_2', 2)
+    const earlier = taskEvent('tev_1', 1)
+
+    useAppStore.getState().applyEvent({
+      type: 'task.event',
+      conversationId: 'conv_1',
+      timestamp: 2,
+      event: later,
+    })
+    useAppStore.getState().applyEvent({
+      type: 'task.event',
+      conversationId: 'conv_1',
+      timestamp: 1,
+      event: earlier,
+    })
+
+    expect(useAppStore.getState().taskEventIdsByConversation.conv_1).toEqual(['tev_1', 'tev_2'])
+  })
+})
+
+function taskEvent(id: string, eventOrdinal: number): TaskEvent {
+  return {
+    id,
+    conversationId: 'conv_1',
+    dispatchTaskRowId: 'dtask_1',
+    runId: 'run_1',
+    taskId: 'task_1',
+    agentId: 'ag_frontend',
+    sequence: eventOrdinal,
+    eventOrdinal,
+    schemaVersion: 1,
+    type: 'progress_reported',
+    actorType: 'agent',
+    actorId: 'ag_frontend',
+    correlationId: 'run_1',
+    payload: { type: 'progress', summary: `Progress ${eventOrdinal}` },
+    createdAt: eventOrdinal,
+  }
+}
 
 describe('app-store run failure cleanup', () => {
   beforeEach(() => {

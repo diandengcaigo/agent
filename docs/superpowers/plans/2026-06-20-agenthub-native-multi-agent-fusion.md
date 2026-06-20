@@ -3251,7 +3251,7 @@ Expected: one integration commit.
 - Modify: `src/stores/app-store.ts`
 - Test: `src/stores/app-store.test.ts`
 
-- [ ] **Step 1: Add store event tests**
+- [x] **Step 1: Add store event tests**
 
 Append to `src/stores/app-store.test.ts`:
 
@@ -3316,7 +3316,7 @@ it('stores pending handoff events', () => {
 })
 ```
 
-- [ ] **Step 2: Extend store state**
+- [x] **Step 2: Extend store state**
 
 Modify `src/stores/app-store.ts` state shape:
 
@@ -3354,7 +3354,7 @@ case 'handoff.resolved': {
 }
 ```
 
-- [ ] **Step 3: Implement list API**
+- [x] **Step 3: Implement list API**
 
 Create `src/app/api/conversations/[id]/pending-handoffs/route.ts`:
 
@@ -3373,7 +3373,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 }
 ```
 
-- [ ] **Step 4: Implement resolve API**
+- [x] **Step 4: Implement resolve API**
 
 Create `src/app/api/conversations/[id]/pending-handoffs/[handoffId]/route.ts`:
 
@@ -3449,7 +3449,7 @@ export async function PATCH(
 }
 ```
 
-- [ ] **Step 5: Implement task event reload API**
+- [x] **Step 5: Implement task event reload API**
 
 Create `src/app/api/conversations/[id]/task-events/route.ts`:
 
@@ -3471,7 +3471,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 
 The current conversation initial-load path should call this endpoint or merge the same rows into the existing conversation payload before subscribing to SSE.
 
-- [ ] **Step 6: Create compact card and task event components**
+- [x] **Step 6: Create compact card and task event components**
 
 Create `src/components/pending-handoff-card.tsx`:
 
@@ -3595,7 +3595,7 @@ export function TaskEventCard({ event }: { event: TaskEvent }) {
 }
 ```
 
-- [ ] **Step 7: Render pending cards in chat panel**
+- [x] **Step 7: Render pending cards in chat panel**
 
 In `src/components/chat-panel.tsx`, select current conversation pending handoffs from store and render:
 
@@ -3616,7 +3616,7 @@ In `src/components/chat-panel.tsx`, select current conversation pending handoffs
 
 Place the block near existing pending writes/questions so approval work is visible before the message input.
 
-- [ ] **Step 8: Run UI checks**
+- [x] **Step 8: Run UI checks**
 
 Run:
 
@@ -3628,7 +3628,7 @@ pnpm lint
 
 Expected: tests PASS, typecheck PASS, lint PASS.
 
-- [ ] **Step 9: Commit UI/API**
+- [x] **Step 9: Commit UI/API**
 
 Run:
 

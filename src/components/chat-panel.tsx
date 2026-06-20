@@ -11,10 +11,12 @@ import { ConversationOutline } from '@/components/conversation-outline'
 import { FileLibraryDialog } from '@/components/file-library-dialog'
 import { FileTab } from '@/components/file-tab'
 import { PendingWriteDiffTab } from '@/components/pending-write-diff-tab'
+import { PendingHandoffCard } from '@/components/pending-handoff-card'
 import { PendingBashCommandsPanel } from '@/components/pending-bash-commands-panel'
 import { PendingWritesPanel } from '@/components/pending-writes-panel'
 import { diffTabPendingId, isDiffTabId } from '@/components/pending-writes-panel'
 import { PinnedMessagesBar } from '@/components/pinned-messages-bar'
+import { TaskEventCard } from '@/components/task-event-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,12 +32,15 @@ import { UsageBadge } from '@/components/usage-badge'
 import type { AgentRow } from '@/db/schema'
 import { fetchPendingDispatchPlans } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import type { PendingHandoff, TaskEvent } from '@/shared/types'
 import {
   useActiveConversation,
   useActiveTab,
   useAppStore,
   useOpenFiles,
+  usePendingHandoffs,
   usePendingWrites,
+  useTaskEventsForConversation,
 } from '@/stores/app-store'
 
 export function ChatPanel() {
@@ -51,6 +56,7 @@ export function ChatPanel() {
   const setPendingDispatchPlansForConversation = useAppStore(
     (s) => s.setPendingDispatchPlansForConversation,
   )
+  const applyEvent = useAppStore((s) => s.applyEvent)
   const [addOpen, setAddOpen] = useState(false)
   const [filesOpen, setFilesOpen] = useState(false)
   const [artifactsOpen, setArtifactsOpen] = useState(false)
@@ -58,6 +64,8 @@ export function ChatPanel() {
   const openFiles = useOpenFiles(conv?.id ?? '')
   const activeTab = useActiveTab(conv?.id ?? '')
   const pendingWrites = usePendingWrites(conv?.id ?? null)
+  const pendingHandoffs = usePendingHandoffs(conv?.id ?? null)
+  const taskEvents = useTaskEventsForConversation(conv?.id ?? null)
   const pendingById = useMemo(
     () => new Map(pendingWrites.map((p) => [p.id, p])),
     [pendingWrites],
@@ -87,6 +95,49 @@ export function ChatPanel() {
       cancelled = true
     }
   }, [conv, setPendingDispatchPlansForConversation])
+
+  useEffect(() => {
+    if (!conv) return
+    let cancelled = false
+
+    fetch(`/api/conversations/${conv.id}/pending-handoffs`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((data: { pendingHandoffs?: PendingHandoff[] }) => {
+        if (cancelled) return
+        for (const handoff of data.pendingHandoffs ?? []) {
+          applyEvent({
+            type: 'handoff.pending',
+            conversationId: conv.id,
+            timestamp: Date.now(),
+            pendingHandoff: handoff,
+          })
+        }
+      })
+      .catch((err) => {
+        console.warn('[ChatPanel] fetch pending handoffs failed', err)
+      })
+
+    fetch(`/api/conversations/${conv.id}/task-events`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((data: { taskEvents?: TaskEvent[] }) => {
+        if (cancelled) return
+        for (const event of data.taskEvents ?? []) {
+          applyEvent({
+            type: 'task.event',
+            conversationId: conv.id,
+            timestamp: Date.now(),
+            event,
+          })
+        }
+      })
+      .catch((err) => {
+        console.warn('[ChatPanel] fetch task events failed', err)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [conv, applyEvent])
 
   if (!conv) {
     return (
@@ -232,6 +283,21 @@ export function ChatPanel() {
           <MessageList conversationId={conv.id} />
           <PendingBashCommandsPanel conversationId={conv.id} />
           <PendingWritesPanel conversationId={conv.id} />
+          <NativeHandoffPanel
+            conversationId={conv.id}
+            agents={participantAgents}
+            pendingHandoffs={pendingHandoffs}
+            taskEvents={taskEvents}
+            onResolved={(pendingId, status) =>
+              applyEvent({
+                type: 'handoff.resolved',
+                conversationId: conv.id,
+                pendingId,
+                status,
+                timestamp: Date.now(),
+              })
+            }
+          />
           <MessageInput conversationId={conv.id} />
         </>
       ) : isDiffTabId(activeTab) ? (
@@ -294,6 +360,44 @@ function ParticipantStack({ agents }: { agents: AgentRow[] }) {
           title={hiddenAgents.map((agent) => agent.name).join(' / ')}
         >
           +{hiddenAgents.length}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NativeHandoffPanel({
+  conversationId,
+  agents,
+  pendingHandoffs,
+  taskEvents,
+  onResolved,
+}: {
+  conversationId: string
+  agents: AgentRow[]
+  pendingHandoffs: PendingHandoff[]
+  taskEvents: TaskEvent[]
+  onResolved: (pendingId: string, status: 'approved' | 'rejected' | 'dispatched') => void
+}) {
+  const visibleEvents = taskEvents.slice(-6)
+  if (pendingHandoffs.length === 0 && visibleEvents.length === 0) return null
+
+  return (
+    <div className="shrink-0 space-y-2 border-t bg-sky-50/30 px-4 py-2.5 dark:bg-sky-950/10">
+      {pendingHandoffs.map((handoff) => (
+        <PendingHandoffCard
+          key={handoff.id}
+          conversationId={conversationId}
+          handoff={handoff}
+          agents={agents.map((agent) => ({ id: agent.id, name: agent.name }))}
+          onResolved={onResolved}
+        />
+      ))}
+      {visibleEvents.length > 0 && (
+        <div className="grid gap-2 md:grid-cols-2">
+          {visibleEvents.map((event) => (
+            <TaskEventCard key={event.id} event={event} />
+          ))}
         </div>
       )}
     </div>
