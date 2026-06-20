@@ -430,6 +430,8 @@ interface PendingHandoff {
   handoffDepth: number
   requestKey: string
   dispatchKey?: string
+  requestedEventId: string
+  pendingApprovalEventId?: string
   status: 'pending' | 'approved' | 'rejected' | 'dispatched'
   version: number
   resolvedBy?: string
@@ -516,7 +518,7 @@ interface TaskEventPayloadMap {
   handoff_requested: AgentHandoffRequest
   handoff_pending_approval: { pendingHandoffId: string }
   handoff_approved: { pendingHandoffId?: string; resolvedToAgentId: string; approvalSource: 'policy' | 'user' }
-  handoff_rejected: { pendingHandoffId: string; reason?: string }
+  handoff_rejected: { pendingHandoffId?: string; reason?: string }
   handoff_dispatched: { pendingHandoffId?: string; dispatchedTaskId: string }
   result_submitted: AgentTaskResultReport
   verification_started: { requiredCommands: number }
@@ -537,7 +539,7 @@ Required event metadata:
 - `correlationId`: groups all tasks and handoffs under the same user goal or parent run.
 - `causationId`: points to the event that caused the current event, such as `handoff_requested -> handoff_approved -> handoff_dispatched`.
 
-Task-local audit ordering uses `(taskId, sequence)`. Conversation-level execution replay must use `eventOrdinal`, a monotonically increasing integer assigned by SQLite as a global autoincrement value at insert time, so events from multiple tasks render in one stable stream after refresh without `MAX()+1` races. `eventOrdinal` may have gaps and does not need to restart per conversation.
+Task-local audit ordering uses `(dispatchTaskRowId, sequence)`. Conversation-level execution replay must use `eventOrdinal`, a monotonically increasing integer assigned by SQLite as a global autoincrement value at insert time, so events from multiple tasks render in one stable stream after refresh without `MAX()+1` races. `eventOrdinal` may have gaps and does not need to restart per conversation.
 - `idempotencyKey`: prevents duplicate event effects for repeated requests.
 
 Database ownership:

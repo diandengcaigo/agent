@@ -251,7 +251,7 @@ export interface TaskEventPayloadMap {
     resolvedToAgentId: string
     approvalSource: 'policy' | 'user'
   }
-  handoff_rejected: { pendingHandoffId: string; reason?: string }
+  handoff_rejected: { pendingHandoffId?: string; reason?: string }
   handoff_dispatched: { pendingHandoffId?: string; dispatchedTaskId: string }
   result_submitted: AgentTaskResultReport
   verification_started: { requiredCommands: number }
@@ -970,7 +970,7 @@ export interface TaskEventPayloadMap {
   handoff_requested: AgentHandoffRequest
   handoff_pending_approval: { pendingHandoffId: string }
   handoff_approved: { pendingHandoffId?: string; resolvedToAgentId: string; approvalSource: 'policy' | 'user' }
-  handoff_rejected: { pendingHandoffId: string; reason?: string }
+  handoff_rejected: { pendingHandoffId?: string; reason?: string }
   handoff_dispatched: { pendingHandoffId?: string; dispatchedTaskId: string }
   result_submitted: AgentTaskResultReport
   verification_started: { requiredCommands: number }
@@ -1663,6 +1663,7 @@ export function buildDispatchKey(
   draft: Pick<PendingHandoff['editableDraft'], 'resolvedToAgentId' | 'pending' | 'acceptanceCriteria'>,
 ): string {
   return `handoff:${stableHash([
+    request.parentRunId,
     request.sourceTaskId,
     draft.pending.map(normalizeText),
     draft.resolvedToAgentId,
@@ -2393,7 +2394,7 @@ export async function dispatchHandoffInTransaction(args: {
   resolvedToAgentId: string
   editedDraft: PendingHandoff['editableDraft']
   pendingHandoffId?: string
-  requestedEventId: string
+  approvalCauseEventId: string
   decisionSource: 'policy' | 'user'
   actorId?: string
 }): Promise<PersistedHandoffResult & { dispatchTaskRowId: string; dispatchKey: string }> {
@@ -2436,7 +2437,7 @@ export async function dispatchHandoffInTransaction(args: {
     },
     actorType: args.decisionSource === 'user' ? 'user' : 'orchestrator',
     actorId: args.actorId,
-    causationId: args.requestedEventId,
+    causationId: args.approvalCauseEventId,
     idempotencyKey: `${dispatchKey}:approved`,
   })
   taskEvents.push(approvedEvent)
@@ -2464,36 +2465,10 @@ export async function dispatchHandoffInTransaction(args: {
   return { taskEvents, dispatchedTaskId: planItem.id, dispatchTaskRowId, dispatchKey, sourceFinalState: 'handed_off' }
 }
 
-export async function autoDispatchHandoff(args: {
-  conversationId: string
-  parentRunId: string
-  sourceDispatchTaskRowId: string
-  requestedEventId: string
-  request: AgentHandoffRequest
-  decision: HandoffDecision
-}): Promise<{ dispatchedTaskId: string; dispatchTaskRowId: string }> {
-  if (args.decision.decision !== 'auto_approved' || !args.decision.resolvedToAgentId) {
-    throw new Error('Handoff decision is not auto-approved')
-  }
-  return await db.transaction(async (tx) => {
-    const result = await dispatchHandoffInTransaction({
-      tx,
-      conversationId: args.conversationId,
-      parentRunId: args.parentRunId,
-      sourceDispatchTaskRowId: args.sourceDispatchTaskRowId,
-      requestedEventId: args.requestedEventId,
-      originalRequest: args.request,
-      resolvedToAgentId: args.decision.resolvedToAgentId,
-      editedDraft: buildPendingHandoffDraft({
-        suggestedToAgentId: args.decision.resolvedToAgentId,
-        pending: args.request.pending,
-        acceptanceCriteria: args.request.acceptanceCriteria,
-      }),
-      decisionSource: 'policy',
-    })
-    return { dispatchedTaskId: result.dispatchedTaskId, dispatchTaskRowId: result.dispatchTaskRowId }
-  })
-}
+// Do not add a standalone exported autoDispatchHandoff() that opens a module-global
+// db.transaction. Auto dispatch and user approval must both call dispatchHandoffInTransaction()
+// from the same AgentRunner/service transaction path, then publish committed events and enqueue
+// the downstream dispatch task through injected dependencies after commit.
 
 async function approveAndDispatchPendingHandoffWithDeps(deps: PendingHandoffServiceDeps, args: {
   conversationId: string
@@ -2537,7 +2512,7 @@ async function approveAndDispatchPendingHandoffWithDeps(deps: PendingHandoffServ
       conversationId: row.conversationId,
       parentRunId: row.parentRunId,
       sourceDispatchTaskRowId: sourceTask.id,
-      requestedEventId: row.requestedEventId,
+      approvalCauseEventId: row.pendingApprovalEventId ?? row.requestedEventId,
       originalRequest: request,
       resolvedToAgentId: args.resolvedToAgentId,
       editedDraft: args.editedDraft,
@@ -2941,13 +2916,26 @@ if (isTaskStatusReportToolName(event.toolName)) {
 In `runChildTaskAttempt`, after raw child run returns and before `runRequiredCommands`, insert task event creation:
 
 ```ts
+async function appendAndPublishTaskEvent<K extends keyof TaskEventPayloadMap>(
+  args: AppendTaskEventArgs<K>,
+): Promise<TaskEvent> {
+  const event = await appendTaskEvent(args)
+  eventPublisher.publish({
+    type: 'task.event',
+    conversationId: event.conversationId,
+    event,
+    timestamp: Date.now(),
+  })
+  return event
+}
+
 const resultReport = raw.taskResultReport
 if (resultReport) {
-  await appendTaskEvent({
+  await appendAndPublishTaskEvent({
     dispatchTaskRowId,
     toState: 'verifying',
     type: 'result_submitted',
-    payload: { status: resultReport.status, summary: resultReport.summary },
+    payload: resultReport,
     actorType: 'agent',
     actorId: task.agentId,
   })
@@ -2959,7 +2947,7 @@ If the current code does not have `dispatchTaskRowId`, first create dispatch tas
 Immediately after `result_submitted`, write the verification lifecycle around the existing evidence gates:
 
 ```ts
-await appendTaskEvent({
+await appendAndPublishTaskEvent({
   dispatchTaskRowId,
   type: 'verification_started',
   payload: { requiredCommands: requiredCommands.length },
@@ -2968,7 +2956,7 @@ await appendTaskEvent({
 
 const verification = await runRequiredCommandsAndEvidenceGates(...)
 if (verification.ok) {
-  await appendTaskEvent({
+  await appendAndPublishTaskEvent({
     dispatchTaskRowId,
     toState: 'completed',
     type: 'task_completed',
@@ -2976,7 +2964,7 @@ if (verification.ok) {
     actorType: 'system',
   })
 } else if (verification.recoverable) {
-  await appendTaskEvent({
+  await appendAndPublishTaskEvent({
     dispatchTaskRowId,
     toState: verification.nextState,
     type: 'task_blocked',
@@ -2984,7 +2972,7 @@ if (verification.ok) {
     actorType: 'system',
   })
 } else {
-  await appendTaskEvent({
+  await appendAndPublishTaskEvent({
     dispatchTaskRowId,
     toState: 'failed',
     type: 'task_failed',
@@ -3009,22 +2997,17 @@ export async function claimQueuedDispatchTask(
       where: eq(schema.dispatchTasks.id, dispatchTaskRowId),
     })
     if (!task || task.currentState !== 'queued') return null
-    const updateResult = await tx
-      .update(schema.dispatchTasks)
-      .set({ currentState: 'assigned', stateVersion: task.stateVersion + 1, updatedAt: Date.now() })
-      .where(and(
-        eq(schema.dispatchTasks.id, task.id),
-        eq(schema.dispatchTasks.currentState, 'queued'),
-        eq(schema.dispatchTasks.stateVersion, task.stateVersion),
-      ))
-    if (updateResult.changes !== 1) return null
-    const assignedTask = { ...task, currentState: 'assigned', stateVersion: task.stateVersion + 1 }
     const event = await appendTaskEventInTransaction(tx, {
       dispatchTaskRowId,
+      toState: 'assigned',
       type: 'task_assigned',
       payload: { assignedAgentId: task.agentId! },
       actorType: 'system',
     })
+    const assignedTask = await tx.query.dispatchTasks.findFirst({
+      where: eq(schema.dispatchTasks.id, dispatchTaskRowId),
+    })
+    if (!assignedTask) throw new Error(`Dispatch task disappeared after claim: ${dispatchTaskRowId}`)
     return { task: assignedTask, event }
   })
 }
@@ -3033,7 +3016,7 @@ export async function claimQueuedDispatchTask(
 On app startup and Orchestrator recovery, scan `dispatch_tasks` where `current_state='queued'` and enqueue them. Publish the returned `task_assigned` event after the claim transaction commits. When `dispatch.start` is about to publish, transition from assigned to running with:
 
 ```ts
-await appendTaskEvent({
+await appendAndPublishTaskEvent({
   dispatchTaskRowId,
   toState: 'running',
   type: 'task_started',
@@ -3070,20 +3053,28 @@ async function processTaskStatusToolReport(args: {
   if (args.toolReport.type === 'blocked') {
     if (!args.toolReport.blockerType) throw new Error('blocked report requires blockerType')
     const resolution = resolveBlockedReport(args.toolReport.blockerType)
-    if (resolution.action === 'transition') {
-      const event = await appendTaskEvent({
+    const blockedEvent = await appendTaskEvent({
+      dispatchTaskRowId: args.dispatchTaskRowId,
+      toState: resolution.action === 'transition' ? resolution.state : undefined,
+      type: 'task_blocked',
+      payload: args.toolReport,
+      actorType: 'agent',
+      actorId: args.childTaskContext.agentId,
+    })
+    args.emitStreamEvent({ type: 'task.event', conversationId: blockedEvent.conversationId, event: blockedEvent, timestamp: Date.now() })
+    if (resolution.action === 'fail') {
+      const failedEvent = await appendTaskEvent({
         dispatchTaskRowId: args.dispatchTaskRowId,
-        toState: resolution.state,
-        type: 'task_blocked',
-        payload: args.toolReport,
-        actorType: 'agent',
-        actorId: args.childTaskContext.agentId,
+        toState: 'failed',
+        type: 'task_failed',
+        payload: { reason: resolution.reason },
+        actorType: 'orchestrator',
+        causationId: blockedEvent.id,
       })
-      args.emitStreamEvent({ type: 'task.event', conversationId: event.conversationId, event, timestamp: Date.now() })
-      await requestChildRunStop(args.childTaskContext.childRunId, 'blocked')
-      return
+      args.emitStreamEvent({ type: 'task.event', conversationId: failedEvent.conversationId, event: failedEvent, timestamp: Date.now() })
+    } else if (resolution.action !== 'transition') {
+      await requestOrchestratorRemediation(args.childTaskContext, resolution)
     }
-    await requestOrchestratorRemediation(args.childTaskContext, resolution)
     await requestChildRunStop(args.childTaskContext.childRunId, 'blocked')
     return
   }
@@ -3092,13 +3083,12 @@ async function processTaskStatusToolReport(args: {
     const materialized = materializeHandoffRequest(args.toolReport.handoff, args.childTaskContext)
     const request = materialized.request
     const targetOutcome = resolveHandoffTargetOutcome(materialized.targetResolution, args.childTaskContext)
-    if (targetOutcome.action === 'replan') {
-      await requestOrchestratorRemediation(args.childTaskContext, targetOutcome)
-      return
+    let decision: HandoffDecision | null = null
+    if (targetOutcome.action === 'continue') {
+      const riskOptions = await buildHandoffRiskContext(request, args.childTaskContext, materialized.registryUnknowns)
+      applyTargetOutcomeToRiskOptions(riskOptions, targetOutcome)
+      decision = classifyHandoffRisk(request, riskOptions)
     }
-    const riskOptions = await buildHandoffRiskContext(request, args.childTaskContext, materialized.registryUnknowns)
-    applyTargetOutcomeToRiskOptions(riskOptions, targetOutcome)
-    const decision = classifyHandoffRisk(request, riskOptions)
     const result = await db.transaction(async (tx): Promise<PersistedHandoffResult> => {
       const taskEvents: TaskEvent[] = []
       taskEvents.push(await appendTaskEventInTransaction(tx, {
@@ -3110,25 +3100,29 @@ async function processTaskStatusToolReport(args: {
         idempotencyKey: `${request.requestKey}:requested`,
       }))
       const requestedEventId = taskEvents[0].id
+      if (targetOutcome.action === 'replan') {
+        return { taskEvents, sourceFinalState: 'running' }
+      }
       if (targetOutcome.action === 'reject') {
         const rejected = await appendTaskEventInTransaction(tx, {
           dispatchTaskRowId: args.dispatchTaskRowId,
-          toState: 'failed',
-          type: 'task_failed',
+          toState: 'waiting_input',
+          type: 'handoff_rejected',
           payload: { reason: targetOutcome.reason },
           actorType: 'orchestrator',
           causationId: requestedEventId,
           idempotencyKey: `${request.requestKey}:target_rejected`,
         })
-        return { taskEvents: [...taskEvents, rejected], sourceFinalState: 'failed' }
+        return { taskEvents: [...taskEvents, rejected], sourceFinalState: 'waiting_input' }
       }
+      if (!decision) throw new Error('Handoff decision missing after target resolution')
       if (decision.decision === 'auto_approved') {
         const dispatched = await dispatchHandoffInTransaction({
           tx,
           conversationId: args.childTaskContext.conversationId,
           parentRunId: args.childTaskContext.parentRunId,
           sourceDispatchTaskRowId: args.dispatchTaskRowId,
-          requestedEventId,
+          approvalCauseEventId: requestedEventId,
           originalRequest: request,
           resolvedToAgentId: decision.resolvedToAgentId!,
           editedDraft: buildPendingHandoffDraft({
@@ -3153,6 +3147,9 @@ async function processTaskStatusToolReport(args: {
       }
     })
     emitPersistedHandoffResult(result, args.emitStreamEvent, args.childTaskContext.scheduler)
+    if (targetOutcome.action === 'replan') {
+      await requestOrchestratorRemediation(args.childTaskContext, targetOutcome)
+    }
     await requestChildRunStop(args.childTaskContext.childRunId, 'handoff_requested')
   }
 }
@@ -3858,7 +3855,7 @@ Expected: one validation commit.
 - [ ] `requestKey` and `dispatchKey` are both present and used for separate idempotency checks.
 - [ ] `TaskEvent` is a typed union with per-event payload shapes.
 - [ ] Task event insert and current state update are atomic.
-- [ ] Task event CAS uses task id, stateVersion, and lastEventSequence.
+- [ ] Task event CAS uses dispatch task row id, stateVersion, and lastEventSequence.
 - [ ] `AgentTaskStatusToolReport` is model-facing; `AgentTaskStatusReport` is internal after AgentRunner materializes system fields.
 - [ ] `handoff_requested`, pending creation, source task `waiting_approval`, and `handoff_pending_approval` are one transaction.
 - [ ] `handoff_approved` and `handoff_dispatched` are written on the source task event stream.
