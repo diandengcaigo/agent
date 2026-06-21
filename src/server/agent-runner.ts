@@ -889,10 +889,49 @@ async function runPlanStage(
     }
   })
   const raw = planRef.value
-  const plan = raw
-    ? compileAndValidateDispatchPlan(raw, otherAgents, agent.id, resolvedExternalTasks)
+  const normalizedRaw = raw && replanContext ? raw.map(normalizeRemediationPlanItem) : raw
+  const plan = normalizedRaw
+    ? compileAndValidateDispatchPlan(normalizedRaw, otherAgents, agent.id, resolvedExternalTasks)
     : null
   return { plan, planRun }
+}
+
+export function normalizeRemediationPlanItem(item: DispatchPlanItem): DispatchPlanItem {
+  if (!isReadOnlyRemediationPlanItem(item)) return item
+
+  const expectedOutputs = (item.expectedOutputs ?? []).filter((output) => output.type !== 'project')
+  const normalized: DispatchPlanItem = {
+    ...item,
+    taskKind: 'analysis',
+  }
+
+  if (expectedOutputs.length > 0) {
+    normalized.expectedOutputs = expectedOutputs
+  } else {
+    delete normalized.expectedOutputs
+  }
+  delete normalized.expectedWorkspaceChanges
+  delete normalized.requiredCommands
+  delete normalized.requiredEvidence
+
+  return normalized
+}
+
+function isReadOnlyRemediationPlanItem(item: DispatchPlanItem): boolean {
+  if (item.taskKind && item.taskKind !== 'code' && item.taskKind !== 'test') return true
+  const taskText = item.task.toLowerCase()
+  const hasReadOnlyIntent = /\b(?:inspect|review|diagnos[ei]s|analy[sz]e|summari[sz]e|validate|check)\b/i.test(
+    item.task,
+  )
+  const saysNoWrites =
+    /\b(?:do not|don't|without)\s+(?:modify|write|change|edit|create)\b/i.test(item.task) ||
+    /\b(?:read-only|read only|no workspace changes?|no file changes?)\b/i.test(taskText)
+  const expectedNoWorkspaceChanges = (item.expectedWorkspaceChanges ?? []).some((change) =>
+    /\b(?:no|none|without)\b/i.test(change) &&
+    /\b(?:workspace|file|source|code)?\s*changes?\b/i.test(change),
+  )
+
+  return hasReadOnlyIntent && (saysNoWrites || expectedNoWorkspaceChanges)
 }
 
 /** mergedResults + plan → 重规划视图（供 shouldReplan / buildReplanContext，纯数据，不泄露内部类型）。 */

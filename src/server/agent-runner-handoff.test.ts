@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { materializeHandoffRequest, resolveBlockedReport } from './agent-runner'
+import {
+  materializeHandoffRequest,
+  normalizeRemediationPlanItem,
+  resolveBlockedReport,
+} from './agent-runner'
 
 describe('AgentRunner native handoff helpers', () => {
   it('maps user input blockers to waiting_input', () => {
@@ -106,6 +110,32 @@ describe('AgentRunner native handoff helpers', () => {
       tools: ['unknown_tool'],
       permissions: [],
       actions: ['unknown_action'],
+    })
+  })
+
+  it('downgrades read-only remediation plans away from project/build gates', () => {
+    expect(
+      normalizeRemediationPlanItem({
+        id: 't2',
+        agentId: 'ag_reviewer',
+        task:
+          'Inspect the workspace and summarize why the missing_tool blocker happened. Do not modify files.',
+        taskKind: 'code',
+        expectedOutputs: [{ id: 'project', type: 'project', required: true }],
+        requiredCommands: [{ command: 'pnpm build' }],
+        targetPaths: ['.'],
+        expectedWorkspaceChanges: ['No workspace changes expected'],
+        requiredEvidence: ['build passes'],
+        acceptanceCriteria: ['Summarize the blocker cause'],
+      }),
+    ).toEqual({
+      id: 't2',
+      agentId: 'ag_reviewer',
+      task:
+        'Inspect the workspace and summarize why the missing_tool blocker happened. Do not modify files.',
+      taskKind: 'analysis',
+      targetPaths: ['.'],
+      acceptanceCriteria: ['Summarize the blocker cause'],
     })
   })
 })
