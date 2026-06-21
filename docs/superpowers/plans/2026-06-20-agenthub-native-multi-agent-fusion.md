@@ -48,7 +48,7 @@
 - Modify: `docs/superpowers/plans/2026-06-20-agenthub-native-multi-agent-fusion.md`
 - Reference: `docs/superpowers/specs/2026-06-20-agenthub-native-multi-agent-fusion-design.md`
 
-- [ ] **Step 1: Separate tool input from internal handoff request**
+- [x] **Step 1: Separate tool input from internal handoff request**
 
 Use two contracts:
 
@@ -69,6 +69,7 @@ interface AgentHandoffToolInput {
   requiredCapabilities?: string[]
   requestedTools?: string[]
   requestedPermissions?: string[]
+  requestedActions?: string[]
   agentSuggestedRisk?: 'low' | 'medium' | 'high'
 }
 
@@ -86,7 +87,7 @@ interface AgentHandoffRequest extends AgentHandoffToolInput {
 
 The model-facing `report_task_status` schema MUST accept only `AgentHandoffToolInput`. `AgentRunner` creates `id`, `sourceTaskId`, `parentRunId`, `fromAgentId`, `lineage`, `handoffDepth`, `requestKey`, and `dispatchKey` after validation and before persistence.
 
-- [ ] **Step 2: Harden status report validation**
+- [x] **Step 2: Harden status report validation**
 
 `blocked` reports MUST require `blockerType`. `handoff_requested` reports MUST include a handoff object and at least one of `suggestedToAgentId` or `suggestedToAgentMention`.
 
@@ -105,7 +106,7 @@ The model-facing `report_task_status` schema MUST accept only `AgentHandoffToolI
 })
 ```
 
-- [ ] **Step 3: Keep registry unknowns visible**
+- [x] **Step 3: Keep registry unknowns visible**
 
 Registry helpers MUST return `{ known, unknown }`, never silently discard unknown values. Risk classification consumes `unknown` values and adds `unknown_registry_value` reasons with weight `3`.
 
@@ -116,7 +117,7 @@ interface RegistryNormalizationResult<T extends string> {
 }
 ```
 
-- [ ] **Step 4: Replace approval service with server-owned approve-and-dispatch**
+- [x] **Step 4: Replace approval service with server-owned approve-and-dispatch**
 
 Do not implement a client-driven `approvePendingHandoff` that accepts `dispatchKey`, `dispatchedTaskId`, `dispatchTaskRowId`, or `resolvedBy` from the browser. Implement a server-owned service:
 
@@ -144,7 +145,7 @@ Inside one transaction the service MUST:
 
 The task-event service MUST expose `appendTaskEventInTransaction(tx, args)` so approval/rejection does not nest transactions.
 
-- [ ] **Step 5: Restrict pending handoff API inputs**
+- [x] **Step 5: Restrict pending handoff API inputs**
 
 The browser may send only editable approval data:
 
@@ -163,7 +164,7 @@ const BodySchema = z.object({
 
 The API MUST derive user identity server-side, validate the route conversation id against `pendingHandoff.conversationId`, and call `approveAndDispatchPendingHandoff` or `rejectPendingHandoff` with server-derived identifiers only.
 
-- [ ] **Step 6: Make database idempotency enforceable**
+- [x] **Step 6: Make database idempotency enforceable**
 
 Use unique indexes in Drizzle and bootstrap DDL:
 
@@ -175,7 +176,7 @@ uq_pending_handoffs_dispatch_key ON pending_handoffs(dispatch_key) WHERE dispatc
 uq_dispatch_tasks_parent_task ON dispatch_tasks(parent_run_id, task_id)
 ```
 
-- [ ] **Step 7: Harden risk classification**
+- [x] **Step 7: Harden risk classification**
 
 Risk classifier MUST apply hard high-risk rules before scoring:
 
@@ -186,7 +187,7 @@ external_publish, security_policy_change, cross_workspace, cross_conversation
 
 `deploy_artifact` and `deploy_workspace` are hard high-risk actions. `allowedAutoDispatchKinds` MUST gate auto-dispatch. Missing, ambiguous, unknown, cross-conversation, or cross-workspace target resolution MUST prevent auto-dispatch.
 
-- [ ] **Step 8: Preserve type/payload relation for task events**
+- [x] **Step 8: Preserve type/payload relation for task events**
 
 Use the authoritative `TaskEventPayloadMap` defined in Task 0.5 and generic append args:
 
@@ -203,13 +204,13 @@ type AppendTaskEventArgs<K extends keyof TaskEventPayloadMap = keyof TaskEventPa
 }
 ```
 
-- [ ] **Step 9: Complete state machine remediation paths**
+- [x] **Step 9: Complete state machine remediation paths**
 
 `queued` and `assigned` MUST be able to transition to `failed` for child-run startup failures. `verifying` MUST support failed verification remediation by transitioning back to `assigned`, `running`, `waiting_input`, or `waiting_dependency`, or by adding a dedicated `remediation` state before implementation.
 
 `missing_capability` and `missing_tool` blockers MUST return a resolver action such as `replan`, `redispatch`, `fail`, or a state transition; they must not blindly map to `waiting_dependency`.
 
-- [ ] **Step 10: Complete UI approval loop and integration tests**
+- [x] **Step 10: Complete UI approval loop and integration tests**
 
 The pending handoff card MUST include receiving-agent selection, editable pending work, editable acceptance criteria, editable instructions, Approve, Reject, loading/error states, API calls, and version-conflict handling.
 
@@ -221,7 +222,7 @@ Test coverage MUST include SQLite integration for approval dispatch, rollback on
 
 **Purpose:** Close the remaining execution lifecycle gaps before code execution. This task supersedes later snippets that conflict with these contracts.
 
-- [ ] **Step 1: Add `handed_off` source task terminal state**
+- [x] **Step 1: Add `handed_off` source task terminal state**
 
 `DispatchTaskState` MUST include `handed_off`.
 
@@ -233,7 +234,7 @@ rejected handoff: waiting_approval -> assigned or waiting_input, decided by Orch
 
 `handed_off` is a normal terminal state for the source task, but it is not `completed`; it means the remaining work was legally transferred.
 
-- [ ] **Step 2: Use one authoritative `TaskEventPayloadMap`**
+- [x] **Step 2: Use one authoritative `TaskEventPayloadMap`**
 
 Define `TaskEventPayloadMap` once in shared types and derive `TaskEvent` from it. Do not maintain a separate manually written union with divergent payloads.
 
@@ -264,7 +265,7 @@ export type TaskEvent = {
 }[keyof TaskEventPayloadMap]
 ```
 
-- [ ] **Step 3: Record complete source lifecycle for both handoff paths**
+- [x] **Step 3: Record complete source lifecycle for both handoff paths**
 
 `dispatchHandoffInTransaction()` MUST always write source-task events:
 
@@ -276,7 +277,7 @@ reject: handoff_rejected -> assigned or waiting_input
 
 `handoff_approved` and `handoff_dispatched` payloads use optional `pendingHandoffId` so auto dispatch has the same observable lifecycle without creating a pending row.
 
-- [ ] **Step 4: Emit SSE only after transaction commit**
+- [x] **Step 4: Emit SSE only after transaction commit**
 
 Persistence services return committed artifacts; callers emit after the transaction resolves.
 
@@ -292,7 +293,7 @@ interface PersistedHandoffResult {
 
 Do not call `emitStreamEvent()` inside a transaction callback.
 
-- [ ] **Step 5: Build complete handoff risk context in AgentRunner**
+- [x] **Step 5: Build complete handoff risk context in AgentRunner**
 
 Add:
 
@@ -305,11 +306,11 @@ async function buildHandoffRiskContext(
 
 It must compute file conflicts, capability/tool gaps, failed evidence, upstream blockers, missing target paths, cross-workspace, cross-conversation, major phase boundary, existing file modification, duplicate request, handoff depth, and unknown registry values. User approval must recompute with the same builder.
 
-- [ ] **Step 6: Preserve hard high-risk action semantics**
+- [x] **Step 6: Preserve hard high-risk action semantics**
 
 Add `requestedActions: ActionId[]` to model input and internal request, or ensure the risk classifier receives raw unnormalized tool/permission/action strings before registry filtering. Hard high-risk values such as `delete_file`, `move_file`, `database_migration`, and `security_policy_change` MUST remain high risk, not degrade to `unknown_registry_value`.
 
-- [ ] **Step 7: Return structured target resolution**
+- [x] **Step 7: Return structured target resolution**
 
 Target resolution MUST return:
 
@@ -324,7 +325,7 @@ type AgentTargetResolution =
 
 Handle outcomes as: missing -> pending clarification; unknown -> reject/request valid Agent; ambiguous -> high-risk pending; orchestrator -> replan.
 
-- [ ] **Step 8: Fix report_task_status schema defaults**
+- [x] **Step 8: Fix report_task_status schema defaults**
 
 `suggestedToAgentId` must be optional nullable. Optional handoff arrays should default to `[]` so mention-only handoffs validate:
 
@@ -340,7 +341,7 @@ requestedPermissions: z.array(z.string().min(1)).default([])
 requestedActions: z.array(z.string().min(1)).default([])
 ```
 
-- [ ] **Step 9: Finish result verification lifecycle**
+- [x] **Step 9: Finish result verification lifecycle**
 
 AgentRunner must write:
 
@@ -353,7 +354,7 @@ task_failed -> failed
 
 Recoverable verification failures may transition back to `assigned`, `running`, `waiting_input`, or `waiting_dependency` according to remediation policy.
 
-- [ ] **Step 10: Add task event projection UI and stable ordering**
+- [x] **Step 10: Add task event projection UI and stable ordering**
 
 Add `eventOrdinal` to `task_events` and use it for conversation-level ordering. Store should include:
 
@@ -364,7 +365,7 @@ taskEventIdsByConversation: Record<string, string[]>
 
 Handle `case 'task.event'` and render a minimal `<TaskEventCard event={event} />` for assigned, running, progress, blocked, submitted, verifying, completed, failed, and handoff events.
 
-- [ ] **Step 11: Define reusable SQLite test utilities**
+- [x] **Step 11: Define reusable SQLite test utilities**
 
 Create:
 
@@ -382,7 +383,7 @@ These utilities must use the real bootstrap/schema path, support deterministic f
 
 **Purpose:** Close runtime correctness gaps before implementation starts. This task supersedes later snippets that conflict with scheduler, idempotency, causation, risk, and testability rules.
 
-- [ ] **Step 1: Make queued downstream tasks executable**
+- [x] **Step 1: Make queued downstream tasks executable**
 
 `dispatchHandoffInTransaction()` only persists queued work. After commit, the caller must publish `dispatch.task_queued`; the Orchestrator/Scheduler must claim queued tasks with CAS:
 
@@ -392,7 +393,7 @@ queued -> assigned -> running
 
 Startup and recovery must scan `dispatch_tasks.current_state = 'queued'` and enqueue those tasks. API approval paths must notify the same scheduler queue; they cannot rely on an already-active in-memory orchestrator loop noticing DB rows.
 
-- [ ] **Step 2: Allocate `eventOrdinal` without races**
+- [x] **Step 2: Allocate `eventOrdinal` without races**
 
 Do not use `MAX(event_ordinal)+1`. Use SQLite global autoincrement:
 
@@ -403,7 +404,7 @@ id TEXT NOT NULL UNIQUE
 
 Conversation replay still uses `WHERE conversation_id = ? ORDER BY event_ordinal`. Gaps are acceptable.
 
-- [ ] **Step 3: Use event-level idempotency keys**
+- [x] **Step 3: Use event-level idempotency keys**
 
 Business keys and event idempotency keys are separate:
 
@@ -418,7 +419,7 @@ ${dispatchKey}:task_created
 
 Never reuse bare `requestKey` or bare `dispatchKey` for multiple task events on the same task.
 
-- [ ] **Step 4: Store real event ids in `causationId`**
+- [x] **Step 4: Store real event ids in `causationId`**
 
 `causationId` must point to a prior `TaskEvent.id`, not a request or dispatch key:
 
@@ -430,7 +431,7 @@ handoff_dispatched.id -> task_created.causationId
 
 For manual approval across transactions, persist `requestedEventId` and `pendingApprovalEventId` on `pending_handoffs` or query them by event idempotency key.
 
-- [ ] **Step 5: Add Action Registry and preserve unknown metadata**
+- [x] **Step 5: Add Action Registry and preserve unknown metadata**
 
 Add:
 
@@ -460,7 +461,7 @@ interface MaterializedHandoff {
 }
 ```
 
-- [ ] **Step 6: Fully handle target resolution outcomes**
+- [x] **Step 6: Fully handle target resolution outcomes**
 
 Always create an internal request, even when target resolution is not `resolved`, with `suggestedToAgentId: null`. Then:
 
@@ -474,7 +475,7 @@ resolved -> normal risk classification
 
 This preserves the `handoff_requested` audit event for all outcomes.
 
-- [ ] **Step 7: Recompute full risk context during manual approval**
+- [x] **Step 7: Recompute full risk context during manual approval**
 
 Add:
 
@@ -488,15 +489,15 @@ async function buildPersistedHandoffRiskContext(tx, {
 
 Manual approval can proceed with high risk, but persisted risk level and reasons must reflect current DB state and edited target.
 
-- [ ] **Step 8: Publish API approval/rejection events after commit**
+- [x] **Step 8: Publish API approval/rejection events after commit**
 
 `approveAndDispatchPendingHandoff()` and `rejectPendingHandoff()` must return `PersistedHandoffResult`. The service/application layer must publish `task.event` and `handoff.resolved` after successful transaction commit using the injected publisher and scheduler, so API routes do not call an undefined publish helper and all open conversation views update.
 
-- [ ] **Step 9: Connect `handed_off` to DAG completion**
+- [x] **Step 9: Connect `handed_off` to DAG completion**
 
 `handed_off` is terminal for the source task only. Parent run aggregation must include the downstream task created by the handoff and wait for that task's final result. Dependency readiness and active task sets must treat handoff-created tasks as part of the current run.
 
-- [ ] **Step 10: Make services testable with DB and publisher injection**
+- [x] **Step 10: Make services testable with DB and publisher injection**
 
 Create service factories:
 
@@ -3848,38 +3849,38 @@ Expected: one validation commit.
 
 ## Self-Review Checklist
 
-- [ ] OpenSpec and numbered specs are updated before implementation code changes.
-- [ ] `report_task_status` excludes `result_submitted`; `result_submitted` is emitted after `report_task_result`.
-- [ ] `blocked` maps to `waiting_dependency`, `waiting_input`, `waiting_approval`, replanning, or `failed`.
-- [ ] Pending handoff approval and dispatch use a database transaction.
-- [ ] `requestKey` and `dispatchKey` are both present and used for separate idempotency checks.
-- [ ] `TaskEvent` is a typed union with per-event payload shapes.
-- [ ] Task event insert and current state update are atomic.
-- [ ] Task event CAS uses dispatch task row id, stateVersion, and lastEventSequence.
-- [ ] `AgentTaskStatusToolReport` is model-facing; `AgentTaskStatusReport` is internal after AgentRunner materializes system fields.
-- [ ] `handoff_requested`, pending creation, source task `waiting_approval`, and `handoff_pending_approval` are one transaction.
-- [ ] `handoff_approved` and `handoff_dispatched` are written on the source task event stream.
-- [ ] Low-risk handoffs create pending approval when auto-dispatch is disabled.
-- [ ] Auto-dispatch and user approval share `dispatchHandoffInTransaction`.
-- [ ] Auto-dispatch and user approval both move the source task to `handed_off`.
-- [ ] Rejected handoffs leave `waiting_approval`.
-- [ ] Handoff approved/dispatched payloads allow optional `pendingHandoffId` for policy auto-dispatch.
-- [ ] SSE events are emitted only after transaction commit.
-- [ ] Handoff-created queued tasks are enqueued into Scheduler and recovered on startup.
-- [ ] `eventOrdinal` is SQLite autoincrement, not `MAX()+1`.
-- [ ] Task event `idempotencyKey` values are event-level keys, not bare request/dispatch keys reused across events.
-- [ ] `causationId` references real `TaskEvent.id` values.
-- [ ] Pending handoff service supports DB/event publisher/scheduler dependency injection for integration tests.
-- [ ] Manual approval recomputes persisted risk context against the edited target.
-- [ ] Missing capability/tool blockers return remediation actions, not `waiting_dependency`.
-- [ ] Risk classifier has deterministic hard-risk rules, scoring, and feature-flag gating.
-- [ ] Capabilities, requested tools, and permissions are normalized through registries.
-- [ ] Unknown registry values flow into risk reasons.
-- [ ] Conversation reload can fetch durable task events.
-- [ ] Conversation task event projection sorts by `eventOrdinal`.
-- [ ] Store handles `task.event` and renders minimal task event cards.
-- [ ] UI never shows green completed state until `task_completed` exists.
-- [ ] All new tests pass.
+- [x] OpenSpec and numbered specs are updated before implementation code changes.
+- [x] `report_task_status` excludes `result_submitted`; `result_submitted` is emitted after `report_task_result`.
+- [x] `blocked` maps to `waiting_dependency`, `waiting_input`, `waiting_approval`, replanning, or `failed`.
+- [x] Pending handoff approval and dispatch use a database transaction.
+- [x] `requestKey` and `dispatchKey` are both present and used for separate idempotency checks.
+- [x] `TaskEvent` is a typed union with per-event payload shapes.
+- [x] Task event insert and current state update are atomic.
+- [x] Task event CAS uses dispatch task row id, stateVersion, and lastEventSequence.
+- [x] `AgentTaskStatusToolReport` is model-facing; `AgentTaskStatusReport` is internal after AgentRunner materializes system fields.
+- [x] `handoff_requested`, pending creation, source task `waiting_approval`, and `handoff_pending_approval` are one transaction.
+- [x] `handoff_approved` and `handoff_dispatched` are written on the source task event stream.
+- [x] Low-risk handoffs create pending approval when auto-dispatch is disabled.
+- [x] Auto-dispatch and user approval share `dispatchHandoffInTransaction`.
+- [x] Auto-dispatch and user approval both move the source task to `handed_off`.
+- [x] Rejected handoffs write `handoff_rejected` before transitioning by rejection policy.
+- [x] Handoff approved/dispatched payloads allow optional `pendingHandoffId` for policy auto-dispatch.
+- [x] SSE events are emitted only after transaction commit.
+- [x] Handoff-created queued tasks are enqueued into Scheduler and recovered on startup.
+- [x] `eventOrdinal` is SQLite autoincrement, not `MAX()+1`.
+- [x] Task event `idempotencyKey` values are event-level keys, not bare request/dispatch keys reused across events.
+- [x] `causationId` references real `TaskEvent.id` values.
+- [x] Pending handoff service supports DB/event publisher/scheduler dependency injection for integration tests.
+- [x] Manual approval recomputes persisted risk context against the edited target.
+- [x] Missing capability/tool blockers return remediation actions, not `waiting_dependency`.
+- [x] Risk classifier has deterministic hard-risk rules, scoring, and feature-flag gating.
+- [x] Capabilities, requested tools, and permissions are normalized through registries.
+- [x] Unknown registry values flow into risk reasons.
+- [x] Conversation reload can fetch durable task events.
+- [x] Conversation task event projection sorts by `eventOrdinal`.
+- [x] Store handles `task.event` and renders minimal task event cards.
+- [x] UI never shows green completed state until `task_completed` exists.
+- [x] All new tests pass.
 
 ## Execution Handoff
 
