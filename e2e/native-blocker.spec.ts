@@ -2,13 +2,14 @@ import { expect, test, type Page } from '@playwright/test'
 
 const ORCHESTRATOR = 'ag_e2e_orchestrator'
 const SOURCE = 'ag_e2e_source'
+const TARGET = 'ag_e2e_target'
 
 async function createBlockerConversation(page: Page, title: string): Promise<string> {
   const response = await page.request.post('/api/conversations', {
     data: {
       title,
       mode: 'group',
-      agentIds: [ORCHESTRATOR, SOURCE],
+      agentIds: [ORCHESTRATOR, SOURCE, TARGET],
     },
   })
   expect(response.ok()).toBeTruthy()
@@ -29,6 +30,13 @@ async function taskEventTypes(page: Page, conversationId: string): Promise<strin
   return body.taskEvents.map((event) => event.type)
 }
 
+async function taskEvents(page: Page, conversationId: string): Promise<Array<{ type: string; taskId: string }>> {
+  const response = await page.request.get(`/api/conversations/${conversationId}/task-events`)
+  expect(response.ok()).toBeTruthy()
+  const body = (await response.json()) as { taskEvents: Array<{ type: string; taskId: string }> }
+  return body.taskEvents.map((event) => ({ type: event.type, taskId: event.taskId }))
+}
+
 async function startBlockerScenario(page: Page, title: string, prompt: string): Promise<string> {
   const conversationId = await createBlockerConversation(page, title)
   await openConversation(page, title)
@@ -37,8 +45,9 @@ async function startBlockerScenario(page: Page, title: string, prompt: string): 
   await input.fill(prompt)
   await input.press('Enter')
 
-  await expect(page.getByText(/计划待确认/)).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('button', { name: '执行计划' }).click()
+  const pendingPlan = page.getByText(/计划待确认/).locator('..').locator('..')
+  await expect(pendingPlan).toBeVisible({ timeout: 30_000 })
+  await pendingPlan.getByRole('button', { name: '执行计划' }).click()
   return conversationId
 }
 
@@ -88,6 +97,68 @@ test('native blocker: unrecoverable report records task_blocked then task_failed
         'task_started',
         'task_blocked',
         'task_failed',
+      ]),
+    )
+})
+
+test('native blocker: missing_capability triggers a replanned remediation task', async ({ page }) => {
+  const conversationId = await startBlockerScenario(
+    page,
+    'E2E Native Missing Capability Replan',
+    'E2E_MISSING_CAPABILITY_REPLAN_PLAN: run the missing-capability replan validation.',
+  )
+
+  await expect(page.getByText(/task blocked/i)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Need an agent with handoff_target capability/)).toBeVisible()
+
+  const pendingPlan = page.getByText(/计划待确认/).locator('..').locator('..')
+  await expect(pendingPlan).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/E2E_REPLAN_COMPLETE/)).toBeVisible()
+  await pendingPlan.getByRole('button', { name: '执行计划' }).click()
+
+  await expect(page.getByText(/task completed/i)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(/E2E missing capability replan completed/i).first()).toBeVisible()
+
+  await expect
+    .poll(() => taskEvents(page, conversationId), { timeout: 45_000 })
+    .toEqual(
+      expect.arrayContaining([
+        { type: 'task_blocked', taskId: 't1' },
+        { type: 'task_created', taskId: 't1_replan' },
+        { type: 'task_assigned', taskId: 't1_replan' },
+        { type: 'task_started', taskId: 't1_replan' },
+        { type: 'task_completed', taskId: 't1_replan' },
+      ]),
+    )
+})
+
+test('native blocker: missing_tool triggers a redispatched remediation task', async ({ page }) => {
+  const conversationId = await startBlockerScenario(
+    page,
+    'E2E Native Missing Tool Redispatch',
+    'E2E_MISSING_TOOL_REDISPATCH_PLAN: run the missing-tool redispatch validation.',
+  )
+
+  await expect(page.getByText(/task blocked/i)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Need fs_read tool to inspect the required file/)).toBeVisible()
+
+  const pendingPlan = page.getByText(/计划待确认/).locator('..').locator('..')
+  await expect(pendingPlan).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/E2E_REDISPATCH_COMPLETE/)).toBeVisible()
+  await pendingPlan.getByRole('button', { name: '执行计划' }).click()
+
+  await expect(page.getByText(/task completed/i)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(/E2E missing tool redispatch completed/i).first()).toBeVisible()
+
+  await expect
+    .poll(() => taskEvents(page, conversationId), { timeout: 45_000 })
+    .toEqual(
+      expect.arrayContaining([
+        { type: 'task_blocked', taskId: 't1' },
+        { type: 'task_created', taskId: 't1_redispatch' },
+        { type: 'task_assigned', taskId: 't1_redispatch' },
+        { type: 'task_started', taskId: 't1_redispatch' },
+        { type: 'task_completed', taskId: 't1_redispatch' },
       ]),
     )
 })

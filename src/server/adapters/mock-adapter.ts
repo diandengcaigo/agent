@@ -220,11 +220,23 @@ const DEFAULT_SCRIPT: ScriptStep[] = [
 
 function pickScript(prompt: string): ScriptStep[] {
   const p = prompt.toLowerCase()
+  if (/e2e_replan_complete/i.test(prompt)) return E2E_REPLAN_COMPLETE_SCRIPT
+  if (/e2e_redispatch_complete/i.test(prompt)) return E2E_REDISPATCH_COMPLETE_SCRIPT
+  if (/<previous_round_results>/i.test(prompt) && /e2e_missing_capability_replan_plan/i.test(prompt)) {
+    return e2eMissingCapabilityReplanScript()
+  }
+  if (/<previous_round_results>/i.test(prompt) && /e2e_missing_tool_redispatch_plan/i.test(prompt)) {
+    return e2eMissingToolRedispatchScript()
+  }
+  if (/e2e_source_missing_capability_blocker/i.test(prompt)) return E2E_SOURCE_MISSING_CAPABILITY_BLOCKER_SCRIPT
+  if (/e2e_source_missing_tool_blocker/i.test(prompt)) return E2E_SOURCE_MISSING_TOOL_BLOCKER_SCRIPT
   if (/e2e_source_unrecoverable_blocker/i.test(prompt)) return E2E_SOURCE_UNRECOVERABLE_BLOCKER_SCRIPT
   if (/e2e_source_user_input_blocker/i.test(prompt)) return E2E_SOURCE_USER_INPUT_BLOCKER_SCRIPT
   if (/e2e_source_auto_handoff/i.test(prompt)) return E2E_SOURCE_AUTO_HANDOFF_SCRIPT
   if (/e2e_source_handoff/i.test(prompt)) return E2E_SOURCE_HANDOFF_SCRIPT
   if (/e2e_target_complete/i.test(prompt)) return E2E_TARGET_COMPLETE_SCRIPT
+  if (/e2e_missing_tool_redispatch_plan/i.test(prompt)) return e2eMissingToolInitialPlanScript()
+  if (/e2e_missing_capability_replan_plan/i.test(prompt)) return e2eMissingCapabilityInitialPlanScript()
   if (/e2e_unrecoverable_blocker_plan/i.test(prompt)) return e2eUnrecoverableBlockerPlanScript()
   if (/e2e_user_input_blocker_plan/i.test(prompt)) return e2eUserInputBlockerPlanScript()
   if (/e2e_auto_handoff_plan/i.test(prompt)) return e2eAutoHandoffPlanScript()
@@ -324,6 +336,98 @@ function e2eUnrecoverableBlockerPlanScript(): ScriptStep[] {
       result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
     },
     { kind: 'text', content: '已生成 E2E unrecoverable blocker 验证计划，等待用户确认执行。' },
+  ]
+}
+
+function e2eMissingCapabilityInitialPlanScript(): ScriptStep[] {
+  return [
+    { kind: 'thinking', content: 'E2E missing capability validation: first task must report missing capability.' },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'First round intentionally assigns work to an agent that reports missing capability.',
+        tasks: [
+          {
+            id: 't1',
+            agentId: 'ag_e2e_source',
+            task: 'E2E_SOURCE_MISSING_CAPABILITY_BLOCKER: report missing handoff_target capability.',
+            taskKind: 'analysis',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
+    },
+    { kind: 'text', content: '已生成 E2E missing capability 首轮计划，等待用户确认执行。' },
+  ]
+}
+
+function e2eMissingCapabilityReplanScript(): ScriptStep[] {
+  return [
+    { kind: 'thinking', content: 'Previous round failed with missing capability; replan to a capable target agent.' },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'Replan after missing capability by assigning the remediation task to E2E Target.',
+        tasks: [
+          {
+            id: 't1_replan',
+            agentId: 'ag_e2e_target',
+            task: 'E2E_REPLAN_COMPLETE: complete the missing-capability replanned remediation task.',
+            taskKind: 'analysis',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
+    },
+    { kind: 'text', content: '已根据 missing_capability 生成补救 replan，等待用户确认执行。' },
+  ]
+}
+
+function e2eMissingToolInitialPlanScript(): ScriptStep[] {
+  return [
+    { kind: 'thinking', content: 'E2E missing tool validation: first task must report missing tool.' },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'First round intentionally assigns work to an agent that reports missing tool.',
+        tasks: [
+          {
+            id: 't1',
+            agentId: 'ag_e2e_source',
+            task: 'E2E_SOURCE_MISSING_TOOL_BLOCKER: report missing fs_read tool for validation.',
+            taskKind: 'analysis',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
+    },
+    { kind: 'text', content: '已生成 E2E missing tool 首轮计划，等待用户确认执行。' },
+  ]
+}
+
+function e2eMissingToolRedispatchScript(): ScriptStep[] {
+  return [
+    { kind: 'thinking', content: 'Previous round failed with missing tool; redispatch to a replacement target agent.' },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'Redispatch after missing tool by assigning a replacement task to E2E Target.',
+        tasks: [
+          {
+            id: 't1_redispatch',
+            agentId: 'ag_e2e_target',
+            task: 'E2E_REDISPATCH_COMPLETE: complete the missing-tool redispatched remediation task.',
+            taskKind: 'analysis',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
+    },
+    { kind: 'text', content: '已根据 missing_tool 生成 redispatch 补救计划，等待用户确认执行。' },
   ]
 }
 
@@ -469,6 +573,90 @@ const E2E_SOURCE_UNRECOVERABLE_BLOCKER_SCRIPT: ScriptStep[] = [
     },
   },
   { kind: 'text', content: '已上报 unrecoverable blocker，任务应失败。' },
+]
+
+const E2E_SOURCE_MISSING_CAPABILITY_BLOCKER_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E source task should report missing capability.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_status',
+    args: {
+      type: 'blocked',
+      blockerType: 'missing_capability',
+      summary: 'Need an agent with handoff_target capability',
+      blockers: ['Current agent lacks handoff_target capability'],
+      completed: ['Identified required capability'],
+      pending: ['Replan to a capable agent'],
+    },
+    result: {
+      type: 'blocked',
+      blockerType: 'missing_capability',
+      summary: 'Need an agent with handoff_target capability',
+      blockers: ['Current agent lacks handoff_target capability'],
+      completed: ['Identified required capability'],
+      pending: ['Replan to a capable agent'],
+    },
+  },
+  { kind: 'text', content: '已上报 missing_capability blocker，Orchestrator 应进入 replan。' },
+]
+
+const E2E_SOURCE_MISSING_TOOL_BLOCKER_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E source task should report missing tool.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_status',
+    args: {
+      type: 'blocked',
+      blockerType: 'missing_tool',
+      summary: 'Need fs_read tool to inspect the required file',
+      blockers: ['Current agent lacks fs_read tool'],
+      completed: ['Identified missing tool'],
+      pending: ['Redispatch to an agent with the required tool'],
+    },
+    result: {
+      type: 'blocked',
+      blockerType: 'missing_tool',
+      summary: 'Need fs_read tool to inspect the required file',
+      blockers: ['Current agent lacks fs_read tool'],
+      completed: ['Identified missing tool'],
+      pending: ['Redispatch to an agent with the required tool'],
+    },
+  },
+  { kind: 'text', content: '已上报 missing_tool blocker，Orchestrator 应进入 redispatch。' },
+]
+
+const E2E_REPLAN_COMPLETE_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E target received replanned remediation task and should complete it.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_result',
+    args: {
+      status: 'complete',
+      summary: 'E2E missing capability replan completed',
+    },
+    result: {
+      status: 'complete',
+      summary: 'E2E missing capability replan completed',
+    },
+  },
+  { kind: 'text', content: 'E2E missing capability replan completed.' },
+]
+
+const E2E_REDISPATCH_COMPLETE_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E target received redispatched remediation task and should complete it.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_result',
+    args: {
+      status: 'complete',
+      summary: 'E2E missing tool redispatch completed',
+    },
+    result: {
+      status: 'complete',
+      summary: 'E2E missing tool redispatch completed',
+    },
+  },
+  { kind: 'text', content: 'E2E missing tool redispatch completed.' },
 ]
 
 const E2E_TARGET_COMPLETE_SCRIPT: ScriptStep[] = [

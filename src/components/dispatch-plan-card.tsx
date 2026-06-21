@@ -77,6 +77,7 @@ function DispatchPlanReviewCard({
           <div className="text-sm font-medium">计划待确认 · {dispatch.plan.length} 项</div>
           <div className="ml-auto flex items-center gap-1.5">
             <Button
+              type="button"
               size="sm"
               variant="ghost"
               onClick={() => void handleReject()}
@@ -91,6 +92,7 @@ function DispatchPlanReviewCard({
               拒绝
             </Button>
             <Button
+              type="button"
               size="sm"
               onClick={() => void handleApprove()}
               disabled={!!busy}
