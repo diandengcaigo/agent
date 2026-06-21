@@ -220,9 +220,13 @@ const DEFAULT_SCRIPT: ScriptStep[] = [
 
 function pickScript(prompt: string): ScriptStep[] {
   const p = prompt.toLowerCase()
+  if (/e2e_source_unrecoverable_blocker/i.test(prompt)) return E2E_SOURCE_UNRECOVERABLE_BLOCKER_SCRIPT
+  if (/e2e_source_user_input_blocker/i.test(prompt)) return E2E_SOURCE_USER_INPUT_BLOCKER_SCRIPT
   if (/e2e_source_auto_handoff/i.test(prompt)) return E2E_SOURCE_AUTO_HANDOFF_SCRIPT
   if (/e2e_source_handoff/i.test(prompt)) return E2E_SOURCE_HANDOFF_SCRIPT
   if (/e2e_target_complete/i.test(prompt)) return E2E_TARGET_COMPLETE_SCRIPT
+  if (/e2e_unrecoverable_blocker_plan/i.test(prompt)) return e2eUnrecoverableBlockerPlanScript()
+  if (/e2e_user_input_blocker_plan/i.test(prompt)) return e2eUserInputBlockerPlanScript()
   if (/e2e_auto_handoff_plan/i.test(prompt)) return e2eAutoHandoffPlanScript()
   if (/e2e_handoff_plan/i.test(prompt)) return e2eHandoffPlanScript()
   if (/(你好|hello|hi|您好)/.test(p)) return GREETING_SCRIPT
@@ -274,6 +278,52 @@ function e2eAutoHandoffPlanScript(): ScriptStep[] {
       result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
     },
     { kind: 'text', content: '已生成 E2E auto handoff 验证计划，等待用户确认执行。' },
+  ]
+}
+
+function e2eUserInputBlockerPlanScript(): ScriptStep[] {
+  return [
+    { kind: 'thinking', content: 'E2E blocker validation: create one task that reports user_input blocked.' },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'Deterministic E2E blocker validation uses a child task that reports user input blocked.',
+        tasks: [
+          {
+            id: 't1',
+            agentId: 'ag_e2e_source',
+            task: 'E2E_SOURCE_USER_INPUT_BLOCKER: report a user input blocker for validation.',
+            taskKind: 'analysis',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
+    },
+    { kind: 'text', content: '已生成 E2E user-input blocker 验证计划，等待用户确认执行。' },
+  ]
+}
+
+function e2eUnrecoverableBlockerPlanScript(): ScriptStep[] {
+  return [
+    { kind: 'thinking', content: 'E2E blocker validation: create one task that reports unrecoverable blocked.' },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'Deterministic E2E blocker validation uses a child task that reports unrecoverable blocked.',
+        tasks: [
+          {
+            id: 't1',
+            agentId: 'ag_e2e_source',
+            task: 'E2E_SOURCE_UNRECOVERABLE_BLOCKER: report an unrecoverable blocker for validation.',
+            taskKind: 'analysis',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
+    },
+    { kind: 'text', content: '已生成 E2E unrecoverable blocker 验证计划，等待用户确认执行。' },
   ]
 }
 
@@ -369,6 +419,56 @@ const E2E_SOURCE_AUTO_HANDOFF_SCRIPT: ScriptStep[] = [
     },
   },
   { kind: 'text', content: '已提交低风险交接请求，策略可自动派发。' },
+]
+
+const E2E_SOURCE_USER_INPUT_BLOCKER_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E source task should report a user-input blocker.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_status',
+    args: {
+      type: 'blocked',
+      blockerType: 'user_input',
+      summary: 'Need product owner to choose the rollout region',
+      blockers: ['Choose US or EU rollout region'],
+      completed: ['Validated the available rollout options'],
+      pending: ['Continue after rollout region is selected'],
+    },
+    result: {
+      type: 'blocked',
+      blockerType: 'user_input',
+      summary: 'Need product owner to choose the rollout region',
+      blockers: ['Choose US or EU rollout region'],
+      completed: ['Validated the available rollout options'],
+      pending: ['Continue after rollout region is selected'],
+    },
+  },
+  { kind: 'text', content: '已上报 user_input blocker，等待用户输入。' },
+]
+
+const E2E_SOURCE_UNRECOVERABLE_BLOCKER_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E source task should report an unrecoverable blocker.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_status',
+    args: {
+      type: 'blocked',
+      blockerType: 'unrecoverable',
+      summary: 'Cannot continue because the required fixture is corrupted',
+      blockers: ['Required E2E fixture is corrupted'],
+      completed: ['Detected the corrupted fixture'],
+      pending: ['Stop the task and mark it failed'],
+    },
+    result: {
+      type: 'blocked',
+      blockerType: 'unrecoverable',
+      summary: 'Cannot continue because the required fixture is corrupted',
+      blockers: ['Required E2E fixture is corrupted'],
+      completed: ['Detected the corrupted fixture'],
+      pending: ['Stop the task and mark it failed'],
+    },
+  },
+  { kind: 'text', content: '已上报 unrecoverable blocker，任务应失败。' },
 ]
 
 const E2E_TARGET_COMPLETE_SCRIPT: ScriptStep[] = [
