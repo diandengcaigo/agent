@@ -72,6 +72,48 @@ describe('handoff-risk', () => {
     expect(result.decision).toBe('pending_approval')
   })
 
+  it.each(['database_migration', 'external_publish'])(
+    'classifies requested action %s as high risk',
+    (action) => {
+      const result = classifyHandoffRisk(
+        request({ requestedActions: [action] }),
+        { autoDispatchEnabled: true, allowedAutoDispatchKinds: ['read_only'] },
+      )
+
+      expect(result.systemRiskLevel).toBe('high')
+      expect(result.decision).toBe('pending_approval')
+      expect(result.systemRiskReasons).toContainEqual(
+        expect.objectContaining({ code: `action.${action}`, weight: 5 }),
+      )
+    },
+  )
+
+  it('classifies bash requests as medium risk and requires approval', () => {
+    const result = classifyHandoffRisk(
+      request({ requestedTools: ['bash'] }),
+      { autoDispatchEnabled: true, allowedAutoDispatchKinds: ['read_only'] },
+    )
+
+    expect(result.systemRiskLevel).toBe('medium')
+    expect(result.decision).toBe('pending_approval')
+    expect(result.systemRiskReasons).toContainEqual(
+      expect.objectContaining({ code: 'tool.bash', weight: 2 }),
+    )
+  })
+
+  it('classifies workspace write permission as medium risk and requires approval', () => {
+    const result = classifyHandoffRisk(
+      request({ requestedPermissions: ['workspace_write'] }),
+      { autoDispatchEnabled: true, allowedAutoDispatchKinds: ['read_only'] },
+    )
+
+    expect(result.systemRiskLevel).toBe('medium')
+    expect(result.decision).toBe('pending_approval')
+    expect(result.systemRiskReasons).toContainEqual(
+      expect.objectContaining({ code: 'permission.workspace_write', weight: 2 }),
+    )
+  })
+
   it('classifies read-only review as low risk but respects feature flag', () => {
     const result = classifyHandoffRisk(request(), {
       autoDispatchEnabled: false,
@@ -92,5 +134,31 @@ describe('handoff-risk', () => {
       expect.objectContaining({ code: 'unknown_registry_value' }),
     )
     expect(result.decision).toBe('pending_approval')
+  })
+
+  it('requires approval when handoff depth reaches the configured maximum', () => {
+    const result = classifyHandoffRisk(
+      request({ handoffDepth: 3 }),
+      { autoDispatchEnabled: true, allowedAutoDispatchKinds: ['read_only'], maxHandoffDepth: 3 },
+    )
+
+    expect(result.systemRiskLevel).toBe('high')
+    expect(result.decision).toBe('pending_approval')
+    expect(result.systemRiskReasons).toContainEqual(
+      expect.objectContaining({ code: 'handoff_depth', weight: 5 }),
+    )
+  })
+
+  it('requires approval for duplicate handoff requests', () => {
+    const result = classifyHandoffRisk(
+      request(),
+      { autoDispatchEnabled: true, allowedAutoDispatchKinds: ['read_only'], duplicateRequest: true },
+    )
+
+    expect(result.systemRiskLevel).toBe('medium')
+    expect(result.decision).toBe('pending_approval')
+    expect(result.systemRiskReasons).toContainEqual(
+      expect.objectContaining({ code: 'duplicate_handoff', weight: 4 }),
+    )
   })
 })

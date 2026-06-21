@@ -67,6 +67,7 @@ const HARD_HIGH_RISK_VALUES = new Set([
 ])
 
 const MEDIUM_RISK_TOOLS = new Set(['fs_write', 'bash'])
+const MEDIUM_RISK_PERMISSIONS = new Set(['workspace_write'])
 
 function hasHardHighRisk(request: AgentHandoffRequest, options: RiskClassifierOptions): boolean {
   return (
@@ -88,6 +89,9 @@ export function classifyHandoffRisk(
     if (HARD_HIGH_RISK_VALUES.has(permission)) {
       reasons.push({ code: `permission.${permission}`, message: `Requested permission: ${permission}`, weight: 5 })
       score += 5
+    } else if (MEDIUM_RISK_PERMISSIONS.has(permission)) {
+      reasons.push({ code: `permission.${permission}`, message: `Requested write permission: ${permission}`, weight: 2 })
+      score += 2
     }
   }
 
