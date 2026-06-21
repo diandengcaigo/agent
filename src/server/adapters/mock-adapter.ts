@@ -220,11 +220,113 @@ const DEFAULT_SCRIPT: ScriptStep[] = [
 
 function pickScript(prompt: string): ScriptStep[] {
   const p = prompt.toLowerCase()
+  if (/e2e_source_handoff/i.test(prompt)) return E2E_SOURCE_HANDOFF_SCRIPT
+  if (/e2e_target_complete/i.test(prompt)) return E2E_TARGET_COMPLETE_SCRIPT
+  if (/e2e_handoff_plan/i.test(prompt)) return e2eHandoffPlanScript()
   if (/(你好|hello|hi|您好)/.test(p)) return GREETING_SCRIPT
   if (/(写代码|代码|code|component|组件)/.test(p)) return CODE_SCRIPT
   if (/(执行|工具|tool|run|跑)/.test(p)) return TOOL_SCRIPT
   return DEFAULT_SCRIPT
 }
+
+function e2eHandoffPlanScript(): ScriptStep[] {
+  return [
+    { kind: 'thinking', content: 'E2E handoff validation: create one source task that must hand off to target.' },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'Deterministic E2E handoff validation uses a source agent and a target agent.',
+        tasks: [
+          {
+            id: 't1',
+            agentId: 'ag_e2e_source',
+            task: 'E2E_SOURCE_HANDOFF: request a native handoff to @E2E Target for the remaining validation work.',
+            taskKind: 'analysis',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
+    },
+    { kind: 'text', content: '已生成 E2E handoff 验证计划，等待用户确认执行。' },
+  ]
+}
+
+const E2E_SOURCE_HANDOFF_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E source task should hand off remaining work to the target agent.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_status',
+    args: {
+      type: 'handoff_requested',
+      summary: 'Source prepared handoff package for @E2E Target',
+      completed: ['Source validated the handoff package shape'],
+      pending: ['E2E_TARGET_COMPLETE: target must complete the downstream task'],
+      handoff: {
+        suggestedToAgentId: 'ag_e2e_target',
+        suggestedToAgentMention: '@E2E Target',
+        objective: 'Complete the downstream E2E handoff validation task',
+        summary: 'Handoff to @E2E Target for downstream completion',
+        reason: 'Source agent reached its boundary and target owns the completion check',
+        completed: ['Source validated the handoff package shape'],
+        pending: ['E2E_TARGET_COMPLETE: target must complete the downstream task'],
+        acceptanceCriteria: ['E2E handoff target complete'],
+        requestedActions: ['review_ui'],
+        agentSuggestedRisk: 'medium',
+      },
+    },
+    result: {
+      type: 'handoff_requested',
+      summary: 'Source prepared handoff package for @E2E Target',
+      completed: ['Source validated the handoff package shape'],
+      pending: ['E2E_TARGET_COMPLETE: target must complete the downstream task'],
+      handoff: {
+        suggestedToAgentId: 'ag_e2e_target',
+        suggestedToAgentMention: '@E2E Target',
+        objective: 'Complete the downstream E2E handoff validation task',
+        summary: 'Handoff to @E2E Target for downstream completion',
+        reason: 'Source agent reached its boundary and target owns the completion check',
+        completed: ['Source validated the handoff package shape'],
+        pending: ['E2E_TARGET_COMPLETE: target must complete the downstream task'],
+        acceptanceCriteria: ['E2E handoff target complete'],
+        requestedActions: ['review_ui'],
+        agentSuggestedRisk: 'medium',
+      },
+    },
+  },
+  { kind: 'text', content: '已提交交接请求，等待确认。' },
+]
+
+const E2E_TARGET_COMPLETE_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E target received the approved handoff and should submit final result.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_result',
+    args: {
+      status: 'complete',
+      summary: 'E2E target completed approved handoff',
+      acceptanceResults: [
+        {
+          criterion: 'E2E handoff target complete',
+          passed: true,
+          evidence: 'Mock target received approved handoff task and reported completion',
+        },
+      ],
+    },
+    result: {
+      status: 'complete',
+      summary: 'E2E target completed approved handoff',
+      acceptanceResults: [
+        {
+          criterion: 'E2E handoff target complete',
+          passed: true,
+          evidence: 'Mock target received approved handoff task and reported completion',
+        },
+      ],
+    },
+  },
+  { kind: 'text', content: 'E2E target completed approved handoff.' },
+]
 
 function chunkText(text: string, size: number): string[] {
   const chunks: string[] = []

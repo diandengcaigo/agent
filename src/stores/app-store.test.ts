@@ -196,6 +196,7 @@ describe('app-store native handoff events', () => {
     })
 
     expect(useAppStore.getState().pendingHandoffs[pending.id].status).toBe('dispatched')
+    expect(useAppStore.getState().pendingHandoffIdsByConv.conv_1).toEqual([])
   })
 
   it('stores task events ordered by event ordinal', () => {

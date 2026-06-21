@@ -845,6 +845,10 @@ export const useAppStore = create<AppState>()(
             if (!event.pendingId) return
             const pending = s.pendingHandoffs[event.pendingId]
             if (pending) pending.status = event.status
+            const ids = s.pendingHandoffIdsByConv[event.conversationId]
+            if (ids) {
+              s.pendingHandoffIdsByConv[event.conversationId] = ids.filter((id) => id !== event.pendingId)
+            }
             return
           }
 

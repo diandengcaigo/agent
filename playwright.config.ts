@@ -20,7 +20,17 @@ export default defineConfig({
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(process.env.AGENTHUB_E2E_BROWSER_CHANNEL
+          ? { channel: process.env.AGENTHUB_E2E_BROWSER_CHANNEL }
+          : {}),
+      },
+    },
+  ],
   webServer: {
     command: 'pnpm dev',
     url: 'http://localhost:3000/api/platform',

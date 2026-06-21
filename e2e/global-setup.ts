@@ -21,36 +21,90 @@ export default function globalSetup() {
   const sqlite = new Database(path.join(E2E_DATA_DIR, 'agenthub.db'))
   try {
     bootstrapDatabase(sqlite)
-    sqlite
-      .prepare(
-        `INSERT INTO agents (
-           id, name, avatar, description, capabilities, system_prompt,
-           adapter_name, model_provider, model_id, api_key, api_base_url,
-           tool_names, is_builtin, is_orchestrator, supports_vision, created_at
-         ) VALUES (
-           @id, @name, @avatar, @description, @capabilities, @system_prompt,
-           @adapter_name, @model_provider, @model_id, @api_key, @api_base_url,
-           @tool_names, @is_builtin, @is_orchestrator, @supports_vision, @created_at
-         )`,
-      )
-      .run({
-        id: 'ag_e2e_mock',
-        name: 'E2E Mock',
-        avatar: '🤖',
-        description: 'E2E 测试专用 mock agent（确定性脚本回复，不调真实 LLM）',
-        capabilities: JSON.stringify(['test']),
-        system_prompt: 'mock',
-        adapter_name: 'mock',
-        model_provider: null,
-        model_id: null,
-        api_key: null,
-        api_base_url: null,
-        tool_names: JSON.stringify([]),
-        is_builtin: 0,
-        is_orchestrator: 0,
-        supports_vision: 0,
-        created_at: Date.now(),
-      })
+    const insertAgent = sqlite.prepare(
+      `INSERT INTO agents (
+         id, name, avatar, description, capabilities, system_prompt,
+         adapter_name, model_provider, model_id, api_key, api_base_url,
+         tool_names, is_builtin, is_orchestrator, supports_vision, created_at
+       ) VALUES (
+         @id, @name, @avatar, @description, @capabilities, @system_prompt,
+         @adapter_name, @model_provider, @model_id, @api_key, @api_base_url,
+         @tool_names, @is_builtin, @is_orchestrator, @supports_vision, @created_at
+       )`,
+    )
+    const now = Date.now()
+    insertAgent.run({
+      id: 'ag_e2e_mock',
+      name: 'E2E Mock',
+      avatar: '🤖',
+      description: 'E2E 测试专用 mock agent（确定性脚本回复，不调真实 LLM）',
+      capabilities: JSON.stringify(['test']),
+      system_prompt: 'mock',
+      adapter_name: 'mock',
+      model_provider: null,
+      model_id: null,
+      api_key: null,
+      api_base_url: null,
+      tool_names: JSON.stringify([]),
+      is_builtin: 0,
+      is_orchestrator: 0,
+      supports_vision: 0,
+      created_at: now,
+    })
+    insertAgent.run({
+      id: 'ag_e2e_orchestrator',
+      name: 'E2E Orchestrator',
+      avatar: '🎯',
+      description: 'E2E handoff 测试专用 mock Orchestrator',
+      capabilities: JSON.stringify(['planning', 'coordination']),
+      system_prompt: 'mock orchestrator',
+      adapter_name: 'mock',
+      model_provider: null,
+      model_id: null,
+      api_key: null,
+      api_base_url: null,
+      tool_names: JSON.stringify(['plan_tasks']),
+      is_builtin: 0,
+      is_orchestrator: 1,
+      supports_vision: 0,
+      created_at: now,
+    })
+    insertAgent.run({
+      id: 'ag_e2e_source',
+      name: 'E2E Source',
+      avatar: 'S',
+      description: 'E2E handoff source mock agent',
+      capabilities: JSON.stringify(['handoff_source']),
+      system_prompt: 'mock source',
+      adapter_name: 'mock',
+      model_provider: null,
+      model_id: null,
+      api_key: null,
+      api_base_url: null,
+      tool_names: JSON.stringify([]),
+      is_builtin: 0,
+      is_orchestrator: 0,
+      supports_vision: 0,
+      created_at: now,
+    })
+    insertAgent.run({
+      id: 'ag_e2e_target',
+      name: 'E2E Target',
+      avatar: 'T',
+      description: 'E2E handoff target mock agent',
+      capabilities: JSON.stringify(['handoff_target']),
+      system_prompt: 'mock target',
+      adapter_name: 'mock',
+      model_provider: null,
+      model_id: null,
+      api_key: null,
+      api_base_url: null,
+      tool_names: JSON.stringify([]),
+      is_builtin: 0,
+      is_orchestrator: 0,
+      supports_vision: 0,
+      created_at: now,
+    })
   } finally {
     sqlite.close()
   }
