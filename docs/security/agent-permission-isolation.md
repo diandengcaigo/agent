@@ -49,9 +49,14 @@
 - Long-running cross-conversation handoff is outside v1.
 - Full audit dashboard is outside v1; task events are the current audit substrate.
 
+## UI Coverage
+
+- Agent creation and editing now render a first-class permission matrix derived from configured `toolNames`.
+- The matrix keeps disabled permission rows visible so users can see both enabled and closed boundaries.
+- SDK agents show an AgentHub-side boundary summary, while the actual runtime tool surface remains owned by the SDK adapter.
+
 ## Next Hardening Candidates
 
-- Add a first-class permission matrix to agent creation.
 - Add workspace path allowlists per agent.
 - Add policy tests for SDK adapter tool filtering.
 - Add per-agent audit views grouped by conversation, task, and agent id.

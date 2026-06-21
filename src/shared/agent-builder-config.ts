@@ -93,6 +93,23 @@ export interface AgentToolPermissionSummary {
   desc: string
 }
 
+export type AgentPermissionRisk = 'low' | 'medium' | 'high' | 'role'
+
+export interface AgentPermissionMatrixRow {
+  id:
+    | 'artifact_read'
+    | 'artifact_write'
+    | 'workspace_read'
+    | 'workspace_write'
+    | 'command_execute'
+    | 'external_publish'
+    | 'user_input'
+  label: string
+  risk: AgentPermissionRisk
+  tools: AgentToolName[]
+  enabled: boolean
+}
+
 export interface AgentConfigDraft {
   name: string
   avatar: string
@@ -143,6 +160,45 @@ export function buildToolPermissionSummaries(
     toolName,
     ...AGENT_TOOL_META[toolName],
   }))
+}
+
+const AGENT_PERMISSION_MATRIX_DEFS: readonly Omit<AgentPermissionMatrixRow, 'tools' | 'enabled'>[] = [
+  { id: 'artifact_read', label: 'Artifact / attachment read', risk: 'low' },
+  { id: 'artifact_write', label: 'Artifact create', risk: 'low' },
+  { id: 'workspace_read', label: 'Workspace read', risk: 'low' },
+  { id: 'workspace_write', label: 'Workspace write', risk: 'medium' },
+  { id: 'command_execute', label: 'Command execution', risk: 'medium' },
+  { id: 'external_publish', label: 'Publish / deploy', risk: 'high' },
+  { id: 'user_input', label: 'Ask user', risk: 'role' },
+]
+
+const TOOL_PERMISSION_IDS: Record<AgentToolName, AgentPermissionMatrixRow['id'][]> = {
+  write_artifact: ['artifact_write'],
+  deploy_artifact: ['external_publish'],
+  deploy_workspace: ['external_publish'],
+  read_artifact: ['artifact_read'],
+  read_attachment: ['artifact_read'],
+  ask_user: ['user_input'],
+  fs_list: ['workspace_read'],
+  fs_read: ['workspace_read'],
+  fs_write: ['workspace_write'],
+  bash: ['command_execute'],
+}
+
+export function buildAgentPermissionMatrix(
+  toolNames: readonly string[],
+): AgentPermissionMatrixRow[] {
+  const normalized = normalizeAgentToolNames(toolNames)
+  return AGENT_PERMISSION_MATRIX_DEFS.map((definition) => {
+    const tools = normalized.filter((toolName) =>
+      TOOL_PERMISSION_IDS[toolName].includes(definition.id),
+    )
+    return {
+      ...definition,
+      tools,
+      enabled: tools.length > 0,
+    }
+  })
 }
 
 export function inferAgentToolPreset(intent: string, followUp?: string): AgentToolPresetId {

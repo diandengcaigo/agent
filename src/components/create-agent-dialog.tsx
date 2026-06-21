@@ -1,6 +1,6 @@
 'use client'
 
-import { Cpu, MessageSquareText, SlidersHorizontal, Sparkles, User, Wrench } from 'lucide-react'
+import { Cpu, MessageSquareText, ShieldCheck, SlidersHorizontal, Sparkles, User, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { AgentCreateWizard } from '@/components/agent-create-wizard'
@@ -32,9 +32,12 @@ import {
   CLAUDE_CODE_DEFAULT_MODEL,
   CODEX_DEFAULT_MODEL,
   DEFAULT_CUSTOM_AGENT_TOOLS,
+  buildAgentPermissionMatrix,
   type AgentBuilderAdapter as AdapterKind,
   type AgentBuilderProvider as Provider,
   type AgentConfigDraft,
+  type AgentPermissionMatrixRow,
+  type AgentPermissionRisk,
   type AgentToolName as ToolName,
 } from '@/shared/agent-builder-config'
 import { validateCodexBaseUrl } from '@/shared/codex-compat'
@@ -56,6 +59,15 @@ const DEFAULT_CUSTOM_SYSTEM_PROMPT = `你是一个 AgentHub custom agent。你�
 4. 产出代码、网页、文档或设计稿时，优先用 write_artifact 创建结构化产物；网页产物完成后再调用 deploy_artifact。
 5. 探索项目目录时优先用 fs_list，再用 fs_read 读取具体文件；使用 fs_write 或 bash 前确认确有必要，并只在当前 workspace 范围内操作。
 6. 最终回复保持简洁，说明完成了什么、产物在哪里、还剩什么需要用户决策。`
+
+const SDK_PERMISSION_BOUNDARY_TOOLS = [
+  'fs_list',
+  'fs_read',
+  'fs_write',
+  'bash',
+  'read_artifact',
+  'read_attachment',
+] as const
 
 /**
  * 创建 / 编辑 Agent 的对话框。
@@ -316,6 +328,7 @@ export function CreateAgentDialog({
   }
 
   const showDetailForm = isEdit || createStep === 'detail'
+  const permissionRows = buildAgentPermissionMatrix(Array.from(toolNames))
   const descriptionText = isEdit
     ? '修改这个 Agent 的配置。保存后立即生效，已存在的会话也会用新配置回复。'
     : createStep === 'choose'
@@ -676,6 +689,7 @@ export function CreateAgentDialog({
                           )
                         })}
                       </div>
+                      <AgentPermissionMatrix rows={permissionRows} />
                       {AVAILABLE_AGENT_TOOLS.map((t) => {
                         const meta = TOOL_META[t]
                         return (
@@ -707,6 +721,7 @@ export function CreateAgentDialog({
                 ) : (
                   <div className="grid grid-cols-[80px_1fr] items-start gap-3">
                     <Label>工具集</Label>
+                    <div className="space-y-2">
                     <div className="rounded-md border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
                       {adapterKind === 'claude-code' ? (
                         <>
@@ -719,6 +734,11 @@ export function CreateAgentDialog({
                           Review 模式下以只读沙箱运行；Auto 模式下允许 workspace-write。运行时使用 AgentHub 隔离配置，不读取本机 ~/.codex。
                         </>
                       )}
+                    </div>
+                    <AgentPermissionMatrix
+                      rows={buildAgentPermissionMatrix(SDK_PERMISSION_BOUNDARY_TOOLS)}
+                      note="SDK agent 的实际工具由对应 SDK 运行时提供；这里展示 AgentHub 侧可理解的主要权限边界。"
+                    />
                     </div>
                   </div>
                 )}
@@ -825,6 +845,102 @@ function CreateModeChoice({
       </div>
     </div>
   )
+}
+
+function AgentPermissionMatrix({
+  rows,
+  note,
+}: {
+  rows: AgentPermissionMatrixRow[]
+  note?: string
+}) {
+  return (
+    <section className="rounded-md border bg-muted/10 px-3 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium">
+          <ShieldCheck className="size-3.5" />
+          权限矩阵
+        </div>
+        <div className="text-[10px] text-muted-foreground">
+          {rows.filter((row) => row.enabled).length}/{rows.length} 已启用
+        </div>
+      </div>
+
+      <div className="mt-2 grid gap-1.5">
+        {rows.map((row) => (
+          <div
+            key={row.id}
+            className={cn(
+              'grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-md border px-2.5 py-2',
+              row.enabled ? 'border-foreground/15 bg-background' : 'border-transparent bg-muted/30 text-muted-foreground',
+            )}
+          >
+            <div className="min-w-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium">{permissionLabel(row)}</span>
+                <RiskBadge risk={row.risk} />
+              </div>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {row.tools.length > 0 ? (
+                  row.tools.map((toolName) => (
+                    <code key={toolName} className="rounded bg-muted px-1 py-0.5 font-mono text-[9px]">
+                      {toolName}
+                    </code>
+                  ))
+                ) : (
+                  <span className="text-[10px]">未启用相关工具</span>
+                )}
+              </div>
+            </div>
+            <div
+              className={cn(
+                'self-start rounded px-1.5 py-0.5 text-[10px]',
+                row.enabled ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground',
+              )}
+            >
+              {row.enabled ? '启用' : '关闭'}
+            </div>
+          </div>
+        ))}
+      </div>
+      {note && <div className="mt-2 text-[10px] leading-4 text-muted-foreground">{note}</div>}
+    </section>
+  )
+}
+
+function RiskBadge({ risk }: { risk: AgentPermissionRisk }) {
+  return (
+    <span
+      className={cn(
+        'rounded px-1.5 py-0.5 text-[9px] font-medium',
+        risk === 'low' && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+        risk === 'medium' && 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+        risk === 'high' && 'bg-red-500/10 text-red-700 dark:text-red-300',
+        risk === 'role' && 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+      )}
+    >
+      {risk === 'low' ? '低风险' : risk === 'medium' ? '中风险' : risk === 'high' ? '高风险' : '角色权限'}
+    </span>
+  )
+}
+
+function permissionLabel(row: AgentPermissionMatrixRow): string {
+  switch (row.id) {
+    case 'artifact_read':
+      return '读取产物 / 附件'
+    case 'artifact_write':
+      return '创建聊天产物'
+    case 'workspace_read':
+      return '读取 workspace'
+    case 'workspace_write':
+      return '写入 workspace'
+    case 'command_execute':
+      return '执行命令'
+    case 'external_publish':
+      return '部署 / 发布'
+    case 'user_input':
+      return '向用户提问'
+  }
 }
 
 function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
