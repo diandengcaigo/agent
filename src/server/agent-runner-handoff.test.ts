@@ -52,6 +52,32 @@ describe('AgentRunner native handoff helpers', () => {
     expect(request.handoffDepth).toBe(1)
   })
 
+  it('resolves handoff target mentions that include the agent id in parentheses', () => {
+    const { request, targetResolution } = materializeHandoffRequest(
+      {
+        suggestedToAgentMention: '@Reviewer (ag_reviewer)',
+        objective: 'Review implementation',
+        summary: 'Ready for review',
+        reason: 'Implementation boundary complete',
+        completed: ['Implemented'],
+        pending: ['Review'],
+        acceptanceCriteria: ['No blockers'],
+        relevantFiles: ['src/button.tsx'],
+        changedFiles: ['src/button.tsx'],
+        artifactIds: [],
+        evidence: [],
+        requiredCapabilities: ['code_review'],
+        requestedTools: ['fs_read'],
+        requestedPermissions: ['workspace_read'],
+        requestedActions: [],
+      },
+      childTaskContextFixture(),
+    )
+
+    expect(targetResolution).toEqual({ status: 'resolved', agentId: 'ag_reviewer' })
+    expect(request.suggestedToAgentId).toBe('ag_reviewer')
+  })
+
   it('keeps unknown registry values visible for risk classification', () => {
     const { request, registryUnknowns } = materializeHandoffRequest(
       {

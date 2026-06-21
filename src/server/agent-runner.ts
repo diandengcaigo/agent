@@ -432,11 +432,28 @@ function resolveAgentTarget(
 
   const mention = suggestedToAgentMention?.trim()
   if (!mention) return { status: 'missing' }
-  const normalized = mention.replace(/^@/, '').trim().toLowerCase()
-  const matches = agents.filter((agent) => agent.name.trim().toLowerCase() === normalized)
+
+  const normalizedCandidates = normalizeAgentMentionCandidates(mention)
+  const idMatches = agents.filter((agent) => normalizedCandidates.includes(agent.id.trim().toLowerCase()))
+  if (idMatches.length === 1) {
+    return idMatches[0].isOrchestrator ? { status: 'orchestrator' } : { status: 'resolved', agentId: idMatches[0].id }
+  }
+  if (idMatches.length > 1) return { status: 'ambiguous', candidateIds: idMatches.map((agent) => agent.id) }
+
+  const matches = agents.filter((agent) => normalizedCandidates.includes(agent.name.trim().toLowerCase()))
   if (matches.length === 0) return { status: 'unknown', mention }
   if (matches.length > 1) return { status: 'ambiguous', candidateIds: matches.map((agent) => agent.id) }
   return matches[0].isOrchestrator ? { status: 'orchestrator' } : { status: 'resolved', agentId: matches[0].id }
+}
+
+function normalizeAgentMentionCandidates(mention: string): string[] {
+  const trimmed = mention.trim()
+  const withoutAt = trimmed.replace(/^@/, '').trim()
+  const parenValues = Array.from(withoutAt.matchAll(/\(([^)]+)\)/g), (match) => match[1]?.trim()).filter(
+    (value): value is string => Boolean(value),
+  )
+  const withoutParens = withoutAt.replace(/\([^)]*\)/g, '').trim()
+  return Array.from(new Set([withoutAt, withoutParens, ...parenValues].map((value) => value.toLowerCase()).filter(Boolean)))
 }
 
 function missingTargetCapabilities(request: AgentHandoffRequest, context: ChildTaskContext): string[] {

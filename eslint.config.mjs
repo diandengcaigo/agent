@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".agenthub-data/**",
+    ".agenthub-data-e2e/**",
     "out/**",
     "build/**",
     "dist-electron/**",
