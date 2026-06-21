@@ -29,6 +29,7 @@ Instead of treating every agent run as an isolated terminal transcript, AgentHub
 - [Features](#features)
   - [IM-style agent workspace](#im-style-agent-workspace)
   - [Multi-agent support](#multi-agent-support)
+  - [Native Multi-Agent v1](#native-multi-agent-v1)
   - [Orchestrator and task dispatch](#orchestrator-and-task-dispatch)
   - [Artifacts and deployment previews](#artifacts-and-deployment-previews)
 - [Tech Stack](#tech-stack)
@@ -78,6 +79,33 @@ AgentHub is built for that workflow. It is local by default, uses SQLite, and ke
 | Mock | Local development without spending tokens. |
 
 You can create custom agents in the UI with their own model, provider, system prompt, base URL, API key, and tool set.
+
+### Native Multi-Agent v1
+
+AgentHub supports a native multi-agent workflow:
+
+1. Orchestrator creates a dispatch plan.
+2. User reviews and approves the plan.
+3. Child agents execute assigned tasks.
+4. Agents report progress, blockers, or handoff requests through structured tools.
+5. High-risk handoffs create editable approval cards.
+6. Approved handoffs become downstream tasks.
+7. Durable task events provide the execution timeline.
+
+Validated flows:
+
+- editable handoff approve/reject
+- low-risk handoff auto dispatch
+- `user_input` blocker
+- `unrecoverable` blocker
+- `missing_capability -> replan`
+- `missing_tool -> redispatch`
+
+Runbooks:
+
+- Real-agent smoke validation: `docs/runbooks/real-agent-smoke.md`
+- Local development and validation: `docs/runbooks/local-dev-server.md`
+- Current v1 acceptance record: `docs/validation/native-multi-agent-v1-acceptance.md`
 
 ### Orchestrator and task dispatch
 
@@ -171,6 +199,8 @@ http://localhost:3000
 The app auto-creates the SQLite database and seeds the built-in agents on first startup.
 
 You can configure API keys either in `.env.local` or in the app settings panel. Agent-specific keys override global settings.
+
+For Windows local development and validation commands, see `docs/runbooks/local-dev-server.md`.
 
 Common env vars:
 
