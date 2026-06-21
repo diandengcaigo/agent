@@ -25,6 +25,9 @@ export function PendingHandoffCard({
   const [instructions, setInstructions] = useState(handoff.editableDraft.instructions)
   const [busy, setBusy] = useState<null | 'approve' | 'reject'>(null)
   const [error, setError] = useState<string | null>(null)
+  const sourceIdentity = agentIdentity(agents, handoff.fromAgentId)
+  const targetIdentity = resolvedToAgentId ? agentIdentity(agents, resolvedToAgentId) : 'unassigned'
+  const topRiskReason = handoff.systemRiskReasons[0]?.message ?? 'No structured risk reason recorded'
 
   async function resolve(action: 'approve' | 'reject') {
     setBusy(action)
@@ -59,9 +62,24 @@ export function PendingHandoffCard({
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate font-medium">{handoff.originalRequest.summary}</div>
-          <div className="text-[11px] text-muted-foreground">
-            {handoff.fromAgentId} {'->'} {resolvedToAgentId || 'unassigned'}
-          </div>
+          <dl className="mt-1 grid gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="inline font-medium text-foreground">From: </dt>
+              <dd className="inline">{sourceIdentity}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="inline font-medium text-foreground">To: </dt>
+              <dd className="inline">{targetIdentity}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="inline font-medium text-foreground">Risk: </dt>
+              <dd className="inline">{handoff.systemRiskLevel}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="inline font-medium text-foreground">Reason: </dt>
+              <dd className="inline">{topRiskReason}</dd>
+            </div>
+          </dl>
         </div>
         <span className="rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">
           {handoff.systemRiskLevel}
@@ -70,6 +88,16 @@ export function PendingHandoffCard({
 
       <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_180px]">
         <div className="min-w-0 space-y-2">
+          {handoff.originalRequest.completed.length > 0 ? (
+            <div>
+              <div className="text-[11px] text-muted-foreground">Completed work</div>
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
+                {handoff.originalRequest.completed.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <label className="block">
             <span className="text-[11px] text-muted-foreground">Pending work</span>
             <textarea
@@ -149,4 +177,8 @@ function lines(value: string): string[] {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
+}
+
+function agentIdentity(agents: Array<{ id: string; name: string }>, agentId: string): string {
+  return agents.find((agent) => agent.id === agentId)?.name ?? agentId
 }

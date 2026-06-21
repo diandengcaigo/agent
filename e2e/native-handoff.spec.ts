@@ -56,7 +56,13 @@ async function startPendingHandoff(page: Page, title: string) {
   await expect(handoffCard).toBeVisible({
     timeout: 30_000,
   })
-  await expect(page.getByText(/ag_e2e_source\s*->\s*ag_e2e_target/)).toBeVisible()
+  await expect(handoffCard.getByText(/From:\s*E2E Source/)).toBeVisible()
+  await expect(handoffCard.getByText(/To:\s*E2E Target/)).toBeVisible()
+  await expect(handoffCard.getByText(/Risk:\s*high/i)).toBeVisible()
+  await expect(handoffCard.getByText(/Reason:\s*Target paths were not declared for the handoff/)).toBeVisible()
+  await expect(page.getByText(/Handoff requested/)).toBeVisible()
+  await expect(page.getByText(/Target: @E2E Target/)).toBeVisible()
+  await expect(page.getByText(/Handoff approval needed/)).toBeVisible()
 
   return { conversationId, handoffCard }
 }
@@ -67,6 +73,8 @@ test('native handoff: report_task_status -> editable card -> approve -> downstre
   const { conversationId, handoffCard } = await startPendingHandoff(page, 'E2E Native Handoff Approve')
 
   await page.getByLabel('Receiving agent').selectOption(TARGET)
+  await expect(page.getByLabel('Receiving agent')).toHaveValue(TARGET)
+  await expect(handoffCard.getByText(/To:\s*E2E Target/)).toBeVisible()
   await page
     .getByLabel('Pending work')
     .fill('E2E_TARGET_COMPLETE: target must complete the downstream task after approval')
@@ -79,7 +87,7 @@ test('native handoff: report_task_status -> editable card -> approve -> downstre
   await expect(handoffCard).toBeHidden({
     timeout: 15_000,
   })
-  await expect(page.getByText(/task completed/i)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(/Completed/)).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText(/E2E target completed approved handoff/i).first()).toBeVisible()
 
   await expect
@@ -136,7 +144,7 @@ test('native handoff: low-risk handoff auto dispatches without pending approval 
 
   await expect(page.getByText(/Low-risk handoff to @E2E Target/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Pending work/)).toHaveCount(0)
-  await expect(page.getByText(/task completed/i)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(/Completed/)).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText(/E2E target completed approved handoff/i).first()).toBeVisible()
 
   await expect

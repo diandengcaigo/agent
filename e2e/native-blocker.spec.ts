@@ -58,8 +58,9 @@ test('native blocker: user_input report records task_blocked without failing tas
     'E2E_USER_INPUT_BLOCKER_PLAN: run the user-input blocker validation.',
   )
 
-  await expect(page.getByText(/task blocked/i)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Blocked/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Need product owner to choose the rollout region/)).toBeVisible()
+  await expect(page.getByText(/Type: user_input/)).toBeVisible()
 
   await expect
     .poll(() => taskEventTypes(page, conversationId), { timeout: 30_000 })
@@ -83,9 +84,10 @@ test('native blocker: unrecoverable report records task_blocked then task_failed
     'E2E_UNRECOVERABLE_BLOCKER_PLAN: run the unrecoverable blocker validation.',
   )
 
-  await expect(page.getByText(/task blocked/i)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Blocked/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Cannot continue because the required fixture is corrupted/)).toBeVisible()
-  await expect(page.getByText(/task failed/i)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Type: unrecoverable/)).toBeVisible()
+  await expect(page.getByText(/Failed/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Task reported unrecoverable blocker/)).toBeVisible()
 
   await expect
@@ -108,15 +110,16 @@ test('native blocker: missing_capability triggers a replanned remediation task',
     'E2E_MISSING_CAPABILITY_REPLAN_PLAN: run the missing-capability replan validation.',
   )
 
-  await expect(page.getByText(/task blocked/i)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Blocked/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Need an agent with handoff_target capability/)).toBeVisible()
+  await expect(page.getByText(/Type: missing_capability/)).toBeVisible()
 
   const pendingPlan = page.getByText(/计划待确认/).locator('..').locator('..')
   await expect(pendingPlan).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/E2E_REPLAN_COMPLETE/)).toBeVisible()
   await pendingPlan.getByRole('button', { name: '执行计划' }).click()
 
-  await expect(page.getByText(/task completed/i)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(/Completed/)).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText(/E2E missing capability replan completed/i).first()).toBeVisible()
 
   await expect
@@ -139,15 +142,16 @@ test('native blocker: missing_tool triggers a redispatched remediation task', as
     'E2E_MISSING_TOOL_REDISPATCH_PLAN: run the missing-tool redispatch validation.',
   )
 
-  await expect(page.getByText(/task blocked/i)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Blocked/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Need fs_read tool to inspect the required file/)).toBeVisible()
+  await expect(page.getByText(/Type: missing_tool/)).toBeVisible()
 
   const pendingPlan = page.getByText(/计划待确认/).locator('..').locator('..')
   await expect(pendingPlan).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/E2E_REDISPATCH_COMPLETE/)).toBeVisible()
   await pendingPlan.getByRole('button', { name: '执行计划' }).click()
 
-  await expect(page.getByText(/task completed/i)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(/Completed/)).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText(/E2E missing tool redispatch completed/i).first()).toBeVisible()
 
   await expect
