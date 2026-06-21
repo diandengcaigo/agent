@@ -3,6 +3,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 
 import { db, schema } from '@/db/client'
 import type * as dbSchema from '@/db/schema'
+import { eventBus } from '@/server/event-bus'
 import { buildDispatchKey, classifyHandoffRisk, type RiskClassifierOptions } from '@/server/handoff-risk'
 import { newId } from '@/server/ids'
 import { appendTaskEventInTransaction } from '@/server/task-event-service'
@@ -132,9 +133,44 @@ export function createPendingHandoffService(deps: PendingHandoffServiceDeps) {
 
 export const pendingHandoffService = createPendingHandoffService({
   db,
-  eventPublisher: { publishPersistedHandoffResult: () => {} },
+  eventPublisher: { publishPersistedHandoffResult },
   scheduler: { enqueueQueuedDispatchTask: () => {} },
 })
+
+function publishPersistedHandoffResult(result: PersistedHandoffResult): void {
+  for (const event of result.taskEvents) {
+    eventBus.publish({
+      type: 'task.event',
+      conversationId: event.conversationId,
+      timestamp: Date.now(),
+      event,
+    })
+  }
+
+  const pendingId = findResolvedPendingHandoffId(result.taskEvents)
+  if (!pendingId) return
+
+  eventBus.publish({
+    type: 'handoff.resolved',
+    conversationId: result.taskEvents[0].conversationId,
+    timestamp: Date.now(),
+    pendingId,
+    status: result.dispatchedTaskId ? 'dispatched' : 'rejected',
+    ...(result.dispatchedTaskId ? { dispatchedTaskId: result.dispatchedTaskId } : {}),
+  })
+}
+
+function findResolvedPendingHandoffId(events: TaskEvent[]): string | null {
+  for (const event of events) {
+    if (
+      (event.type === 'handoff_dispatched' || event.type === 'handoff_rejected') &&
+      event.payload.pendingHandoffId
+    ) {
+      return event.payload.pendingHandoffId
+    }
+  }
+  return null
+}
 
 export function createPendingHandoffInTransaction(args: {
   tx: Transaction
