@@ -30,16 +30,25 @@ async function taskEventTypes(page: Page, conversationId: string): Promise<strin
   return body.taskEvents.map((event) => event.type)
 }
 
-async function startPendingHandoff(page: Page, title: string) {
+async function startHandoff(page: Page, title: string, prompt: string) {
   const conversationId = await createHandoffConversation(page, title)
   await openConversation(page, title)
 
   const input = page.getByTestId('composer-input')
-  await input.fill('E2E_HANDOFF_PLAN: run the minimal native handoff validation.')
+  await input.fill(prompt)
   await input.press('Enter')
 
   await expect(page.getByText(/计划待确认/)).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: '执行计划' }).click()
+  return conversationId
+}
+
+async function startPendingHandoff(page: Page, title: string) {
+  const conversationId = await startHandoff(
+    page,
+    title,
+    'E2E_HANDOFF_PLAN: run the minimal native handoff validation.',
+  )
 
   const handoffCard = page.locator('section').filter({
     hasText: 'Handoff to @E2E Target for downstream completion',
@@ -115,5 +124,37 @@ test('native handoff: pending handoff reject removes card and records source eve
     )
   await expect.poll(() => taskEventTypes(page, conversationId), { timeout: 5_000 }).not.toContain(
     'handoff_dispatched',
+  )
+})
+
+test('native handoff: low-risk handoff auto dispatches without pending approval card', async ({ page }) => {
+  const conversationId = await startHandoff(
+    page,
+    'E2E Native Handoff Auto Dispatch',
+    'E2E_AUTO_HANDOFF_PLAN: run the low-risk native handoff validation.',
+  )
+
+  await expect(page.getByText(/Low-risk handoff to @E2E Target/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Pending work/)).toHaveCount(0)
+  await expect(page.getByText(/task completed/i)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText(/E2E target completed approved handoff/i).first()).toBeVisible()
+
+  await expect
+    .poll(() => taskEventTypes(page, conversationId), { timeout: 45_000 })
+    .toEqual(
+      expect.arrayContaining([
+        'task_created',
+        'task_assigned',
+        'task_started',
+        'handoff_requested',
+        'handoff_approved',
+        'handoff_dispatched',
+        'result_submitted',
+        'verification_started',
+        'task_completed',
+      ]),
+    )
+  await expect.poll(() => taskEventTypes(page, conversationId), { timeout: 5_000 }).not.toContain(
+    'handoff_pending_approval',
   )
 })

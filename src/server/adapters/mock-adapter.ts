@@ -220,8 +220,10 @@ const DEFAULT_SCRIPT: ScriptStep[] = [
 
 function pickScript(prompt: string): ScriptStep[] {
   const p = prompt.toLowerCase()
+  if (/e2e_source_auto_handoff/i.test(prompt)) return E2E_SOURCE_AUTO_HANDOFF_SCRIPT
   if (/e2e_source_handoff/i.test(prompt)) return E2E_SOURCE_HANDOFF_SCRIPT
   if (/e2e_target_complete/i.test(prompt)) return E2E_TARGET_COMPLETE_SCRIPT
+  if (/e2e_auto_handoff_plan/i.test(prompt)) return e2eAutoHandoffPlanScript()
   if (/e2e_handoff_plan/i.test(prompt)) return e2eHandoffPlanScript()
   if (/(你好|hello|hi|您好)/.test(p)) return GREETING_SCRIPT
   if (/(写代码|代码|code|component|组件)/.test(p)) return CODE_SCRIPT
@@ -249,6 +251,29 @@ function e2eHandoffPlanScript(): ScriptStep[] {
       result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
     },
     { kind: 'text', content: '已生成 E2E handoff 验证计划，等待用户确认执行。' },
+  ]
+}
+
+function e2eAutoHandoffPlanScript(): ScriptStep[] {
+  return [
+    { kind: 'thinking', content: 'E2E auto handoff validation: create one low-risk source handoff task.' },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'Deterministic E2E auto handoff validation uses a low-risk read-only handoff.',
+        tasks: [
+          {
+            id: 't1',
+            agentId: 'ag_e2e_source',
+            task: 'E2E_SOURCE_AUTO_HANDOFF: request a low-risk native handoff to @E2E Target.',
+            taskKind: 'analysis',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 1 } },
+    },
+    { kind: 'text', content: '已生成 E2E auto handoff 验证计划，等待用户确认执行。' },
   ]
 }
 
@@ -295,6 +320,55 @@ const E2E_SOURCE_HANDOFF_SCRIPT: ScriptStep[] = [
     },
   },
   { kind: 'text', content: '已提交交接请求，等待确认。' },
+]
+
+const E2E_SOURCE_AUTO_HANDOFF_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E source task should request a low-risk handoff that policy can auto-approve.' },
+  {
+    kind: 'tool',
+    toolName: 'report_task_status',
+    args: {
+      type: 'handoff_requested',
+      summary: 'Source prepared low-risk handoff package for @E2E Target',
+      completed: ['Source validated the low-risk handoff package shape'],
+      pending: ['E2E_TARGET_COMPLETE: target must complete the auto-dispatched downstream task'],
+      handoff: {
+        suggestedToAgentId: 'ag_e2e_target',
+        suggestedToAgentMention: '@E2E Target',
+        objective: 'Complete the downstream E2E auto handoff validation task',
+        summary: 'Low-risk handoff to @E2E Target for automatic downstream completion',
+        reason: 'Source agent reached a read-only boundary and target owns the completion check',
+        completed: ['Source validated the low-risk handoff package shape'],
+        pending: ['E2E_TARGET_COMPLETE: target must complete the auto-dispatched downstream task'],
+        acceptanceCriteria: ['E2E handoff target complete'],
+        relevantFiles: ['README.md'],
+        requestedTools: ['fs_read'],
+        requestedPermissions: ['workspace_read'],
+        agentSuggestedRisk: 'low',
+      },
+    },
+    result: {
+      type: 'handoff_requested',
+      summary: 'Source prepared low-risk handoff package for @E2E Target',
+      completed: ['Source validated the low-risk handoff package shape'],
+      pending: ['E2E_TARGET_COMPLETE: target must complete the auto-dispatched downstream task'],
+      handoff: {
+        suggestedToAgentId: 'ag_e2e_target',
+        suggestedToAgentMention: '@E2E Target',
+        objective: 'Complete the downstream E2E auto handoff validation task',
+        summary: 'Low-risk handoff to @E2E Target for automatic downstream completion',
+        reason: 'Source agent reached a read-only boundary and target owns the completion check',
+        completed: ['Source validated the low-risk handoff package shape'],
+        pending: ['E2E_TARGET_COMPLETE: target must complete the auto-dispatched downstream task'],
+        acceptanceCriteria: ['E2E handoff target complete'],
+        relevantFiles: ['README.md'],
+        requestedTools: ['fs_read'],
+        requestedPermissions: ['workspace_read'],
+        agentSuggestedRisk: 'low',
+      },
+    },
+  },
+  { kind: 'text', content: '已提交低风险交接请求，策略可自动派发。' },
 ]
 
 const E2E_TARGET_COMPLETE_SCRIPT: ScriptStep[] = [
