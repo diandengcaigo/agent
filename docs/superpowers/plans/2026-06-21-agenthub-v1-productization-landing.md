@@ -713,6 +713,8 @@ Expected: one docs commit.
 **Files:**
 - Modify: `src/server/handoff-risk.test.ts`
 - Modify only if needed: `src/server/handoff-risk.ts`
+- Modify: `src/server/adapters/claude-code-adapter.ts`
+- Create: `src/server/adapters/claude-code-adapter.test.ts`
 
 - [ ] **Step 1: Add tests for hard-risk actions**
 
@@ -761,6 +763,18 @@ git commit -m "test(orchestrator): harden handoff risk policy coverage"
 ```
 
 Expected: one focused test or policy commit.
+
+- [x] **Step 5: Harden Claude SDK AgentHub MCP tool filtering**
+
+Implemented `src/server/adapters/claude-code-adapter.test.ts` and updated `filterAgentHubMcpToolsForRun()` so normal Claude SDK execution only exposes AgentHub MCP tools explicitly present in the current run `toolNames`. The Orchestrator plan stage remains restricted to planning-safe tools.
+
+Validation already run:
+
+```powershell
+vitest run src/server/adapters/claude-code-adapter.test.ts
+tsc --noEmit
+eslint src/server/adapters/claude-code-adapter.ts src/server/adapters/claude-code-adapter.test.ts
+```
 
 ---
 

@@ -665,7 +665,11 @@ export function filterAgentHubMcpToolsForRun<T extends { name: string }>(
 ): T[] {
   const isPlanStage = toolNames.includes(PLAN_TASKS_TOOL_NAME)
   if (!isPlanStage) {
-    return tools.filter((entry) => getSdkMcpToolName(entry) !== PLAN_TASKS_TOOL_NAME)
+    const allowed = new Set(toolNames)
+    return tools.filter((entry) => {
+      const name = getSdkMcpToolName(entry)
+      return name !== PLAN_TASKS_TOOL_NAME && allowed.has(name)
+    })
   }
   return tools.filter((entry) => CLAUDE_PLAN_STAGE_AGENTHUB_TOOLS.has(getSdkMcpToolName(entry)))
 }
