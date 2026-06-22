@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { getAgentWorkspacePathAllowlist } from '@/server/agent-workspace-policy'
 import { getWorkspaceForConversation, readFileInWorkspace } from '@/server/fs-service'
 
 import type { ToolDef } from './types'
@@ -36,9 +37,10 @@ export const fsReadTool: ToolDef = {
 
     const workspace = await getWorkspaceForConversation(ctx.conversationId)
     if (!workspace) return { ok: false, error: 'Workspace not found' }
+    const allowlist = await getAgentWorkspacePathAllowlist(ctx.agentId)
 
     try {
-      const result = readFileInWorkspace(workspace, parsed.data.path)
+      const result = readFileInWorkspace(workspace, parsed.data.path, allowlist)
       return { ok: true, value: result }
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) }

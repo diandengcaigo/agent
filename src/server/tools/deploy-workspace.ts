@@ -4,9 +4,10 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
+import { getAgentWorkspacePathAllowlist } from '@/server/agent-workspace-policy'
 import { createWorkspaceStaticDeployment } from '@/server/deployment-service'
 import { newDeploymentId } from '@/server/ids'
-import { assertPathWithinWorkspace, getEffectiveCwd } from '@/server/workspace-utils'
+import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd } from '@/server/workspace-utils'
 import type { DeployStatusRecord } from '@/shared/types'
 
 import { maybePublishExternally } from './deploy-artifact'
@@ -49,7 +50,9 @@ export const deployWorkspaceTool: ToolDef = {
 
     return {
       ok: true,
-      value: await deployWorkspaceForConversation(ctx.conversationId, parsed.data),
+      value: await deployWorkspaceForConversation(ctx.conversationId, parsed.data, {
+        workspacePathAllowlist: await getAgentWorkspacePathAllowlist(ctx.agentId),
+      }),
     }
   },
 }
@@ -57,6 +60,7 @@ export const deployWorkspaceTool: ToolDef = {
 export async function deployWorkspaceForConversation(
   conversationId: string,
   args: z.infer<typeof ArgsSchema>,
+  options: { workspacePathAllowlist?: readonly string[] } = {},
 ): Promise<DeployStatusRecord> {
   const workspace = await db.query.workspaces.findFirst({
     where: eq(schema.workspaces.conversationId, conversationId),
@@ -67,7 +71,11 @@ export async function deployWorkspaceForConversation(
 
   let sourceDir: string
   try {
-    sourceDir = assertPathWithinWorkspace(workspace, args.path)
+    sourceDir = assertPathWithinWorkspaceAllowlist(
+      workspace,
+      args.path,
+      options.workspacePathAllowlist,
+    )
   } catch (error) {
     return failedWorkspaceDeployment(
       args.path,

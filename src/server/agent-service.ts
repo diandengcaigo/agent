@@ -29,6 +29,8 @@ export interface CreateAgentArgs {
   modelId?: string
   /** SDK adapter 忽略此字段（SDK 内置工具集，不走 toolRegistry）*/
   toolNames: string[]
+  /** Empty means the full effective workspace remains available to this agent. */
+  workspacePathAllowlist?: string[]
   supportsVision?: boolean
   apiKey?: string | null
   /** 自定义 API base URL。Claude/Codex 对 endpoint 协议兼容性要求不同；NULL 走默认 */
@@ -64,6 +66,7 @@ export async function createCustomAgent(args: CreateAgentArgs) {
     apiBaseUrl: args.apiBaseUrl?.trim() || null,
     // SDK adapter 走各自内置工具集，不消费 toolNames；强制空数组避免 UI 残留
     toolNames: adapterName === 'custom' ? args.toolNames : [],
+    workspacePathAllowlist: cleanWorkspacePathAllowlist(args.workspacePathAllowlist),
     isBuiltin: false,
     isOrchestrator: false,
     supportsVision: args.supportsVision ?? false,
@@ -101,6 +104,7 @@ export interface UpdateAgentPatch {
   modelProvider?: ModelProvider
   modelId?: string | null
   toolNames?: string[]
+  workspacePathAllowlist?: string[]
   supportsVision?: boolean
   /** 传 null 显式清除自定义 key（fallback 回 env）；undefined 表示不动 */
   apiKey?: string | null
@@ -137,6 +141,9 @@ export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch
   if (patch.description !== undefined) updates.description = patch.description.trim()
   if (patch.capabilities !== undefined) updates.capabilities = patch.capabilities
   if (patch.systemPrompt !== undefined) updates.systemPrompt = patch.systemPrompt
+  if (patch.workspacePathAllowlist !== undefined) {
+    updates.workspacePathAllowlist = cleanWorkspacePathAllowlist(patch.workspacePathAllowlist)
+  }
   if (patch.adapterName !== undefined) updates.adapterName = patch.adapterName
   if (patch.modelId !== undefined) updates.modelId = patch.modelId?.trim() || null
   if (patch.supportsVision !== undefined) updates.supportsVision = patch.supportsVision
@@ -168,6 +175,11 @@ export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch
   const updated = await db.query.agents.findFirst({ where: eq(schema.agents.id, agentId) })
   if (!updated) throw new Error('Update succeeded but row missing afterwards')
   return updated
+}
+
+function cleanWorkspacePathAllowlist(values: string[] | undefined): string[] {
+  if (!values) return []
+  return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)))
 }
 
 export async function listAgentsOrdered() {

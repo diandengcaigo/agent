@@ -2936,6 +2936,7 @@ async function buildAdapterInput(
     apiBaseUrl: effectiveApiBaseUrl,
     modelId: agent.modelId,
     toolNames,
+    workspacePathAllowlist: agent.workspacePathAllowlist,
     attachments: attachments.length > 0 ? attachments : undefined,
     history: history.length > 0 ? history : undefined,
     customConfig:

@@ -45,6 +45,7 @@ const DDL: string[] = [
     api_key TEXT,
     api_base_url TEXT,
     tool_names TEXT NOT NULL,
+    workspace_path_allowlist TEXT NOT NULL DEFAULT '[]',
     is_builtin INTEGER NOT NULL DEFAULT 0,
     is_orchestrator INTEGER NOT NULL DEFAULT 0,
     supports_vision INTEGER NOT NULL DEFAULT 0,
@@ -253,6 +254,7 @@ function ensureSchema(sqlite: Database.Database): void {
   safeAlter(sqlite, `ALTER TABLE app_settings ADD COLUMN deployment_publish_enabled INTEGER NOT NULL DEFAULT 0`)
   safeAlter(sqlite, `ALTER TABLE app_settings ADD COLUMN deployment_publish_dir TEXT`)
   safeAlter(sqlite, `ALTER TABLE app_settings ADD COLUMN deployment_public_base_url TEXT`)
+  safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN workspace_path_allowlist TEXT NOT NULL DEFAULT '[]'`)
 }
 
 function safeAlter(sqlite: Database.Database, stmt: string): void {
@@ -275,11 +277,11 @@ function ensureBuiltinAgents(sqlite: Database.Database): void {
     INSERT INTO agents (
       id, name, avatar, description, capabilities, system_prompt,
       adapter_name, model_provider, model_id, api_key, api_base_url,
-      tool_names, is_builtin, is_orchestrator, supports_vision, created_at
+      tool_names, workspace_path_allowlist, is_builtin, is_orchestrator, supports_vision, created_at
     ) VALUES (
       @id, @name, @avatar, @description, @capabilities, @system_prompt,
       @adapter_name, @model_provider, @model_id, @api_key, @api_base_url,
-      @tool_names, @is_builtin, @is_orchestrator, @supports_vision, @created_at
+      @tool_names, @workspace_path_allowlist, @is_builtin, @is_orchestrator, @supports_vision, @created_at
     )
   `)
 
@@ -298,6 +300,7 @@ function ensureBuiltinAgents(sqlite: Database.Database): void {
         api_key: a.apiKey ?? null,
         api_base_url: a.apiBaseUrl ?? null,
         tool_names: JSON.stringify(a.toolNames),
+        workspace_path_allowlist: JSON.stringify(a.workspacePathAllowlist ?? []),
         is_builtin: a.isBuiltin ? 1 : 0,
         is_orchestrator: a.isOrchestrator ? 1 : 0,
         supports_vision: a.supportsVision ? 1 : 0,

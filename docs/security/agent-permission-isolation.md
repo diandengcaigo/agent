@@ -10,6 +10,7 @@
 - Handoff risk is classified from requested tools, permissions, actions, registry unknowns, target resolution, lineage depth, duplicate request status, and scheduler context.
 - High-risk handoffs require approval; low-risk read-only or artifact-only handoffs may auto-dispatch when the feature flag and allowed kind permit it.
 - Task events provide the audit stream for scheduler-owned transitions.
+- Agents may define `workspacePathAllowlist`; an empty list preserves full effective workspace access, while a non-empty list restricts agent filesystem tools to those workspace-relative paths.
 
 ## Tool And Permission Matrix
 
@@ -32,6 +33,8 @@
 - Persisted routing uses agent ids, not display names.
 - Custom agent tool access is the intersection of configured `toolNames` and registered AgentHub tools.
 - SDK agent tool access is adapter-filtered from the run `toolNames`; SDK agents do not persist custom `toolNames`.
+- Agent filesystem access is the intersection of the conversation effective workspace and the agent `workspacePathAllowlist`.
+- Invalid allowlist entries that escape the workspace are ignored; an explicitly configured allowlist with no valid entries denies all agent filesystem access.
 - Only Orchestrator planning runs should receive `plan_tasks`.
 - Native scheduler child tasks must receive reporting tools.
 - Unknown requested capabilities, tools, permissions, or actions remain visible to risk classification and add a medium risk reason.
@@ -42,10 +45,10 @@
 
 ## Known Limits
 
-- Per-directory filesystem boundaries are enforced through workspace path handling, not through per-agent path allowlists.
 - SDK adapter tool surfaces are filtered differently from custom tool registry entries.
 - `bash` handoff risk is medium by default; destructive command prevention is handled by the command approval and blacklist layers.
 - Artifact write requests are not treated as medium risk unless another requested tool, permission, action, or scheduler context raises the risk.
+- Agent workspace path allowlists are enforced server-side but do not yet have first-class UI controls.
 - Long-running cross-conversation handoff is outside v1.
 - Full audit dashboard is outside v1; task events are the current audit substrate.
 
@@ -57,6 +60,5 @@
 
 ## Next Hardening Candidates
 
-- Add workspace path allowlists per agent.
-- Add policy tests for SDK adapter tool filtering.
+- Add first-class UI controls for agent workspace path allowlists.
 - Add per-agent audit views grouped by conversation, task, and agent id.

@@ -7,11 +7,12 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
+import { getAgentWorkspacePathAllowlist } from '@/server/agent-workspace-policy'
 import { classifyBashApproval, waitForBashApproval } from '@/server/bash-command-approval'
 import { recordRunCommand } from '@/server/dispatch-run-evidence'
 import { currentPlatform, type Platform } from '@/server/platform'
 import { findBannedPattern } from '@/server/security'
-import { assertPathWithinWorkspace, getEffectiveCwd } from '@/server/workspace-utils'
+import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd } from '@/server/workspace-utils'
 
 import type { ToolContext, ToolDef, ToolResult } from './types'
 
@@ -176,11 +177,12 @@ export async function executeBashCommand(
     where: eq(schema.workspaces.conversationId, ctx.conversationId),
   })
   if (!workspace) return { ok: false, error: 'Workspace not found' }
+  const allowlist = await getAgentWorkspacePathAllowlist(ctx.agentId)
 
   let cwd = getEffectiveCwd(workspace)
   if (args.cwd) {
     try {
-      cwd = assertPathWithinWorkspace(workspace, args.cwd)
+      cwd = assertPathWithinWorkspaceAllowlist(workspace, args.cwd, allowlist)
       if (!statSync(cwd).isDirectory()) {
         return { ok: false, error: `cwd is not a directory: ${args.cwd}` }
       }

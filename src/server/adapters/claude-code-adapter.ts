@@ -21,7 +21,7 @@ import { findBannedPattern } from '@/server/security'
 import { REPORT_TASK_RESULT_TOOL_NAME } from '@/server/task-result-report'
 import { toolRegistry } from '@/server/tools/registry'
 import type { ToolContext } from '@/server/tools/types'
-import { assertPathWithinWorkspace, getEffectiveCwd } from '@/server/workspace-utils'
+import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd } from '@/server/workspace-utils'
 import type { DeployStatusRecord, StreamEvent } from '@/shared/types'
 
 import { buildChildProcessEnv, createAdapterEvent } from './adapter-utils'
@@ -542,7 +542,12 @@ export class ClaudeCodeAdapter implements AgentPlatformAdapter {
               // 让 AgentRunner.consumeStream 给当前 message 注入 artifact_ref part（产物卡片）
               const toolName = toolNameByUseId.get(block.tool_use_id) ?? ''
               if (!block.is_error && FS_WRITE_TOOLS.has(toolName)) {
-                recordClaudeSdkFileWrite(input.runId, workspace, toolInputByUseId.get(block.tool_use_id))
+                recordClaudeSdkFileWrite(
+                  input.runId,
+                  workspace,
+                  input.workspacePathAllowlist,
+                  toolInputByUseId.get(block.tool_use_id),
+                )
               }
 
               if (
@@ -681,6 +686,7 @@ function getSdkMcpToolName(entry: { name?: string }): string {
 function recordClaudeSdkFileWrite(
   runId: string,
   workspace: WorkspaceRow,
+  workspacePathAllowlist: readonly string[],
   toolInput: Record<string, unknown> | undefined,
 ): void {
   const target = (toolInput?.file_path as string | undefined) ?? (toolInput?.path as string | undefined)
@@ -688,7 +694,7 @@ function recordClaudeSdkFileWrite(
 
   let absolutePath: string
   try {
-    absolutePath = assertPathWithinWorkspace(workspace, target)
+    absolutePath = assertPathWithinWorkspaceAllowlist(workspace, target, workspacePathAllowlist)
   } catch {
     return
   }
@@ -824,7 +830,11 @@ async function bridgePermission(
       (toolInput.file_path as string | undefined) ?? (toolInput.path as string | undefined)
     if (target) {
       try {
-        assertPathWithinWorkspace(ctx.workspace, target)
+        assertPathWithinWorkspaceAllowlist(
+          ctx.workspace,
+          target,
+          ctx.input.workspacePathAllowlist,
+        )
       } catch (e) {
         return deny(e instanceof Error ? e.message : `Path is outside workspace: ${target}`)
       }
@@ -868,7 +878,11 @@ async function bridgePermission(
 
     let absPath: string
     try {
-      absPath = assertPathWithinWorkspace(ctx.workspace, target)
+      absPath = assertPathWithinWorkspaceAllowlist(
+        ctx.workspace,
+        target,
+        ctx.input.workspacePathAllowlist,
+      )
     } catch (e) {
       return deny(e instanceof Error ? e.message : 'Path outside workspace')
     }

@@ -49,6 +49,10 @@ export const agents = sqliteTable('agents', {
   apiBaseUrl: text('api_base_url'),
 
   toolNames: text('tool_names', { mode: 'json' }).$type<string[]>().notNull(),
+  workspacePathAllowlist: text('workspace_path_allowlist', { mode: 'json' })
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'`),
 
   isBuiltin: integer('is_builtin', { mode: 'boolean' }).notNull().default(false),
   isOrchestrator: integer('is_orchestrator', { mode: 'boolean' }).notNull().default(false),

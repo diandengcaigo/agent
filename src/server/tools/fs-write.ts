@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
+import { getAgentWorkspacePathAllowlist } from '@/server/agent-workspace-policy'
 import { recordRunFileWrite } from '@/server/dispatch-run-evidence'
 import { recordFileWrite } from '@/server/dispatch-file-writes'
 import {
@@ -10,7 +11,7 @@ import {
   writeFileInWorkspace,
 } from '@/server/fs-service'
 import { pendingWrites } from '@/server/pending-writes'
-import { assertPathWithinWorkspace } from '@/server/workspace-utils'
+import { assertPathWithinWorkspaceAllowlist } from '@/server/workspace-utils'
 
 import type { ToolDef } from './types'
 
@@ -55,6 +56,7 @@ export const fsWriteTool: ToolDef = {
 
     const workspace = await getWorkspaceForConversation(ctx.conversationId)
     if (!workspace) return { ok: false, error: 'Workspace not found' }
+    const allowlist = await getAgentWorkspacePathAllowlist(ctx.agentId)
 
     const conv = await db.query.conversations.findFirst({
       where: eq(schema.conversations.id, ctx.conversationId),
@@ -64,7 +66,7 @@ export const fsWriteTool: ToolDef = {
     // Auto 模式：直接写
     if (mode === 'auto') {
       try {
-        const result = writeFileInWorkspace(workspace, parsed.data.path, parsed.data.content)
+        const result = writeFileInWorkspace(workspace, parsed.data.path, parsed.data.content, allowlist)
         recordFileWrite(ctx.runId, result.absolutePath, parsed.data.content)
         recordRunFileWrite(ctx.runId, {
           path: parsed.data.path,
@@ -81,7 +83,7 @@ export const fsWriteTool: ToolDef = {
     // Review 模式：注册 pending 并等用户响应
     let absPath: string
     try {
-      absPath = assertPathWithinWorkspace(workspace, parsed.data.path)
+      absPath = assertPathWithinWorkspaceAllowlist(workspace, parsed.data.path, allowlist)
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) }
     }
@@ -92,7 +94,7 @@ export const fsWriteTool: ToolDef = {
       runId: ctx.runId,
       path: parsed.data.path,
       absolutePath: absPath,
-      oldContent: readIfExists(workspace, parsed.data.path),
+      oldContent: readIfExists(workspace, parsed.data.path, allowlist),
       newContent: parsed.data.content,
       workspace,
     })

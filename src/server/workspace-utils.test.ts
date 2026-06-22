@@ -7,9 +7,11 @@ import type { WorkspaceRow } from '@/db/schema'
 
 import {
   assertPathWithinWorkspace,
+  assertPathWithinWorkspaceAllowlist,
   getEffectiveCwd,
   isPathSafe,
   isPathWithin,
+  resolveAllowedWorkspacePath,
   resolveSafePath,
 } from './workspace-utils'
 
@@ -96,6 +98,54 @@ describe('assertPathWithinWorkspace', () => {
     const ws = workspace()
     expect(() => assertPathWithinWorkspace(ws, '../outside.txt')).toThrow(
       'Path "../outside.txt" is outside workspace',
+    )
+  })
+})
+
+describe('resolveAllowedWorkspacePath', () => {
+  it('keeps existing workspace boundary behavior when allowlist is empty', () => {
+    const rootPath = path.join(process.cwd(), '.tmp', 'workspace')
+    const ws = workspace({ rootPath })
+
+    expect(resolveAllowedWorkspacePath(ws, 'src/app.ts', [])).toBe(
+      path.resolve(rootPath, 'src', 'app.ts'),
+    )
+  })
+
+  it('allows paths inside configured workspace allowlist entries', () => {
+    const rootPath = path.join(process.cwd(), '.tmp', 'workspace')
+    const ws = workspace({ rootPath })
+
+    expect(resolveAllowedWorkspacePath(ws, 'src/app.ts', ['src'])).toBe(
+      path.resolve(rootPath, 'src', 'app.ts'),
+    )
+    expect(resolveAllowedWorkspacePath(ws, path.join(rootPath, 'docs', 'readme.md'), ['docs'])).toBe(
+      path.resolve(rootPath, 'docs', 'readme.md'),
+    )
+  })
+
+  it('rejects paths outside configured workspace allowlist entries', () => {
+    const rootPath = path.join(process.cwd(), '.tmp', 'workspace')
+    const ws = workspace({ rootPath })
+
+    expect(resolveAllowedWorkspacePath(ws, 'package.json', ['src'])).toBeNull()
+    expect(resolveAllowedWorkspacePath(ws, 'src-evil/file.ts', ['src'])).toBeNull()
+  })
+
+  it('ignores allowlist entries that escape the workspace', () => {
+    const rootPath = path.join(process.cwd(), '.tmp', 'workspace')
+    const ws = workspace({ rootPath })
+
+    expect(resolveAllowedWorkspacePath(ws, 'src/app.ts', ['../workspace/src'])).toBeNull()
+  })
+})
+
+describe('assertPathWithinWorkspaceAllowlist', () => {
+  it('throws with allowlist context when target is outside the agent allowlist', () => {
+    const ws = workspace()
+
+    expect(() => assertPathWithinWorkspaceAllowlist(ws, 'docs/readme.md', ['src'])).toThrow(
+      'Path "docs/readme.md" is outside this agent workspace path allowlist',
     )
   })
 })

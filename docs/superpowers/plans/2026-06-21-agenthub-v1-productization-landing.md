@@ -776,6 +776,29 @@ tsc --noEmit
 eslint src/server/adapters/claude-code-adapter.ts src/server/adapters/claude-code-adapter.test.ts
 ```
 
+- [x] **Step 6: Add per-agent workspace path allowlist model and policy tests**
+
+Implemented:
+
+- `agents.workspace_path_allowlist` with bootstrap migration defaulting to `[]`.
+- `workspacePathAllowlist` create/update API support.
+- Workspace allowlist policy helpers in `src/server/workspace-utils.ts`.
+- Allowlist-aware fs read/write/list helpers and agent tool execution.
+- Claude SDK permission bridge enforcement for built-in Read/Write/Edit/NotebookEdit paths.
+
+Policy semantics:
+
+- `[]` means existing full effective workspace behavior.
+- Non-empty entries restrict access to those workspace-relative paths and descendants.
+- Entries escaping the workspace are ignored; explicitly configured allowlists with no valid entries deny access.
+
+Validation already run:
+
+```powershell
+vitest run src/server/fs-service.test.ts src/server/workspace-utils.test.ts src/db/bootstrap.test.ts src/server/adapters/claude-code-adapter.test.ts
+tsc --noEmit
+```
+
 ---
 
 ## Phase 5: Local Operations And Release Readiness

@@ -14,7 +14,10 @@ import { eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { WorkspaceRow } from '@/db/schema'
 
-import { assertPathWithinWorkspace, getEffectiveCwd } from './workspace-utils'
+import {
+  assertPathWithinWorkspaceAllowlist,
+  getEffectiveCwd,
+} from './workspace-utils'
 
 /**
  * Workspace 文件系统共享 helper。
@@ -44,9 +47,13 @@ export async function getWorkspaceForConversation(
  * 读 workspace 内某个文件，文件不存在返回 null。
  * 用于 fs_write review 模式：拿到 oldContent 给前端 diff viewer。
  */
-export function readIfExists(workspace: WorkspaceRow, target: string): string | null {
+export function readIfExists(
+  workspace: WorkspaceRow,
+  target: string,
+  workspacePathAllowlist?: readonly string[],
+): string | null {
   try {
-    const absPath = assertPathWithinWorkspace(workspace, target)
+    const absPath = assertPathWithinWorkspaceAllowlist(workspace, target, workspacePathAllowlist)
     if (!existsSync(absPath)) return null
     const stat = statSync(absPath)
     if (!stat.isFile()) return null
@@ -67,8 +74,12 @@ export interface ReadResult {
   truncated: boolean
 }
 
-export function readFileInWorkspace(workspace: WorkspaceRow, target: string): ReadResult {
-  const absPath = assertPathWithinWorkspace(workspace, target)
+export function readFileInWorkspace(
+  workspace: WorkspaceRow,
+  target: string,
+  workspacePathAllowlist?: readonly string[],
+): ReadResult {
+  const absPath = assertPathWithinWorkspaceAllowlist(workspace, target, workspacePathAllowlist)
   const stat = statSync(absPath)
   if (!stat.isFile()) throw new Error(`Not a file: ${target}`)
   if (stat.size > MAX_READ_BYTES) {
@@ -101,12 +112,13 @@ export function writeFileInWorkspace(
   workspace: WorkspaceRow,
   target: string,
   content: string,
+  workspacePathAllowlist?: readonly string[],
 ): WriteResult {
   const bytes = Buffer.byteLength(content, 'utf8')
   if (bytes > MAX_WRITE_BYTES) {
     throw new Error(`Content too large (${(bytes / 1024).toFixed(1)} KB > 100 KB limit)`)
   }
-  const absPath = assertPathWithinWorkspace(workspace, target)
+  const absPath = assertPathWithinWorkspaceAllowlist(workspace, target, workspacePathAllowlist)
 
   if (workspace.mode === 'sandbox') {
     const usage = scanWorkspaceUsage(workspace.rootPath)
@@ -141,9 +153,16 @@ export interface ListResult {
   entries: Array<{ name: string; isDirectory: boolean; size?: number }>
 }
 
-export function listDirInWorkspace(workspace: WorkspaceRow, target: string): ListResult {
+export function listDirInWorkspace(
+  workspace: WorkspaceRow,
+  target: string,
+  workspacePathAllowlist?: readonly string[],
+): ListResult {
   const relPath = target === '' ? '' : target
-  const absPath = relPath === '' ? getEffectiveCwd(workspace) : assertPathWithinWorkspace(workspace, target)
+  const absPath =
+    relPath === ''
+      ? assertPathWithinWorkspaceAllowlist(workspace, '.', workspacePathAllowlist)
+      : assertPathWithinWorkspaceAllowlist(workspace, target, workspacePathAllowlist)
 
   const stat = statSync(absPath)
   if (!stat.isDirectory()) throw new Error(`Not a directory: ${target || '(root)'}`)

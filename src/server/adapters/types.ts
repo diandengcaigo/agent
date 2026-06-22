@@ -45,6 +45,9 @@ export interface AdapterInput {
    *  SDK adapters use this to scope AgentHub MCP tools and Orchestrator plan-stage restrictions. */
   toolNames: string[]
 
+  /** Empty means the full effective workspace is allowed. Non-empty entries scope agent file tools. */
+  workspacePathAllowlist: string[]
+
   /** 触发消息的附件（图片 / 文件），adapter 决定是否注入到 LLM content */
   attachments?: AdapterAttachment[]
 

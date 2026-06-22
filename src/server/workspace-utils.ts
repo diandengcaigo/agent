@@ -52,6 +52,58 @@ export function assertPathWithinWorkspace(workspace: WorkspaceRow, target: strin
   return resolved
 }
 
+export function resolveAllowedWorkspacePath(
+  workspace: WorkspaceRow,
+  target: string,
+  allowlist: readonly string[] | null | undefined,
+): string | null {
+  const resolved = resolveSafePath(workspace, target)
+  if (!resolved) return null
+
+  const hasConfiguredAllowlist = !!allowlist?.some((entry) => entry.trim())
+  const normalizedAllowlist = normalizeWorkspacePathAllowlist(workspace, allowlist)
+  if (normalizedAllowlist.length === 0) return hasConfiguredAllowlist ? null : resolved
+  return normalizedAllowlist.some((entry) => isPathWithin(resolved, entry)) ? resolved : null
+}
+
+export function assertPathWithinWorkspaceAllowlist(
+  workspace: WorkspaceRow,
+  target: string,
+  allowlist: readonly string[] | null | undefined,
+): string {
+  const hasConfiguredAllowlist = !!allowlist?.some((entry) => entry.trim())
+  const safePath = resolveSafePath(workspace, target)
+  if (!safePath) {
+    throw new Error(`Path "${target}" is outside workspace`)
+  }
+  const resolved = resolveAllowedWorkspacePath(workspace, target, allowlist)
+  if (!resolved) {
+    throw new Error(
+      hasConfiguredAllowlist
+        ? `Path "${target}" is outside this agent workspace path allowlist`
+        : `Path "${target}" is outside workspace`,
+    )
+  }
+  return resolved
+}
+
+function normalizeWorkspacePathAllowlist(
+  workspace: WorkspaceRow,
+  allowlist: readonly string[] | null | undefined,
+): string[] {
+  if (!allowlist || allowlist.length === 0) return []
+  const normalized: string[] = []
+  for (const raw of allowlist) {
+    const entry = raw.trim()
+    if (!entry) continue
+    const parts = entry.replace(/\\/g, '/').split('/')
+    if (parts.some((part) => part === '..')) continue
+    const resolved = resolveSafePath(workspace, entry)
+    if (resolved) normalized.push(resolved)
+  }
+  return Array.from(new Set(normalized))
+}
+
 // Windows 可用盘符列表，模块级缓存避免重复 statSync
 let _cachedDrives: string[] | null = null
 function getAvailableDrives(): string[] {
