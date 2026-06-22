@@ -422,11 +422,13 @@ Expected: one acceptance commit.
 
 **Files:**
 - Modify: `src/components/task-event-card.tsx`
-- Test: `src/components/task-event-card.test.tsx` if component tests already exist; otherwise add focused assertions in `src/stores/app-store.test.ts` only for event ordering and payload preservation.
+- Modify: `src/components/chat-panel.tsx`
+- Create: `src/components/task-event-audit.ts`
+- Test: `src/components/task-event-audit.test.ts`
 - E2E: `e2e/native-handoff.spec.ts`
 - E2E: `e2e/native-blocker.spec.ts`
 
-- [ ] **Step 1: Inspect current card output**
+- [x] **Step 1: Inspect current card output**
 
 Run:
 
@@ -448,7 +450,7 @@ verification_started
 task_completed
 ```
 
-- [ ] **Step 2: Add user-facing labels**
+- [x] **Step 2: Add user-facing labels**
 
 Update `src/components/task-event-card.tsx` so these mappings are visible:
 
@@ -473,7 +475,7 @@ const TASK_EVENT_LABELS: Record<TaskEvent['type'], string> = {
 
 If the exact union differs, use the union from `src/shared/types.ts` and keep every event type covered.
 
-- [ ] **Step 3: Add concise payload summaries**
+- [x] **Step 3: Add concise payload summaries**
 
 The card should show:
 
@@ -486,7 +488,7 @@ The card should show:
 
 Do not parse agent prose. Use `event.payload`.
 
-- [ ] **Step 4: Run targeted validation**
+- [x] **Step 4: Run targeted validation**
 
 Run:
 
@@ -499,7 +501,7 @@ pnpm lint
 
 Expected: all commands PASS.
 
-- [ ] **Step 5: Commit UI explainability**
+- [x] **Step 5: Commit UI explainability**
 
 Run:
 

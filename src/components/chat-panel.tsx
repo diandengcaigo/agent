@@ -17,6 +17,7 @@ import { PendingWritesPanel } from '@/components/pending-writes-panel'
 import { diffTabPendingId, isDiffTabId } from '@/components/pending-writes-panel'
 import { PinnedMessagesBar } from '@/components/pinned-messages-bar'
 import { TaskEventCard } from '@/components/task-event-card'
+import { groupTaskEventsForAudit } from '@/components/task-event-audit'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -379,8 +380,8 @@ function NativeHandoffPanel({
   taskEvents: TaskEvent[]
   onResolved: (pendingId: string, status: 'approved' | 'rejected' | 'dispatched') => void
 }) {
-  const visibleEvents = taskEvents.slice(-6)
-  if (pendingHandoffs.length === 0 && visibleEvents.length === 0) return null
+  const eventGroups = groupTaskEventsForAudit(taskEvents)
+  if (pendingHandoffs.length === 0 && eventGroups.length === 0) return null
 
   return (
     <div className="shrink-0 space-y-2 border-t bg-sky-50/30 px-4 py-2.5 dark:bg-sky-950/10">
@@ -393,11 +394,31 @@ function NativeHandoffPanel({
           onResolved={onResolved}
         />
       ))}
-      {visibleEvents.length > 0 && (
-        <div className="grid gap-2 md:grid-cols-2">
-          {visibleEvents.map((event) => (
-            <TaskEventCard key={event.id} event={event} />
-          ))}
+      {eventGroups.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="font-medium">Task event audit timeline</div>
+            <div className="text-[10px] text-muted-foreground">
+              {taskEvents.length} events · {eventGroups.length} task{eventGroups.length === 1 ? '' : 's'}
+            </div>
+          </div>
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+            {eventGroups.map((group) => (
+              <section key={group.dispatchTaskRowId} className="rounded-md border bg-background/70 p-2">
+                <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                  <span className="font-medium text-foreground">Task {group.taskId}</span>
+                  <span>dispatch {group.dispatchTaskRowId}</span>
+                  {group.agentId ? <span>agent {group.agentId}</span> : null}
+                  <span>{group.events.length} event{group.events.length === 1 ? '' : 's'}</span>
+                </div>
+                <div className="grid gap-2 md:grid-cols-2">
+                  {group.events.map((event) => (
+                    <TaskEventCard key={event.id} event={event} />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
         </div>
       )}
     </div>
