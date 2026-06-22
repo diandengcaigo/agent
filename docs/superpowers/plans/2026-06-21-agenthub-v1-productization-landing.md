@@ -275,6 +275,7 @@ Expected: one docs commit.
 
 **Files:**
 - Create: `docs/validation/native-multi-agent-v1-acceptance.md`
+- Create: `e2e/native-real-provider-smoke.spec.ts`
 - Inspect: `src/server/adapters/claude-code-adapter.ts`
 - Inspect: `src/server/adapters/codex-adapter.ts`
 - Inspect: `src/server/adapters/custom-agent-adapter.ts`
@@ -352,6 +353,25 @@ task_completed
 ```
 
 The replacement task must be assigned to an agent with the required tool.
+
+- [x] **Step 4.5: Add gated provider-specific smoke harness**
+
+Implemented `e2e/native-real-provider-smoke.spec.ts`.
+
+Behavior:
+
+- Skips by default when provider credentials are not explicitly configured.
+- Supports `AGENTHUB_REAL_SMOKE_PROVIDER=openai`, `openai-compatible`, or `anthropic`.
+- Patches built-in agents inside the isolated Playwright E2E database only.
+- Verifies `handoff_requested`, `result_submitted`, `verification_started`, and `task_completed`.
+
+Validation already run without provider credentials:
+
+```powershell
+pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium
+```
+
+Expected: `1 skipped`.
 
 - [ ] **Step 5: Create the acceptance record**
 

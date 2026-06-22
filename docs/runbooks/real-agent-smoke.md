@@ -20,6 +20,41 @@ Validate that non-mock agents can follow the native AgentHub multi-agent protoco
   - Target agent with the capability requested by the handoff.
 - Review mode is enabled for high-risk operations.
 
+## Provider-Specific Gated Smoke
+
+Use the gated Playwright smoke when you want a repeatable provider check instead of a manual browser run. The test is opt-in and skips unless the required environment variables are present.
+
+Common command:
+
+```powershell
+$env:AGENTHUB_REAL_SMOKE_PROVIDER = "openai"
+$env:AGENTHUB_REAL_SMOKE_MODEL = "your-model-id"
+$env:AGENTHUB_REAL_SMOKE_API_KEY = "your-provider-key"
+pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium
+```
+
+Provider matrix:
+
+| Provider | Adapter path | Required variables |
+| --- | --- | --- |
+| OpenAI | `custom` / Chat Completions-compatible OpenAI SDK | `AGENTHUB_REAL_SMOKE_PROVIDER=openai`, `AGENTHUB_REAL_SMOKE_MODEL`, `AGENTHUB_REAL_SMOKE_API_KEY` or `OPENAI_API_KEY` |
+| OpenAI-compatible | `custom` / configured compatible endpoint | `AGENTHUB_REAL_SMOKE_PROVIDER=openai-compatible`, `AGENTHUB_REAL_SMOKE_MODEL`, `AGENTHUB_REAL_SMOKE_API_KEY`, `AGENTHUB_REAL_SMOKE_BASE_URL` |
+| Anthropic | `claude-code` SDK adapter | `AGENTHUB_REAL_SMOKE_PROVIDER=anthropic`, `AGENTHUB_REAL_SMOKE_MODEL`, `AGENTHUB_REAL_SMOKE_API_KEY` or `ANTHROPIC_API_KEY` |
+
+The gated smoke temporarily patches the built-in Orchestrator, PM, and Reviewer agents inside the isolated Playwright E2E database. It does not mutate the local development database.
+
+Expected result when configured:
+
+- A pending dispatch plan appears and is approved.
+- The Source task emits `handoff_requested`.
+- The handoff either auto-dispatches or shows an approval card.
+- The Reviewer task emits `result_submitted`, `verification_started`, and `task_completed`.
+- After refresh, the Task Event audit timeline remains visible.
+
+Expected result when not configured:
+
+- The test is reported as skipped with setup instructions.
+
 ## Scenario A: Handoff
 
 Prompt:
