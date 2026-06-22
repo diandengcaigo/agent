@@ -128,3 +128,30 @@ For each scenario, record:
 - Whether a pending handoff card appeared.
 - Final task event sequence.
 - Any protocol drift where the agent wrote prose instead of calling tools.
+
+## Cleanup
+
+After real smoke validation, clean temporary validation data from the local database:
+
+```powershell
+$env:AGENTHUB_DATA_DIR = "E:\bitdance-agenthub\.agenthub-data"
+pnpm validation:cleanup
+```
+
+The cleanup command is a dry run by default. It lists matched validation conversations, unreferenced smoke agents, sandbox workspace directories, and local deployment directories without deleting anything.
+
+Apply the cleanup only after reviewing the dry-run output:
+
+```powershell
+$env:AGENTHUB_DATA_DIR = "E:\bitdance-agenthub\.agenthub-data"
+pnpm validation:cleanup -- --apply
+```
+
+Cleanup scope:
+
+- Conversations whose titles start with `Real Agent Handoff Smoke`, `Real Missing Capability`, `Real Missing Tool`, or `Real Provider Smoke`.
+- Non-builtin smoke agents whose ids or names use validation prefixes and are not referenced by remaining conversations or runtime rows.
+- Sandbox workspace directories under `.agenthub-data/workspaces`.
+- Local deployment directories referenced by deployment cards in deleted smoke conversations.
+
+The tool does not delete local bound workspace paths.

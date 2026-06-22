@@ -104,3 +104,19 @@ pnpm lint
 pnpm build
 pnpm sqlite:ensure:node
 ```
+
+## Cleanup Validation Data
+
+Preview cleanup after real smoke runs:
+
+```powershell
+$env:AGENTHUB_DATA_DIR="E:\bitdance-agenthub\.agenthub-data"
+pnpm validation:cleanup
+```
+
+Apply after checking the matched conversations and directories:
+
+```powershell
+$env:AGENTHUB_DATA_DIR="E:\bitdance-agenthub\.agenthub-data"
+pnpm validation:cleanup -- --apply
+```

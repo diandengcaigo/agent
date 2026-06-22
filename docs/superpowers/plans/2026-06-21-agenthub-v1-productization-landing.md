@@ -373,6 +373,24 @@ pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chrom
 
 Expected: `1 skipped`.
 
+- [x] **Step 4.6: Add validation cleanup tooling**
+
+Implemented:
+
+- `src/server/validation-cleanup.ts`
+- `src/server/validation-cleanup-cli.ts`
+- `src/server/validation-cleanup.test.ts`
+- `pnpm validation:cleanup`
+
+Cleanup is dry-run by default and only applies with `--apply`. It matches known real-smoke conversation title prefixes, removes sandbox workspace directories, removes local deployment directories referenced by smoke messages, and deletes only unreferenced non-builtin smoke agents.
+
+Validation already run:
+
+```powershell
+vitest run src/server/validation-cleanup.test.ts
+tsc --noEmit
+```
+
 - [ ] **Step 5: Create the acceptance record**
 
 Create `docs/validation/native-multi-agent-v1-acceptance.md` with this structure:
