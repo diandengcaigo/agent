@@ -668,7 +668,7 @@ function interceptCodexFileChangesForReview(
  * runtime the Codex CLI may attach the file content under a `content`,
  * `new_content`, `body`, or `text` property. Try all known keys.
  */
-function getChangeContent(change: { path: string; kind: string }): string | null {
+export function getChangeContent(change: { path: string; kind: string }): string | null {
   const ext = change as Record<string, unknown>
   if (typeof ext.content === 'string' && ext.content) return ext.content
   if (typeof ext.new_content === 'string' && ext.new_content) return ext.new_content

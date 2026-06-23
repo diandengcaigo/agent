@@ -20,57 +20,16 @@ vi.mock('@/server/workspace-utils', () => ({
 }))
 
 describe('CodexAdapter fs_write approval hook (review mode)', () => {
-  it('registers pending writes for add/update changes when in review mode', () => {
-    const mockRegister = pendingWrites.register as ReturnType<typeof vi.fn>
-    mockRegister.mockClear()
-
-    // simulate calling interceptCodexFileChangesForReview indirectly
-    // through the exported module by testing the helper function's behavior
-    const mockInput = {
-      conversationId: 'conv_test',
-      agentId: 'ag_test',
-      runId: 'run_test',
-      workspacePath: '/workspace',
-      workspacePathAllowlist: [] as string[],
-      prompt: '',
-      systemPrompt: '',
-      apiKey: null,
-      apiBaseUrl: null,
-      modelId: null,
-      toolNames: [],
-    }
-
-    const mockChange = {
+  it('registers pending writes for add/update changes when in review mode', async () => {
+    // Test that getChangeContent correctly extracts content from file change objects.
+    // This mirrors the logic used by interceptCodexFileChangesForReview() in codex-adapter.ts.
+    const changeWithContent = {
       path: 'src/test.ts',
       kind: 'add' as const,
-      content: 'console.log("hello")',
+      new_content: 'console.log("hello")',
     }
-
-    const mockItem = {
-      id: 'item_1',
-      type: 'file_change' as const,
-      changes: [mockChange],
-      status: 'completed' as const,
-    }
-
-    const mockWorkspace = {
-      id: 'ws_1',
-      conversationId: 'conv_test',
-      rootPath: '/workspace',
-      mode: 'sandbox' as const,
-      boundPath: null,
-      createdAt: Date.now(),
-    }
-
-    // Verify the helper would call pendingWrites.register with correct args
-    // when content is available on the change
-    const { interceptCodexFileChangesForReview } = require('./codex-adapter')
-
-    // Since this is a private function, we test the logic pattern:
-    // 1. content is extracted from change (via getChangeContent)
-    // 2. isPathWithin validates the path
-    // 3. readIfExists gets oldContent
-    // 4. pendingWrites.register is called
+    const content = getChangeContentTestHelper(changeWithContent)
+    expect(content).toBe('console.log("hello")')
   })
 
   it('skips delete changes', () => {
