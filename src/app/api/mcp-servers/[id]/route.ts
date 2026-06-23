@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+
+import { deleteMcpServer, updateMcpServer } from '@/server/mcp-service'
+
+interface RouteContext {
+  params: Promise<{ id: string }>
+}
+
+const PatchBody = z
+  .object({
+    name: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[a-z0-9_]+$/, '名称只能包含小写英文字母、数字、下划线')
+      .optional(),
+    transport: z.enum(['stdio', 'sse']).optional(),
+    command: z.string().nullable().optional(),
+    args: z.array(z.string()).nullable().optional(),
+    env: z.record(z.string(), z.string()).nullable().optional(),
+    url: z.string().nullable().optional(),
+    headers: z.record(z.string(), z.string()).nullable().optional(),
+    trust: z.enum(['always', 'ask']).optional(),
+    enabled: z.boolean().optional(),
+  })
+  .strict()
+
+/** PATCH /api/mcp-servers/[id] —— 部分更新 */
+export async function PATCH(req: NextRequest, ctx: RouteContext) {
+  const { id } = await ctx.params
+  const raw = await req.json().catch(() => null)
+  const parsed = PatchBody.safeParse(raw)
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Invalid body', issues: parsed.error.issues },
+      { status: 400 },
+    )
+  }
+
+  try {
+    const server = await updateMcpServer(id, parsed.data)
+    return NextResponse.json({ server })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    return NextResponse.json({ error: message }, { status: 400 })
+  }
+}
+
+/** DELETE /api/mcp-servers/[id] */
+export async function DELETE(_req: Request, ctx: RouteContext) {
+  const { id } = await ctx.params
+  try {
+    await deleteMcpServer(id)
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    return NextResponse.json({ error: message }, { status: 400 })
+  }
+}

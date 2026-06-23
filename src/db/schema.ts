@@ -58,6 +58,27 @@ export const agents = sqliteTable('agents', {
   isOrchestrator: integer('is_orchestrator', { mode: 'boolean' }).notNull().default(false),
   supportsVision: integer('supports_vision', { mode: 'boolean' }).notNull().default(false),
 
+  /** 启用的外部 MCP server ID 列表（JSON string array）。与 toolNames 语义一致。 */
+  mcpServerIds: text('mcp_server_ids', { mode: 'json' })
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'`),
+
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── MCP Servers ────────────────────────────────────────────
+export const mcpServers = sqliteTable('mcp_servers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  transport: text('transport', { enum: ['stdio', 'sse'] }).$type<'stdio' | 'sse'>().notNull(),
+  command: text('command'),
+  args: text('args', { mode: 'json' }).$type<string[]>(),
+  env: text('env', { mode: 'json' }).$type<Record<string, string>>(),
+  url: text('url'),
+  headers: text('headers', { mode: 'json' }).$type<Record<string, string>>(),
+  trust: text('trust', { enum: ['always', 'ask'] }).$type<'always' | 'ask'>().notNull().default('ask'),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at').notNull(),
 })
 
@@ -434,3 +455,6 @@ export type PendingHandoffInsert = typeof pendingHandoffs.$inferInsert
 
 export type ContextSummaryRow = typeof contextSummaries.$inferSelect
 export type ContextSummaryInsert = typeof contextSummaries.$inferInsert
+
+export type McpServerRow = typeof mcpServers.$inferSelect
+export type McpServerInsert = typeof mcpServers.$inferInsert

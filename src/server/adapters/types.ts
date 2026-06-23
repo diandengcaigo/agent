@@ -48,6 +48,9 @@ export interface AdapterInput {
   /** Empty means the full effective workspace is allowed. Non-empty entries scope agent file tools. */
   workspacePathAllowlist: string[]
 
+  /** 启用的外部 MCP server 配置（已解析的完整行）。由 AgentRunner 在构造 AdapterInput 时注入。 */
+  mcpServers?: import('@/db/schema').McpServerRow[]
+
   /** 触发消息的附件（图片 / 文件），adapter 决定是否注入到 LLM content */
   attachments?: AdapterAttachment[]
 

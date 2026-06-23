@@ -12,10 +12,13 @@ import {
   Loader2,
   Monitor,
   Network,
-  QrCode,
+  Plus,
+  Power,
   RotateCw,
+  Server,
   Settings as SettingsIcon,
   Smartphone,
+  Trash2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 

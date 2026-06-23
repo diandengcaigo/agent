@@ -35,6 +35,8 @@ export interface CreateAgentArgs {
   apiKey?: string | null
   /** 自定义 API base URL。Claude/Codex 对 endpoint 协议兼容性要求不同；NULL 走默认 */
   apiBaseUrl?: string | null
+  /** 该 agent 启用的外部 MCP server ID 列表 */
+  mcpServerIds?: string[]
 }
 
 export async function createCustomAgent(args: CreateAgentArgs) {
@@ -70,6 +72,7 @@ export async function createCustomAgent(args: CreateAgentArgs) {
     isBuiltin: false,
     isOrchestrator: false,
     supportsVision: args.supportsVision ?? false,
+    mcpServerIds: args.mcpServerIds ?? [],
     createdAt,
   }
 
@@ -110,6 +113,8 @@ export interface UpdateAgentPatch {
   apiKey?: string | null
   /** 传 null 显式清除自定义 base URL；undefined 表示不动 */
   apiBaseUrl?: string | null
+  /** 该 agent 启用的外部 MCP server ID 列表 */
+  mcpServerIds?: string[]
 }
 
 export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch) {
@@ -149,6 +154,7 @@ export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch
   if (patch.supportsVision !== undefined) updates.supportsVision = patch.supportsVision
   if (patch.apiKey !== undefined) updates.apiKey = patch.apiKey?.trim() || null
   if (patch.apiBaseUrl !== undefined) updates.apiBaseUrl = patch.apiBaseUrl?.trim() || null
+  if (patch.mcpServerIds !== undefined) updates.mcpServerIds = patch.mcpServerIds
 
   if (nextAdapterName === 'custom') {
     if (patch.modelProvider !== undefined) updates.modelProvider = patch.modelProvider

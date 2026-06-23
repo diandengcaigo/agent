@@ -30,6 +30,7 @@ import { estimateTokens, getModelLimits } from '@/shared/model-registry'
 
 import { agentRegistry } from './adapters/registry'
 import type { AdapterAttachment, AdapterInput } from './adapters/types'
+import { resolveAgentMcpServers } from './mcp-service'
 import { getAttachmentAbsolutePath } from './attachment-service'
 import {
   normalizeActionIds,
@@ -2951,6 +2952,9 @@ async function buildAdapterInput(
     modelId: agent.modelId,
     toolNames,
     workspacePathAllowlist: agent.workspacePathAllowlist,
+    mcpServers: agent.mcpServerIds?.length
+      ? await resolveAgentMcpServers(agent.mcpServerIds)
+      : undefined,
     attachments: attachments.length > 0 ? attachments : undefined,
     history: history.length > 0 ? history : undefined,
     customConfig:

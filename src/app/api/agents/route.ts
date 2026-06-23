@@ -23,8 +23,9 @@ const CreateBody = z
     toolNames: z.array(z.string()).default([]),
     workspacePathAllowlist: z.array(z.string()).default([]),
     supportsVision: z.boolean().optional(),
-    apiKey: z.string().optional(),
-    apiBaseUrl: z.string().optional(),
+    apiKey: z.string().nullable().optional(),
+    apiBaseUrl: z.string().nullable().optional(),
+    mcpServerIds: z.array(z.string()).default([]),
   })
   .refine(
     (d) => d.adapterName !== 'custom' || (d.modelProvider && d.modelId),

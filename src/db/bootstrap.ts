@@ -242,6 +242,21 @@ const DDL: string[] = [
     deployment_public_base_url TEXT,
     updated_at INTEGER NOT NULL
   )`,
+
+  // ─── mcp_servers ───────────────────────────────
+  `CREATE TABLE IF NOT EXISTS mcp_servers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    transport TEXT NOT NULL,
+    command TEXT,
+    args TEXT,
+    env TEXT,
+    url TEXT,
+    headers TEXT,
+    trust TEXT NOT NULL DEFAULT 'ask',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  )`,
 ]
 
 /** 建表 / 建索引（幂等）。 */
@@ -255,6 +270,7 @@ function ensureSchema(sqlite: Database.Database): void {
   safeAlter(sqlite, `ALTER TABLE app_settings ADD COLUMN deployment_publish_dir TEXT`)
   safeAlter(sqlite, `ALTER TABLE app_settings ADD COLUMN deployment_public_base_url TEXT`)
   safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN workspace_path_allowlist TEXT NOT NULL DEFAULT '[]'`)
+  safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN mcp_server_ids TEXT NOT NULL DEFAULT '[]'`)
 }
 
 function safeAlter(sqlite: Database.Database, stmt: string): void {

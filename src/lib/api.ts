@@ -5,6 +5,7 @@ import type {
   AttachmentRow,
   ConversationWithMeta,
   ContextSummaryRow,
+  McpServerRow,
   MessageRow,
 } from '@/db/schema'
 import type {
@@ -807,4 +808,60 @@ export async function regenerateMobileDeviceToken(): Promise<AppSettingsRow> {
     fetch('/api/settings/mobile-token', { method: 'POST' }),
   )
   return settings
+}
+
+// ─── MCP Servers ───────────────────────────────
+export async function fetchMcpServers(): Promise<McpServerRow[]> {
+  const { servers } = await json<{ servers: McpServerRow[] }>(fetch('/api/mcp-servers'))
+  return servers
+}
+
+export interface CreateMcpServerBody {
+  name: string
+  transport: 'stdio' | 'sse'
+  command?: string | null
+  args?: string[] | null
+  env?: Record<string, string> | null
+  url?: string | null
+  headers?: Record<string, string> | null
+  trust?: 'always' | 'ask'
+  enabled?: boolean
+}
+
+export async function createMcpServer(body: CreateMcpServerBody): Promise<McpServerRow> {
+  const { server } = await json<{ server: McpServerRow }>(
+    fetch('/api/mcp-servers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  )
+  return server
+}
+
+export interface UpdateMcpServerBody {
+  name?: string
+  transport?: 'stdio' | 'sse'
+  command?: string | null
+  args?: string[] | null
+  env?: Record<string, string> | null
+  url?: string | null
+  headers?: Record<string, string> | null
+  trust?: 'always' | 'ask'
+  enabled?: boolean
+}
+
+export async function updateMcpServer(id: string, patch: UpdateMcpServerBody): Promise<McpServerRow> {
+  const { server } = await json<{ server: McpServerRow }>(
+    fetch(`/api/mcp-servers/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }),
+  )
+  return server
+}
+
+export async function deleteMcpServer(id: string): Promise<void> {
+  await json<{ ok: true }>(fetch(`/api/mcp-servers/${id}`, { method: 'DELETE' }))
 }

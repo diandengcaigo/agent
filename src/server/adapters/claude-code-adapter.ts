@@ -28,6 +28,7 @@ import type { DeployStatusRecord, StreamEvent } from '@/shared/types'
 import { buildChildProcessEnv, createAdapterEvent } from './adapter-utils'
 import { claudeCodeSessions } from './session-store'
 import type { AdapterInput, AgentPlatformAdapter } from './types'
+import type { McpServerRow } from '@/db/schema'
 
 /**
  * ClaudeCodeAdapter —— 使用 `@anthropic-ai/claude-agent-sdk`，复用 Claude Code 一整套能力：
@@ -417,6 +418,9 @@ export class ClaudeCodeAdapter implements AgentPlatformAdapter {
       tools: filterAgentHubMcpToolsForRun(input.toolNames, mcpTools),
     })
 
+    // 外部 MCP server：转成 SDK mcpServers 配置（stdio / SSE），与 agenthub 并列
+    const externalMcpConfigs = buildClaudeCodeExternalMcpServers(input.mcpServers)
+
     // 同一 conversation 的多轮 query 共享 session（resume）—— 否则每轮都是新对话上下文，
     // agent 就不记得上一轮说了什么。
     const previousSessionId = claudeCodeSessions.get(input.conversationId)
@@ -433,7 +437,7 @@ export class ClaudeCodeAdapter implements AgentPlatformAdapter {
       tools: isPlanStage ? CLAUDE_PLAN_STAGE_BUILTIN_TOOLS : { type: 'preset', preset: 'claude_code' },
       // 禁用 SDK 内置 AskUserQuestion —— 我们用统一的 mcp__agenthub__ask_user 提供等价 UI
       disallowedTools: ['AskUserQuestion'],
-      mcpServers: { agenthub: agenthubMcpServer },
+      mcpServers: { agenthub: agenthubMcpServer, ...externalMcpConfigs },
       includePartialMessages: true,
       // 'project' = 只读绑定目录里的 CLAUDE.md（项目级上下文），不读用户全局 ~/.claude 设定（避免污染）
       settingSources: ['project'],
@@ -965,5 +969,30 @@ function computeNewContent(
     }
     return all ? oldContent.split(old).join(fresh) : oldContent.replace(old, fresh)
   }
-  return new Error(`Unsupported write tool: ${toolName}`)
+  return new Error(`Unsupported tool: ${toolName}`)
+}
+
+/** 将 AgentHub 的 McpServerRow 转成 Claude Code SDK mcpServers 配置 */
+function buildClaudeCodeExternalMcpServers(
+  servers: McpServerRow[] | undefined,
+): Record<string, { type: 'stdio'; command: string; args: string[]; env?: Record<string, string> } | { type: 'sse'; url: string; headers?: Record<string, string> }> {
+  if (!servers || servers.length === 0) return {}
+  const configs: Record<string, unknown> = {}
+  for (const s of servers) {
+    if (s.transport === 'stdio') {
+      configs[s.name] = {
+        type: 'stdio',
+        command: s.command!,
+        args: s.args ?? [],
+        ...(s.env ? { env: s.env } : {}),
+      }
+    } else if (s.transport === 'sse') {
+      configs[s.name] = {
+        type: 'sse',
+        url: s.url!,
+        ...(s.headers ? { headers: s.headers } : {}),
+      }
+    }
+  }
+  return configs as Record<string, never>
 }
