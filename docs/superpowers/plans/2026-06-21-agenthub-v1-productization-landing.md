@@ -1024,7 +1024,7 @@ rg -n "Native Multi-Agent v1|real-agent-smoke|native-multi-agent-v1-acceptance|l
 **Files:**
 - No source files should change in this task.
 
-- [ ] **Step 1: Run full validation**
+- [x] **Step 1: Run full validation**
 
 Run sequentially, not in parallel, because `pnpm build` switches SQLite native bindings:
 
@@ -1050,7 +1050,20 @@ build passed
 better-sqlite3 restored for Node
 ```
 
-- [ ] **Step 2: Confirm clean working tree**
+Final gate result:
+
+```text
+Playwright native handoff/blocker: 7 passed
+Vitest: 41 files passed, 277 passed, 1 skipped
+Typecheck: passed
+Lint: passed
+Build: passed
+better-sqlite3 restored for Node
+```
+
+Note: the first Playwright gate run exposed stale E2E selectors after the task event audit timeline was added. The selectors were updated to target current UI text and the pending handoff card specifically, then the full gate sequence passed.
+
+- [x] **Step 2: Confirm clean working tree**
 
 Run:
 
@@ -1060,7 +1073,7 @@ git status --short
 
 Expected: no output.
 
-- [ ] **Step 3: Create release branch or tag candidate**
+- [x] **Step 3: Create release branch or tag candidate**
 
 If this is ready for review:
 
@@ -1077,6 +1090,12 @@ git push origin native-multi-agent-v1-rc1
 ```
 
 Use only one of the two options.
+
+Selected option: tag candidate.
+
+```text
+native-multi-agent-v1-rc2
+```
 
 ---
 
