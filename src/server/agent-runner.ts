@@ -46,6 +46,7 @@ import { buildHistoryFor } from './conversation-context'
 import {
   clearFileWrites,
   detectWaveConflicts,
+  getBashFileWrites,
   getFileWrites,
   type FileWriteConflict,
   type RunFileWrites,
@@ -1380,7 +1381,8 @@ async function executeDag(
       remaining.delete(ready[i].id)
     }
 
-    // 同波次「代码冲突」检测：本波 ≥2 个子 run 经 fs_write 写了同一文件且内容不同
+    // 同波次「代码冲突」检测：本波 ≥2 个子 run 写了同一文件且内容不同
+    // （含 fs_write 记录 + bash/适配器外部写盘）
     if (ready.length > 1) {
       const runWrites: RunFileWrites[] = []
       for (let i = 0; i < ready.length; i++) {
@@ -1391,6 +1393,7 @@ async function executeDag(
           agentId: ready[i].agentId,
           runId: childRunIds[childRunIds.length - 1],
           writes: mergeFileWrites(childRunIds),
+          bashWrites: mergeBashFileWrites(childRunIds),
         })
       }
       conflicts.push(...detectWaveConflicts(runWrites))
@@ -1421,6 +1424,16 @@ function mergeFileWrites(runIds: string[]): Map<string, string> {
   const merged = new Map<string, string>()
   for (const runId of runIds) {
     for (const [path, hash] of getFileWrites(runId)) {
+      merged.set(path, hash)
+    }
+  }
+  return merged
+}
+
+function mergeBashFileWrites(runIds: string[]): Map<string, string> {
+  const merged = new Map<string, string>()
+  for (const runId of runIds) {
+    for (const [path, hash] of getBashFileWrites(runId)) {
       merged.set(path, hash)
     }
   }

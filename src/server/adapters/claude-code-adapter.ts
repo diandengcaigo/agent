@@ -13,6 +13,7 @@ import { classifyBashApproval, waitForBashApproval } from '@/server/bash-command
 import { db, schema } from '@/db/client'
 import type { WorkspaceRow } from '@/db/schema'
 import { recordRunFileWrite } from '@/server/dispatch-run-evidence'
+import { recordBashFileWrite } from '@/server/dispatch-file-writes'
 import { readIfExists } from '@/server/fs-service'
 import { newMessageId, newToolCallId } from '@/server/ids'
 import { pendingWrites } from '@/server/pending-writes'
@@ -712,6 +713,9 @@ function recordClaudeSdkFileWrite(
     bytes,
     applied: 'auto',
   })
+
+  // 记录到冲突检测追踪（供 detectWaveConflicts 使用）
+  recordBashFileWrite(runId, absolutePath)
 }
 
 // ─── canUseTool 桥 ────────────────────────────────────────

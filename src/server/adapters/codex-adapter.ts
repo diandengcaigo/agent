@@ -16,8 +16,14 @@ import { eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import { recordRunFileWrite } from '@/server/dispatch-run-evidence'
+import { recordBashFileWrite } from '@/server/dispatch-file-writes'
+import {
+  getWorkspaceForConversation,
+  readIfExists,
+} from '@/server/fs-service'
 import { getInternalToolToken } from '@/server/internal-tool-auth'
 import { newMessageId, newToolCallId } from '@/server/ids'
+import { pendingWrites } from '@/server/pending-writes'
 import { isPathWithin } from '@/server/workspace-utils'
 import {
   codexResponsesCompatibilityError,
@@ -69,6 +75,10 @@ export class CodexAdapter implements AgentPlatformAdapter {
     const sandboxMode: SandboxMode =
       isPlanStage || approvalMode !== 'auto' ? 'read-only' : 'workspace-write'
     const approvalPolicy: ApprovalMode = 'never'
+
+    // Fetch workspace for pending-write registration in review mode
+    const workspace =
+      approvalMode !== 'auto' ? await getWorkspaceForConversation(input.conversationId) : null
 
     const codexEnv = buildCodexChildProcessEnv()
     const codex = new Codex({
@@ -145,7 +155,11 @@ export class CodexAdapter implements AgentPlatformAdapter {
           yield streamEvent
         }
         if (event.type === 'item.completed' && event.item.type === 'file_change') {
-          recordCodexFileChangeEvidence(input, event.item)
+          if (approvalMode === 'review' && workspace) {
+            interceptCodexFileChangesForReview(input, event.item, workspace)
+          } else {
+            recordCodexFileChangeEvidence(input, event.item)
+          }
         }
         if (event.type === 'item.completed' && event.item.type === 'mcp_tool_call') {
           if (event.item.server === 'agenthub' && event.item.tool === 'write_artifact') {
@@ -228,6 +242,9 @@ function recordCodexFileChangeEvidence(input: AdapterInput, item: FileChangeItem
       bytes,
       applied: 'auto',
     })
+
+    // 记录到冲突检测追踪（供 detectWaveConflicts 使用）
+    recordBashFileWrite(input.runId, absolutePath)
   }
 }
 
@@ -605,4 +622,57 @@ function isDeployStatusRecord(value: unknown): value is DeployStatusRecord {
 
 function safeToolSegment(value: string): string {
   return value.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^_+|_+$/g, '') || 'tool'
+}
+
+// ─── File-change approval hook (review mode) ─────────────────────
+/**
+ * When fsWriteApprovalMode is 'review', intercept Codex file_change items
+ * with write/create actions and route them through the pending-writes
+ * approval system instead of letting Codex write directly.
+ * The pending-writes store will apply the write when the user approves.
+ */
+function interceptCodexFileChangesForReview(
+  input: AdapterInput,
+  item: FileChangeItem,
+  workspace: NonNullable<Awaited<ReturnType<typeof getWorkspaceForConversation>>>,
+): void {
+  for (const change of item.changes) {
+    // Only intercept write/create actions; delete and read-only are not queued
+    if (change.kind === 'delete') continue
+
+    const absolutePath = path.resolve(input.workspacePath, change.path)
+    if (!isPathWithin(absolutePath, input.workspacePath)) continue
+
+    // Codex SDK FileUpdateChange may carry content at runtime even though it's
+    // not in the TS types. Check multiple possible property names.
+    const content = getChangeContent(change)
+    if (content === null) continue
+
+    const oldContent = readIfExists(workspace, change.path, input.workspacePathAllowlist)
+
+    pendingWrites.register({
+      conversationId: input.conversationId,
+      agentId: input.agentId,
+      runId: input.runId,
+      path: change.path,
+      absolutePath,
+      oldContent,
+      newContent: content,
+      workspace,
+    })
+  }
+}
+
+/**
+ * The Codex SDK FileUpdateChange type only declares { path, kind } but at
+ * runtime the Codex CLI may attach the file content under a `content`,
+ * `new_content`, `body`, or `text` property. Try all known keys.
+ */
+function getChangeContent(change: { path: string; kind: string }): string | null {
+  const ext = change as Record<string, unknown>
+  if (typeof ext.content === 'string' && ext.content) return ext.content
+  if (typeof ext.new_content === 'string' && ext.new_content) return ext.new_content
+  if (typeof ext.body === 'string' && ext.body) return ext.body
+  if (typeof ext.text === 'string' && ext.text) return ext.text
+  return null
 }

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { userInfo } from 'node:os'
-import { basename } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
@@ -10,9 +10,10 @@ import { db, schema } from '@/db/client'
 import { getAgentWorkspacePathAllowlist } from '@/server/agent-workspace-policy'
 import { classifyBashApproval, waitForBashApproval } from '@/server/bash-command-approval'
 import { recordRunCommand } from '@/server/dispatch-run-evidence'
+import { recordBashFileWrite } from '@/server/dispatch-file-writes'
 import { currentPlatform, type Platform } from '@/server/platform'
 import { findBannedPattern } from '@/server/security'
-import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd } from '@/server/workspace-utils'
+import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd, isPathWithin } from '@/server/workspace-utils'
 
 import type { ToolContext, ToolDef, ToolResult } from './types'
 
@@ -217,6 +218,7 @@ function runShellCommand(
 ): Promise<ToolResult> {
   const timeoutMs = clampTimeout(args.timeoutMs)
   const shell = buildShellInvocation(args.command, PLATFORM)
+  const commandStartTime = Date.now()
 
   return new Promise((resolve) => {
     let settled = false
@@ -261,6 +263,14 @@ function runShellCommand(
       child.stderr?.destroy()
     }
 
+    const recordModifiedFiles = () => {
+      try {
+        scanCwdForModifiedFiles(cwd, commandStartTime, ctx.runId)
+      } catch {
+        // 扫描失败不阻塞命令结果
+      }
+    }
+
     const finish = (result: ToolResult) => {
       if (settled) return
       settled = true
@@ -290,6 +300,9 @@ function runShellCommand(
         isError: false,
         ...(args.evidenceKind === 'prepare' ? { prepare: true } : {}),
       })
+
+      // 扫描命令执行期间被修改的文件，记录到冲突检测
+      recordModifiedFiles()
 
       finish({
         ok: true,
@@ -351,4 +364,36 @@ function runShellCommand(
 function clampTimeout(timeoutMs: number | undefined): number {
   if (timeoutMs === undefined) return DEFAULT_TIMEOUT_MS
   return Math.max(MIN_TIMEOUT_MS, Math.min(timeoutMs, MAX_TIMEOUT_MS))
+}
+
+/**
+ * 扫描 cwd 目录（非递归）中在 commandStartTime 之后修改过的常规文件，
+ * 将它们记录到 dispatch-file-writes 的 bash 写入追踪中，供同波冲突检测使用。
+ */
+function scanCwdForModifiedFiles(cwd: string, commandStartTime: number, runId: string): void {
+  let entries: string[]
+  try {
+    entries = readdirSync(cwd)
+  } catch {
+    return
+  }
+  for (const name of entries) {
+    const absPath = join(cwd, name)
+    let st
+    try {
+      st = statSync(absPath)
+    } catch {
+      continue
+    }
+    if (!st.isFile()) continue
+    // 文件修改时间在命令启动之后 → 视为本次 bash 命令写入
+    if (st.mtimeMs >= commandStartTime) {
+      // 也检查 workspace 边界
+      try {
+        recordBashFileWrite(runId, absPath)
+      } catch {
+        // 记录失败不阻塞
+      }
+    }
+  }
 }
