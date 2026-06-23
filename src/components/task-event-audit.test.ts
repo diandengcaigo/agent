@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import type { TaskEvent } from '@/shared/types'
 
-import { describeTaskEventForAudit, groupTaskEventsForAudit } from './task-event-audit'
+import {
+  describeTaskEventForAudit,
+  groupTaskEventsByAgentForAudit,
+  groupTaskEventsForAudit,
+} from './task-event-audit'
 
 describe('task event audit formatting', () => {
   it('surfaces causal handoff chain metadata', () => {
@@ -68,6 +72,51 @@ describe('task event audit formatting', () => {
         taskId: 't1',
         agentId: 'ag_pm',
         events: [created, started, submitted],
+      },
+    ])
+  })
+
+  it('groups events by agent with task count, event count, and latest event', () => {
+    const sourceCreated = event('task_created', {
+      task: { id: 't1', agentId: 'ag_source', task: 'Read context' },
+    }, { agentId: 'ag_source', eventOrdinal: 1 })
+    const sourceBlocked = event(
+      'task_blocked',
+      {
+        type: 'blocked',
+        summary: 'Need a reviewer',
+        blockerType: 'missing_capability',
+      },
+      { agentId: 'ag_source', eventOrdinal: 2 },
+    )
+    const reviewerCreated = event('task_created', {
+      task: { id: 't2', agentId: 'ag_reviewer', task: 'Review context' },
+    }, { agentId: 'ag_reviewer', taskId: 't2', dispatchTaskRowId: 'dtask_2', eventOrdinal: 3 })
+    const reviewerCompleted = event(
+      'task_completed',
+      { summary: 'Reviewed', evidenceCount: 1 },
+      { agentId: 'ag_reviewer', taskId: 't2', dispatchTaskRowId: 'dtask_2', eventOrdinal: 4 },
+    )
+
+    expect(
+      groupTaskEventsByAgentForAudit([
+        reviewerCompleted,
+        sourceBlocked,
+        sourceCreated,
+        reviewerCreated,
+      ]),
+    ).toEqual([
+      {
+        agentId: 'ag_source',
+        taskIds: ['t1'],
+        eventCount: 2,
+        latestEvent: sourceBlocked,
+      },
+      {
+        agentId: 'ag_reviewer',
+        taskIds: ['t2'],
+        eventCount: 2,
+        latestEvent: reviewerCompleted,
       },
     ])
   })

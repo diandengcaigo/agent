@@ -16,6 +16,13 @@ export interface TaskEventAuditGroup {
   events: TaskEvent[]
 }
 
+export interface AgentTaskEventAuditGroup {
+  agentId: string
+  taskIds: string[]
+  eventCount: number
+  latestEvent: TaskEvent
+}
+
 const TASK_EVENT_TITLES: Record<TaskEvent['type'], string> = {
   task_created: 'Task created',
   task_assigned: 'Assigned',
@@ -50,6 +57,29 @@ export function groupTaskEventsForAudit(events: readonly TaskEvent[]): TaskEvent
     })
   }
   return [...byTask.values()]
+}
+
+export function groupTaskEventsByAgentForAudit(
+  events: readonly TaskEvent[],
+): AgentTaskEventAuditGroup[] {
+  const byAgent = new Map<string, AgentTaskEventAuditGroup>()
+  for (const event of [...events].sort((a, b) => a.eventOrdinal - b.eventOrdinal)) {
+    if (!event.agentId) continue
+    const existing = byAgent.get(event.agentId)
+    if (existing) {
+      if (!existing.taskIds.includes(event.taskId)) existing.taskIds.push(event.taskId)
+      existing.eventCount += 1
+      existing.latestEvent = event
+      continue
+    }
+    byAgent.set(event.agentId, {
+      agentId: event.agentId,
+      taskIds: [event.taskId],
+      eventCount: 1,
+      latestEvent: event,
+    })
+  }
+  return [...byAgent.values()]
 }
 
 export function describeTaskEventForAudit(event: TaskEvent): TaskEventAuditDescription {

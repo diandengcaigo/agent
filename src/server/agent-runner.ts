@@ -920,9 +920,10 @@ export function normalizeRemediationPlanItem(item: DispatchPlanItem): DispatchPl
 function isReadOnlyRemediationPlanItem(item: DispatchPlanItem): boolean {
   if (item.taskKind && item.taskKind !== 'code' && item.taskKind !== 'test') return true
   const taskText = item.task.toLowerCase()
-  const hasReadOnlyIntent = /\b(?:inspect|review|diagnos[ei]s|analy[sz]e|summari[sz]e|validate|check)\b/i.test(
-    item.task,
-  )
+  const hasReadOnlyIntent =
+    /\b(?:inspect|investigate|review|troubleshoot|diagnos[ei]s|analy[sz]e|summari[sz]e|validate|check)\b/i.test(
+      item.task,
+    )
   const saysNoWrites =
     /\b(?:do not|don't|without)\s+(?:modify|write|change|edit|create)\b/i.test(item.task) ||
     /\b(?:read-only|read only|no workspace changes?|no file changes?)\b/i.test(taskText)

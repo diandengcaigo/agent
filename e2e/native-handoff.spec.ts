@@ -61,9 +61,9 @@ async function startPendingHandoff(page: Page, title: string) {
   await expect(handoffCard.getByText(/To:\s*E2E Target/)).toBeVisible()
   await expect(handoffCard.getByText(/Risk:\s*high/i)).toBeVisible()
   await expect(handoffCard.getByText(/Reason:\s*Target paths were not declared for the handoff/)).toBeVisible()
-  await expect(page.getByText(/Handoff requested/)).toBeVisible()
+  await expect(page.getByText('Handoff requested', { exact: true })).toBeVisible()
   await expect(page.getByText(/Target: @E2E Target/)).toBeVisible()
-  await expect(page.getByText(/Handoff approval needed/)).toBeVisible()
+  await expect(page.getByText('Handoff approval needed', { exact: true })).toBeVisible()
 
   return { conversationId, handoffCard }
 }
@@ -88,7 +88,7 @@ test('native handoff: report_task_status -> editable card -> approve -> downstre
   await expect(handoffCard).toBeHidden({
     timeout: 15_000,
   })
-  await expect(page.getByText(/Completed/)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText('Completed', { exact: true })).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText(/E2E target completed approved handoff/i).first()).toBeVisible()
 
   await expect
@@ -117,7 +117,7 @@ test('native handoff: pending handoff reject removes card and records source eve
   await expect(handoffCard).toBeHidden({
     timeout: 15_000,
   })
-  await expect(page.getByText(/handoff rejected/i)).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('Handoff rejected', { exact: true })).toBeVisible({ timeout: 15_000 })
 
   await expect
     .poll(() => taskEventTypes(page, conversationId), { timeout: 15_000 })
@@ -145,7 +145,7 @@ test('native handoff: low-risk handoff auto dispatches without pending approval 
 
   await expect(page.getByText(/Low-risk handoff to @E2E Target/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Pending work/)).toHaveCount(0)
-  await expect(page.getByText(/Completed/)).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText('Completed', { exact: true })).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText(/E2E target completed approved handoff/i).first()).toBeVisible()
 
   await expect

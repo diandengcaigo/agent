@@ -17,7 +17,11 @@ import { PendingWritesPanel } from '@/components/pending-writes-panel'
 import { diffTabPendingId, isDiffTabId } from '@/components/pending-writes-panel'
 import { PinnedMessagesBar } from '@/components/pinned-messages-bar'
 import { TaskEventCard } from '@/components/task-event-card'
-import { groupTaskEventsForAudit } from '@/components/task-event-audit'
+import {
+  describeTaskEventForAudit,
+  groupTaskEventsByAgentForAudit,
+  groupTaskEventsForAudit,
+} from '@/components/task-event-audit'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -381,6 +385,7 @@ function NativeHandoffPanel({
   onResolved: (pendingId: string, status: 'approved' | 'rejected' | 'dispatched') => void
 }) {
   const eventGroups = groupTaskEventsForAudit(taskEvents)
+  const agentGroups = groupTaskEventsByAgentForAudit(taskEvents)
   if (pendingHandoffs.length === 0 && eventGroups.length === 0) return null
 
   return (
@@ -402,6 +407,26 @@ function NativeHandoffPanel({
               {taskEvents.length} events · {eventGroups.length} task{eventGroups.length === 1 ? '' : 's'}
             </div>
           </div>
+          {agentGroups.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 text-[10px]">
+              {agentGroups.map((group) => {
+                const latest = describeTaskEventForAudit(group.latestEvent)
+                const agentName = agents.find((agent) => agent.id === group.agentId)?.name ?? group.agentId
+                return (
+                  <div
+                    key={group.agentId}
+                    className="rounded border bg-background/70 px-2 py-1 text-muted-foreground"
+                    title={`${agentName}: ${latest.title}`}
+                  >
+                    <span className="font-medium text-foreground">{agentName}</span>
+                    <span> · {group.taskIds.length} task{group.taskIds.length === 1 ? '' : 's'}</span>
+                    <span> · {group.eventCount} event{group.eventCount === 1 ? '' : 's'}</span>
+                    <span> · latest {latest.title}</span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
           <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {eventGroups.map((group) => (
               <section key={group.dispatchTaskRowId} className="rounded-md border bg-background/70 p-2">

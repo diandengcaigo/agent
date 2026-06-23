@@ -88,3 +88,93 @@
 ## Next Action
 
 Keep the temporary no-read validation agent `ag_xkQNRn8hUMai` available while reviewing this acceptance record. It can be deleted after the team no longer needs to inspect the Scenario C conversation history.
+
+## RC2 Addendum
+
+### Baseline
+
+- Date: 2026-06-23
+- Tag: `native-multi-agent-v1-rc2`
+- Commit: `811fd39 docs: record native v1 final gate`
+- Runtime: local Windows dev server at `http://localhost:3000/`
+- Health check: `GET /api/platform -> 200 {"platform":"windows"}`
+
+### Final Gate
+
+Commands:
+
+```powershell
+$env:PATH="C:\Users\luo13\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin;C:\Users\luo13\.cache\codex-runtimes\codex-primary-runtime\dependencies\bin;$env:PATH"
+$env:AGENTHUB_E2E_BROWSER_CHANNEL="chrome"
+pnpm exec playwright test e2e/native-handoff.spec.ts e2e/native-blocker.spec.ts --project=chromium
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm build
+pnpm sqlite:ensure:node
+```
+
+Observed results:
+
+- Playwright native handoff/blocker: 7 passed
+- Vitest: 41 files passed, 277 passed, 1 skipped
+- Typecheck: passed
+- Lint: passed
+- Build: passed
+- `better-sqlite3` restored for Node ABI after build
+
+### RC2 Gate Fix
+
+The first RC2 gate run exposed stale E2E selectors after the task event audit timeline was added:
+
+- Pending handoff text appears both in the editable approval card and in the audit timeline.
+- Blocker type text now renders in summaries as `Blocker: <type>`, not `Type: <type>`.
+
+Fix:
+
+- `826719c test(e2e): align native gate selectors with audit UI`
+
+### Provider Scope
+
+DeepSeek-backed custom agents have real-use acceptance evidence from the original v1 scenarios.
+
+Provider-specific smoke remains pending for:
+
+- OpenAI
+- OpenAI-compatible endpoints
+- Anthropic / Claude Code
+
+Use `docs/runbooks/real-agent-smoke.md` and `e2e/native-real-provider-smoke.spec.ts` for repeatable provider checks.
+
+Configuration check on 2026-06-23:
+
+- `OPENAI_API_KEY`: not set in environment
+- `ANTHROPIC_API_KEY`: not set in environment
+- `AGENTHUB_REAL_SMOKE_PROVIDER`: not set in environment
+- `AGENTHUB_REAL_SMOKE_MODEL`: not set in environment
+- `AGENTHUB_REAL_SMOKE_API_KEY`: not set in environment
+- `AGENTHUB_REAL_SMOKE_BASE_URL`: not set in environment
+- App settings OpenAI key: not configured
+- App settings Anthropic key: not configured
+
+Result: provider-specific smoke was not executed in this pass because the required provider configuration is absent.
+
+### Decision
+
+- [x] RC2 accepted as the current local-use release candidate.
+- [ ] Additional provider smoke required before deciding between `native-multi-agent-v1-rc3` and formal v1.0.
+
+## Post-RC2 Cleanup Check
+
+Command:
+
+```powershell
+pnpm validation:cleanup
+```
+
+Observed dry-run result on 2026-06-23:
+
+- Conversations matched: 0
+- Agents matched: 0
+- Directories matched: 0
+- No cleanup apply was needed.

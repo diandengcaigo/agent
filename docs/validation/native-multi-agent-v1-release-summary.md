@@ -2,9 +2,9 @@
 
 ## Release Candidate
 
-- Candidate: `native-multi-agent-v1-rc1`
-- Baseline commit: `7c693a2 fix(orchestrator): resolve handoff mentions with agent ids`
-- Date: 2026-06-21
+- Candidate: `native-multi-agent-v1-rc2`
+- Baseline commit: `811fd39 docs: record native v1 final gate`
+- Date: 2026-06-23
 - Runtime: local Windows dev server at `http://localhost:3000/`
 - Health check: `GET /api/platform -> 200 {"platform":"windows"}`
 
@@ -27,11 +27,20 @@ The core loop is working with real custom agents backed by DeepSeek:
 
 Detailed record: `docs/validation/native-multi-agent-v1-acceptance.md`
 
-Real-agent conversations:
+Real-agent DeepSeek conversations:
 
 - Handoff: `conv_oMF1VeaXzgGQ`
 - Missing capability remediation: `conv_Tx9vxDlYXqQR`
 - Missing tool remediation: `conv_s0C7zT0EHhqq`
+
+RC2 automated release gate:
+
+- Playwright native handoff/blocker: 7 passed
+- Vitest: 41 files passed, 277 passed, 1 skipped
+- Typecheck: passed
+- Lint: passed
+- Build: passed
+- Node SQLite ABI restored after build
 
 Validated event sequences:
 
@@ -71,32 +80,50 @@ Validated event sequences:
   - `verification_started`
   - `task_completed`
 
-## Fixes From Real Validation
+## Fixes From Real Validation And RC2 Gate
 
 Real validation found a target-resolution defect:
 
 - Input: `@Reviewer (ag_reviewer)`
 - Previous behavior: rejected as an unknown target.
-- Fixed behavior: `resolveAgentTarget()` now recognizes parenthesized agent ids and resolves to `ag_reviewer`.
+- Fixed behavior: `resolveAgentTarget()` recognizes parenthesized agent ids and resolves to `ag_reviewer`.
 
 Real validation also found an operations issue:
 
 - `.agenthub-data/**` runtime files were included in ESLint after real use generated deployment/workspace JS files.
 - Fixed behavior: `.agenthub-data/**` and `.agenthub-data-e2e/**` are globally ignored by ESLint.
 
-## Known Limits
+RC2 gate found stale E2E selectors after the task event audit timeline was added:
 
-- Scenario C required prompt constraints to keep the remediation task as `taskKind=analysis`. A first attempt allowed Orchestrator to add project/build completion gates to a read-only inspection task, causing task failure. This is accepted for rc1 as a prompt robustness risk, not a broken v1 core loop.
-- Temporary validation agent `ag_xkQNRn8hUMai` remains in the local database because Scenario C conversation history references it. Delete it only after the team no longer needs to inspect that evidence.
-- Full release readiness for other provider adapters still requires separate smoke runs for Claude Code, Codex, and OpenAI-compatible providers.
-- Per-agent path allowlists and a dedicated audit dashboard remain post-v1 hardening work.
+- Pending handoff text now appears in both the approval card and the audit timeline.
+- Blocker summaries now render as `Blocker: <type>`.
+- Fixed behavior: E2E selectors target the pending handoff card specifically and assert current blocker text.
+
+## Completed Post-RC1 Hardening
+
+- Visible permission matrix controls in agent creation and editing.
+- Per-agent workspace path allowlist model, policy enforcement, and UI configuration.
+- Agent detail popovers show full-workspace vs restricted workspace scope.
+- Task event audit timeline is visible in the conversation execution surface.
+- The timeline now includes a compact per-agent event summary with task count, event count, and latest event.
+- Validation cleanup tooling is available via `pnpm validation:cleanup`.
+- Final release gate is recorded in the implementation plan.
+
+## Remaining Risks
+
+- Provider coverage is still incomplete. DeepSeek-backed custom agents have real-use evidence; OpenAI, OpenAI-compatible endpoints, and Anthropic / Claude Code still need provider-specific smoke runs.
+- Scenario C originally required prompt constraints to keep the remediation task as `taskKind=analysis`. Tests now cover read-only remediation downgrade behavior, but provider-specific prompting may still expose drift.
+- Per-agent audit is visible in task timelines and agent details, but there is not yet a dedicated standalone audit page grouped by conversation, task, and agent id.
+- Cleanup dry-run on 2026-06-23 matched 0 validation conversations, 0 agents, and 0 directories; no cleanup apply was needed.
 
 ## Verification Commands
 
-Last verification after the real-validation fix:
+Final RC2 gate:
 
 ```powershell
-pnpm exec vitest run src/server/agent-runner-handoff.test.ts src/server/native-handoff-flow.test.ts src/server/handoff-risk.test.ts
+$env:PATH="C:\Users\luo13\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin;C:\Users\luo13\.cache\codex-runtimes\codex-primary-runtime\dependencies\bin;$env:PATH"
+$env:AGENTHUB_E2E_BROWSER_CHANNEL="chrome"
+pnpm exec playwright test e2e/native-handoff.spec.ts e2e/native-blocker.spec.ts --project=chromium
 pnpm test
 pnpm typecheck
 pnpm lint
@@ -106,19 +133,34 @@ pnpm sqlite:ensure:node
 
 Observed results:
 
-- Targeted Vitest: 3 files, 28 tests passed.
-- Full Vitest: 36 files passed, 252 tests passed, 1 skipped.
+- Playwright: 7 tests passed.
+- Full Vitest: 41 files passed, 277 tests passed, 1 skipped.
 - Typecheck: passed.
 - Lint: passed.
-- Build: passed after stopping the dev server so Electron SQLite ABI rebuild could replace the native binding.
-- Node SQLite ABI restored: `better-sqlite3 ok for node abi 127`.
+- Build: passed.
+- Node SQLite ABI restored after build.
 
 ## Next Phase
 
-Post-rc1 work should focus on hardening, not expanding the core protocol:
+Post-RC2 work should focus on provider expansion and operator-grade auditability:
 
-- Make Orchestrator reliably infer analysis-only remediation and avoid project/build gates for read-only recovery tasks.
-- Add visible permission matrix controls in agent settings.
-- Add a richer task-event audit/timeline view.
-- Add provider-specific real-agent smoke runs.
-- Add cleanup tooling for validation agents and conversations.
+1. Run provider-specific real-agent smoke for OpenAI, OpenAI-compatible, and Anthropic / Claude Code.
+2. Harden Orchestrator remediation against read-only recovery drift across providers.
+3. Add a dedicated standalone audit page grouped by conversation, task, and agent id if timeline summaries are not enough for operators.
+4. Decide between `native-multi-agent-v1-rc3` and a formal v1.0 release record after provider smoke results are known.
+
+## RC3 / v1.0 Decision
+
+No new release candidate is created from this pass.
+
+Reason:
+
+- RC2 remains the latest tagged release candidate.
+- Post-RC2 hardening and documentation updates are on `main`.
+- Provider-specific smoke did not run because OpenAI, OpenAI-compatible, and Anthropic / Claude Code credentials are not configured in the current environment.
+
+Next release action:
+
+- Configure at least one additional provider and run `e2e/native-real-provider-smoke.spec.ts`.
+- If provider smoke passes without adapter fixes, tag `native-multi-agent-v1-rc3`.
+- If provider smoke exposes adapter or prompt drift, fix it first, rerun the final gate, then tag RC3.

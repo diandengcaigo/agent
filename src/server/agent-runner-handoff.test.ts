@@ -138,6 +138,62 @@ describe('AgentRunner native handoff helpers', () => {
       acceptanceCriteria: ['Summarize the blocker cause'],
     })
   })
+
+  it('downgrades missing capability remediation that only inspects and reroutes work', () => {
+    expect(
+      normalizeRemediationPlanItem({
+        id: 't2',
+        agentId: 'ag_reviewer',
+        task:
+          'Investigate the missing_capability blocker and recommend the correct reviewer. This is read-only analysis; do not modify files.',
+        taskKind: 'test',
+        expectedOutputs: [
+          { id: 'project', type: 'project', required: true },
+          { id: 'summary', type: 'document', required: true },
+        ],
+        requiredCommands: [{ command: 'pnpm test' }],
+        requiredEvidence: ['test command passed'],
+        targetPaths: ['docs/validation'],
+        expectedWorkspaceChanges: ['No file changes'],
+        acceptanceCriteria: ['Identify the correct target agent'],
+      }),
+    ).toEqual({
+      id: 't2',
+      agentId: 'ag_reviewer',
+      task:
+        'Investigate the missing_capability blocker and recommend the correct reviewer. This is read-only analysis; do not modify files.',
+      taskKind: 'analysis',
+      expectedOutputs: [{ id: 'summary', type: 'document', required: true }],
+      targetPaths: ['docs/validation'],
+      acceptanceCriteria: ['Identify the correct target agent'],
+    })
+  })
+
+  it('does not downgrade implementation remediation that still needs workspace changes', () => {
+    expect(
+      normalizeRemediationPlanItem({
+        id: 't2',
+        agentId: 'ag_frontend',
+        task: 'Fix the missing_tool blocker by adding the required file reader integration.',
+        taskKind: 'code',
+        expectedOutputs: [{ id: 'project', type: 'project', required: true }],
+        requiredCommands: [{ command: 'pnpm test' }],
+        targetPaths: ['src/server'],
+        expectedWorkspaceChanges: ['Modify source files'],
+        acceptanceCriteria: ['Integration is implemented'],
+      }),
+    ).toEqual({
+      id: 't2',
+      agentId: 'ag_frontend',
+      task: 'Fix the missing_tool blocker by adding the required file reader integration.',
+      taskKind: 'code',
+      expectedOutputs: [{ id: 'project', type: 'project', required: true }],
+      requiredCommands: [{ command: 'pnpm test' }],
+      targetPaths: ['src/server'],
+      expectedWorkspaceChanges: ['Modify source files'],
+      acceptanceCriteria: ['Integration is implemented'],
+    })
+  })
 })
 
 function childTaskContextFixture() {
