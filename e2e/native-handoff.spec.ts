@@ -50,9 +50,10 @@ async function startPendingHandoff(page: Page, title: string) {
     'E2E_HANDOFF_PLAN: run the minimal native handoff validation.',
   )
 
-  const handoffCard = page.locator('section').filter({
-    hasText: 'Handoff to @E2E Target for downstream completion',
-  })
+  const handoffCard = page
+    .locator('section')
+    .filter({ hasText: 'Handoff to @E2E Target for downstream completion' })
+    .filter({ hasText: 'Pending work' })
   await expect(handoffCard).toBeVisible({
     timeout: 30_000,
   })
