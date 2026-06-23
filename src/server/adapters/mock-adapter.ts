@@ -1,7 +1,17 @@
 import type { StreamEvent } from '@/shared/types'
 import { newMessageId, newToolCallId } from '@/server/ids'
+import { toolRegistry } from '@/server/tools/registry'
+import type { ToolContext } from '@/server/tools/types'
+import { db, schema } from '@/db/client'
+import { eq } from 'drizzle-orm'
 
 import type { AdapterInput, AgentPlatformAdapter } from './types'
+
+function hasArtifactId(
+  value: unknown,
+): value is { artifactId: string } {
+  return typeof value === 'object' && value !== null && 'artifactId' in value && typeof (value as { artifactId: unknown }).artifactId === 'string'
+}
 
 /**
  * MockAdapter — 不调用任何真实 LLM，按预设脚本吐流式事件。
@@ -137,14 +147,69 @@ export class MockAdapter implements AgentPlatformAdapter {
           args: step.args,
         }
         await sleep(300)
+
+        // 对 write_artifact / deploy_artifact 真实执行工具，以便产物落 DB 并发布 artifact.create / deploy.status
+        let toolResult: unknown = step.result ?? { ok: true }
+        if (step.toolName === 'write_artifact' || step.toolName === 'deploy_artifact') {
+          const toolCtx: ToolContext = {
+            conversationId: input.conversationId,
+            workspacePath: input.workspacePath,
+            agentId: input.agentId,
+            runId: input.runId,
+            abortSignal: signal,
+          }
+          const executed = await toolRegistry.execute(step.toolName, step.args, toolCtx)
+          if (executed.ok) {
+            toolResult = executed.value ?? { ok: true }
+          } else {
+            toolResult = { ok: false, error: executed.error }
+          }
+        }
+
         yield {
           type: 'tool.result',
           conversationId: input.conversationId,
           timestamp: Date.now(),
           messageId,
           callId,
-          result: step.result ?? { ok: true },
+          result: toolResult,
           isError: false,
+        }
+
+        // write_artifact 成功后发布 artifact.create 事件
+        if (step.toolName === 'write_artifact' && hasArtifactId(toolResult)) {
+          const artifact = await db.query.artifacts.findFirst({
+            where: eq(schema.artifacts.id, toolResult.artifactId),
+          })
+          if (artifact) {
+            yield {
+              type: 'artifact.create',
+              conversationId: input.conversationId,
+              timestamp: Date.now(),
+              artifact: {
+                id: artifact.id,
+                conversationId: artifact.conversationId,
+                type: artifact.type,
+                title: artifact.title,
+                content: artifact.content,
+                version: artifact.version,
+                parentArtifactId: artifact.parentArtifactId ?? undefined,
+                createdByAgentId: artifact.createdByAgentId,
+                createdAt: artifact.createdAt,
+              },
+            } as StreamEvent
+          }
+        }
+
+        // deploy_artifact 成功后发布 deploy.status 事件
+        if (step.toolName === 'deploy_artifact' && typeof toolResult === 'object' && toolResult !== null && 'status' in toolResult) {
+          yield {
+            type: 'deploy.status',
+            conversationId: input.conversationId,
+            timestamp: Date.now(),
+            messageId,
+            deployment: toolResult as import('@/shared/types').DeployStatusRecord,
+          } as StreamEvent
         }
       }
     }
@@ -240,6 +305,10 @@ function pickScript(prompt: string): ScriptStep[] {
   if (/e2e_unrecoverable_blocker_plan/i.test(prompt)) return e2eUnrecoverableBlockerPlanScript()
   if (/e2e_user_input_blocker_plan/i.test(prompt)) return e2eUserInputBlockerPlanScript()
   if (/e2e_auto_handoff_plan/i.test(prompt)) return e2eAutoHandoffPlanScript()
+  if (/e2e_mock_artifact_complete/i.test(prompt)) return E2E_MOCK_ARTIFACT_COMPLETE_SCRIPT
+  if (/e2e_artifact_maker_complete/i.test(prompt)) return E2E_ARTIFACT_MAKER_COMPLETE_SCRIPT
+  if (/e2e_artifact_make/i.test(prompt)) return E2E_ARTIFACT_MAKE_SCRIPT
+  if (/e2e_group_dispatch_plan/i.test(prompt)) return e2eGroupDispatchPlanScript()
   if (/e2e_handoff_plan/i.test(prompt)) return e2eHandoffPlanScript()
   if (/(你好|hello|hi|您好)/.test(p)) return GREETING_SCRIPT
   if (/(写代码|代码|code|component|组件)/.test(p)) return CODE_SCRIPT
@@ -689,6 +758,117 @@ const E2E_TARGET_COMPLETE_SCRIPT: ScriptStep[] = [
   },
   { kind: 'text', content: 'E2E target completed approved handoff.' },
 ]
+
+// ─── E2E 产物测试脚本 ──────────────────────────────────────
+
+const E2E_ARTIFACT_MAKE_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: '用户要求创建产物。先写一个 document 类型的 artifact，再部署预览。' },
+  {
+    kind: 'tool',
+    toolName: 'write_artifact',
+    args: {
+      type: 'document',
+      title: 'E2E 测试文档',
+      content: {
+        format: 'markdown',
+        content: '# E2E 产物测试\n\n这是一个由 E2E 测试自动生成的产物文档。\n\n## 验证项\n\n- [x] write_artifact 调用成功\n- [x] artifact.create 事件发布\n- [x] 前端渲染产物卡片\n',
+      },
+    },
+  },
+  { kind: 'text', content: '已创建测试文档产物，你可以在聊天面板中看到产物卡片。' },
+]
+
+const E2E_MOCK_ARTIFACT_COMPLETE_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E Mock agent 收到群聊派发任务，需要产出 document 产物并提交完成。' },
+  {
+    kind: 'tool',
+    toolName: 'write_artifact',
+    args: {
+      type: 'document',
+      title: 'E2E Mock 分析报告',
+      content: {
+        format: 'markdown',
+        content: '# E2E Mock 分析报告\n\n## 摘要\n\nMock agent 在群聊派发中完成了指定的分析任务。\n\n## 结论\n\n一切正常。\n',
+      },
+    },
+  },
+  {
+    kind: 'tool',
+    toolName: 'report_task_result',
+    args: {
+      status: 'complete',
+      summary: 'E2E Mock agent completed artifact task',
+    },
+    result: {
+      status: 'complete',
+      summary: 'E2E Mock agent completed artifact task',
+    },
+  },
+  { kind: 'text', content: 'E2E Mock 已完成分析报告产物并提交任务结果。' },
+]
+
+const E2E_ARTIFACT_MAKER_COMPLETE_SCRIPT: ScriptStep[] = [
+  { kind: 'thinking', content: 'E2E Artifact Maker 收到群聊派发任务，产出 web_app 产物并部署预览。' },
+  {
+    kind: 'tool',
+    toolName: 'write_artifact',
+    args: {
+      type: 'web_app',
+      title: 'E2E 演示网页',
+      content: {
+        files: {
+          'index.html': '<!doctype html><html><head><meta charset="UTF-8"><title>E2E Demo</title><style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f0f4f8}.card{background:#fff;padding:2rem;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.1)}h1{color:#1a3c6e}</style></head><body><div class="card"><h1>E2E 产物预览测试</h1><p>此页面由 Artifact Maker agent 自动生成。</p></div></body></html>',
+        },
+        entry: 'index.html',
+      },
+    },
+  },
+  {
+    kind: 'tool',
+    toolName: 'report_task_result',
+    args: {
+      status: 'complete',
+      summary: 'E2E Artifact Maker completed web app artifact and deploy',
+    },
+    result: {
+      status: 'complete',
+      summary: 'E2E Artifact Maker completed web app artifact and deploy',
+    },
+  },
+  { kind: 'text', content: 'E2E Artifact Maker 已完成 web_app 产物并提交任务结果。' },
+]
+
+function e2eGroupDispatchPlanScript(): ScriptStep[] {
+  return [
+    {
+      kind: 'thinking',
+      content: 'E2E group dispatch validation: create two parallel tasks for different agents producing artifacts.',
+    },
+    {
+      kind: 'tool',
+      toolName: 'plan_tasks',
+      args: {
+        reasoning: 'Deterministic E2E group dispatch uses two agents: E2E Mock for document artifact, E2E Artifact Maker for web app artifact.',
+        tasks: [
+          {
+            id: 't_mock',
+            agentId: 'ag_e2e_mock',
+            task: 'E2E_MOCK_ARTIFACT_COMPLETE: produce a document artifact and report task result.',
+            taskKind: 'analysis',
+          },
+          {
+            id: 't_artifact',
+            agentId: 'ag_e2e_artifact_maker',
+            task: 'E2E_ARTIFACT_MAKER_COMPLETE: produce a web_app artifact and report task result.',
+            taskKind: 'implementation',
+          },
+        ],
+      },
+      result: { ok: true, value: { acknowledged: true, taskCount: 2 } },
+    },
+    { kind: 'text', content: '已生成 E2E group dispatch 产物验证计划，包含两个并行任务，等待用户确认执行。' },
+  ]
+}
 
 function chunkText(text: string, size: number): string[] {
   const chunks: string[] = []

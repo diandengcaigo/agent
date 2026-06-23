@@ -168,7 +168,7 @@ function renderBlocks(
 ) {
   const metricOnly = blocks.length > 0 && blocks.every((block) => block.type === 'metric')
   if (metricOnly) {
-    renderMetricGrid(
+    renderDataLayout(
       slide,
       shapeTypes,
       blocks.filter((block): block is Extract<PptBlock, { type: 'metric' }> => block.type === 'metric'),
@@ -323,6 +323,93 @@ function renderMetricGrid(
     const cardY = y + row * (cardH + 0.18)
     if (cardY + cardH > maxY) return
     renderMetricCard(slide, shapeTypes, metric, theme, 0.75 + col * (cardW + 0.2), cardY, cardW, cardH)
+  })
+}
+
+/** Data layout for metric-only slides — larger data cards with left accent bars per tone. */
+function renderDataLayout(
+  slide: PptxSlideLike,
+  shapeTypes: PptxShapeTypes,
+  metrics: Array<Extract<PptBlock, { type: 'metric' }>>,
+  theme: ResolvedPptTheme,
+  y: number,
+  maxY: number,
+) {
+  const cols = metrics.length <= 2 ? metrics.length : 2
+  const cardW = cols === 1 ? 8.5 : 4.15
+  const cardH = 1.05
+  const gapX = 0.2
+  const gapY = 0.2
+  const startX = 0.75
+  metrics.slice(0, 6).forEach((metric, index) => {
+    const col = index % cols
+    const row = Math.floor(index / cols)
+    const cardX = startX + col * (cardW + gapX)
+    const cardY = y + row * (cardH + gapY)
+    if (cardY + cardH > maxY) return
+    const toneCol = toneColor(metric.tone, theme)
+
+    // Left accent bar based on tone (~4px wide)
+    slide.addShape(shapeTypes.rect, {
+      x: cardX,
+      y: cardY,
+      w: 0.05,
+      h: cardH,
+      fill: { color: toneCol },
+      line: { color: toneCol, width: 0 },
+    })
+
+    // Card background
+    slide.addShape(shapeTypes.rect, {
+      x: cardX + 0.05,
+      y: cardY,
+      w: cardW - 0.05,
+      h: cardH,
+      rectRadius: 0.08,
+      fill: { color: theme.surface },
+      line: { color: theme.divider, width: 0.5 },
+    })
+
+    // Label
+    slide.addText(metric.label, {
+      x: cardX + 0.22,
+      y: cardY + 0.12,
+      w: cardW - 0.44,
+      h: 0.2,
+      fontSize: 9.5,
+      bold: true,
+      color: theme.textMuted,
+      fontFace: theme.fontBody,
+      margin: 0,
+    })
+
+    // Value
+    slide.addText(metric.value, {
+      x: cardX + 0.22,
+      y: cardY + 0.34,
+      w: cardW - 0.44,
+      h: 0.42,
+      fontSize: 24,
+      bold: true,
+      color: toneCol,
+      fontFace: theme.fontHeading,
+      fit: 'shrink',
+      margin: 0,
+    })
+
+    // Change indicator
+    if (metric.change) {
+      slide.addText(metric.change, {
+        x: cardX + 0.22,
+        y: cardY + 0.8,
+        w: cardW - 0.44,
+        h: 0.18,
+        fontSize: 9,
+        color: toneCol,
+        fontFace: theme.fontBody,
+        margin: 0,
+      })
+    }
   })
 }
 
@@ -603,19 +690,32 @@ function renderCalloutAt(
   h: number,
 ): number {
   const color = toneColor(block.tone, theme)
+  // Thick left accent bar (~4px) when tone is set
+  if (block.tone) {
+    slide.addShape(shapeTypes.rect, {
+      x,
+      y,
+      w: 0.05,
+      h,
+      fill: { color },
+      line: { color, width: 0 },
+    })
+  }
+  const cardX = block.tone ? x + 0.05 : x
+  const cardW = block.tone ? w - 0.05 : w
   slide.addShape(shapeTypes.rect, {
-    x,
+    x: cardX,
     y,
-    w,
+    w: cardW,
     h,
     rectRadius: 0.08,
     fill: { color: theme.surface },
-    line: { color, width: 0.8 },
+    line: { color: theme.divider, width: 0.5 },
   })
   slide.addText([block.title, block.text].filter(Boolean).join('\n'), {
-    x: x + 0.16,
+    x: cardX + 0.16,
     y: y + 0.1,
-    w: w - 0.32,
+    w: cardW - 0.32,
     h: h - 0.14,
     fontSize: block.title ? 9 : 10,
     color: theme.textBody,

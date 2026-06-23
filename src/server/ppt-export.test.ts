@@ -57,4 +57,60 @@ describe('slidesToPptxBuffer', () => {
     expect(buf[0]).toBe(0x50)
     expect(buf[1]).toBe(0x4b)
   })
+
+  it('renders callout blocks with tone accent bar (positive/negative/warning/info)', async () => {
+    const buf = await slidesToPptxBuffer(
+      {
+        type: 'ppt',
+        title: 'Callout Test',
+        slides: [
+          {
+            title: '通知',
+            layout: 'content',
+            blocks: [
+              { type: 'callout', text: '项目已按时交付', tone: 'positive' },
+              { type: 'callout', text: '注意预算超支风险', tone: 'warning' },
+              { type: 'callout', text: '请于周五前提交', tone: 'info' },
+              { type: 'callout', text: '服务器宕机', tone: 'negative' },
+            ],
+          },
+        ],
+      },
+      'fallback',
+    )
+    expect(buf.length).toBeGreaterThan(0)
+    expect(buf[0]).toBe(0x50)
+    expect(buf[1]).toBe(0x4b)
+  })
+
+  it('uses data layout for metric-only slides', async () => {
+    const buf = await slidesToPptxBuffer(
+      {
+        type: 'ppt',
+        title: 'Data Dashboard',
+        slides: [
+          {
+            title: 'KPI 仪表盘',
+            layout: 'content',
+            blocks: [
+              { type: 'metric', label: 'MAU', value: '2.4M', change: '+12%', tone: 'positive' },
+              { type: 'metric', label: '收入', value: '¥8.2M', change: '+18%', tone: 'positive' },
+              { type: 'metric', label: '转化率', value: '3.2%', change: '-0.5%', tone: 'negative' },
+              { type: 'metric', label: 'NPS', value: '72', change: '+3pt', tone: 'positive' },
+            ],
+          },
+          {
+            title: '单指标',
+            blocks: [
+              { type: 'metric', label: '在线用户', value: '12,845', tone: 'info' },
+            ],
+          },
+        ],
+      },
+      'fallback',
+    )
+    expect(buf.length).toBeGreaterThan(0)
+    expect(buf[0]).toBe(0x50)
+    expect(buf[1]).toBe(0x4b)
+  })
 })
