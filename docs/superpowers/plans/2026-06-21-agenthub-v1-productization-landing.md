@@ -158,7 +158,7 @@ git commit -m "docs: document local runtime hygiene"
 - Create: `docs/runbooks/real-agent-smoke.md`
 - Modify: `README.md` only after the smoke has passed at least once.
 
-- [ ] **Step 1: Create the runbook**
+- [x] **Step 1: Create the runbook**
 
 Create `docs/runbooks/real-agent-smoke.md` with this content:
 
@@ -847,7 +847,7 @@ eslint src/components/agent-info-popover.tsx src/components/agent-library.tsx sr
 - Create: `docs/runbooks/local-dev-server.md`
 - Modify: `README.md`
 
-- [ ] **Step 1: Create the runbook**
+- [x] **Step 1: Create the runbook**
 
 Create `docs/runbooks/local-dev-server.md`:
 
@@ -916,7 +916,7 @@ pnpm sqlite:ensure:node
 ```
 ```
 
-- [ ] **Step 2: Link from README**
+- [x] **Step 2: Link from README**
 
 Add a short link under README development or multi-agent sections:
 
@@ -924,7 +924,7 @@ Add a short link under README development or multi-agent sections:
 - Local development and validation runbook: `docs/runbooks/local-dev-server.md`
 ```
 
-- [ ] **Step 3: Commit the runbook**
+- [x] **Step 3: Commit the runbook**
 
 Run:
 
@@ -935,6 +935,16 @@ git commit -m "docs: add local dev server runbook"
 
 Expected: one docs commit.
 
+Current state:
+
+- `docs/runbooks/local-dev-server.md` exists and includes start, hidden start, stop, SQLite ABI repair, validation, and cleanup commands.
+- `README.md` links to the local development runbook from the Native Multi-Agent v1 runbooks list and Quick Start section.
+- Link sanity check passed:
+
+```powershell
+rg -n "Native Multi-Agent v1|real-agent-smoke|native-multi-agent-v1-acceptance|local-dev-server" README.md docs -S
+```
+
 ### Task 9: Add v1 README Usage Section
 
 **Files:**
@@ -942,7 +952,7 @@ Expected: one docs commit.
 - Reference: `docs/runbooks/real-agent-smoke.md`
 - Reference: `docs/validation/native-multi-agent-v1-acceptance.md`
 
-- [ ] **Step 1: Add native multi-agent v1 section**
+- [x] **Step 1: Add native multi-agent v1 section**
 
 Add a concise section:
 
@@ -974,7 +984,7 @@ See:
 - `docs/validation/native-multi-agent-v1-acceptance.md`
 ```
 
-- [ ] **Step 2: Run markdown/link sanity check**
+- [x] **Step 2: Run markdown/link sanity check**
 
 Run:
 
@@ -984,7 +994,7 @@ rg -n "Native Multi-Agent v1|real-agent-smoke|native-multi-agent-v1-acceptance" 
 
 Expected: README links resolve to existing files.
 
-- [ ] **Step 3: Commit README update**
+- [x] **Step 3: Commit README update**
 
 Run:
 
@@ -994,6 +1004,16 @@ git commit -m "docs: document native multi-agent v1 usage"
 ```
 
 Expected: one docs commit.
+
+Current state:
+
+- `README.md` contains the Native Multi-Agent v1 section.
+- `docs/runbooks/real-agent-smoke.md`, `docs/runbooks/local-dev-server.md`, and `docs/validation/native-multi-agent-v1-acceptance.md` all resolve.
+- Link sanity check passed:
+
+```powershell
+rg -n "Native Multi-Agent v1|real-agent-smoke|native-multi-agent-v1-acceptance|local-dev-server" README.md docs -S
+```
 
 ---
 
