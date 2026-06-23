@@ -799,6 +799,28 @@ vitest run src/server/fs-service.test.ts src/server/workspace-utils.test.ts src/
 tsc --noEmit
 ```
 
+- [x] **Step 7: Add workspace allowlist UI configuration**
+
+Implemented:
+
+- `src/shared/workspace-path-allowlist.ts` plus parser tests.
+- Agent create/edit dialog path range textarea.
+- `CreateAgentBody` / `UpdateAgentBody` type support for `workspacePathAllowlist`.
+
+UI semantics:
+
+- Empty textarea submits `[]` and keeps full effective workspace access.
+- One path per line or comma-separated entries are accepted.
+- Existing agents load their saved allowlist into the edit dialog.
+
+Validation already run:
+
+```powershell
+vitest run src/shared/workspace-path-allowlist.test.ts
+tsc --noEmit
+eslint src/components/create-agent-dialog.tsx src/lib/api.ts src/shared/workspace-path-allowlist.ts src/shared/workspace-path-allowlist.test.ts
+```
+
 ---
 
 ## Phase 5: Local Operations And Release Readiness

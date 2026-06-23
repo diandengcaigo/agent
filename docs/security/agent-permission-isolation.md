@@ -48,7 +48,7 @@
 - SDK adapter tool surfaces are filtered differently from custom tool registry entries.
 - `bash` handoff risk is medium by default; destructive command prevention is handled by the command approval and blacklist layers.
 - Artifact write requests are not treated as medium risk unless another requested tool, permission, action, or scheduler context raises the risk.
-- Agent workspace path allowlists are enforced server-side but do not yet have first-class UI controls.
+- Agent workspace path allowlists are configured in the Agent create/edit dialog as workspace-relative entries.
 - Long-running cross-conversation handoff is outside v1.
 - Full audit dashboard is outside v1; task events are the current audit substrate.
 
@@ -60,5 +60,5 @@
 
 ## Next Hardening Candidates
 
-- Add first-class UI controls for agent workspace path allowlists.
+- Add per-agent allowlist audit summaries in the task event or agent detail surfaces.
 - Add per-agent audit views grouped by conversation, task, and agent id.

@@ -45,6 +45,10 @@ import {
   validateOpenAICompatibleApiKey,
   validateOpenAICompatibleBaseUrl,
 } from '@/shared/openai-compatible'
+import {
+  formatWorkspacePathAllowlist,
+  parseWorkspacePathAllowlist,
+} from '@/shared/workspace-path-allowlist'
 import { useAppStore } from '@/stores/app-store'
 
 type AgentTab = 'basic' | 'model' | 'toolsPrompt'
@@ -95,6 +99,7 @@ export function CreateAgentDialog({
   const [provider, setProvider] = useState<Provider>('deepseek')
   const [modelId, setModelId] = useState(PROVIDER_DEFAULTS.deepseek.defaultModel)
   const [toolNames, setToolNames] = useState<Set<string>>(new Set(DEFAULT_CUSTOM_AGENT_TOOLS))
+  const [workspacePathAllowlistText, setWorkspacePathAllowlistText] = useState('')
   const [supportsVision, setSupportsVision] = useState(true)
   const [apiKey, setApiKey] = useState('')
   const [apiBaseUrl, setApiBaseUrl] = useState('')
@@ -130,6 +135,7 @@ export function CreateAgentDialog({
               : PROVIDER_DEFAULTS[p].defaultModel),
       )
       setToolNames(new Set(agent.toolNames))
+      setWorkspacePathAllowlistText(formatWorkspacePathAllowlist(agent.workspacePathAllowlist))
       setSupportsVision(agent.supportsVision)
       setApiKey(agent.apiKey ?? '')
       setApiBaseUrl(agent.apiBaseUrl ?? '')
@@ -142,6 +148,7 @@ export function CreateAgentDialog({
       setProvider('deepseek')
       setModelId(PROVIDER_DEFAULTS.deepseek.defaultModel)
       setToolNames(new Set(DEFAULT_CUSTOM_AGENT_TOOLS))
+      setWorkspacePathAllowlistText('')
       setSupportsVision(true)
       setApiKey('')
       setApiBaseUrl('')
@@ -206,6 +213,7 @@ export function CreateAgentDialog({
             : PROVIDER_DEFAULTS[p].defaultModel),
     )
     setToolNames(new Set(draft.toolNames))
+    setWorkspacePathAllowlistText('')
     setSupportsVision(draft.supportsVision)
     setApiKey('')
     setApiBaseUrl('')
@@ -235,6 +243,7 @@ export function CreateAgentDialog({
         modelProvider: isSdkAgent ? undefined : draft.modelProvider,
         modelId: draft.modelId?.trim() || undefined,
         toolNames: isSdkAgent ? [] : draft.toolNames,
+        workspacePathAllowlist: [],
         supportsVision: draft.supportsVision,
       }
       const created = await createAgent(body)
@@ -279,6 +288,7 @@ export function CreateAgentDialog({
       .split(/[,，\s]+/)
       .map((s) => s.trim())
       .filter(Boolean)
+    const workspacePathAllowlist = parseWorkspacePathAllowlist(workspacePathAllowlistText)
 
     setSubmitting(true)
     try {
@@ -295,6 +305,7 @@ export function CreateAgentDialog({
           modelProvider: isSdkAgent ? undefined : provider,
           modelId: isSdkAgent ? modelId.trim() || null : modelId.trim(),
           toolNames: isSdkAgent ? [] : Array.from(toolNames),
+          workspacePathAllowlist,
           supportsVision,
           apiKey: trimmedApiKey || null,
           apiBaseUrl: trimmedApiBaseUrl || null,
@@ -312,6 +323,7 @@ export function CreateAgentDialog({
           modelProvider: isSdkAgent ? undefined : provider,
           modelId: modelId.trim() || undefined,
           toolNames: isSdkAgent ? [] : Array.from(toolNames),
+          workspacePathAllowlist,
           supportsVision,
           apiKey: trimmedApiKey || undefined,
           apiBaseUrl: trimmedApiBaseUrl || undefined,
@@ -742,6 +754,21 @@ export function CreateAgentDialog({
                     </div>
                   </div>
                 )}
+
+                <div className="grid grid-cols-[80px_1fr] items-start gap-3">
+                  <Label>路径范围</Label>
+                  <div className="space-y-1.5">
+                    <Textarea
+                      value={workspacePathAllowlistText}
+                      onChange={(e) => setWorkspacePathAllowlistText(e.target.value)}
+                      placeholder={'src\ndocs\napps/web'}
+                      className="min-h-[72px] font-mono text-xs"
+                    />
+                    <div className="text-[10px] text-muted-foreground">
+                      留空表示整个 workspace；非空时仅允许这些路径及其子路径。支持一行一个或逗号分隔。
+                    </div>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-[80px_1fr] items-start gap-3">
                   <Label required>System Prompt</Label>
