@@ -56,9 +56,9 @@
 
 - Agent creation and editing now render a first-class permission matrix derived from configured `toolNames`.
 - The matrix keeps disabled permission rows visible so users can see both enabled and closed boundaries.
+- Agent detail popovers show whether workspace access is unrestricted or limited to configured allowlist paths.
 - SDK agents show an AgentHub-side boundary summary, while the actual runtime tool surface remains owned by the SDK adapter.
 
 ## Next Hardening Candidates
 
-- Add per-agent allowlist audit summaries in the task event or agent detail surfaces.
 - Add per-agent audit views grouped by conversation, task, and agent id.

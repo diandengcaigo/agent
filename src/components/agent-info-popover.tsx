@@ -1,6 +1,6 @@
 'use client'
 
-import { Eye, Pencil, ShieldCheck, Sparkles, Wrench } from 'lucide-react'
+import { Eye, FolderTree, Pencil, ShieldCheck, Sparkles, Wrench } from 'lucide-react'
 import { useState } from 'react'
 
 import { AgentAvatar } from '@/components/agent-avatar'
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/popover'
 import type { AgentRow } from '@/db/schema'
 import { cn } from '@/lib/utils'
+import { describeWorkspacePathAllowlist } from '@/shared/workspace-path-allowlist'
 
 type Size = 'xs' | 'sm' | 'md' | 'lg'
 
@@ -35,6 +36,7 @@ export function AgentInfoPopover({
   const [editOpen, setEditOpen] = useState(false)
 
   const providerLabel = providerName(agent.modelProvider)
+  const pathScope = describeWorkspacePathAllowlist(agent.workspacePathAllowlist)
 
   return (
     <>
@@ -116,6 +118,32 @@ export function AgentInfoPopover({
                 </div>
               </div>
             )}
+            <div className="flex items-start gap-1.5">
+              <FolderTree className="mt-0.5 size-3 shrink-0" />
+              <div className="min-w-0 space-y-1">
+                <div className="font-mono text-[10px] text-muted-foreground">{pathScope.label}</div>
+                <div className="flex flex-wrap gap-1">
+                  {pathScope.paths.map((path) => (
+                    <code
+                      key={path}
+                      className={cn(
+                        'rounded px-1 py-0.5 font-mono text-[10px]',
+                        pathScope.restricted
+                          ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                          : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      {path}
+                    </code>
+                  ))}
+                  {pathScope.overflowCount > 0 && (
+                    <span className="rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-muted-foreground">
+                      +{pathScope.overflowCount}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* 编辑入口 */}

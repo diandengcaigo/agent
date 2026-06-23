@@ -3,7 +3,7 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
-import { AgentAvatar } from '@/components/agent-avatar'
+import { AgentInfoPopover } from '@/components/agent-info-popover'
 import { CreateAgentDialog } from '@/components/create-agent-dialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -87,7 +87,7 @@ export function AgentLibrary() {
                 key={a.id}
                 className="group flex items-start gap-2 rounded-md border bg-card px-2 py-2 transition hover:border-foreground/20"
               >
-                <AgentAvatar agent={a} size="md" />
+                <AgentInfoPopover agent={a} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-xs font-medium">{a.name}</span>

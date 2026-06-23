@@ -821,6 +821,22 @@ tsc --noEmit
 eslint src/components/create-agent-dialog.tsx src/lib/api.ts src/shared/workspace-path-allowlist.ts src/shared/workspace-path-allowlist.test.ts
 ```
 
+- [x] **Step 7.5: Surface allowlist scope in Agent details**
+
+Implemented:
+
+- `describeWorkspacePathAllowlist()` for stable visible summaries.
+- Agent detail popovers show `Full workspace` or `Limited to N paths`.
+- The Agents page uses the same detail popover as conversation participants.
+
+Validation already run:
+
+```powershell
+vitest run src/shared/workspace-path-allowlist.test.ts
+tsc --noEmit
+eslint src/components/agent-info-popover.tsx src/components/agent-library.tsx src/shared/workspace-path-allowlist.ts src/shared/workspace-path-allowlist.test.ts
+```
+
 ---
 
 ## Phase 5: Local Operations And Release Readiness
