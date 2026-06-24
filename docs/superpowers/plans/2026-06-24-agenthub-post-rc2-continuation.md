@@ -1,0 +1,78 @@
+# AgentHub Post-RC2 Continuation Plan
+
+> Current owner: Codex. Keep AgentHub as the primary product surface; do not reintroduce Feishu/Hermes runtime entrypoints.
+
+## Goal
+
+Move AgentHub from the accepted `native-multi-agent-v1-rc2` local-use baseline to an RC3 local-hardening record while keeping formal v1.0 gated on future provider evidence.
+
+## Current Baseline
+
+- Native Multi-Agent v1 RC2 is accepted for local use with DeepSeek-backed custom-agent evidence.
+- External MCP P0/P1 is complete: global server config, Agent opt-in, Claude Code / Codex adapter wiring, custom adapter MCP client, UI, specs, and tests.
+- Standalone task-event audit page exists at `/audit`.
+- Provider-specific real-agent smoke is waived for the RC3 local-hardening record because no OpenAI / OpenAI-compatible / Anthropic credentials are available in the current environment.
+- Working tree also contains a pre-existing local `next.config.ts` change for `allowedDevOrigins`; do not revert it.
+
+## Execution Rule
+
+Default to single-threaded work while touching shared product surfaces. Start multi-agent only when two independent branches can progress without editing the same files, for example:
+
+- one branch validates provider-specific smoke with configured credentials;
+- another branch implements MCP approval gates or connection preview internals;
+- another branch iterates audit UI based on captured real-provider task-event data.
+
+## Track A — Provider Smoke And Release Decision
+
+- [x] Add a provider-smoke readiness command that checks `AGENTHUB_REAL_SMOKE_*`, provider fallback env vars, and app settings without printing secrets.
+- [x] Link the readiness command from the real-agent smoke runbook.
+- [x] Attempt gated provider smoke and record the skip caused by missing provider/model/key configuration.
+- [x] Record `native-multi-agent-v1-rc3-local-hardening` with provider smoke waived for this pass.
+- [ ] When credentials are configured, run `e2e/native-real-provider-smoke.spec.ts` before formal v1.0.
+- [ ] If smoke exposes adapter or prompt drift, fix and rerun targeted/final gates before formal v1.0.
+
+## Track B — External MCP After P0
+
+- [x] P0: `mcp_servers`, `agents.mcpServerIds`, settings UI, Agent opt-in, Claude Code / Codex wiring.
+- [x] Add stricter MCP config validation helpers and tests for invalid transport states.
+- [x] P1: implement custom adapter MCP client layer with per-run connect/listTools/callTool/teardown.
+- [x] P2 partial: implement custom adapter per-tool-per-conversation approval gate for `trust='ask'`.
+- [x] Add optional connection/listTools preview in settings after a safe transport abstraction exists.
+- [x] Extend/verify SDK adapter external MCP permission behavior: Claude Code uses `trust='ask'` approval; Codex only exposes `trust='always'` stdio servers.
+- [x] Reserve the `agenthub` MCP namespace so external servers cannot override the internal AgentHub bridge.
+- [x] P2: add dangerous command prompts for risky stdio registrations.
+- [x] P2: add bounded SSE connection pooling for custom adapter MCP sessions; stdio remains per-run.
+- [x] P2: add SSE OAuth `client_credentials` support for custom adapter MCP servers.
+- [ ] P2 remaining: interactive/browser OAuth flow is deferred until a target provider, redirect URI, token storage, and refresh policy are selected.
+
+## Track C — Operator Auditability
+
+- [x] Add `/audit` standalone task-event view grouped by conversation, agent, and task.
+- [x] Add filter controls for conversation, agent, task id, and event type.
+- [x] Add operator notes to `docs/validation/native-multi-agent-v1-release-summary.md` for the current provider-smoke waiver.
+- [ ] Revisit operator notes after future provider smoke data is reviewed.
+
+## Track D — Documentation And Release Hygiene
+
+- [x] Refresh productization plan status to avoid stale checkbox drift.
+- [x] Keep `README.md`, `OVERVIEW.md`, and relevant specs synchronized after each shipped increment.
+- [x] Keep validation counts as measured snapshots, not durable facts.
+
+## Next Immediate Step
+
+RC3 local-hardening is recorded. Provider smoke is ready to run once `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured; the gated Playwright smoke currently skips without those values. Until credentials are available, keep interactive/browser OAuth explicitly deferred and treat provider coverage as a v1.0 follow-up gate.
+
+Current external blocker:
+
+- `AGENTHUB_REAL_SMOKE_PROVIDER=openai|openai-compatible|anthropic`
+- `AGENTHUB_REAL_SMOKE_MODEL=<provider model id>`
+- provider key via `AGENTHUB_REAL_SMOKE_API_KEY` or the provider-specific fallback env var
+
+Once those are present, run:
+
+```powershell
+pnpm validation:provider-smoke:check
+pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium
+```
+
+Interactive/browser OAuth flow is not part of the RC3 gate unless a concrete target provider and token storage/refresh policy are selected first. SSE machine-to-machine OAuth `client_credentials` is implemented.

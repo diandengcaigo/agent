@@ -15,6 +15,7 @@
 - 模型：custom 走 modelProvider + modelId；SDK adapter 走 modelId
 - 凭据：可选 apiKey / apiBaseUrl（per-agent override）
 - 能力：custom 走 toolNames（勾选）+ supportsVision；SDK adapter 使用各自内置工具集
+- 外部 MCP：从全局 `mcp_servers` 中显式勾选 `mcpServerIds`；默认不启用任何外部 MCP
 
 **自建不可成为 Orchestrator**：当前 service 把 `isOrchestrator` 写死为 `false`（`agent-service.ts:44`）。Orchestrator 只能通过 seed 数据预置（`src/db/seed.ts`）。UI 没有创建 Orchestrator 的入口。**TODO**：未来如要支持「自建 Orchestrator」，需要：
 1. CreateAgentDialog 加 `isOrchestrator` toggle
@@ -38,6 +39,8 @@
 | `apiKey` | string | — | `''` | 命名 provider 留空走 env var；`openai-compatible` 必填 per-agent key |
 | `apiBaseUrl` | string | — | `''` | Claude Code 可填 Anthropic 兼容 endpoint；Codex 仅可填 Codex/Responses 兼容 endpoint；Custom `openai-compatible` 必填 Chat Completions 兼容 endpoint |
 | `toolNames` | string[] | — | 全栈通用预设 | 当前可勾选：`write_artifact` / `deploy_artifact` / `deploy_workspace` / `read_artifact` / `read_attachment` / `ask_user` / `fs_read` / `fs_write` / `bash` |
+| `mcpServerIds` | string[] | — | `[]` | 外部 MCP server opt-in；server 在设置页登记，Agent 手动勾选 |
+| `workspacePathAllowlist` | string[] | — | `[]` | 空数组表示整个 effective workspace；非空时限制 Agent 文件工具和 SDK permission bridge |
 | `supportsVision` | boolean | — | `true` | 决定是否把图片 base64 注入 messages |
 | `avatar` | string | — | `'🤖'` | service 层默认（UI 当前不暴露） |
 | `isBuiltin` | boolean | — | `false` | service 写死，UI 不可改 |
@@ -118,6 +121,17 @@ UI 当前允许勾选产物、附件和 workspace 相关常用工具。`plan_tas
 |---|---|---|
 | 全栈通用 | 全部 `AVAILABLE_AGENT_TOOLS` | 默认；既能创建 artifact，也能直接读写本地 workspace 并运行命令 |
 | 本地代码 | `deploy_workspace` / `read_artifact` / `read_attachment` / `ask_user` / `fs_read` / `fs_write` / `bash` | 读取上游产物，直接在当前 workspace 初始化、修改、验证项目源码，并部署已构建静态目录 |
+
+## 外部 MCP server 勾选
+
+源：`src/components/create-agent-dialog.tsx` + `src/server/mcp-service.ts`
+
+- 外部 MCP server 先在设置页全局登记，再在 Agent 表单里逐个勾选。
+- 勾选结果保存到 `agents.mcp_server_ids`，与 `toolNames` 一样属于 Agent 能力配置。
+- 默认 `[]`，即不启用任何外部 MCP server。
+- AgentRunner 只会解析存在且 `enabled=true` 的 server rows；删除 server 时 service 会清理所有 Agent 上的悬空引用。
+- Claude Code adapter 接收 stdio / SSE server；Codex adapter 当前只接收 `trust='always'` stdio server；Custom adapter 已接入 stdio / SSE MCP client，其中 SSE 使用 bounded connection pool。
+- UI 必须提示外部 MCP server 在 AgentHub workspace 沙箱之外运行，这是用户显式授予的信任；设置页对 risky stdio command 要求保存前确认。SSE MCP 支持静态 headers 或 OAuth `client_credentials`；交互式浏览器 OAuth flow 仍 deferred。
 | 产物交付 | `write_artifact` / `deploy_artifact` / `deploy_workspace` / `read_artifact` / `read_attachment` / `ask_user` | PRD、设计稿、网页原型、文档等聊天内交付；也可发布已有 workspace 静态目录 |
 | 审查验证 | `read_artifact` / `read_attachment` / `ask_user` / `fs_read` / `bash` | 读取产物或本地代码并运行检查，不默认写文件 |
 
@@ -171,7 +185,7 @@ CreateAgentDialog (open, agent=undefined)
        │
        │ 填表 → submit
        ▼
-POST /api/agents { name, description, ..., modelProvider, modelId, apiKey?, apiBaseUrl? }
+POST /api/agents { name, description, ..., modelProvider, modelId, apiKey?, apiBaseUrl?, mcpServerIds? }
        │
        ▼
 createCustomAgent: avatar='🤖' 默认，adapterName='custom'，isBuiltin=false, isOrchestrator=false
@@ -198,7 +212,7 @@ CreateAgentDialog (open, agent=existingRow)
        │ 初始化表单 useEffect 回填字段
        │ 提交 → submit
        ▼
-PATCH /api/agents/:id { ...patch, adapterName? }  // 编辑弹窗会提交当前 adapterName
+PATCH /api/agents/:id { ...patch, adapterName?, mcpServerIds? }  // 编辑弹窗会提交当前 adapterName
        │
        ▼
 updateCustomAgent: 部分更新；切到 SDK adapter 时 modelProvider=null、toolNames=[]；apiKey null 显式清空
@@ -223,6 +237,10 @@ updateCustomAgent: 部分更新；切到 SDK adapter 时 modelProvider=null、to
 | `POST` | `/api/agents` | 创建自建 agent |
 | `PATCH` | `/api/agents/[id]` | 更新（内置也可） |
 | `DELETE` | `/api/agents/[id]` | 删除（内置拒绝） |
+| `GET` | `/api/mcp-servers` | 列出全局外部 MCP server |
+| `POST` | `/api/mcp-servers` | 创建外部 MCP server |
+| `PATCH` | `/api/mcp-servers/[id]` | 更新 / 启停外部 MCP server |
+| `DELETE` | `/api/mcp-servers/[id]` | 删除外部 MCP server，并清理 Agent 引用 |
 
 zod 校验 body 在每个 route 文件内。
 

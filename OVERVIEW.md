@@ -138,7 +138,7 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 | `types.ts` | `AgentPlatformAdapter` 接口（事件流契约,`specs/05`） |
 | `registry.ts` | adapter 注册/选择 |
 | `claude-code-adapter.ts` | `query()` + `canUseTool` 桥 + SDK MCP 工具 + session 续接 |
-| `custom-agent-adapter.ts` | OpenAI 协议 stream + 自驱 tool loop |
+| `custom-agent-adapter.ts` | OpenAI 协议 stream + 自驱 tool loop + 外部 MCP client（stdio per-run、SSE pooled）+ `trust='ask'` 审批门 |
 | `mock-adapter.ts` | 假事件流,开发用 |
 
 ### 工具系统（`src/server/tools/`）

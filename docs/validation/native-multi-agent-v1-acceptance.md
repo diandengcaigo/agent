@@ -146,23 +146,27 @@ Provider-specific smoke remains pending for:
 
 Use `docs/runbooks/real-agent-smoke.md` and `e2e/native-real-provider-smoke.spec.ts` for repeatable provider checks.
 
-Configuration check on 2026-06-23:
+Configuration check on 2026-06-24:
 
-- `OPENAI_API_KEY`: not set in environment
-- `ANTHROPIC_API_KEY`: not set in environment
 - `AGENTHUB_REAL_SMOKE_PROVIDER`: not set in environment
 - `AGENTHUB_REAL_SMOKE_MODEL`: not set in environment
 - `AGENTHUB_REAL_SMOKE_API_KEY`: not set in environment
-- `AGENTHUB_REAL_SMOKE_BASE_URL`: not set in environment
-- App settings OpenAI key: not configured
-- App settings Anthropic key: not configured
+- `OPENAI_API_KEY`: not set in environment
+- `ANTHROPIC_API_KEY`: not set in environment
 
-Result: provider-specific smoke was not executed in this pass because the required provider configuration is absent.
+Result: provider-specific smoke was attempted through the gated Playwright spec on 2026-06-24 and reported 1 skipped because the required provider configuration is absent.
+
+Local hardening completed after RC2:
+
+- External MCP P0/P1 is implemented across Claude Code, Codex, and custom adapter paths.
+- P2 local safety hardening now includes custom/Claude `trust='ask'` approval, Codex `trust='always'` stdio narrowing, settings listTools preview, reserved `agenthub` namespace validation, dangerous stdio command acknowledgement, custom SSE connection pooling, and SSE OAuth `client_credentials`.
+- Interactive/browser OAuth flow support remains deferred until a target provider, redirect URI, token storage, and refresh policy are selected.
 
 ### Decision
 
 - [x] RC2 accepted as the current local-use release candidate.
-- [ ] Additional provider smoke required before deciding between `native-multi-agent-v1-rc3` and formal v1.0.
+- [x] `native-multi-agent-v1-rc3-local-hardening` accepted with additional provider smoke explicitly waived for this pass due unavailable credentials.
+- [ ] Additional provider smoke required before deciding on formal v1.0.
 
 ## Post-RC2 Cleanup Check
 

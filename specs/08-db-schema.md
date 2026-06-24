@@ -2,7 +2,7 @@
 
 > Drizzle ORM + SQLite。本 spec 描述核心表的字段、索引、外键级联策略，是 Spec 01 实体和 native multi-agent 调度状态的物理映射。**修改字段需先讨论。**
 >
-> 7 张「业务表」（agents / conversations / messages / artifacts / workspaces / attachments / agent_runs）映射 Spec 01 的 7 个实体；`conversation_context_summaries` 是上下文压缩基础设施表；`app_settings` 是单行配置表；`dispatch_tasks` / `task_events` / `pending_handoffs` 是 native multi-agent 调度基础设施表。
+> 7 张「业务表」（agents / conversations / messages / artifacts / workspaces / attachments / agent_runs）映射 Spec 01 的 7 个实体；`conversation_context_summaries` 是上下文压缩基础设施表；`app_settings` 是单行配置表；`mcp_servers` 是外部 MCP server 全局配置表；`dispatch_tasks` / `task_events` / `pending_handoffs` 是 native multi-agent 调度基础设施表。
 
 源文件：`src/db/schema.ts`
 
@@ -35,6 +35,8 @@ agents {
   api_key         text              // 该 agent 单独的 key；NULL 走 env
   api_base_url    text              // 该 agent 单独的 endpoint；NULL 走 SDK 默认
   tool_names      text JSON         // string[]，引用 Spec 07
+  workspace_path_allowlist text JSON // string[]，空数组表示整个 effective workspace
+  mcp_server_ids  text JSON         // string[]，启用的外部 MCP server ids
   is_builtin      int  bool default 0
   is_orchestrator int  bool default 0
   supports_vision int  bool default 0
@@ -49,12 +51,50 @@ agents {
 - `api_base_url` 非空时（Claude Code adapter），`api_key` 作为 `ANTHROPIC_AUTH_TOKEN` 传 SDK；`ANTHROPIC_BASE_URL` 设为 `api_base_url`；同时清空 `ANTHROPIC_API_KEY` 防覆盖（详见 Spec 05 ClaudeCodeAdapter）
 - `api_base_url` 非空时（Codex adapter），作为 `@openai/codex-sdk` 的 `baseUrl` 传入；`api_key` 作为 SDK `apiKey`（内部 `CODEX_API_KEY`）传入；endpoint 必须支持 Codex/Responses，DeepSeek 等 Chat Completions-only endpoint 走 Custom adapter
 - `model_provider='openai-compatible'` 时（Custom adapter），`api_key` 与 `api_base_url` 必填；`api_base_url` 作为 OpenAI SDK `baseURL` 传入，endpoint 必须支持 Chat Completions
+- `workspace_path_allowlist=[]` 表示沿用整个 conversation effective workspace；非空时 AgentHub 文件工具与 SDK permission bridge 只允许列出的 workspace-relative 路径及其子路径
+- `mcp_server_ids=[]` 表示不启用外部 MCP server；非空时 AgentRunner 只解析存在且 `enabled=true` 的 `mcp_servers` rows 注入 adapter
 
 **索引**：无（agent 数量小，全表扫描可接受）
 
 ---
 
-## 2. conversations
+## 2. mcp_servers
+
+`mcp_servers` 是外部 MCP server 的全局配置表。Agent 通过 `agents.mcp_server_ids` 显式 opt-in；默认没有任何 Agent 启用外部 MCP。
+
+```ts
+mcp_servers {
+  id          text PK           // mcp_<nanoid>
+  name        text UNIQUE       // 命名空间，仅 [a-z0-9_]
+  transport   text NOT NULL     // 'stdio'|'sse'
+  command     text              // stdio executable
+  args        text JSON         // string[]
+  env         text JSON         // Record<string,string>
+  url         text              // SSE endpoint
+  headers     text JSON         // Record<string,string>
+  auth_type   text NOT NULL     // 'none'|'oauth_client_credentials'，默认 'none'
+  oauth_client_id text          // SSE OAuth client_credentials
+  oauth_client_secret text      // SSE OAuth client_credentials
+  oauth_scope text              // optional OAuth scope
+  trust       text NOT NULL     // 'always'|'ask'，默认 'ask'
+  enabled     int  bool default 1
+  created_at  int  NOT NULL
+}
+```
+
+**约束**：
+- `name` 只能包含小写字母、数字和下划线；外部工具命名空间形如 `mcp__<name>__<tool>`
+- `transport='stdio'` 时 `command` 必填；`transport='sse'` 时 `url` 必填
+- headers/env 可写 `${ENV_NAME}` 占位引用环境变量，避免把密钥直接写入 DB
+- `auth_type='oauth_client_credentials'` 仅支持 SSE MCP server，使用 MCP SDK OAuth client credentials provider，且不能同时配置 static headers
+- 删除 server 时 service 层会从所有 `agents.mcp_server_ids` 中移除对应 id，避免悬空引用
+- 外部 MCP server 在 AgentHub workspace 沙箱之外运行；登记和 Agent opt-in 都是显式信任动作
+
+**索引**：`name` unique；server 数量小，其它查询全表扫描可接受。
+
+---
+
+## 3. conversations
 
 ```ts
 conversations {

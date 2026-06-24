@@ -24,6 +24,14 @@ Validate that non-mock agents can follow the native AgentHub multi-agent protoco
 
 Use the gated Playwright smoke when you want a repeatable provider check instead of a manual browser run. The test is opt-in and skips unless the required environment variables are present.
 
+Readiness check:
+
+```powershell
+pnpm validation:provider-smoke:check
+```
+
+The readiness command prints the missing environment variables and a copyable command template. It does not print secret values. It also notes whether app settings contain provider keys, but the gated Playwright smoke reads environment variables only.
+
 Common command:
 
 ```powershell

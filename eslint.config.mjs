@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     ".agenthub-data-e2e/**",
     "out/**",
     "build/**",
+    "test-results/**",
     "dist-electron/**",
     ".tmp/**",
     ".pnpm-store/**",

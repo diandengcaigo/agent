@@ -75,10 +75,11 @@ AgentHub is built for that workflow. It is local by default, uses SQLite, and ke
 | --- | --- |
 | Claude Code | Uses `@anthropic-ai/claude-agent-sdk`, with Claude Code tools and session continuation. |
 | Codex | Uses `@openai/codex-sdk`, with isolated AgentHub `CODEX_HOME` / `CODEX_SQLITE_HOME`. |
-| Custom Agent | OpenAI Chat Completions-compatible providers such as OpenAI, DeepSeek, Volcano Ark, OpenRouter, SiliconFlow, and other compatible endpoints. |
+| Custom Agent | OpenAI Chat Completions-compatible providers such as OpenAI, DeepSeek, Volcano Ark, OpenRouter, SiliconFlow, and other compatible endpoints, with opt-in external MCP tools. |
 | Mock | Local development without spending tokens. |
 
 You can create custom agents in the UI with their own model, provider, system prompt, base URL, API key, and tool set.
+External MCP servers can be managed globally in Settings, previewed with listTools, and enabled per agent. They run outside AgentHub's workspace sandbox, so only opt in servers you trust; custom and Claude Code agents can require per-tool approval with `trust='ask'`, while Codex exposes only `trust='always'` stdio servers. Risky stdio commands require an explicit save-time acknowledgement, custom SSE servers use bounded connection pooling, and SSE servers support either static headers or OAuth `client_credentials`. Interactive browser OAuth remains deferred.
 
 ### Native Multi-Agent v1
 

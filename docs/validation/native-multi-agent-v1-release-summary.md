@@ -2,15 +2,17 @@
 
 ## Release Candidate
 
-- Candidate: `native-multi-agent-v1-rc2`
+- Candidate: `native-multi-agent-v1-rc3-local-hardening`
 - Baseline commit: `811fd39 docs: record native v1 final gate`
-- Date: 2026-06-23
+- Date: 2026-06-24
 - Runtime: local Windows dev server at `http://localhost:3000/`
 - Health check: `GET /api/platform -> 200 {"platform":"windows"}`
 
 ## Decision
 
-Native Multi-Agent v1 is accepted as a local-use release candidate.
+Native Multi-Agent v1 is accepted as a local-hardening release candidate.
+
+This RC3 record intentionally waives additional provider-specific smoke for this pass because no extra OpenAI / OpenAI-compatible / Anthropic credentials are available in the current environment. The waiver does not mean multi-provider coverage passed; it records that the RC3 scope is local hardening on top of the existing DeepSeek-backed real-use evidence.
 
 The core loop is working with real custom agents backed by DeepSeek:
 
@@ -33,12 +35,12 @@ Real-agent DeepSeek conversations:
 - Missing capability remediation: `conv_Tx9vxDlYXqQR`
 - Missing tool remediation: `conv_s0C7zT0EHhqq`
 
-RC2 automated release gate:
+Automated release gate snapshot:
 
 - Playwright native handoff/blocker: 7 passed
-- Vitest: 41 files passed, 277 passed, 1 skipped
+- Vitest: 48 files passed, 333 passed, 1 skipped
 - Typecheck: passed
-- Lint: passed
+- Lint: passed with 0 errors and 3 existing warnings
 - Build: passed
 - Node SQLite ABI restored after build
 
@@ -108,12 +110,15 @@ RC2 gate found stale E2E selectors after the task event audit timeline was added
 - The timeline now includes a compact per-agent event summary with task count, event count, and latest event.
 - Validation cleanup tooling is available via `pnpm validation:cleanup`.
 - Final release gate is recorded in the implementation plan.
+- External MCP P2 local hardening: dangerous stdio command acknowledgement and custom SSE connection pooling.
+- Standalone audit page exists at `/audit`.
 
 ## Remaining Risks
 
-- Provider coverage is still incomplete. DeepSeek-backed custom agents have real-use evidence; OpenAI, OpenAI-compatible endpoints, and Anthropic / Claude Code still need provider-specific smoke runs.
+- Provider coverage is still incomplete. DeepSeek-backed custom agents have real-use evidence; OpenAI, OpenAI-compatible endpoints, and Anthropic / Claude Code are explicitly waived for this RC3 local-hardening record due unavailable credentials.
 - Scenario C originally required prompt constraints to keep the remediation task as `taskKind=analysis`. Tests now cover read-only remediation downgrade behavior, but provider-specific prompting may still expose drift.
-- Per-agent audit is visible in task timelines and agent details, but there is not yet a dedicated standalone audit page grouped by conversation, task, and agent id.
+- Standalone auditability now exists at `/audit`, grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. It still needs operator feedback after real-provider runs.
+- External MCP P0/P1 is implemented across Claude Code, Codex, and custom adapter paths. `trust='ask'` per-tool approval is implemented for custom and Claude Code; Codex only exposes `trust='always'` stdio MCP servers. Settings-page connection/listTools preview, dangerous stdio command acknowledgement, reserved `agenthub` namespace validation, custom SSE connection pooling, and SSE OAuth `client_credentials` are implemented. Interactive/browser OAuth flow support remains deferred.
 - Cleanup dry-run on 2026-06-23 matched 0 validation conversations, 0 agents, and 0 directories; no cleanup apply was needed.
 
 ## Verification Commands
@@ -134,33 +139,36 @@ pnpm sqlite:ensure:node
 Observed results:
 
 - Playwright: 7 tests passed.
-- Full Vitest: 41 files passed, 277 tests passed, 1 skipped.
+- Full Vitest: 48 files passed, 333 tests passed, 1 skipped. Snapshot measured on 2026-06-24 after External MCP P2 dangerous command prompt, SSE pooling, and SSE OAuth client_credentials hardening.
 - Typecheck: passed.
-- Lint: passed.
+- Lint: passed with 0 errors and 3 existing warnings (`e2e/artifacts.spec.ts`, `src/server/ppt-export.ts`, `src/server/tools/bash.ts`).
 - Build: passed.
 - Node SQLite ABI restored after build.
+- Provider smoke readiness check on 2026-06-24: not ready because `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and provider key env vars are not configured in the current environment.
+- Gated provider Playwright smoke on 2026-06-24: `pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium` reported 1 skipped because the required provider configuration was absent.
 
 ## Next Phase
 
-Post-RC2 work should focus on provider expansion and operator-grade auditability:
+Post-RC3-local-hardening work should focus on provider expansion and operator feedback:
 
 1. Run provider-specific real-agent smoke for OpenAI, OpenAI-compatible, and Anthropic / Claude Code.
 2. Harden Orchestrator remediation against read-only recovery drift across providers.
-3. Add a dedicated standalone audit page grouped by conversation, task, and agent id if timeline summaries are not enough for operators.
-4. Decide between `native-multi-agent-v1-rc3` and a formal v1.0 release record after provider smoke results are known.
+3. Review the standalone `/audit` page with real-provider task-event data and adjust grouping, filters, or operator notes if triage gaps remain.
+4. Decide whether provider-backed evidence is sufficient for a formal v1.0 release record.
 
 ## RC3 / v1.0 Decision
 
-No new release candidate is created from this pass.
+`native-multi-agent-v1-rc3-local-hardening` is recorded from this pass.
 
 Reason:
 
-- RC2 remains the latest tagged release candidate.
-- Post-RC2 hardening and documentation updates are on `main`.
-- Provider-specific smoke did not run because OpenAI, OpenAI-compatible, and Anthropic / Claude Code credentials are not configured in the current environment.
+- RC2 remains the last provider-expansion-blocked local-use baseline.
+- Post-RC2 hardening is complete for External MCP P2 local safety, standalone auditability, readiness tooling, and documentation consistency.
+- Provider-specific smoke was attempted through the gated Playwright spec and skipped because provider/model/key configuration is absent.
+- The user explicitly accepted waiving additional provider-specific smoke for this RC3 local-hardening pass.
 
 Next release action:
 
-- Configure at least one additional provider and run `e2e/native-real-provider-smoke.spec.ts`.
-- If provider smoke passes without adapter fixes, tag `native-multi-agent-v1-rc3`.
-- If provider smoke exposes adapter or prompt drift, fix it first, rerun the final gate, then tag RC3.
+- Keep this RC3 as a local-hardening candidate, not a formal v1.0 release.
+- Configure at least one additional provider and run `e2e/native-real-provider-smoke.spec.ts` before v1.0.
+- If provider smoke exposes adapter or prompt drift, fix it first and rerun the final gate before v1.0.

@@ -29,6 +29,25 @@
   - `pnpm lint`
   - `pnpm build`
 
+## Status Refresh — 2026-06-24
+
+This plan has drifted from the implementation history. Use this section as the current tracker before reading the older checkbox detail below.
+
+- [x] Native Multi-Agent v1 RC2 accepted for local use. DeepSeek-backed custom agents have real-use evidence and the RC2 automated gate passed.
+- [x] RC3 local-hardening is recorded with provider-specific smoke waived for this pass because no extra provider credentials are available.
+- [ ] Provider-specific smoke remains the release blocker for formal v1.0. OpenAI, OpenAI-compatible, and Anthropic / Claude Code still need `e2e/native-real-provider-smoke.spec.ts` runs with credentials configured.
+- [x] Task event timeline is visible in the conversation execution surface.
+- [x] Standalone operator auditability page added at `/audit`, grouped by conversation, agent, and task id.
+- [x] Permission matrix and per-agent workspace path allowlist model are implemented in code and documented in `docs/security/agent-permission-isolation.md`.
+- [x] External MCP P0 is implemented: `mcp_servers`, `agents.mcpServerIds`, settings-page server management, Agent opt-in UI, and Claude Code / Codex SDK adapter wiring.
+- [x] External MCP P1 is implemented: custom adapter MCP client layer, namespaced tool exposure, call routing, and run teardown.
+- [x] External MCP P2 safety hardening is partially implemented: custom/Claude `trust='ask'` approval, Codex `trust='always'` stdio narrowing, settings listTools preview, reserved `agenthub` namespace, dangerous command prompts, SSE connection pooling, and SSE OAuth `client_credentials`.
+- [ ] External MCP P2 remaining: interactive/browser OAuth flow is deferred until a target provider, redirect URI, token storage, and refresh policy are selected.
+- [x] RC3 local-hardening release record is written with the provider-smoke waiver explicitly documented.
+- [ ] Formal v1.0 release record should be written only after at least one additional provider smoke passes, or after any provider-specific adapter fixes are completed and the final gate is rerun.
+
+> **Historical detail note:** The detailed phase/task checklists below are retained as implementation history and original work instructions. Their unchecked boxes are not the current source of truth. For active status, use this Status Refresh plus `docs/superpowers/plans/2026-06-24-agenthub-post-rc2-continuation.md`.
+
 ## File Structure
 
 Files likely to be created:
