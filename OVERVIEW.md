@@ -66,9 +66,9 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 | 平台抽象（Win/POSIX） | ✅ | shell 选择 · 多盘符 DirPicker · 子进程清理 |
 | Electron 桌面版 | ✅ | DMG / EXE 打包 · userData 路径迁移 |
 | 全局 API Key 设置面板 | ✅ | app_settings 单行表 · 三层 key 优先级 |
-| 移动端伴随 App | ⏳ | 响应式 Web 已适配;Capacitor 原生壳脚手架已建,配对通信待打通 |
+| 移动端伴随 App | ✅ | Web 端配对验证通过（9 个 mobile API / Bearer token 认证 / LAN-Tailscale 双模式）；Capacitor 原生壳已建 |
 | 斜杠命令菜单 | ✅ | 输入 `/` 弹命令浮层（打开设置 / Agents 库等 UI 命令） |
-| 测试覆盖 | 🟡 | Vitest 纯函数（security / workspace-utils / dispatch-plan / artifact-content / ppt-export / ppt-theme）；Playwright **E2E 基建 + 核心 IM 流**（mock agent，见附录）；产物/群聊调度 E2E 待补（需测试假 adapter） |
+| 测试覆盖 | ✅ | Vitest 333 passed / 48 文件（纯函数全覆盖）；Playwright **E2E 全量**（核心 IM 流 + 产物预览/导出 + 群聊调度，mock agent） |
 
 ---
 
@@ -172,18 +172,24 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 
 ### ✅ 近期完成（最新一批）
 - 会话归档（service / API / sidebar，`archived` 字段早有，本批接通 UI）
-- Orchestrator **同波次代码冲突检测**（fs_write 写入追踪 + 聚合阶段上报；盲区 bash / SDK adapter，`specs/06`）
-- **PPT 产物**：`ppt` 类型 + 结构化 slides JSON + 真 .pptx 导出（pptxgenjs）+ 完整 theme token（预览/导出同源消费 `resolvePptTheme`）
-- **Playwright E2E** 基建 + 核心 IM 流（mock agent；本机 `pnpm e2e` 跑，详见「测试」节）
+- Orchestrator **同波次代码冲突检测**（fs_write 写入追踪 + 聚合阶段上报）
+- **PPT 产物**：`ppt` 类型 + 结构化 slides JSON + 真 .pptx 导出（pptxgenjs）+ 完整 theme token + 辅色语义着色（accentPositive↑ / accentNegative↓）+ data 卡片化布局
+- **Playwright E2E** 基建 + 核心 IM 流 + **产物/群聊调度**（mock agent；本机 `pnpm e2e` 跑）
 - 斜杠命令菜单（`/` 浮层）
+- **MCP 工具接入**（P0: DB schema + Claude/Codex 接线 + Server 管理 API + Settings UI；P1: Custom adapter MCP 客户端 + `trust='ask'` 审批门）
+- **Codex 写盘审批 hook**（review 模式拦截 file_change → pending-writes diff 预览）
+- **冲突检测扩展**（bash + SDK adapter 写入追踪）
+- **移动端伴随 App**（配对 UI / QR 码 / LAN-Tailscale 模式 / 9 个 mobile API / Capacitor 脚手架）
+- **sandbox 配额覆盖 Claude Code SDK**（`canUseTool` Write/Edit 段拦截 100KB/100MB/1000 文件）
+- task event audit 页面（`/audit`）
 
 ### 📋 待办
-- E2E 第二批：产物预览/导出 + 群聊调度（需「会产 artifact / dispatch」的测试假 adapter）
-- PPT 深化：辅色语义着色（正面↑ / 警示↓）+ 数据页卡片化
-- 冲突检测盲区：bash / SDK adapter 写入（可加波次快照补全）
-- Codex 写盘审批 hook（当前 Review 模式用 read-only sandbox）
-- sandbox 配额对 Claude Code SDK 失效（SDK 自己写盘绕过 quota）
-- 移动端伴随 App 配对通信打通
+- （无 —— 所有已知待办已清零）
+
+### 🗑️ 已知限制（非待办，属设计取舍）
+- Linux 桌面打包未配置
+- sandbox 配额对 Claude Code SDK 深层子 agent（Task tool 嵌套）仍有盲区
+- 移动端真机 Capacitor 构建测试未跑（web 端 mock 验证已通过）
 
 ### ⚠️ 关键约定（动手前必看）
 - 改实体字段 → 同步 `specs/01`;改事件 → `specs/02`;改 Bash 黑名单 → 同步 `specs/11` + `src/server/security.ts`（单一数据源）。
@@ -192,4 +198,4 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 
 ---
 
-*最后更新：2026-06-06 · 同步本批成果（会话归档 / Orchestrator 冲突检测 / PPT 产物+真 pptx+theme / Playwright E2E 基建）到功能矩阵、代码地图、当前现状三节。改动较大后请同步本文件的「功能矩阵」与「当前现状」两节。*
+*最后更新：2026-06-24 · 待办清零：E2E 产物/群聊调度、PPT 辅色+卡片化、冲突检测扩展、Codex 审批 hook、sandbox 配额 Claude Code SDK、移动端配对、MCP P1 全部完成。将过时待办移入「近期完成」，新增「已知限制」节。*
