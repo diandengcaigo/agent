@@ -97,6 +97,7 @@ import {
 } from './task-status-report'
 import { executeBashCommand } from './tools/bash'
 import { assertPathWithinWorkspace, getEffectiveCwd } from './workspace-utils'
+import { matchSkillsForAgent, renderSkillsForPrompt, recordSkillUse } from './skill-service'
 
 /**
  * AgentRunner — 执行一次 Agent 调用。
@@ -2885,6 +2886,34 @@ async function buildAdapterInput(
   let systemPromptWithWorkspace = buildWorkspaceContextBlock(workspace) + '\n\n' + baseSystemPrompt
   const toolGuidance = buildAgentHubToolGuidance(agent, toolNames, workspace)
   if (toolGuidance) systemPromptWithWorkspace += '\n\n' + toolGuidance
+
+  // Skill 注入（Phase 1: 匹配 agent 绑定的 skill，注入到 system prompt）
+  if (agent.skillIds?.length) {
+    const skills = await matchSkillsForAgent(agent.id, prompt).catch((err) => {
+      console.warn('[agent-runner] skill matching failed', err)
+      return []
+    })
+    if (skills.length > 0) {
+      systemPromptWithWorkspace += '\n\n' + renderSkillsForPrompt(skills)
+      // 异步记录使用（不阻塞）
+      skills.forEach((s) => recordSkillUse(s.id, true).catch(() => undefined))
+    }
+  }
+
+  // 项目记忆注入（Phase 1: 检索 project 历史记忆）
+  const conv = await db.query.conversations.findFirst({
+    where: eq(schema.conversations.id, args.conversationId),
+    columns: { project_id: true },
+  }).catch(() => null)
+  if (conv?.project_id) {
+    const memories = await retrieveRelevantMemories(conv.project_id, prompt, 5).catch((err) => {
+      console.warn('[agent-runner] memory retrieval failed', err)
+      return []
+    })
+    if (memories.length > 0) {
+      systemPromptWithWorkspace += '\n\n' + renderMemoriesForPrompt(memories)
+    }
+  }
 
   // Key 优先级：agent.apiKey (per-agent) > app_settings.* (用户全局自填) > adapter 内部 fallback env var
   // 只在 per-agent 字段为空时才注入全局 settings，避免覆盖用户的精细配置
