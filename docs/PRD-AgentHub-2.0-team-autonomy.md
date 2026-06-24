@@ -776,3 +776,196 @@ Phase 1 + Phase 2 = **3 周**，交付内容：
 3. **复盘验收**: 会话结束后 → `session_retros` 表有记录 → 关键决策被写入 `project_memories`
 4. **Cron 验收**: 创建 "每天早上 9 点生成今日计划" cron job → 第二天 AgentRunner 自动触发
 5. **审阅验收**: 前端工程师产出代码 → Reviewer 自动审阅 → 返回修改意见 → 前端工程师修改 → 再审通过
+
+---
+
+## 附录 A: 迁移脚本模板
+
+```typescript
+// src/db/migrate-add-agent-skills.ts
+// 风格参照现有 src/db/migrate-add-bookmarks.ts 等文件
+
+import { db } from './client'
+
+export async function runAgentSkillsMigration(): Promise<void> {
+  // 幂等：先检查表是否已存在
+  const tableExists = db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name='agent_skills'"
+  ).get()
+  if (tableExists) return
+
+  db.exec(`
+    CREATE TABLE agent_skills (
+      id TEXT PRIMARY KEY,
+      agent_id TEXT REFERENCES agents(id),
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      content TEXT NOT NULL,
+      trigger_keywords TEXT NOT NULL DEFAULT '[]',
+      tags TEXT NOT NULL DEFAULT '[]',
+      use_count INTEGER NOT NULL DEFAULT 0,
+      success_rate REAL NOT NULL DEFAULT 0,
+      last_used_at INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX idx_agent_skills_agent ON agent_skills(agent_id);
+    CREATE INDEX idx_agent_skills_name ON agent_skills(name);
+  `)
+}
+
+// 主入口（由 bootstrap.ts 在首次启动时调用）
+runAgentSkillsMigration()
+```
+
+## 附录 B: Skill 匹配注入（agent-runner.ts 精确改动）
+
+在 `buildAdapterInput()` 函数（agent-runner.ts:2873），toolGuidance 注入之后添加：
+
+```typescript
+// ===== 现有代码: 即时 ~line 2887 =====
+// if (toolGuidance) systemPromptWithWorkspace += '\\n\\n' + toolGuidance
+
+// ===== 新增: Skill 注入 =====
+const agentSkills = await matchSkillsForAgent(agent.id, prompt)
+if (agentSkills.length > 0) {
+  const skillBlock = [
+    '<agent_skills>',
+    ...agentSkills.map(s => 
+      `  <skill name="${s.name}">\\n${s.content}\\n  </skill>`
+    ),
+    '</agent_skills>',
+    '',
+    '以上是你的专家技能手册。当用户请求匹配的技能时，严格按照手册步骤执行。',
+  ].join('\\n')
+  systemPromptWithWorkspace += '\\n\\n' + skillBlock
+}
+
+// ===== 新增: 项目记忆注入 =====
+const conv = await db.query.conversations.findFirst({
+  where: eq(schema.conversations.id, args.conversationId),
+})
+if (conv?.project_id) {
+  const memories = await retrieveRelevantMemories(conv.project_id, prompt, 5)
+  if (memories.length > 0) {
+    const memoryBlock = [
+      '<project_memory>',
+      ...memories.map(m =>
+        `  <memory type="${m.type}" source="${m.source}">${m.content}</memory>`
+      ),
+      '</project_memory>',
+    ].join('\\n')
+    systemPromptWithWorkspace += '\\n\\n' + memoryBlock
+  }
+}
+// ===== 继续现有流程 =====
+```
+
+## 附录 C: 复盘生成触发点
+
+在 `conversation-service.ts` 的 `completeRun` 或等效函数中：
+
+```typescript
+// 在 run 完成时检测是否需要复盘
+if (run.status === 'complete') {
+  const conv = await getConversation(run.conversationId)
+  if (conv?.auto_retro_enabled && conv?.project_id) {
+    // 异步触发复盘（不阻塞当前请求）
+    generateRetro(run.conversationId, conv.project_id)
+      .then(retro => {
+        eventBus.publish({
+          type: 'retro.generated',
+          conversationId: run.conversationId,
+          timestamp: Date.now(),
+          retroId: retro.id,
+        })
+      })
+      .catch(err => console.warn('[retro] generation failed', err))
+  }
+}
+```
+
+## 附录 D: 完整文件改动依赖图
+
+```
+Phase 1 (Skill + 记忆 + 复盘):
+  src/db/schema.ts          ← 3 张新表（agent_skills, project_memories, session_retros）
+  src/db/migrate-add-*.ts   ← 3 个迁移脚本（幂等）
+  src/db/builtin-agent-skills.ts ← 15 个内置 skill（seed 用）
+  src/db/bootstrap.ts       ← 自动建表 + seed skill
+  src/server/skill-service.ts      ← matchSkillsForAgent, renderSkillsForPrompt, recordSkillUse
+  src/server/project-memory-service.ts ← retrieveRelevantMemories, createMemory, upsertMemory
+  src/server/retro-service.ts       ← generateRetro
+  src/server/agent-runner.ts        ← buildAdapterInput 注入 skill + memory（~20 行）
+  src/server/conversation-service.ts ← completeRun 触发复盘（~10 行）
+  src/stores/app-store.ts           ← 新增字段 + reducer case（~40 行）
+  src/shared/types.ts               ← 新增 StreamEvent 类型（~10 行）
+  src/components/agent-skill-editor.tsx    ← 新组件（Agent 库内嵌）
+  src/components/project-memory-panel.tsx ← 新组件（侧栏 Tab）
+  src/components/sidebar.tsx               ← 新增 "项目记忆" Tab
+  src/app/api/agents/[id]/skills/route.ts ← GET + POST
+
+Phase 2 (Cron + Webhook):
+  src/db/schema.ts          ← 3 张新表（cron_jobs, webhook_subscriptions, webhook_events）
+  src/db/migrate-add-*.ts   ← 1 个迁移脚本
+  src/server/cron-service.ts        ← startCronScheduler, parseSchedule
+  src/server/webhook-service.ts     ← verifyWebhookSignature, handleWebhookEvent
+  src/app/api/webhooks/[name]/route.ts    ← POST 接收入口
+  src/app/api/cron-jobs/route.ts          ← GET + POST
+  src/app/api/cron-jobs/[id]/route.ts     ← PATCH + DELETE
+  src/app/api/cron-jobs/[id]/run/route.ts ← POST 手动触发
+  src/components/settings-dialog.tsx      ← 新增 "自动化" Tab
+
+Phase 3 (审阅循环):
+  src/db/schema.ts          ← 1 张新表（review_cycles）
+  src/db/migrate-add-*.ts   ← 1 个迁移脚本
+  src/server/review-service.ts      ← createReviewCycle, advanceReviewCycle
+  src/server/agent-runner.ts        ← artifact.create 检测 code_file → 触发审阅
+  src/stores/app-store.ts           ← reviewCyclesByConv
+  src/components/review-cycle-card.tsx ← 新组件
+
+Phase 4-5 (Profile + 通知):
+  src/db/schema.ts          ← 1 张新表（project_configs）
+  src/server/notification-service.ts ← 通用 webhook 推送
+  src/components/settings-dialog.tsx ← 通知渠道配置
+```
+
+## 附录 E: E2E 测试策略
+
+每个 Phase 至少一个端到端 Playwright 测试：
+
+```typescript
+// e2e/skills.spec.ts (Phase 1)
+test('skill matching: PRD request triggers PM agent with prd-writing skill', async ({ page }) => {
+  // 1. 创建单聊（选 Orchestrator + PM 小灰的群聊）
+  // 2. 发消息 "帮我写一份 AgentHub 2.0 的 PRD"
+  // 3. 验证 Orchestrator 消息中包含 skill matched 事件
+  // 4. 验证 PM 小灰 产出了 document artifact
+  // 5. 验证 artifact 内容符合 PRD 8 节模板
+})
+
+test('project memory: 3 consecutive sessions share context', async ({ page, request }) => {
+  // 1. 创建 project，设 project_id
+  // 2. Session 1: 问 "项目技术栈是 Next.js"，Agent 回答
+  // 3. Session 2: 问 "用什么框架"，Agent 应回答 Next.js（无需重新解释）
+  // 4. 验证 session_retros 表有记录
+})
+
+// e2e/cron.spec.ts (Phase 2)
+test('cron job triggers at scheduled time', async ({ page, request }) => {
+  // 1. 创建 cron job: schedule='30s', prompt='回复 "cron test passed"'
+  // 2. 等待 35 秒
+  // 3. 验证会话中出现了新的 agent 消息包含 "cron test passed"
+})
+
+// e2e/review.spec.ts (Phase 3)
+test('code review cycle completes full loop', async ({ page }) => {
+  // 1. 群聊：前端工程师 + Reviewer
+  // 2. 发消息 "写一个 React Button 组件"
+  // 3. 验证前端工程师产出了 code_file artifact
+  // 4. 验证 Reviewer 自动开始审阅
+  // 5. 验证审阅卡片出现（包含 review_comment）
+  // 6. 验证前端工程师修改后产出了新版本
+  // 7. 验证审阅状态变更为 approved
+})
+```
