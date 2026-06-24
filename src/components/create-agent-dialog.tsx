@@ -1,6 +1,6 @@
 'use client'
 
-import { Cpu, MessageSquareText, ShieldCheck, SlidersHorizontal, Sparkles, User, Wrench } from 'lucide-react'
+import { Cpu, MessageSquareText, Server, ShieldCheck, SlidersHorizontal, Sparkles, User, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { AgentCreateWizard } from '@/components/agent-create-wizard'
@@ -16,9 +16,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import type { AgentRow } from '@/db/schema'
+import type { AgentRow, McpServerRow } from '@/db/schema'
 import {
   createAgent,
+  fetchMcpServers,
   updateAgent,
   type CreateAgentBody,
   type UpdateAgentBody,
@@ -99,6 +100,8 @@ export function CreateAgentDialog({
   const [provider, setProvider] = useState<Provider>('deepseek')
   const [modelId, setModelId] = useState(PROVIDER_DEFAULTS.deepseek.defaultModel)
   const [toolNames, setToolNames] = useState<Set<string>>(new Set(DEFAULT_CUSTOM_AGENT_TOOLS))
+  const [mcpServerIds, setMcpServerIds] = useState<Set<string>>(new Set())
+  const [availableMcpServers, setAvailableMcpServers] = useState<McpServerRow[]>([])
   const [workspacePathAllowlistText, setWorkspacePathAllowlistText] = useState('')
   const [supportsVision, setSupportsVision] = useState(true)
   const [apiKey, setApiKey] = useState('')
@@ -112,6 +115,12 @@ export function CreateAgentDialog({
   // 每次打开 / 切换 agent 时，重置表单到该 agent 的当前值（或创建态的默认）。
   useEffect(() => {
     if (!open) return
+    void fetchMcpServers()
+      .then(setAvailableMcpServers)
+      .catch((err) => {
+        console.error('[CreateAgentDialog] load MCP servers failed', err)
+        setAvailableMcpServers([])
+      })
     if (agent) {
       const kind: AdapterKind =
         agent.adapterName === 'claude-code'
@@ -135,6 +144,7 @@ export function CreateAgentDialog({
               : PROVIDER_DEFAULTS[p].defaultModel),
       )
       setToolNames(new Set(agent.toolNames))
+      setMcpServerIds(new Set(agent.mcpServerIds ?? []))
       setWorkspacePathAllowlistText(formatWorkspacePathAllowlist(agent.workspacePathAllowlist))
       setSupportsVision(agent.supportsVision)
       setApiKey(agent.apiKey ?? '')
@@ -148,6 +158,7 @@ export function CreateAgentDialog({
       setProvider('deepseek')
       setModelId(PROVIDER_DEFAULTS.deepseek.defaultModel)
       setToolNames(new Set(DEFAULT_CUSTOM_AGENT_TOOLS))
+      setMcpServerIds(new Set())
       setWorkspacePathAllowlistText('')
       setSupportsVision(true)
       setApiKey('')
@@ -188,6 +199,15 @@ export function CreateAgentDialog({
     })
   }
 
+  const toggleMcpServer = (id: string) => {
+    setMcpServerIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
   const applyToolPreset = (tools: readonly ToolName[]) => {
     setToolNames(new Set(tools))
   }
@@ -213,6 +233,7 @@ export function CreateAgentDialog({
             : PROVIDER_DEFAULTS[p].defaultModel),
     )
     setToolNames(new Set(draft.toolNames))
+    setMcpServerIds(new Set())
     setWorkspacePathAllowlistText('')
     setSupportsVision(draft.supportsVision)
     setApiKey('')
@@ -243,6 +264,7 @@ export function CreateAgentDialog({
         modelProvider: isSdkAgent ? undefined : draft.modelProvider,
         modelId: draft.modelId?.trim() || undefined,
         toolNames: isSdkAgent ? [] : draft.toolNames,
+        mcpServerIds: [],
         workspacePathAllowlist: [],
         supportsVision: draft.supportsVision,
       }
@@ -305,6 +327,7 @@ export function CreateAgentDialog({
           modelProvider: isSdkAgent ? undefined : provider,
           modelId: isSdkAgent ? modelId.trim() || null : modelId.trim(),
           toolNames: isSdkAgent ? [] : Array.from(toolNames),
+          mcpServerIds: Array.from(mcpServerIds),
           workspacePathAllowlist,
           supportsVision,
           apiKey: trimmedApiKey || null,
@@ -323,6 +346,7 @@ export function CreateAgentDialog({
           modelProvider: isSdkAgent ? undefined : provider,
           modelId: modelId.trim() || undefined,
           toolNames: isSdkAgent ? [] : Array.from(toolNames),
+          mcpServerIds: Array.from(mcpServerIds),
           workspacePathAllowlist,
           supportsVision,
           apiKey: trimmedApiKey || undefined,
@@ -754,6 +778,57 @@ export function CreateAgentDialog({
                     </div>
                   </div>
                 )}
+
+                <div className="grid grid-cols-[80px_1fr] items-start gap-3">
+                  <Label>外部 MCP</Label>
+                  <div className="space-y-2">
+                    {availableMcpServers.length === 0 ? (
+                      <div className="rounded-md border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+                        设置里还没有登记外部 MCP server。登记后可在这里为 Agent 手动启用。
+                      </div>
+                    ) : (
+                      <>
+                        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
+                          外部 MCP server 在 AgentHub workspace 沙箱之外运行。这里只做显式 opt-in，不会默认授予任何 Agent。
+                        </div>
+                        {availableMcpServers.map((server) => (
+                          <label
+                            key={server.id}
+                            className={cn(
+                              'flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 transition hover:border-foreground/30',
+                              mcpServerIds.has(server.id) && 'border-primary bg-primary/5',
+                              !server.enabled && 'opacity-60',
+                            )}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={mcpServerIds.has(server.id)}
+                              onChange={() => toggleMcpServer(server.id)}
+                              className="mt-0.5 accent-primary"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <Server className="size-3.5 text-muted-foreground" />
+                                <span className="truncate text-xs font-medium">{server.name}</span>
+                                <code className="font-mono text-[10px] text-muted-foreground">
+                                  {server.transport}
+                                </code>
+                                {!server.enabled ? (
+                                  <span className="text-[10px] text-muted-foreground">disabled</span>
+                                ) : null}
+                              </div>
+                              <div className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+                                {server.transport === 'stdio'
+                                  ? [server.command, ...(server.args ?? [])].filter(Boolean).join(' ')
+                                  : server.url}
+                              </div>
+                            </div>
+                          </label>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-[80px_1fr] items-start gap-3">
                   <Label>路径范围</Label>

@@ -14,6 +14,7 @@ import {
   Network,
   Plus,
   Power,
+  QrCode,
   RotateCw,
   Server,
   Settings as SettingsIcon,
@@ -33,17 +34,29 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import type { AppSettingsRow } from '@/db/schema'
+import type { AppSettingsRow, McpServerRow } from '@/db/schema'
 import {
+  createMcpServer,
+  deleteMcpServer,
   fetchAppSettings,
   fetchConnectionHints,
+  fetchMcpServers,
+  previewMcpServerTools,
   regenerateMobileDeviceToken,
   updateAppSettings,
+  updateMcpServer,
   type AppSettingsPatchBody,
   type ConnectionHint,
+  type McpServerPreviewResult,
 } from '@/lib/api'
 import { subscribeUiCommand } from '@/lib/ui-command-events'
+import {
+  assessMcpCommandRisk,
+  isMcpCommandRiskAcknowledgementRequired,
+  type McpCommandRisk,
+} from '@/shared/mcp-command-risk'
 
 interface SettingsForm {
   anthropicApiKey: string
@@ -56,6 +69,38 @@ interface SettingsForm {
   deploymentPublishEnabled: boolean
   deploymentPublishDir: string
   deploymentPublicBaseUrl: string
+}
+
+interface McpServerForm {
+  name: string
+  transport: 'stdio' | 'sse'
+  command: string
+  argsText: string
+  envText: string
+  url: string
+  headersText: string
+  authType: 'none' | 'oauth_client_credentials'
+  oauthClientId: string
+  oauthClientSecret: string
+  oauthScope: string
+  trust: 'always' | 'ask'
+  enabled: boolean
+}
+
+const EMPTY_MCP_FORM: McpServerForm = {
+  name: '',
+  transport: 'stdio',
+  command: '',
+  argsText: '',
+  envText: '',
+  url: '',
+  headersText: '',
+  authType: 'none',
+  oauthClientId: '',
+  oauthClientSecret: '',
+  oauthScope: '',
+  trust: 'ask',
+  enabled: true,
 }
 
 // ==================== QR Code Generator (Pure JS / Canvas) ====================
@@ -581,6 +626,15 @@ export function SettingsDialog({
   const [restartRequired, setRestartRequired] = useState(false)
   const [connectionHints, setConnectionHints] = useState<ConnectionHint[]>([])
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null)
+  const [mcpServers, setMcpServers] = useState<McpServerRow[]>([])
+  const [mcpLoading, setMcpLoading] = useState(false)
+  const [mcpBusy, setMcpBusy] = useState(false)
+  const [mcpError, setMcpError] = useState<string | null>(null)
+  const [mcpEditingId, setMcpEditingId] = useState<string | null>(null)
+  const [mcpForm, setMcpForm] = useState<McpServerForm>(EMPTY_MCP_FORM)
+  const [mcpPreviewBusyId, setMcpPreviewBusyId] = useState<string | null>(null)
+  const [mcpPreviewById, setMcpPreviewById] = useState<Record<string, McpServerPreviewResult>>({})
+  const [mcpRiskAcknowledged, setMcpRiskAcknowledged] = useState(false)
   const [tab, setTab] = useState('keys')
   const [form, setForm] = useState<SettingsForm>({
     anthropicApiKey: '',
@@ -628,6 +682,31 @@ export function SettingsDialog({
       .catch((err) => console.error('[SettingsDialog] load failed', err))
       .finally(() => {
         if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+
+    void Promise.resolve()
+      .then(() => {
+        if (!cancelled) setMcpLoading(true)
+        return fetchMcpServers()
+      })
+      .then((servers) => {
+        if (!cancelled) setMcpServers(servers)
+      })
+      .catch((err) => {
+        console.error('[SettingsDialog] load MCP servers failed', err)
+        if (!cancelled) setMcpError(err instanceof Error ? err.message : String(err))
+      })
+      .finally(() => {
+        if (!cancelled) setMcpLoading(false)
       })
 
     return () => {
@@ -758,6 +837,109 @@ export function SettingsDialog({
     }
   }
 
+  const handleEditMcpServer = (server: McpServerRow) => {
+    setMcpEditingId(server.id)
+    setMcpError(null)
+    setMcpRiskAcknowledged(false)
+    setMcpForm({
+      name: server.name,
+      transport: server.transport,
+      command: server.command ?? '',
+      argsText: (server.args ?? []).join('\n'),
+      envText: recordToLines(server.env),
+      url: server.url ?? '',
+      headersText: recordToLines(server.headers),
+      authType: server.authType ?? 'none',
+      oauthClientId: server.oauthClientId ?? '',
+      oauthClientSecret: server.oauthClientSecret ?? '',
+      oauthScope: server.oauthScope ?? '',
+      trust: server.trust,
+      enabled: server.enabled,
+    })
+  }
+
+  const handleResetMcpForm = () => {
+    setMcpEditingId(null)
+    setMcpError(null)
+    setMcpRiskAcknowledged(false)
+    setMcpForm(EMPTY_MCP_FORM)
+  }
+
+  const handleMcpFormChange = (next: McpServerForm) => {
+    setMcpRiskAcknowledged(false)
+    setMcpForm(next)
+  }
+
+  const handleSubmitMcpServer = async () => {
+    if (mcpBusy) return
+    setMcpBusy(true)
+    setMcpError(null)
+    try {
+      const payload = {
+        ...mcpFormToPayload(mcpForm),
+        riskAcknowledged: mcpRiskAcknowledged,
+      }
+      const saved = mcpEditingId
+        ? await updateMcpServer(mcpEditingId, payload)
+        : await createMcpServer(payload)
+      setMcpServers((servers) => {
+        if (!mcpEditingId) return [saved, ...servers]
+        return servers.map((server) => (server.id === saved.id ? saved : server))
+      })
+      handleResetMcpForm()
+    } catch (err) {
+      setMcpError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setMcpBusy(false)
+    }
+  }
+
+  const handleToggleMcpServer = async (server: McpServerRow) => {
+    if (mcpBusy) return
+    setMcpBusy(true)
+    setMcpError(null)
+    try {
+      const saved = await updateMcpServer(server.id, { enabled: !server.enabled })
+      setMcpServers((servers) => servers.map((item) => (item.id === saved.id ? saved : item)))
+    } catch (err) {
+      setMcpError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setMcpBusy(false)
+    }
+  }
+
+  const handleDeleteMcpServer = async (server: McpServerRow) => {
+    if (mcpBusy) return
+    setMcpBusy(true)
+    setMcpError(null)
+    try {
+      await deleteMcpServer(server.id)
+      setMcpServers((servers) => servers.filter((item) => item.id !== server.id))
+      if (mcpEditingId === server.id) handleResetMcpForm()
+    } catch (err) {
+      setMcpError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setMcpBusy(false)
+    }
+  }
+
+  const handlePreviewMcpServer = async (server: McpServerRow) => {
+    if (mcpPreviewBusyId) return
+    setMcpPreviewBusyId(server.id)
+    setMcpError(null)
+    try {
+      const preview = await previewMcpServerTools(server.id)
+      setMcpPreviewById((current) => ({ ...current, [server.id]: preview }))
+    } catch (err) {
+      setMcpPreviewById((current) => ({
+        ...current,
+        [server.id]: { ok: false, error: err instanceof Error ? err.message : String(err) },
+      }))
+    } finally {
+      setMcpPreviewBusyId(null)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="grid max-h-[calc(100vh-2rem)] max-w-xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
@@ -785,6 +967,10 @@ export function SettingsDialog({
                 <TabsTrigger value="publish">
                   <FolderUp className="size-3.5" />
                   发布
+                </TabsTrigger>
+                <TabsTrigger value="mcp">
+                  <Server className="size-3.5" />
+                  MCP
                 </TabsTrigger>
               </TabsList>
               {tab === 'keys' && (
@@ -880,6 +1066,28 @@ export function SettingsDialog({
                   onPublicBaseUrlChange={(deploymentPublicBaseUrl) =>
                     setForm((f) => ({ ...f, deploymentPublicBaseUrl }))
                   }
+                />
+              </TabsContent>
+
+              <TabsContent value="mcp" className="mt-0 py-1">
+                <McpServersSettings
+                  servers={mcpServers}
+                  form={mcpForm}
+                  riskAcknowledged={mcpRiskAcknowledged}
+                  editingId={mcpEditingId}
+                  loading={mcpLoading}
+                  busy={mcpBusy}
+                  error={mcpError}
+                  onFormChange={handleMcpFormChange}
+                  onRiskAcknowledgedChange={setMcpRiskAcknowledged}
+                  onEdit={handleEditMcpServer}
+                  onReset={handleResetMcpForm}
+                  onSubmit={() => void handleSubmitMcpServer()}
+                  onToggle={(server) => void handleToggleMcpServer(server)}
+                  onDelete={(server) => void handleDeleteMcpServer(server)}
+                  previewBusyId={mcpPreviewBusyId}
+                  previewById={mcpPreviewById}
+                  onPreview={(server) => void handlePreviewMcpServer(server)}
                 />
               </TabsContent>
             </div>
@@ -1184,6 +1392,394 @@ function DeploymentPublishSettings({
   )
 }
 
+function McpServersSettings({
+  servers,
+  form,
+  riskAcknowledged,
+  editingId,
+  loading,
+  busy,
+  error,
+  onFormChange,
+  onRiskAcknowledgedChange,
+  onEdit,
+  onReset,
+  onSubmit,
+  onToggle,
+  onDelete,
+  previewBusyId,
+  previewById,
+  onPreview,
+}: {
+  servers: McpServerRow[]
+  form: McpServerForm
+  riskAcknowledged: boolean
+  editingId: string | null
+  loading: boolean
+  busy: boolean
+  error: string | null
+  onFormChange: (form: McpServerForm) => void
+  onRiskAcknowledgedChange: (acknowledged: boolean) => void
+  onEdit: (server: McpServerRow) => void
+  onReset: () => void
+  onSubmit: () => void
+  onToggle: (server: McpServerRow) => void
+  onDelete: (server: McpServerRow) => void
+  previewBusyId: string | null
+  previewById: Record<string, McpServerPreviewResult>
+  onPreview: (server: McpServerRow) => void
+}) {
+  const commandRisk = assessMcpFormCommandRisk(form)
+  const requiresRiskAcknowledgement = isMcpCommandRiskAcknowledgementRequired(commandRisk)
+
+  return (
+    <div className="space-y-3">
+      <section className="rounded-lg border bg-muted/30 p-3">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Server className="size-4 text-muted-foreground" />
+            <h3 className="text-sm font-medium">外部 MCP server</h3>
+          </div>
+          <span className="rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            {editingId ? '编辑' : '新增'}
+          </span>
+        </div>
+
+        <div className="grid gap-2">
+          <div className="grid gap-1.5">
+            <label className="text-xs font-medium">名称</label>
+            <Input
+              value={form.name}
+              onChange={(event) => onFormChange({ ...form, name: event.target.value })}
+              placeholder="filesystem"
+              className="font-mono text-xs"
+            />
+            <p className="text-[11px] leading-4 text-muted-foreground">
+              命名空间只允许小写字母、数字和下划线，不能使用保留名 agenthub，工具会以 mcp__name__tool 暴露。
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1.5 text-xs font-medium">
+              Transport
+              <select
+                value={form.transport}
+                onChange={(event) =>
+                  onFormChange({ ...form, transport: event.target.value as 'stdio' | 'sse' })
+                }
+                className="h-9 rounded-md border bg-background px-2 text-xs"
+              >
+                <option value="stdio">stdio</option>
+                <option value="sse">sse</option>
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-xs font-medium">
+              信任策略
+              <select
+                value={form.trust}
+                onChange={(event) =>
+                  onFormChange({ ...form, trust: event.target.value as 'always' | 'ask' })
+                }
+                className="h-9 rounded-md border bg-background px-2 text-xs"
+              >
+                <option value="ask">ask</option>
+                <option value="always">always</option>
+              </select>
+            </label>
+          </div>
+
+          {form.transport === 'stdio' ? (
+            <>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Command</label>
+                <Input
+                  value={form.command}
+                  onChange={(event) => onFormChange({ ...form, command: event.target.value })}
+                  placeholder="npx"
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Args</label>
+                <Textarea
+                  value={form.argsText}
+                  onChange={(event) => onFormChange({ ...form, argsText: event.target.value })}
+                  placeholder={'-y\n@modelcontextprotocol/server-filesystem\nE:\\\\workspace'}
+                  className="min-h-20 font-mono text-xs"
+                />
+              </div>
+              <KeyValueTextArea
+                label="Env"
+                value={form.envText}
+                onChange={(value) => onFormChange({ ...form, envText: value })}
+              />
+            </>
+          ) : (
+            <>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">URL</label>
+                <Input
+                  value={form.url}
+                  onChange={(event) => onFormChange({ ...form, url: event.target.value })}
+                  placeholder="https://example.com/sse"
+                  className="font-mono text-xs"
+                />
+              </div>
+              <label className="grid gap-1.5 text-xs font-medium">
+                Auth
+                <select
+                  value={form.authType}
+                  onChange={(event) =>
+                    onFormChange({
+                      ...form,
+                      authType: event.target.value as 'none' | 'oauth_client_credentials',
+                      headersText: event.target.value === 'oauth_client_credentials' ? '' : form.headersText,
+                    })
+                  }
+                  className="h-9 rounded-md border bg-background px-2 text-xs"
+                >
+                  <option value="none">static headers / none</option>
+                  <option value="oauth_client_credentials">OAuth client credentials</option>
+                </select>
+              </label>
+              {form.authType === 'none' ? (
+                <KeyValueTextArea
+                  label="Headers"
+                  value={form.headersText}
+                  onChange={(value) => onFormChange({ ...form, headersText: value })}
+                />
+              ) : null}
+              {form.authType === 'oauth_client_credentials' ? (
+                <div className="grid gap-2 rounded-md border bg-background p-2">
+                  <div className="grid gap-1.5">
+                    <label className="text-xs font-medium">OAuth Client ID</label>
+                    <Input
+                      value={form.oauthClientId}
+                      onChange={(event) => onFormChange({ ...form, oauthClientId: event.target.value })}
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <label className="text-xs font-medium">OAuth Client Secret</label>
+                    <Input
+                      value={form.oauthClientSecret}
+                      onChange={(event) => onFormChange({ ...form, oauthClientSecret: event.target.value })}
+                      type="password"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <label className="text-xs font-medium">OAuth Scope</label>
+                    <Input
+                      value={form.oauthScope}
+                      onChange={(event) => onFormChange({ ...form, oauthScope: event.target.value })}
+                      placeholder="read write"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <p className="text-[11px] leading-4 text-muted-foreground">
+                    仅支持机器到机器 client_credentials。交互式 browser OAuth 仍需目标 provider、redirect URI 和 token 存储策略。
+                  </p>
+                </div>
+              ) : null}
+            </>
+          )}
+
+          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={form.enabled}
+              onChange={(event) => onFormChange({ ...form, enabled: event.currentTarget.checked })}
+              className="size-4 rounded border-input accent-primary"
+            />
+            启用
+          </label>
+
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
+            外部 MCP server 在 AgentHub workspace 沙箱之外运行。只登记你信任的命令、URL 和密钥。
+          </div>
+
+          {requiresRiskAcknowledgement ? (
+            <div
+              className={
+                commandRisk.level === 'high'
+                  ? 'rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[11px] leading-4 text-red-900 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-100'
+                  : 'rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-4 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100'
+              }
+            >
+              <div className="mb-1 flex items-center gap-1.5 font-medium">
+                <AlertTriangle className="size-3.5" />
+                {commandRisk.level === 'high' ? '高风险 MCP 命令' : '需要确认的 MCP 命令'}
+              </div>
+              <ul className="mb-2 list-disc space-y-0.5 pl-4">
+                {commandRisk.reasons.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+              <label className="inline-flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={riskAcknowledged}
+                  onChange={(event) => onRiskAcknowledgedChange(event.currentTarget.checked)}
+                  className="mt-0.5 size-4 rounded border-input accent-primary"
+                />
+                <span>我确认这个 MCP server 会在 AgentHub 沙箱之外执行，并信任该命令。</span>
+              </label>
+            </div>
+          ) : null}
+
+          {error ? <div className="text-[11px] text-destructive">{error}</div> : null}
+
+          <div className="flex justify-end gap-1.5">
+            {editingId ? (
+              <Button type="button" variant="ghost" size="sm" onClick={onReset} disabled={busy}>
+                取消
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              onClick={onSubmit}
+              disabled={busy || (requiresRiskAcknowledgement && !riskAcknowledged)}
+            >
+              {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+              {editingId ? '保存 MCP server' : '添加 MCP server'}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        {loading ? (
+          <div className="flex h-16 items-center justify-center rounded-lg border">
+            <Loader2 className="size-4 animate-spin text-muted-foreground" />
+          </div>
+        ) : servers.length === 0 ? (
+          <div className="rounded-lg border px-3 py-6 text-center text-xs text-muted-foreground">
+            还没有登记外部 MCP server。
+          </div>
+        ) : (
+          servers.map((server) => {
+            const preview = previewById[server.id]
+            const previewBusy = previewBusyId === server.id
+            return (
+              <div key={server.id} className="rounded-lg border bg-background px-3 py-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-medium">{server.name}</span>
+                      <code className="rounded bg-muted px-1 py-0.5 text-[10px]">{server.transport}</code>
+                      <span className="rounded border px-1 py-0.5 text-[10px] text-muted-foreground">
+                        {server.trust}
+                      </span>
+                      {!server.enabled ? (
+                        <span className="rounded border px-1 py-0.5 text-[10px] text-muted-foreground">
+                          disabled
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
+                      {server.transport === 'stdio'
+                        ? [server.command, ...(server.args ?? [])].filter(Boolean).join(' ')
+                        : server.url}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      title="测试连接并列出工具"
+                      onClick={() => onPreview(server)}
+                      disabled={busy || !!previewBusyId}
+                    >
+                      {previewBusy ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon-sm" title="启用/禁用" onClick={() => onToggle(server)} disabled={busy}>
+                      <Power className="size-4" />
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => onEdit(server)} disabled={busy}>
+                      编辑
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon-sm" title="删除" onClick={() => onDelete(server)} disabled={busy}>
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+                {preview ? <McpServerPreviewResultView preview={preview} /> : null}
+              </div>
+            )
+          })
+        )}
+      </section>
+    </div>
+  )
+}
+
+function McpServerPreviewResultView({ preview }: { preview: McpServerPreviewResult }) {
+  if (!preview.ok) {
+    return (
+      <div className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-[11px] text-destructive">
+        {preview.error}
+      </div>
+    )
+  }
+
+  if (preview.tools.length === 0) {
+    return (
+      <div className="mt-2 rounded-md border px-2 py-1.5 text-[11px] text-muted-foreground">
+        连接成功，但没有返回工具。
+      </div>
+    )
+  }
+
+  return (
+    <div className="mt-2 rounded-md border bg-muted/30 px-2 py-1.5">
+      <div className="mb-1 text-[11px] font-medium">工具预览 · {preview.tools.length}</div>
+      <div className="space-y-1">
+        {preview.tools.slice(0, 8).map((tool) => (
+          <div key={tool.exportedName} className="min-w-0 text-[11px]">
+            <code className="block truncate font-mono">{tool.exportedName}</code>
+            {tool.description ? (
+              <p className="truncate text-muted-foreground">{tool.description}</p>
+            ) : null}
+          </div>
+        ))}
+        {preview.tools.length > 8 ? (
+          <div className="text-[11px] text-muted-foreground">
+            还有 {preview.tools.length - 8} 个工具未展开。
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function KeyValueTextArea({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <label className="text-xs font-medium">{label}</label>
+      <Textarea
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={'KEY=value\nTOKEN=${TOKEN_ENV}'}
+        className="min-h-16 font-mono text-xs"
+      />
+      <p className="text-[11px] leading-4 text-muted-foreground">
+        一行一个 key=value。可用 ${'{ENV_NAME}'} 引用环境变量，避免把密钥写入数据库。
+      </p>
+    </div>
+  )
+}
+
 function hintIcon(kind: ConnectionHint['kind']) {
   switch (kind) {
     case 'tailscale':
@@ -1279,4 +1875,69 @@ function rowToForm(row: AppSettingsRow): SettingsForm {
     deploymentPublishDir: row.deploymentPublishDir ?? '',
     deploymentPublicBaseUrl: row.deploymentPublicBaseUrl ?? '',
   }
+}
+
+function mcpFormToPayload(form: McpServerForm) {
+  return {
+    name: form.name.trim(),
+    transport: form.transport,
+    command: form.transport === 'stdio' ? form.command.trim() || null : null,
+    args: form.transport === 'stdio' ? linesToArray(form.argsText) : null,
+    env: form.transport === 'stdio' ? linesToRecord(form.envText) : null,
+    url: form.transport === 'sse' ? form.url.trim() || null : null,
+    headers: form.transport === 'sse' && form.authType === 'none' ? linesToRecord(form.headersText) : null,
+    authType: form.transport === 'sse' ? form.authType : 'none',
+    oauthClientId:
+      form.transport === 'sse' && form.authType === 'oauth_client_credentials'
+        ? form.oauthClientId.trim() || null
+        : null,
+    oauthClientSecret:
+      form.transport === 'sse' && form.authType === 'oauth_client_credentials'
+        ? form.oauthClientSecret.trim() || null
+        : null,
+    oauthScope:
+      form.transport === 'sse' && form.authType === 'oauth_client_credentials'
+        ? form.oauthScope.trim() || null
+        : null,
+    trust: form.trust,
+    enabled: form.enabled,
+  }
+}
+
+function assessMcpFormCommandRisk(form: McpServerForm): McpCommandRisk {
+  return assessMcpCommandRisk({
+    transport: form.transport,
+    command: form.command,
+    args: linesToArray(form.argsText),
+    url: form.url,
+  })
+}
+
+function linesToArray(value: string): string[] {
+  return value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+function linesToRecord(value: string): Record<string, string> | null {
+  const result: Record<string, string> = {}
+  for (const rawLine of value.split('\n')) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const index = line.indexOf('=')
+    if (index <= 0) throw new Error(`Invalid key=value line: ${line}`)
+    const key = line.slice(0, index).trim()
+    const nextValue = line.slice(index + 1).trim()
+    if (!key) throw new Error(`Invalid key=value line: ${line}`)
+    result[key] = nextValue
+  }
+  return Object.keys(result).length > 0 ? result : null
+}
+
+function recordToLines(value: Record<string, string> | null): string {
+  if (!value) return ''
+  return Object.entries(value)
+    .map(([key, item]) => `${key}=${item}`)
+    .join('\n')
 }

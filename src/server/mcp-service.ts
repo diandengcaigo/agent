@@ -7,6 +7,10 @@ import { eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { McpServerRow } from '@/db/schema'
 import { newMcpServerId } from '@/server/ids'
+import {
+  assessMcpCommandRisk,
+  isMcpCommandRiskAcknowledgementRequired,
+} from '@/shared/mcp-command-risk'
 
 export interface CreateMcpServerArgs {
   name: string
@@ -16,20 +20,18 @@ export interface CreateMcpServerArgs {
   env?: Record<string, string> | null
   url?: string | null
   headers?: Record<string, string> | null
+  authType?: 'none' | 'oauth_client_credentials'
+  oauthClientId?: string | null
+  oauthClientSecret?: string | null
+  oauthScope?: string | null
   trust?: 'always' | 'ask'
   enabled?: boolean
+  riskAcknowledged?: boolean
 }
 
 export async function createMcpServer(args: CreateMcpServerArgs): Promise<McpServerRow> {
-  if (!args.name || !/^[a-z0-9_]+$/.test(args.name)) {
-    throw new Error('名称只能包含小写英文字母、数字、下划线')
-  }
-  if (args.transport === 'stdio' && (!args.command || !args.command.trim())) {
-    throw new Error('stdio 模式必须填写 command')
-  }
-  if (args.transport === 'sse' && (!args.url || !args.url.trim())) {
-    throw new Error('SSE 模式必须填写 url')
-  }
+  validateMcpServerConfig(args)
+  assertMcpServerCommandRiskAcknowledged(args)
 
   const existing = await db.query.mcpServers.findFirst({
     where: eq(schema.mcpServers.name, args.name),
@@ -45,6 +47,10 @@ export async function createMcpServer(args: CreateMcpServerArgs): Promise<McpSer
     env: args.env ?? null,
     url: args.url?.trim() || null,
     headers: args.headers ?? null,
+    authType: args.authType ?? 'none',
+    oauthClientId: args.oauthClientId?.trim() || null,
+    oauthClientSecret: args.oauthClientSecret?.trim() || null,
+    oauthScope: args.oauthScope?.trim() || null,
     trust: args.trust ?? 'ask',
     enabled: args.enabled ?? true,
     createdAt: Date.now(),
@@ -62,18 +68,41 @@ export interface UpdateMcpServerPatch {
   env?: Record<string, string> | null
   url?: string | null
   headers?: Record<string, string> | null
+  authType?: 'none' | 'oauth_client_credentials'
+  oauthClientId?: string | null
+  oauthClientSecret?: string | null
+  oauthScope?: string | null
   trust?: 'always' | 'ask'
   enabled?: boolean
+  riskAcknowledged?: boolean
 }
 
 export async function updateMcpServer(id: string, patch: UpdateMcpServerPatch): Promise<McpServerRow> {
   const current = await db.query.mcpServers.findFirst({ where: eq(schema.mcpServers.id, id) })
   if (!current) throw new Error(`MCP server not found: ${id}`)
 
+  const next = {
+    name: patch.name ?? current.name,
+    transport: patch.transport ?? current.transport,
+    command: patch.command !== undefined ? patch.command : current.command,
+    args: patch.args !== undefined ? patch.args : current.args,
+    env: patch.env !== undefined ? patch.env : current.env,
+    url: patch.url !== undefined ? patch.url : current.url,
+    headers: patch.headers !== undefined ? patch.headers : current.headers,
+    authType: patch.authType ?? current.authType,
+    oauthClientId: patch.oauthClientId !== undefined ? patch.oauthClientId : current.oauthClientId,
+    oauthClientSecret: patch.oauthClientSecret !== undefined ? patch.oauthClientSecret : current.oauthClientSecret,
+    oauthScope: patch.oauthScope !== undefined ? patch.oauthScope : current.oauthScope,
+    trust: patch.trust ?? current.trust,
+    enabled: patch.enabled ?? current.enabled,
+  }
+  validateMcpServerConfig(next)
+  assertMcpServerCommandRiskAcknowledged({
+    ...next,
+    riskAcknowledged: patch.riskAcknowledged,
+  })
+
   if (patch.name !== undefined) {
-    if (!patch.name || !/^[a-z0-9_]+$/.test(patch.name)) {
-      throw new Error('名称只能包含小写英文字母、数字、下划线')
-    }
     const dup = await db.query.mcpServers.findFirst({
       where: eq(schema.mcpServers.name, patch.name),
     })
@@ -88,6 +117,10 @@ export async function updateMcpServer(id: string, patch: UpdateMcpServerPatch): 
   if (patch.env !== undefined) updates.env = patch.env
   if (patch.url !== undefined) updates.url = patch.url?.trim() || null
   if (patch.headers !== undefined) updates.headers = patch.headers
+  if (patch.authType !== undefined) updates.authType = patch.authType
+  if (patch.oauthClientId !== undefined) updates.oauthClientId = patch.oauthClientId?.trim() || null
+  if (patch.oauthClientSecret !== undefined) updates.oauthClientSecret = patch.oauthClientSecret?.trim() || null
+  if (patch.oauthScope !== undefined) updates.oauthScope = patch.oauthScope?.trim() || null
   if (patch.trust !== undefined) updates.trust = patch.trust
   if (patch.enabled !== undefined) updates.enabled = patch.enabled
 
@@ -105,6 +138,14 @@ export async function deleteMcpServer(id: string): Promise<void> {
   if (!row) throw new Error(`MCP server not found: ${id}`)
 
   await db.delete(schema.mcpServers).where(eq(schema.mcpServers.id, id))
+  const agents = await db.query.agents.findMany()
+  for (const agent of agents) {
+    if (!agent.mcpServerIds.includes(id)) continue
+    await db
+      .update(schema.agents)
+      .set({ mcpServerIds: agent.mcpServerIds.filter((serverId) => serverId !== id) })
+      .where(eq(schema.agents.id, agent.id))
+  }
 }
 
 export async function listMcpServers(): Promise<McpServerRow[]> {
@@ -112,6 +153,13 @@ export async function listMcpServers(): Promise<McpServerRow[]> {
     orderBy: (t, { desc }) => [desc(t.createdAt)],
   })
   return rows as unknown as McpServerRow[]
+}
+
+export async function getMcpServer(id: string): Promise<McpServerRow | null> {
+  const row = await db.query.mcpServers.findFirst({
+    where: eq(schema.mcpServers.id, id),
+  })
+  return (row as unknown as McpServerRow | undefined) ?? null
 }
 
 /**
@@ -123,4 +171,61 @@ export async function resolveAgentMcpServers(agentMcpServerIds: string[]): Promi
   const all = await listMcpServers()
   const idSet = new Set(agentMcpServerIds)
   return all.filter((s) => s.enabled && idSet.has(s.id))
+}
+
+export function validateMcpServerConfig(config: {
+  name?: string | null
+  transport?: 'stdio' | 'sse' | null
+  command?: string | null
+  url?: string | null
+  headers?: Record<string, string> | null
+  authType?: 'none' | 'oauth_client_credentials' | null
+  oauthClientId?: string | null
+  oauthClientSecret?: string | null
+  trust?: 'always' | 'ask' | null
+}): void {
+  if (!config.name || !/^[a-z0-9_]+$/.test(config.name)) {
+    throw new Error('名称只能包含小写英文字母、数字、下划线')
+  }
+  if (config.name === 'agenthub') {
+    throw new Error('agenthub 是保留 MCP 命名空间')
+  }
+  if (!config.transport) {
+    throw new Error('MCP server transport is required')
+  }
+  if (config.transport === 'stdio' && (!config.command || !config.command.trim())) {
+    throw new Error('stdio 模式必须填写 command')
+  }
+  if (config.transport === 'sse' && (!config.url || !config.url.trim())) {
+    throw new Error('SSE 模式必须填写 url')
+  }
+  if (config.authType && !['none', 'oauth_client_credentials'].includes(config.authType)) {
+    throw new Error('MCP server auth type must be none or oauth_client_credentials')
+  }
+  if (config.authType === 'oauth_client_credentials') {
+    if (config.transport !== 'sse') {
+      throw new Error('OAuth is only supported for SSE MCP servers')
+    }
+    if (!config.oauthClientId?.trim() || !config.oauthClientSecret?.trim()) {
+      throw new Error('OAuth client_credentials requires client id and client secret')
+    }
+    if (config.headers && Object.keys(config.headers).length > 0) {
+      throw new Error('OAuth MCP servers cannot also define static headers')
+    }
+  }
+  if (config.trust && !['always', 'ask'].includes(config.trust)) {
+    throw new Error('MCP server trust must be always or ask')
+  }
+}
+
+export function assertMcpServerCommandRiskAcknowledged(config: {
+  transport?: 'stdio' | 'sse' | null
+  command?: string | null
+  args?: string[] | null
+  url?: string | null
+  riskAcknowledged?: boolean
+}): void {
+  const risk = assessMcpCommandRisk(config)
+  if (!isMcpCommandRiskAcknowledgementRequired(risk) || config.riskAcknowledged) return
+  throw new Error(`MCP server command risk requires acknowledgement: ${risk.reasons.join('; ')}`)
 }

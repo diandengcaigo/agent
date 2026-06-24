@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { MessageRow } from '@/db/schema'
-import type { DispatchPlanItem, PendingHandoff, TaskEvent } from '@/shared/types'
+import type { DispatchPlanItem, PendingHandoff, PendingMcpToolApproval, TaskEvent } from '@/shared/types'
 
 import { selectDispatchForMessage, useAppStore } from './app-store'
 
@@ -32,6 +32,7 @@ function resetStore(): void {
     pendingAttachmentsByConv: {},
     pendingWritesByConv: {},
     pendingBashCommandsByConv: {},
+    pendingMcpToolApprovalsByConv: {},
     pendingQuestionsByConv: {},
     pendingHandoffs: {},
     pendingHandoffIdsByConv: {},
@@ -217,6 +218,45 @@ describe('app-store native handoff events', () => {
     })
 
     expect(useAppStore.getState().taskEventIdsByConversation.conv_1).toEqual(['tev_1', 'tev_2'])
+  })
+})
+
+describe('app-store MCP tool approval events', () => {
+  beforeEach(() => {
+    resetStore()
+  })
+
+  it('stores and removes pending MCP tool approvals', () => {
+    const pending: PendingMcpToolApproval = {
+      id: 'pma_1',
+      conversationId: 'conv_1',
+      agentId: 'ag_custom',
+      runId: 'run_1',
+      serverName: 'github',
+      toolName: 'write_issue',
+      exportedToolName: 'mcp__github__write_issue',
+      args: { title: 'Bug' },
+      createdAt: 1,
+    }
+
+    useAppStore.getState().applyEvent({
+      type: 'mcp_tool_approval.pending',
+      conversationId: 'conv_1',
+      timestamp: 1,
+      pendingApproval: pending,
+    })
+
+    expect(useAppStore.getState().pendingMcpToolApprovalsByConv.conv_1).toEqual([pending])
+
+    useAppStore.getState().applyEvent({
+      type: 'mcp_tool_approval.resolved',
+      conversationId: 'conv_1',
+      timestamp: 2,
+      pendingId: pending.id,
+      approved: true,
+    })
+
+    expect(useAppStore.getState().pendingMcpToolApprovalsByConv.conv_1).toBeUndefined()
   })
 })
 

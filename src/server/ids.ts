@@ -14,6 +14,7 @@ export const newToolCallId = () => `call_${nano()}`
 export const newAttachmentId = () => `att_${nano()}`
 export const newPendingWriteId = () => `pwr_${nano()}`
 export const newPendingBashCommandId = () => `pbc_${nano()}`
+export const newPendingMcpToolApprovalId = () => `pma_${nano()}`
 export const newPendingQuestionId = () => `pq_${nano()}`
 export const newPendingDispatchPlanId = () => `pdp_${nano()}`
 export const newContextSummaryId = () => `ctx_${nano()}`

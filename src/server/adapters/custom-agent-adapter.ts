@@ -3,8 +3,15 @@ import { readFileSync } from 'node:fs'
 import OpenAI from 'openai'
 
 import { newMessageId } from '@/server/ids'
+import {
+  createExternalMcpConnectionPool,
+  createExternalMcpSession,
+  isExternalMcpToolName,
+  type ExternalMcpSession,
+} from '@/server/external-mcp-client'
 import { toolRegistry } from '@/server/tools/registry'
 import type { ToolContext } from '@/server/tools/types'
+import { pendingMcpToolApprovals } from '@/server/pending-mcp-tool-approvals'
 import type { DeployStatusRecord, ModelProvider, StreamEvent } from '@/shared/types'
 
 import { resolveCustomProviderClientConfig } from './custom-provider-client'
@@ -28,11 +35,38 @@ interface AccumulatingToolCall {
   argsBuffer: string
 }
 
+interface CustomChatClient {
+  chat: {
+    completions: {
+      create: OpenAI['chat']['completions']['create']
+    }
+  }
+}
+
+interface CustomAgentAdapterDeps {
+  buildClient?: (
+    provider: ModelProvider,
+    overrideKey?: string | null,
+    apiBaseUrl?: string | null,
+  ) => CustomChatClient
+  createExternalMcpSession?: typeof createExternalMcpSession
+}
+
 /** 防止单条 user message 塞太多图片（token 爆炸 + provider 通常有上限） */
 const MAX_IMAGES_PER_MESSAGE = 5
+const externalMcpConnectionPool = createExternalMcpConnectionPool()
 
 export class CustomAgentAdapter implements AgentPlatformAdapter {
   readonly name = 'custom' as const
+  private readonly buildClient: NonNullable<CustomAgentAdapterDeps['buildClient']>
+  private readonly createExternalMcpSession: NonNullable<CustomAgentAdapterDeps['createExternalMcpSession']>
+  private readonly useDefaultExternalMcpSession: boolean
+
+  constructor(deps: CustomAgentAdapterDeps = {}) {
+    this.buildClient = deps.buildClient ?? buildClient
+    this.createExternalMcpSession = deps.createExternalMcpSession ?? createExternalMcpSession
+    this.useDefaultExternalMcpSession = !deps.createExternalMcpSession
+  }
 
   async *stream(input: AdapterInput, signal: AbortSignal): AsyncIterable<StreamEvent> {
     if (!input.customConfig) {
@@ -46,10 +80,32 @@ export class CustomAgentAdapter implements AgentPlatformAdapter {
     const systemPrompt = input.systemPrompt
     const apiKey = input.apiKey
 
-    const client = buildClient(modelProvider, apiKey, input.apiBaseUrl)
+    const client = this.buildClient(modelProvider, apiKey, input.apiBaseUrl)
 
     const toolDefs = toolRegistry.resolve(input.toolNames)
-    const apiTools = toolDefs.map(toApiTool)
+    let externalMcpSession: ExternalMcpSession | null = null
+    try {
+      externalMcpSession = await this.createExternalMcpSession(input.mcpServers, {
+        ...(this.useDefaultExternalMcpSession ? { connectionPool: externalMcpConnectionPool } : {}),
+        approveMcpToolCall: ({ server, toolName, exportedToolName, args }) =>
+          pendingMcpToolApprovals.waitForApproval({
+            conversationId: input.conversationId,
+            agentId: input.agentId,
+            runId: input.runId,
+            serverName: server.name,
+            toolName,
+            exportedToolName,
+            args,
+            abortSignal: signal,
+          }),
+      })
+    } catch (err) {
+      console.warn('[CustomAgentAdapter] failed to initialize external MCP session', err)
+    }
+    for (const error of externalMcpSession?.errors ?? []) {
+      console.warn(`[CustomAgentAdapter] external MCP server "${error.serverName}" unavailable: ${error.error}`)
+    }
+    const apiTools = [...toolDefs.map(toApiTool), ...(externalMcpSession?.tools ?? []).map(toApiTool)]
 
     const ctx: ToolContext = {
       conversationId: input.conversationId,
@@ -86,7 +142,8 @@ export class CustomAgentAdapter implements AgentPlatformAdapter {
       lastInputTokens: 0,
     }
 
-    while (turn < MAX_TURNS) {
+    try {
+      while (turn < MAX_TURNS) {
       if (signal.aborted) return
       turn++
 
@@ -265,7 +322,10 @@ export class CustomAgentAdapter implements AgentPlatformAdapter {
           args,
         })
 
-        const result = await toolRegistry.execute(tc.name, args, ctx)
+        const result =
+          externalMcpSession && isExternalMcpToolName(tc.name)
+            ? await externalMcpSession.callTool(tc.name, args)
+            : await toolRegistry.execute(tc.name, args, ctx)
         const value = result.ok ? result.value : { error: result.error }
 
         yield baseEvent(input, {
@@ -334,6 +394,9 @@ export class CustomAgentAdapter implements AgentPlatformAdapter {
       runId: input.runId,
       usage: { ...runUsage, model: modelId },
     })
+    } finally {
+      await externalMcpSession?.close()
+    }
   }
 }
 

@@ -16,6 +16,7 @@ import { recordRunFileWrite } from '@/server/dispatch-run-evidence'
 import { recordBashFileWrite } from '@/server/dispatch-file-writes'
 import { readIfExists } from '@/server/fs-service'
 import { newMessageId, newToolCallId } from '@/server/ids'
+import { pendingMcpToolApprovals } from '@/server/pending-mcp-tool-approvals'
 import { pendingWrites } from '@/server/pending-writes'
 import { currentPlatform } from '@/server/platform'
 import { findBannedPattern } from '@/server/security'
@@ -688,6 +689,16 @@ function getSdkMcpToolName(entry: { name?: string }): string {
   return entry.name ?? ''
 }
 
+function parseMcpToolName(toolName: string): { serverName: string; toolName: string } | null {
+  if (!toolName.startsWith('mcp__')) return null
+  const parts = toolName.split('__')
+  if (parts.length < 3 || parts[0] !== 'mcp') return null
+  const serverName = parts[1]
+  const rawToolName = parts.slice(2).join('__')
+  if (!serverName || !rawToolName) return null
+  return { serverName, toolName: rawToolName }
+}
+
 function recordClaudeSdkFileWrite(
   runId: string,
   workspace: WorkspaceRow,
@@ -819,6 +830,42 @@ interface PermissionCtx {
   signal: AbortSignal
 }
 
+type ExternalMcpPermissionResult =
+  | { approved: true }
+  | { approved: false; message: string }
+  | null
+
+export async function resolveExternalMcpToolPermission(
+  toolName: string,
+  toolInput: Record<string, unknown>,
+  ctx: {
+    input: AdapterInput
+    signal: AbortSignal
+    approveMcpToolCall?: typeof pendingMcpToolApprovals.waitForApproval
+  },
+): Promise<ExternalMcpPermissionResult> {
+  const parsed = parseMcpToolName(toolName)
+  if (!parsed) return null
+
+  const server = ctx.input.mcpServers?.find((candidate) => candidate.name === parsed.serverName)
+  if (!server) return null
+  if (server.trust !== 'ask') return { approved: true }
+
+  const approved = await (ctx.approveMcpToolCall ?? pendingMcpToolApprovals.waitForApproval.bind(pendingMcpToolApprovals))({
+    conversationId: ctx.input.conversationId,
+    agentId: ctx.input.agentId,
+    runId: ctx.input.runId,
+    serverName: parsed.serverName,
+    toolName: parsed.toolName,
+    exportedToolName: toolName,
+    args: toolInput,
+    abortSignal: ctx.signal,
+  })
+  return approved
+    ? { approved: true }
+    : { approved: false, message: `User rejected MCP tool call: ${toolName}` }
+}
+
 async function bridgePermission(
   toolName: string,
   toolInput: Record<string, unknown>,
@@ -831,6 +878,11 @@ async function bridgePermission(
     updatedInput: updated,
   })
   const deny = (message: string): PermissionResult => ({ behavior: 'deny', message })
+
+  const externalMcpPermission = await resolveExternalMcpToolPermission(toolName, toolInput, ctx)
+  if (externalMcpPermission) {
+    return externalMcpPermission.approved ? allow() : deny(externalMcpPermission.message)
+  }
 
   // 1. 路径沙箱检查（Read/Write/Edit/NotebookEdit）
   if (PATH_TOOLS.has(toolName)) {
@@ -973,7 +1025,7 @@ function computeNewContent(
 }
 
 /** 将 AgentHub 的 McpServerRow 转成 Claude Code SDK mcpServers 配置 */
-function buildClaudeCodeExternalMcpServers(
+export function buildClaudeCodeExternalMcpServers(
   servers: McpServerRow[] | undefined,
 ): Record<string, { type: 'stdio'; command: string; args: string[]; env?: Record<string, string> } | { type: 'sse'; url: string; headers?: Record<string, string> }> {
   if (!servers || servers.length === 0) return {}

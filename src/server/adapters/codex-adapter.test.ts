@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { pendingWrites } from '@/server/pending-writes'
-import { readIfExists } from '@/server/fs-service'
-import { isPathWithin } from '@/server/workspace-utils'
+import type { McpServerRow } from '@/db/schema'
+
+import { buildCodexExternalMcpServers } from './codex-adapter'
 
 // Mock the pending-writes module
 vi.mock('@/server/pending-writes', () => ({
@@ -79,6 +79,45 @@ describe('CodexAdapter fs_write approval hook (review mode)', () => {
   })
 })
 
+describe('CodexAdapter external MCP server config', () => {
+  it('maps trusted stdio MCP rows and skips SSE or ask-gated rows', () => {
+    const configs = buildCodexExternalMcpServers([
+      mcpServer({
+        id: 'mcp_fs',
+        name: 'filesystem',
+        transport: 'stdio',
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-filesystem', 'E:\\workspace'],
+        env: { TOKEN: '${TOKEN}' },
+        trust: 'always',
+      }),
+      mcpServer({
+        id: 'mcp_docs',
+        name: 'docs',
+        transport: 'sse',
+        url: 'https://example.com/sse',
+        trust: 'always',
+      }),
+      mcpServer({
+        id: 'mcp_github',
+        name: 'github',
+        transport: 'stdio',
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-github'],
+        trust: 'ask',
+      }),
+    ])
+
+    expect(configs).toEqual({
+      filesystem: {
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-filesystem', 'E:\\workspace'],
+        env: { TOKEN: '${TOKEN}' },
+      },
+    })
+  })
+})
+
 /**
  * Replicates the getChangeContent logic for testing purposes.
  * Mirrors the private function in codex-adapter.ts.
@@ -90,4 +129,25 @@ function getChangeContentTestHelper(change: { path: string; kind: string }): str
   if (typeof ext.body === 'string' && ext.body) return ext.body
   if (typeof ext.text === 'string' && ext.text) return ext.text
   return null
+}
+
+function mcpServer(overrides: Partial<McpServerRow>): McpServerRow {
+  return {
+    id: 'mcp_test',
+    name: 'test',
+    transport: 'stdio',
+    command: 'node',
+    args: [],
+    env: null,
+    url: null,
+    headers: null,
+    authType: 'none',
+    oauthClientId: null,
+    oauthClientSecret: null,
+    oauthScope: null,
+    trust: 'ask',
+    enabled: true,
+    createdAt: 1,
+    ...overrides,
+  }
 }

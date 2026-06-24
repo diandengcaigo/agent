@@ -522,6 +522,18 @@ export interface PendingBashCommand {
   createdAt: number
 }
 
+export interface PendingMcpToolApproval {
+  id: string
+  conversationId: string
+  agentId: string
+  runId: string
+  serverName: string
+  toolName: string
+  exportedToolName: string
+  args: unknown
+  createdAt: number
+}
+
 export interface DeployStatusRecord {
   id: string
   artifactId: string
@@ -606,6 +618,8 @@ export type StreamEvent = StreamEventBase &
     | { type: 'fs_write.resolved'; pendingId: string; applied: boolean }
     | { type: 'bash_command.pending'; pendingCommand: PendingBashCommand }
     | { type: 'bash_command.resolved'; pendingId: string; approved: boolean }
+    | { type: 'mcp_tool_approval.pending'; pendingApproval: PendingMcpToolApproval }
+    | { type: 'mcp_tool_approval.resolved'; pendingId: string; approved: boolean }
     | { type: 'ask_user.pending'; pendingQuestion: PendingQuestion }
     | { type: 'ask_user.resolved'; pendingId: string; answered: boolean }
     | { type: 'heartbeat' }

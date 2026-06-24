@@ -21,8 +21,17 @@ const PatchBody = z
     env: z.record(z.string(), z.string()).nullable().optional(),
     url: z.string().nullable().optional(),
     headers: z.record(z.string(), z.string()).nullable().optional(),
+    authType: z.enum(['none', 'oauth_client_credentials']).optional(),
+    oauthClientId: z.string().nullable().optional(),
+    oauthClientSecret: z.string().nullable().optional(),
+    oauthScope: z.string().nullable().optional(),
     trust: z.enum(['always', 'ask']).optional(),
     enabled: z.boolean().optional(),
+    riskAcknowledged: z.boolean().optional(),
+  })
+  .refine((d) => d.name === undefined || d.name !== 'agenthub', {
+    message: 'agenthub 是保留 MCP 命名空间',
+    path: ['name'],
   })
   .strict()
 

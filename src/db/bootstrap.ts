@@ -253,6 +253,10 @@ const DDL: string[] = [
     env TEXT,
     url TEXT,
     headers TEXT,
+    auth_type TEXT NOT NULL DEFAULT 'none',
+    oauth_client_id TEXT,
+    oauth_client_secret TEXT,
+    oauth_scope TEXT,
     trust TEXT NOT NULL DEFAULT 'ask',
     enabled INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL
@@ -271,6 +275,10 @@ function ensureSchema(sqlite: Database.Database): void {
   safeAlter(sqlite, `ALTER TABLE app_settings ADD COLUMN deployment_public_base_url TEXT`)
   safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN workspace_path_allowlist TEXT NOT NULL DEFAULT '[]'`)
   safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN mcp_server_ids TEXT NOT NULL DEFAULT '[]'`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN auth_type TEXT NOT NULL DEFAULT 'none'`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_id TEXT`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_secret TEXT`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_scope TEXT`)
 }
 
 function safeAlter(sqlite: Database.Database, stmt: string): void {

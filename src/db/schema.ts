@@ -77,6 +77,13 @@ export const mcpServers = sqliteTable('mcp_servers', {
   env: text('env', { mode: 'json' }).$type<Record<string, string>>(),
   url: text('url'),
   headers: text('headers', { mode: 'json' }).$type<Record<string, string>>(),
+  authType: text('auth_type', { enum: ['none', 'oauth_client_credentials'] })
+    .$type<'none' | 'oauth_client_credentials'>()
+    .notNull()
+    .default('none'),
+  oauthClientId: text('oauth_client_id'),
+  oauthClientSecret: text('oauth_client_secret'),
+  oauthScope: text('oauth_scope'),
   trust: text('trust', { enum: ['always', 'ask'] }).$type<'always' | 'ask'>().notNull().default('ask'),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at').notNull(),

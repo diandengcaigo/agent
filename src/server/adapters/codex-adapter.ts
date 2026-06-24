@@ -679,14 +679,14 @@ export function getChangeContent(change: { path: string; kind: string }): string
   return null
 }
 
-/** 将 AgentHub 的 McpServerRow 转成 Codex SDK mcp_servers 配置（仅 stdio 模式，Codex 不自管 SSE） */
-function buildCodexExternalMcpServers(
+/** 将 AgentHub 的 McpServerRow 转成 Codex SDK mcp_servers 配置（仅 stdio + trust=always；Codex 不自管 SSE / ask 审批） */
+export function buildCodexExternalMcpServers(
   servers: McpServerRow[] | undefined,
 ): Record<string, { command: string; args: string[]; env?: Record<string, string> }> {
   if (!servers || servers.length === 0) return {}
   const configs: Record<string, { command: string; args: string[]; env?: Record<string, string> }> = {}
   for (const s of servers) {
-    if (s.transport !== 'stdio') continue
+    if (s.transport !== 'stdio' || s.trust !== 'always') continue
     configs[s.name] = {
       command: s.command!,
       args: s.args ?? [],

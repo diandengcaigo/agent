@@ -14,6 +14,7 @@ import type {
   DeployStatusRecord,
   PendingBashCommand,
   PendingDispatchPlan,
+  PendingMcpToolApproval,
   PendingQuestion,
   PendingWrite,
 } from '@/shared/types'
@@ -59,6 +60,7 @@ export interface CreateAgentBody {
   /** custom: required；SDK adapter: 可选，默认 SDK 默认模型 */
   modelId?: string
   toolNames: string[]
+  mcpServerIds?: string[]
   workspacePathAllowlist?: string[]
   supportsVision?: boolean
   apiKey?: string
@@ -275,6 +277,42 @@ export async function rejectPendingBashCommand(
 ): Promise<void> {
   await json<{ ok: true }>(
     fetch(`/api/conversations/${conversationId}/pending-bash-commands/${pendingId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reject' }),
+    }),
+  )
+}
+
+// ─── Pending external MCP tool approvals ─────
+export async function fetchPendingMcpToolApprovals(
+  conversationId: string,
+): Promise<PendingMcpToolApproval[]> {
+  const { pendingApprovals } = await json<{ pendingApprovals: PendingMcpToolApproval[] }>(
+    fetch(`/api/conversations/${conversationId}/pending-mcp-tool-approvals`),
+  )
+  return pendingApprovals
+}
+
+export async function approvePendingMcpToolApproval(
+  conversationId: string,
+  pendingId: string,
+): Promise<void> {
+  await json<{ ok: true }>(
+    fetch(`/api/conversations/${conversationId}/pending-mcp-tool-approvals/${pendingId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'approve' }),
+    }),
+  )
+}
+
+export async function rejectPendingMcpToolApproval(
+  conversationId: string,
+  pendingId: string,
+): Promise<void> {
+  await json<{ ok: true }>(
+    fetch(`/api/conversations/${conversationId}/pending-mcp-tool-approvals/${pendingId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'reject' }),
@@ -824,8 +862,13 @@ export interface CreateMcpServerBody {
   env?: Record<string, string> | null
   url?: string | null
   headers?: Record<string, string> | null
+  authType?: 'none' | 'oauth_client_credentials'
+  oauthClientId?: string | null
+  oauthClientSecret?: string | null
+  oauthScope?: string | null
   trust?: 'always' | 'ask'
   enabled?: boolean
+  riskAcknowledged?: boolean
 }
 
 export async function createMcpServer(body: CreateMcpServerBody): Promise<McpServerRow> {
@@ -847,8 +890,13 @@ export interface UpdateMcpServerBody {
   env?: Record<string, string> | null
   url?: string | null
   headers?: Record<string, string> | null
+  authType?: 'none' | 'oauth_client_credentials'
+  oauthClientId?: string | null
+  oauthClientSecret?: string | null
+  oauthScope?: string | null
   trust?: 'always' | 'ask'
   enabled?: boolean
+  riskAcknowledged?: boolean
 }
 
 export async function updateMcpServer(id: string, patch: UpdateMcpServerBody): Promise<McpServerRow> {
@@ -864,4 +912,22 @@ export async function updateMcpServer(id: string, patch: UpdateMcpServerBody): P
 
 export async function deleteMcpServer(id: string): Promise<void> {
   await json<{ ok: true }>(fetch(`/api/mcp-servers/${id}`, { method: 'DELETE' }))
+}
+
+export interface McpToolPreview {
+  name: string
+  exportedName: string
+  description?: string
+  inputSchema: Record<string, unknown>
+}
+
+export type McpServerPreviewResult =
+  | { ok: true; tools: McpToolPreview[] }
+  | { ok: false; error: string }
+
+export async function previewMcpServerTools(id: string): Promise<McpServerPreviewResult> {
+  const { preview } = await json<{ preview: McpServerPreviewResult }>(
+    fetch(`/api/mcp-servers/${id}/preview`, { method: 'POST' }),
+  )
+  return preview
 }

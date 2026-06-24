@@ -3,9 +3,7 @@ import { z } from 'zod'
 
 import {
   createMcpServer,
-  deleteMcpServer,
   listMcpServers,
-  updateMcpServer,
 } from '@/server/mcp-service'
 
 /** GET /api/mcp-servers —— 返回所有 MCP server */
@@ -27,8 +25,17 @@ const CreateBody = z
     env: z.record(z.string(), z.string()).nullable().optional(),
     url: z.string().nullable().optional(),
     headers: z.record(z.string(), z.string()).nullable().optional(),
+    authType: z.enum(['none', 'oauth_client_credentials']).optional(),
+    oauthClientId: z.string().nullable().optional(),
+    oauthClientSecret: z.string().nullable().optional(),
+    oauthScope: z.string().nullable().optional(),
     trust: z.enum(['always', 'ask']).optional(),
     enabled: z.boolean().optional(),
+    riskAcknowledged: z.boolean().optional(),
+  })
+  .refine((d) => d.name !== 'agenthub', {
+    message: 'agenthub 是保留 MCP 命名空间',
+    path: ['name'],
   })
   .refine(
     (d) => d.transport !== 'stdio' || (d.command && d.command.trim()),
@@ -59,8 +66,13 @@ export async function POST(req: NextRequest) {
       env: parsed.data.env,
       url: parsed.data.url,
       headers: parsed.data.headers,
+      authType: parsed.data.authType,
+      oauthClientId: parsed.data.oauthClientId,
+      oauthClientSecret: parsed.data.oauthClientSecret,
+      oauthScope: parsed.data.oauthScope,
       trust: parsed.data.trust,
       enabled: parsed.data.enabled,
+      riskAcknowledged: parsed.data.riskAcknowledged,
     })
     return NextResponse.json({ server }, { status: 201 })
   } catch (err) {

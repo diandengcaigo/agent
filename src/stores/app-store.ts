@@ -12,6 +12,7 @@ import type {
   PendingBashCommand,
   PendingDispatchPlan,
   PendingHandoff,
+  PendingMcpToolApproval,
   PendingQuestion,
   TaskEvent,
   PendingWrite,
@@ -81,6 +82,9 @@ interface AppState {
 
   // ─── Agent bash 关键命令审批等待队列（按 conversationId 分桶）─
   pendingBashCommandsByConv: Record<string, PendingBashCommand[]>
+
+  // ─── External MCP tool approval queue（按 conversationId 分桶）─
+  pendingMcpToolApprovalsByConv: Record<string, PendingMcpToolApproval[]>
 
   // ─── Agent ask_user 结构化问答等待队列（按 conversationId 分桶）─
   pendingQuestionsByConv: Record<string, PendingQuestion[]>
@@ -152,6 +156,11 @@ interface AppState {
     list: PendingBashCommand[],
   ): void
 
+  setPendingMcpToolApprovalsForConversation(
+    conversationId: string,
+    list: PendingMcpToolApproval[],
+  ): void
+
   setPendingQuestionsForConversation(conversationId: string, list: PendingQuestion[]): void
 
   setPendingDispatchPlansForConversation(
@@ -194,6 +203,7 @@ export const useAppStore = create<AppState>()(
     pendingAttachmentsByConv: {},
     pendingWritesByConv: {},
     pendingBashCommandsByConv: {},
+    pendingMcpToolApprovalsByConv: {},
     pendingQuestionsByConv: {},
     pendingHandoffs: {},
     pendingHandoffIdsByConv: {},
@@ -230,6 +240,7 @@ export const useAppStore = create<AppState>()(
         delete s.runsByConv[id]
         delete s.pendingWritesByConv[id]
         delete s.pendingBashCommandsByConv[id]
+        delete s.pendingMcpToolApprovalsByConv[id]
         delete s.pendingQuestionsByConv[id]
         for (const pendingId of s.pendingHandoffIdsByConv[id] ?? []) delete s.pendingHandoffs[pendingId]
         delete s.pendingHandoffIdsByConv[id]
@@ -396,6 +407,7 @@ export const useAppStore = create<AppState>()(
         delete s.replyTargetByConv[conversationId]
         delete s.pendingWritesByConv[conversationId]
         delete s.pendingBashCommandsByConv[conversationId]
+        delete s.pendingMcpToolApprovalsByConv[conversationId]
         delete s.pendingQuestionsByConv[conversationId]
         for (const pendingId of s.pendingHandoffIdsByConv[conversationId] ?? []) delete s.pendingHandoffs[pendingId]
         delete s.pendingHandoffIdsByConv[conversationId]
@@ -457,6 +469,12 @@ export const useAppStore = create<AppState>()(
       set((s) => {
         if (list.length === 0) delete s.pendingBashCommandsByConv[conversationId]
         else s.pendingBashCommandsByConv[conversationId] = list
+      }),
+
+    setPendingMcpToolApprovalsForConversation: (conversationId, list) =>
+      set((s) => {
+        if (list.length === 0) delete s.pendingMcpToolApprovalsByConv[conversationId]
+        else s.pendingMcpToolApprovalsByConv[conversationId] = list
       }),
 
     setPendingQuestionsForConversation: (conversationId, list) =>
@@ -884,6 +902,22 @@ export const useAppStore = create<AppState>()(
             return
           }
 
+          case 'mcp_tool_approval.pending': {
+            const list = s.pendingMcpToolApprovalsByConv[event.conversationId] ?? []
+            if (list.some((p) => p.id === event.pendingApproval.id)) return
+            s.pendingMcpToolApprovalsByConv[event.conversationId] = [...list, event.pendingApproval]
+            return
+          }
+
+          case 'mcp_tool_approval.resolved': {
+            const list = s.pendingMcpToolApprovalsByConv[event.conversationId]
+            if (!list) return
+            const next = list.filter((p) => p.id !== event.pendingId)
+            if (next.length === 0) delete s.pendingMcpToolApprovalsByConv[event.conversationId]
+            else s.pendingMcpToolApprovalsByConv[event.conversationId] = next
+            return
+          }
+
           case 'ask_user.pending': {
             const list = s.pendingQuestionsByConv[event.conversationId] ?? []
             if (list.some((q) => q.id === event.pendingQuestion.id)) return
@@ -1226,6 +1260,16 @@ export const usePendingBashCommands = (conversationId: string | null): PendingBa
   useAppStore(
     useShallow((s) =>
       conversationId ? s.pendingBashCommandsByConv[conversationId] ?? [] : [],
+    ),
+  )
+
+/** 该会话当前所有待审批的外部 MCP 工具调用。 */
+export const usePendingMcpToolApprovals = (
+  conversationId: string | null,
+): PendingMcpToolApproval[] =>
+  useAppStore(
+    useShallow((s) =>
+      conversationId ? s.pendingMcpToolApprovalsByConv[conversationId] ?? [] : [],
     ),
   )
 
