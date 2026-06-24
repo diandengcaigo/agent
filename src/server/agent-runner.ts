@@ -99,6 +99,7 @@ import { executeBashCommand } from './tools/bash'
 import { assertPathWithinWorkspace, getEffectiveCwd } from './workspace-utils'
 import { matchSkillsForAgent, renderSkillsForPrompt, recordSkillUse } from './skill-service'
 import { retrieveRelevantMemories, renderMemoriesForPrompt } from './project-memory-service'
+import { generateRetro } from './retro-service'
 
 /**
  * AgentRunner — 执行一次 Agent 调用。
@@ -2668,6 +2669,17 @@ async function insertRun(runId: string, args: RunArgs, agentId: string) {
   })
 }
 
+// Phase 1 helper: resolve conversation's project_id and trigger retro
+async function triggerRetroForRun(conversationId: string): Promise<void> {
+  const conv = await db.query.conversations.findFirst({
+    where: eq(schema.conversations.id, conversationId),
+    columns: { project_id: true, auto_retro_enabled: true },
+  })
+  if (conv?.project_id && conv.auto_retro_enabled !== false) {
+    await generateRetro(conversationId, conv.project_id)
+  }
+}
+
 async function finalize(
   runId: string,
   args: RunArgs,
@@ -2712,6 +2724,13 @@ async function finalize(
     status,
     error,
   })
+
+  // Phase 1: 异步触发会话复盘（仅 complete 状态）
+  if (status === 'complete') {
+    void triggerRetroForRun(args.conversationId).catch((err) => {
+      console.warn('[agent-runner] retro trigger failed', err)
+    })
+  }
 
   return {
     runId,
