@@ -476,3 +476,66 @@ export type ContextSummaryInsert = typeof contextSummaries.$inferInsert
 
 export type McpServerRow = typeof mcpServers.$inferSelect
 export type McpServerInsert = typeof mcpServers.$inferInsert
+
+// ─── Cron Jobs ────────────────────────────────────────────────
+export const cronJobs = sqliteTable('cron_jobs', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  schedule: text('schedule').notNull(),
+  prompt: text('prompt').notNull(),
+  skillIds: text('skill_ids', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  agentId: text('agent_id')
+    .notNull()
+    .references(() => agents.id),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  lastRunAt: integer('last_run_at'),
+  lastRunStatus: text('last_run_status', { enum: ['success', 'failed'] }),
+  nextRunAt: integer('next_run_at').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+// ─── Webhook Subscriptions ────────────────────────────────────
+export const webhookSubscriptions = sqliteTable('webhook_subscriptions', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  path: text('path').notNull().unique(),
+  secret: text('secret').notNull(),
+  prompt: text('prompt').notNull(),
+  skillIds: text('skill_ids', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+  agentId: text('agent_id')
+    .notNull()
+    .references(() => agents.id),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── Webhook Events ───────────────────────────────────────────
+export const webhookEvents = sqliteTable('webhook_events', {
+  id: text('id').primaryKey(),
+  subscriptionId: text('subscription_id')
+    .notNull()
+    .references(() => webhookSubscriptions.id),
+  payload: text('payload').notNull(),
+  status: text('status', { enum: ['received', 'processing', 'completed', 'failed'] })
+    .notNull()
+    .default('received'),
+  runId: text('run_id'),
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── Cron/Webhook 类型导出 ────────────────────────────────────
+export type CronJobRow = typeof cronJobs.$inferSelect
+export type CronJobInsert = typeof cronJobs.$inferInsert
+
+export type WebhookSubscriptionRow = typeof webhookSubscriptions.$inferSelect
+export type WebhookSubscriptionInsert = typeof webhookSubscriptions.$inferInsert
+
+export type WebhookEventRow = typeof webhookEvents.$inferSelect
+export type WebhookEventInsert = typeof webhookEvents.$inferInsert
