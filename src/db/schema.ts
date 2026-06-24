@@ -64,6 +64,12 @@ export const agents = sqliteTable('agents', {
     .notNull()
     .default(sql`'[]'`),
 
+  /** Agent 绑定的 skill ID 列表（JSON string array）。null/空数组 = 不使用 skill。 */
+  skillIds: text('skill_ids', { mode: 'json' })
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'`),
+
   createdAt: integer('created_at').notNull(),
 })
 
@@ -120,6 +126,11 @@ export const conversations = sqliteTable(
     fsWriteApprovalMode: text('fs_write_approval_mode', { enum: ['auto', 'review'] })
       .notNull()
       .default('review'),
+
+    /** 关联的 project ID。null 表示不属于任何 project（行为与 1.0 一致）。 */
+    projectId: text('project_id'),
+    /** 会话结束时是否自动生成复盘。默认启用。 */
+    autoRetroEnabled: integer('auto_retro_enabled', { mode: 'boolean' }).notNull().default(true),
 
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull(),
