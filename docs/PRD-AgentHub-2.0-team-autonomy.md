@@ -90,6 +90,24 @@ AgentHub 1.0 完成了基础骨架：IM 群聊 + Orchestrator 编排 + 四适配
 
 ## 7. Solution
 
+#### 架构约束（新增代码必须遵守）
+
+参照现有 `src/server/agent-runner.ts`、`src/db/schema.ts`、`src/stores/app-store.ts` 的模式：
+
+| 约束 | 规则 | 反例 |
+|------|------|------|
+| DB 列名 | snake_case | ~~agentId~~ → `agent_id` |
+| DB 表名 | snake_case | ~~AgentSkills~~ → `agent_skills` |
+| JSON 列 | `text('col', { mode: 'json' }).$type<T>()` | ~~JSON.parse 手写~~ |
+| 布尔值 | `integer('col', { mode: 'boolean' })` | ~~boolean~~ |
+| 时间戳 | `integer('col').notNull()` (unix ms) | ~~Date 类型~~ |
+| 外键 | `.references(() => parent.id, { onDelete: 'cascade' })` | ~~raw SQL~~ |
+| L3 服务 | async function，可调 `db` + `eventBus.publish` | ~~直接写 DB~~ |
+| SSE | `eventBus.publish({ type: 'x.y', conversationId, timestamp })` | ~~绕过 EventBus~~ |
+| Store | Zustand+Immer，不可变更新 | ~~直接 s.foo=bar~~ |
+| ID | `newId()` 或带明确前缀 `sk_`/`pm_`/`rc_`... | ~~uuid~~ |
+| 迁移 | `src/db/migrate-add-*.ts`，幂等可重复执行 | ~~直接改 schema 无迁移~~ |
+
 ### 7.1 总体架构变更
 
 ```
@@ -510,9 +528,10 @@ interface ReviewCycle {
 }
 
 interface ReviewComment {
+  // 注：JSON 嵌套类型，存于 review_cycles.comments 列，不走独立表
   id: string
   round: number
-  reviewer: string              // agentId
+  reviewer: string              // agent_id
   type: 'suggestion' | 'issue' | 'praise'
   file: string                  // 具体文件路径
   line: number | null           // 行号
@@ -578,18 +597,18 @@ async function advanceReviewCycle(
 **数据模型**:
 
 ```typescript
-// 新增 project_configs 表
-interface ProjectConfig {
-  id: string                    // = projectId
-  name: string
-  defaultAgentIds: string[]     // 默认 Agent 阵容
-  defaultSkillIds: string[]     // 项目级默认 skill
-  memoryEnabled: boolean
-  retroEnabled: boolean
-  crontab: string[]             // 项目级 cron job ID 列表
-  createdAt: number
-  updatedAt: number
-}
+// 新增 project_configs 表（Drizzle sqliteTable，单行 per project）
+export const projectConfigs = sqliteTable('project_configs', {
+  id: text('id').primaryKey(),                          // = project_id
+  name: text('name').notNull()
+  default_agent_ids: text('default_agent_ids', { mode: 'json' }).$type<string[]>().notNull()
+  default_skill_ids: text('default_skill_ids', { mode: 'json' }).$type<string[]>().notNull()
+  memory_enabled: integer('memory_enabled', { mode: 'boolean' }).notNull().default(true)
+  retro_enabled: integer('retro_enabled', { mode: 'boolean' }).notNull().default(true)
+  crontab: text('crontab', { mode: 'json' }).$type<string[]>().notNull()
+  created_at: integer('created_at').notNull()
+  updated_at: integer('updated_at').notNull()
+})
 ```
 
 ---
