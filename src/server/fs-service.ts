@@ -201,7 +201,7 @@ export function listDirInWorkspace(
 }
 
 // ─── 沙箱用量扫描（fs_write 配额检查复用） ─────────────
-function scanWorkspaceUsage(rootPath: string): { bytes: number; files: number } {
+export function scanWorkspaceUsage(rootPath: string): { bytes: number; files: number } {
   let bytes = 0
   let files = 0
   if (!existsSync(rootPath)) return { bytes, files }

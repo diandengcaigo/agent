@@ -14,7 +14,13 @@ import { db, schema } from '@/db/client'
 import type { WorkspaceRow } from '@/db/schema'
 import { recordRunFileWrite } from '@/server/dispatch-run-evidence'
 import { recordBashFileWrite } from '@/server/dispatch-file-writes'
-import { readIfExists } from '@/server/fs-service'
+import {
+  MAX_WRITE_BYTES,
+  readIfExists,
+  SANDBOX_TOTAL_BYTES,
+  SANDBOX_TOTAL_FILES,
+  scanWorkspaceUsage,
+} from '@/server/fs-service'
 import { newMessageId, newToolCallId } from '@/server/ids'
 import { pendingMcpToolApprovals } from '@/server/pending-mcp-tool-approvals'
 import { pendingWrites } from '@/server/pending-writes'
@@ -945,6 +951,26 @@ async function bridgePermission(
       )
     } catch (e) {
       return deny(e instanceof Error ? e.message : 'Path outside workspace')
+    }
+
+    // 沙箱配额检查：SDK 写盘不经过 writeFileInWorkspace，需在此拦截
+    if (ctx.workspace.mode === 'sandbox') {
+      const newBytes = Buffer.byteLength(newContent, 'utf8')
+      if (newBytes > MAX_WRITE_BYTES) {
+        return deny(`Content too large (${(newBytes / 1024).toFixed(1)} KB > ${MAX_WRITE_BYTES / 1024} KB limit)`)
+      }
+      const usage = scanWorkspaceUsage(ctx.workspace.rootPath)
+      const oldBytes = oldContent ? Buffer.byteLength(oldContent, 'utf8') : 0
+      const deltaBytes = newBytes - oldBytes
+      const isNewFile = oldContent === null
+      if (usage.bytes + deltaBytes > SANDBOX_TOTAL_BYTES) {
+        return deny(
+          `Workspace quota exceeded (${(usage.bytes / 1024 / 1024).toFixed(1)} MB used + ${(Math.max(0, deltaBytes) / 1024).toFixed(1)} KB > ${SANDBOX_TOTAL_BYTES / 1024 / 1024} MB cap)`,
+        )
+      }
+      if (isNewFile && usage.files + 1 > SANDBOX_TOTAL_FILES) {
+        return deny(`Workspace file count exceeded (${usage.files} + 1 > ${SANDBOX_TOTAL_FILES} cap)`)
+      }
     }
 
     const pending = pendingWrites.register({
