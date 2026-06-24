@@ -623,6 +623,10 @@ export type StreamEvent = StreamEventBase &
     | { type: 'ask_user.pending'; pendingQuestion: PendingQuestion }
     | { type: 'ask_user.resolved'; pendingId: string; answered: boolean }
     | { type: 'heartbeat' }
+    // Phase 1: Skill + Memory + Retro events
+    | { type: 'skill.matched'; agentId: string; skillIds: string[] }
+    | { type: 'memory.injected'; projectId: string; memoryCount: number }
+    | { type: 'retro.generated'; conversationId: string; retroId: string }
   )
 
 /** RunUsage 事件 payload。与 db/schema.ts 的 RunUsage 同形，重复定义避开 client/server 边界 import。 */
