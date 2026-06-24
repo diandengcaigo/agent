@@ -1,6 +1,7 @@
 'use client'
 
-import { Archive, ArchiveRestore, BarChart3, Bot, ChevronDown, ChevronRight, Layers, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BarChart3, Bot, ChevronDown, ChevronRight, ClipboardList, Layers, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Trash2, X } from 'lucide-react'
+import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { AgentLibrary } from '@/components/agent-library'
@@ -231,6 +232,17 @@ export function Sidebar() {
           icon={<BarChart3 className="size-4" />}
           label="分析"
         />
+        <Link
+          href="/audit"
+          className={cn(
+            'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground',
+            collapsed && 'justify-center px-2',
+          )}
+          title="任务审计"
+        >
+          <ClipboardList className="size-4" />
+          {!collapsed && <span>审计</span>}
+        </Link>
       </div>
 
       {/* 内容区按 mode 分发 */}
