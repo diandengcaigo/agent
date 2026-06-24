@@ -98,6 +98,7 @@ import {
 import { executeBashCommand } from './tools/bash'
 import { assertPathWithinWorkspace, getEffectiveCwd } from './workspace-utils'
 import { matchSkillsForAgent, renderSkillsForPrompt, recordSkillUse } from './skill-service'
+import { retrieveRelevantMemories, renderMemoriesForPrompt } from './project-memory-service'
 
 /**
  * AgentRunner — 执行一次 Agent 调用。
