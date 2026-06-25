@@ -1,0 +1,16 @@
+services:
+  agenthub:
+    build: .
+    ports:
+      - '${PORT:-3000}:3000'
+    volumes:
+      - agenthub-data:/app/.agenthub-data
+    environment:
+      - AGENTHUB_DATA_DIR=/app/.agenthub-data
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    restart: unless-stopped
+
+volumes:
+  agenthub-data:

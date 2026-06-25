@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.agenthub-data
+.agenthub-data-e2e
+apps
+e2e
+scripts
+*.md
+!README.md
+.env.local
+.env
