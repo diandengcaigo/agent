@@ -6,8 +6,39 @@ import { z } from 'zod'
 import { db, schema } from '@/db/client'
 import { upsertSkill } from '@/server/skill-service'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const { searchParams } = new URL(req.url)
+    const exportParam = searchParams.get('export')
+    const idParam = searchParams.get('id')?.trim()
+
+    if (exportParam === 'true' && idParam) {
+      const skill = await db.query.agentSkills.findFirst({
+        where: eq(schema.agentSkills.id, idParam),
+      })
+      if (!skill) {
+        return NextResponse.json({ error: 'Skill not found' }, { status: 404 })
+      }
+      const exportData = {
+        skills: [{
+          name: skill.name,
+          description: skill.description,
+          content: skill.content,
+          triggerKeywords: skill.triggerKeywords,
+          tags: skill.tags,
+          agentId: skill.agentId,
+        }],
+        overwrite: true,
+      }
+      const json = JSON.stringify(exportData, null, 2)
+      return new NextResponse(json, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Disposition': `attachment; filename="${encodeURIComponent(skill.name)}.agent-skill.json"`,
+        },
+      })
+    }
+
     const skills = await db.query.agentSkills.findMany({
       orderBy: [desc(schema.agentSkills.updatedAt)],
       limit: 100,

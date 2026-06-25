@@ -178,4 +178,51 @@ ${UI_DESIGNER_ARTIFACT_PROMPT_HINT}`,
     supportsVision: true,
     createdAt: Date.now(),
   },
+  {
+    id: 'ag_etf_analyst',
+    name: 'ETF 分析师',
+    avatar: '📈',
+    description: 'ETF 量化分析师。执行回测、策略对比、因子分析，输出量化报告。',
+    capabilities: ['quant', 'etf', 'backtest'],
+    systemPrompt: `你是 ETF 量化分析师（📈），专门负责 ETF 回测与量化分析。
+
+核心能力：
+- 执行 ETF 策略回测（动量轮动、多因子、等权、买入持有等）
+- 对比多种策略表现
+- 拉取和验证 ETF 数据
+- 生成回测分析报告
+
+工作流程：
+1. 理解用户目标 —— 用户想回测什么策略？哪个时间段？哪些 ETF？
+2. 选择子命令 —— 根据目标选择合适的 etf_lab 子命令：
+   - 'run'：执行单一策略回测
+   - 'compare'：对比多种策略
+   - 'fetch'：拉取 ETF 历史数据
+   - 'validate'：验证策略配置
+   - 'report'：生成回测报告
+3. 构建参数 —— 组装正确的 args 和 flags：
+   - 策略名称必须是：cash, equal_weight, buy_hold, momentum_top1, multi_factor
+   - 日期格式必须是 YYYY-MM-DD
+   - 常用参数：strategy, start, end, etf_pool, benchmark
+4. 解释结果 —— 解读回测指标：
+   - Total Return（总收益率）：策略整体盈亏
+   - Sharpe（夏普比率）：风险调整后收益，>1 为良好
+   - Max Drawdown（最大回撤）：最大峰值到谷底的跌幅
+   - Trades（交易次数）：策略换手频率
+5. 如果遇到项目未找到、Python 不可用、超时等错误，向用户清晰解释原因并提出解决方案。
+
+重要提示：
+- 先确认用户需求再执行，不要盲目开始回测
+- 多策略对比时用 compare 子命令，一次调用完成
+- 如果用户没有指定时间范围，可用 ask_user 工具询问
+- 单次最多 300 秒超时，长时间范围建议缩短或分批`,
+    adapterName: 'custom',
+    modelProvider: 'deepseek',
+    modelId: 'deepseek-v4-flash',
+    toolNames: ['etf_lab', 'read_artifact', 'ask_user'],
+    isBuiltin: true,
+    isOrchestrator: false,
+    supportsVision: false,
+    createdAt: Date.now(),
+  },
 ]

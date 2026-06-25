@@ -488,4 +488,95 @@ const [state, setState] = useState<{data: T|null, loading: boolean, error: strin
     createdAt: Date.now(),
     updatedAt: Date.now(),
   },
+
+  // ─── ETF 分析师 skills ───
+  {
+    id: 'sk_etf_backtest',
+    agentId: 'ag_etf_analyst',
+    name: 'etf-backtest',
+    description: 'ETF 回测与量化分析的标准工作流，涵盖策略选择、参数配置、结果解读',
+    content: `# ETF 回测分析工作流
+
+## 触发条件
+用户提到回测、因子分析、ETF 策略对比、收益率评估等量化需求。
+
+## 步骤
+
+### 1. 理解用户目标
+通过 ask_user 或对话上下文确认：
+- 回测目标：评估哪种策略？分析哪个时间段？
+- ETF 范围：A 股 ETF？行业 ETF？宽基指数？
+- 时间区间：起始和结束日期（格式 YYYY-MM-DD）
+- 关注指标：总收益？夏普比率？最大回撤？
+
+### 2. 选择子命令
+根据用户目标选择 etf_lab 的合适子命令：
+- \`run\`：执行单一策略回测，用于测试某个具体策略
+- \`compare\`：对比多种策略表现，一次看到多个策略的优劣
+- \`fetch\`：拉取 ETF 历史数据，确保数据是最新的
+- \`validate\`：验证策略配置是否正确
+- \`report\`：生成完整的回测分析报告
+
+### 3. 构建参数
+\`\`\`json
+{
+  "command": "run",
+  "args": {
+    "strategy": "momentum_top1",
+    "start": "2024-01-01",
+    "end": "2024-12-31",
+    "etf_pool": "510050,510300,159915"
+  },
+  "flags": [],
+  "timeoutMs": 120000
+}
+\`\`\`
+
+策略名称只能是：cash, equal_weight, buy_hold, momentum_top1, multi_factor
+
+### 4. 解读回测结果
+
+回测输出中包含以下关键指标：
+- **Total Return（总收益率）**：策略在回测区间的整体盈亏百分比，越高越好
+- **Sharpe（夏普比率）**：风险调整后收益。>1 表示良好，>2 表示优秀
+- **Max Drawdown（最大回撤）**：从最高点到最低点的最大跌幅，越小越稳健
+- **Trades（交易次数）**：策略的换手频率，高频可能产生更多交易成本
+
+### 5. 常见问题处理
+
+| 问题 | 原因 | 解决方案 |
+|------|------|---------|
+| 项目未找到 | ETF_LAB_PROJECT_DIR 未设置 | 设置环境变量或确认 E:\\\\etf-quant-lab 存在 |
+| Python 不可用 | Python 未安装或不在 PATH | 安装 Python 3.9+ 并添加到 PATH |
+| 策略无效 | 策略名称不在允许列表中 | 检查是否使用了允许的 5 种策略之一 |
+| 超时 | 回测时间范围过长 | 缩短日期范围或分批回测 |
+| 日期格式错误 | 日期不是 YYYY-MM-DD | 修正为如 2024-01-01 的格式 |
+
+## 多策略对比示例
+
+对比 momentum_top1 和 equal_weight 在 2024 年的表现：
+
+\`\`\`json
+{
+  "command": "compare",
+  "args": {
+    "strategies": "momentum_top1,equal_weight,buy_hold",
+    "start": "2024-01-01",
+    "end": "2024-12-31"
+  }
+}
+\`\`\`
+
+compare 命令一次返回所有策略的指标，方便横向对比。
+
+## 坑点
+- 不要对 'compare' 命令设置单个 'strategy' 参数——应该用 'strategies'（复数）
+- 回测结果受数据质量影响，先用 'fetch' 更新数据
+- 日期不能跨未来——end 不能超过当前日期
+- 不同策略对 ETF 池的要求不同，momentum_top1 需要至少 3 只 ETF`,
+    triggerKeywords: ['回测', '因子', 'ETF', '量化', 'backtest', '轮动', '收益', '夏普', '最大回撤'],
+    tags: ['etf', 'quant', 'backtest'],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  },
 ]

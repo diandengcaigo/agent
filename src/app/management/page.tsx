@@ -5,11 +5,13 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
+  Download,
   Loader2,
   Plus,
   RefreshCw,
   Search,
   Trash2,
+  Upload,
   UserRoundCog,
   Wrench,
 } from 'lucide-react'
@@ -333,6 +335,49 @@ export default function ManagementPage() {
     })
   }
 
+  async function exportSkill(skill: AgentSkillRow) {
+    await withBusy(`skill-export-${skill.id}`, async () => {
+      const response = await fetch(`/api/agent-skills?export=true&id=${encodeURIComponent(skill.id)}`)
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string }
+        throw new Error(payload.error ?? response.statusText)
+      }
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `${skill.name}.agent-skill.json`
+      document.body.appendChild(anchor)
+      anchor.click()
+      document.body.removeChild(anchor)
+      URL.revokeObjectURL(url)
+    })
+  }
+
+  async function handleImportSkills(files: FileList | null) {
+    if (!files || files.length === 0) return
+    await withBusy('skill-import', async () => {
+      const file = files[0]
+      const text = await file.text()
+      let skillsJson: unknown
+      try {
+        skillsJson = JSON.parse(text)
+      } catch {
+        throw new Error('Invalid JSON file')
+      }
+      const response = await fetch('/api/agent-skills/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(skillsJson),
+      })
+      const payload = (await response.json().catch(() => ({}))) as { results?: Array<{ name: string; status: string }>; summary?: { created: number; skipped: number; overwritten: number }; error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      const summary = payload.summary
+      setNotice(`Import complete: ${summary?.created ?? 0} created, ${summary?.overwritten ?? 0} overwritten, ${summary?.skipped ?? 0} skipped`)
+      await loadManagementData()
+    })
+  }
+
   function loadSkillIntoEditor(skill: AgentSkillRow) {
     setForms((current) => ({
       ...current,
@@ -426,6 +471,19 @@ export default function ManagementPage() {
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
             <Panel icon={<Wrench className="size-4 text-muted-foreground" />} title="Skill editor" description="Create, update, bind, and tune trigger keywords.">
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-accent">
+                  <Upload className="size-3.5" />
+                  Import Skill
+                  <input
+                    type="file"
+                    accept=".json"
+                    className="hidden"
+                    onChange={(e) => void handleImportSkills(e.target.files)}
+                    disabled={busy === 'skill-import'}
+                  />
+                </label>
+              </div>
               <form onSubmit={(event) => void handleSaveSkill(event)} className="grid gap-2 rounded-md border bg-background p-3">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Skill name" value={forms.skillName} onChange={(value) => updateForm('skillName', value)} required />
@@ -457,6 +515,9 @@ export default function ManagementPage() {
                   secondaryActionLabel: 'Delete skill',
                   secondaryActionIcon: <Trash2 className="size-3.5" />,
                   onSecondaryAction: () => void deleteSkill(skill.id),
+                  tertiaryActionLabel: 'Export JSON',
+                  tertiaryActionIcon: <Download className="size-3.5" />,
+                  onTertiaryAction: () => void exportSkill(skill),
                 }))}
               />
             </Panel>
@@ -690,6 +751,9 @@ function ItemList({
     secondaryActionLabel?: string
     secondaryActionIcon?: React.ReactNode
     onSecondaryAction?: () => void
+    tertiaryActionLabel?: string
+    tertiaryActionIcon?: React.ReactNode
+    onTertiaryAction?: () => void
   }>
 }) {
   if (items.length === 0) {
@@ -720,6 +784,12 @@ function ItemList({
                 <Button type="button" variant="outline" size="sm" onClick={item.onSecondaryAction}>
                   {item.secondaryActionIcon}
                   {item.secondaryActionLabel}
+                </Button>
+              ) : null}
+              {item.tertiaryActionLabel && item.onTertiaryAction ? (
+                <Button type="button" variant="outline" size="sm" onClick={item.onTertiaryAction}>
+                  {item.tertiaryActionIcon}
+                  {item.tertiaryActionLabel}
                 </Button>
               ) : null}
             </div>

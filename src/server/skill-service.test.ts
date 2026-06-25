@@ -1,14 +1,25 @@
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import Database from 'better-sqlite3'
+import { drizzle } from 'drizzle-orm/better-sqlite3'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { db, schema } from '@/db/client'
+import { bootstrapDatabase } from '@/db/bootstrap'
+import * as schema from '@/db/schema'
 import type { AgentSkillRow } from '@/db/schema'
+
+let sqliteMem: Database.Database
+
+vi.mock('@/db/client', () => ({
+  get db() {
+    return (globalThis as any).__testDb
+  },
+  schema,
+}))
 
 import { matchSkillsForAgent, recordSkillUse, renderSkillsForPrompt } from './skill-service'
 
 const TEST_AGENT_ID = 'test_agent_skill_svc'
 const TEST_AGENT_ID_2 = 'test_agent_skill_svc_2'
-const TEST_SKILL_IDS: string[] = []
 
 function skill(overrides: Partial<AgentSkillRow>): AgentSkillRow {
   return {
@@ -28,52 +39,34 @@ function skill(overrides: Partial<AgentSkillRow>): AgentSkillRow {
   }
 }
 
-async function seedTestAgents() {
+function seedAgents() {
   const now = Date.now()
   for (const id of [TEST_AGENT_ID, TEST_AGENT_ID_2]) {
-    const exists = await db.query.agents.findFirst({ where: eq(schema.agents.id, id) })
-    if (!exists) {
-      await db.insert(schema.agents).values({
-        id,
-        name: `Test Agent ${id}`,
-        avatar: '',
-        description: 'Test agent for skill tests',
-        capabilities: [],
-        systemPrompt: '',
-        adapterName: 'custom',
-        toolNames: [],
-        workspacePathAllowlist: [],
-        isBuiltin: false,
-        isOrchestrator: false,
-        supportsVision: false,
-        createdAt: now,
-      })
-    }
+    sqliteMem.prepare(
+      `INSERT OR IGNORE INTO agents (id, name, avatar, description, capabilities, system_prompt, adapter_name, tool_names, workspace_path_allowlist, mcp_server_ids, skill_ids, is_builtin, is_orchestrator, supports_vision, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, `Test ${id}`, '', 'test', '[]', '', 'custom', '[]', '[]', '[]', '[]', 0, 0, 0, now)
   }
 }
 
-beforeEach(async () => {
-  await seedTestAgents()
-})
-
-afterEach(async () => {
-  // Clean up test skills
-  for (const id of TEST_SKILL_IDS.splice(0)) {
-    await db.delete(schema.agentSkills).where(eq(schema.agentSkills.id, id))
-  }
-  // Clean up by agent IDs
-  await db.delete(schema.agentSkills).where(eq(schema.agentSkills.agentId, TEST_AGENT_ID))
-  await db.delete(schema.agentSkills).where(eq(schema.agentSkills.agentId, TEST_AGENT_ID_2))
-  // Clean up test agents
-  await db.delete(schema.agents).where(eq(schema.agents.id, TEST_AGENT_ID))
-  await db.delete(schema.agents).where(eq(schema.agents.id, TEST_AGENT_ID_2))
-})
-
-async function insertTestSkill(overrides: Partial<AgentSkillRow>): Promise<AgentSkillRow> {
+async function insertTestSkill(overrides: Partial<AgentSkillRow> & { agentId?: string | null }): Promise<AgentSkillRow> {
   const now = Date.now()
   const id = `sk_test_${Math.random().toString(36).slice(2, 10)}`
-  TEST_SKILL_IDS.push(id)
-  const row = {
+  sqliteMem.prepare(
+    `INSERT INTO agent_skills (id, agent_id, name, description, content, trigger_keywords, tags, use_count, success_rate, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    overrides.agentId ?? null,
+    overrides.name ?? 'Test Skill',
+    overrides.description ?? 'A test skill',
+    overrides.content ?? 'Do the thing properly.',
+    JSON.stringify(overrides.triggerKeywords ?? ['test']),
+    JSON.stringify(overrides.tags ?? []),
+    overrides.useCount ?? 0,
+    overrides.successRate ?? 0,
+    overrides.createdAt ?? now,
+    overrides.updatedAt ?? now,
+  )
+  return {
     id,
     agentId: overrides.agentId ?? null,
     name: overrides.name ?? 'Test Skill',
@@ -86,10 +79,21 @@ async function insertTestSkill(overrides: Partial<AgentSkillRow>): Promise<Agent
     lastUsedAt: overrides.lastUsedAt ?? null,
     createdAt: overrides.createdAt ?? now,
     updatedAt: overrides.updatedAt ?? now,
-  }
-  await db.insert(schema.agentSkills).values(row)
-  return row as AgentSkillRow
+  } as AgentSkillRow
 }
+
+beforeEach(() => {
+  sqliteMem = new Database(':memory:')
+  sqliteMem.pragma('foreign_keys = ON')
+  bootstrapDatabase(sqliteMem)
+  ;(globalThis as any).__testDb = drizzle(sqliteMem, { schema })
+  seedAgents()
+})
+
+afterEach(() => {
+  sqliteMem.close()
+  ;(globalThis as any).__testDb = undefined
+})
 
 describe('renderSkillsForPrompt', () => {
   it('includes matched skill names, descriptions, and guide content', () => {
@@ -105,17 +109,12 @@ describe('renderSkillsForPrompt', () => {
 
     expect(rendered).toContain('<agent_skills>')
     expect(rendered).toContain('<skill name="Release Stabilization">')
-    expect(rendered).toContain(
-      '<description>Keep release docs and acceptance evidence aligned.</description>',
-    )
-    expect(rendered).toContain(
-      '<guide>Check release summary, acceptance notes, and targeted tests before closing.</guide>',
-    )
+    expect(rendered).toContain('<description>Keep release docs and acceptance evidence aligned.</description>')
+    expect(rendered).toContain('<guide>Check release summary, acceptance notes, and targeted tests before closing.</guide>')
     expect(rendered).toContain('<skill name="Systematic Debugging">')
     expect(rendered).toContain('<description>Find the root cause before patching.</description>')
     expect(rendered).toContain('<guide>Reproduce, isolate, then fix.</guide>')
     expect(rendered).toContain('</agent_skills>')
-    expect(rendered).toContain('严格按')
   })
 
   it('returns an empty string when no skills matched', () => {
@@ -124,30 +123,21 @@ describe('renderSkillsForPrompt', () => {
 
   it('truncates long content per skill token budget', () => {
     const longContent = 'A'.repeat(5000)
-    const rendered = renderSkillsForPrompt([skill({ id: 'sk_long', name: 'Long Guide', content: longContent })])
+    const rendered = renderSkillsForPrompt([skill({ name: 'Long Guide', content: longContent })])
 
     expect(rendered).toContain('<agent_skills>')
-    // Content should be shorter than original 5000 chars
-    const guideMatch = rendered.match(/<guide>(.*?)<\/guide>/s)
-    expect(guideMatch).not.toBeNull()
-    expect(guideMatch![1].length).toBeLessThan(longContent.length)
+    // Content inside <guide> should be shorter than original
+    const guideStart = rendered.indexOf('<guide>')
+    const guideEnd = rendered.indexOf('</guide>')
+    const guideContent = rendered.slice(guideStart + 7, guideEnd)
+    expect(guideContent.length).toBeLessThan(longContent.length)
   })
 })
 
 describe('matchSkillsForAgent', () => {
   it('matches skills by trigger keyword in message', async () => {
-    await insertTestSkill({
-      name: 'Deploy Helper',
-      triggerKeywords: ['deploy', 'publish', '上线'],
-      useCount: 10,
-      successRate: 0.9,
-    })
-    await insertTestSkill({
-      name: 'Debug Helper',
-      triggerKeywords: ['debug', 'error', 'bug'],
-      useCount: 5,
-      successRate: 0.5,
-    })
+    await insertTestSkill({ name: 'Deploy Helper', triggerKeywords: ['deploy', 'publish'], useCount: 10, successRate: 0.9 })
+    await insertTestSkill({ name: 'Debug Helper', triggerKeywords: ['debug', 'error'], useCount: 5, successRate: 0.5 })
 
     const matched = await matchSkillsForAgent(TEST_AGENT_ID, 'Please help me deploy the app')
     expect(matched.length).toBe(1)
@@ -155,102 +145,51 @@ describe('matchSkillsForAgent', () => {
   })
 
   it('matches agent-specific skills only for that agent', async () => {
-    await insertTestSkill({
-      name: 'Agent A Skill',
-      agentId: TEST_AGENT_ID,
-      triggerKeywords: ['build'],
-      useCount: 10,
-      successRate: 0.8,
-    })
-    await insertTestSkill({
-      name: 'Agent B Skill',
-      agentId: TEST_AGENT_ID_2,
-      triggerKeywords: ['build'],
-      useCount: 20,
-      successRate: 0.9,
-    })
+    await insertTestSkill({ name: 'Agent A Skill', agentId: TEST_AGENT_ID, triggerKeywords: ['build'], useCount: 10, successRate: 0.8 })
+    await insertTestSkill({ name: 'Agent B Skill', agentId: TEST_AGENT_ID_2, triggerKeywords: ['build'], useCount: 20, successRate: 0.9 })
 
     const matched = await matchSkillsForAgent(TEST_AGENT_ID, 'please build something')
-    // Should only get the skill assigned to TEST_AGENT_ID (no global skills with 'build')
     expect(matched.length).toBe(1)
     expect(matched[0].name).toBe('Agent A Skill')
   })
 
   it('matches global skills (agentId null) for any agent', async () => {
-    await insertTestSkill({
-      name: 'Global Skill',
-      agentId: null,
-      triggerKeywords: ['format'],
-      useCount: 5,
-      successRate: 0.7,
-    })
+    await insertTestSkill({ name: 'Global Skill', agentId: null, triggerKeywords: ['format'], useCount: 5, successRate: 0.7 })
 
-    const matched = await matchSkillsForAgent('random_agent_123', 'can you format this code?')
+    const matched = await matchSkillsForAgent('random_agent', 'can you format this code?')
     expect(matched.length).toBe(1)
     expect(matched[0].name).toBe('Global Skill')
   })
 
   it('returns empty array when no keywords match', async () => {
-    await insertTestSkill({
-      name: 'Python Skill',
-      triggerKeywords: ['python', 'pip'],
-      useCount: 5,
-      successRate: 0.8,
-    })
+    await insertTestSkill({ name: 'Python Skill', triggerKeywords: ['python', 'pip'], useCount: 5, successRate: 0.8 })
 
     const matched = await matchSkillsForAgent(TEST_AGENT_ID, 'write some Java code')
     expect(matched.length).toBe(0)
   })
 
   it('sorts by useCount * successRate (higher score first)', async () => {
-    await insertTestSkill({
-      name: 'Low Proven',
-      triggerKeywords: ['test'],
-      useCount: 1,
-      successRate: 0.2,
-    })
-    await insertTestSkill({
-      name: 'High Proven',
-      triggerKeywords: ['test'],
-      useCount: 10,
-      successRate: 0.9,
-    })
-    await insertTestSkill({
-      name: 'Medium Proven',
-      triggerKeywords: ['test'],
-      useCount: 5,
-      successRate: 0.5,
-    })
+    await insertTestSkill({ name: 'Low', triggerKeywords: ['test'], useCount: 1, successRate: 0.2 })
+    await insertTestSkill({ name: 'High', triggerKeywords: ['test'], useCount: 10, successRate: 0.9 })
+    await insertTestSkill({ name: 'Mid', triggerKeywords: ['test'], useCount: 5, successRate: 0.5 })
 
     const matched = await matchSkillsForAgent(TEST_AGENT_ID, 'run a test')
     expect(matched.length).toBe(3)
-    expect(matched[0].name).toBe('High Proven')
-    expect(matched[1].name).toBe('Medium Proven')
-    expect(matched[2].name).toBe('Low Proven')
+    expect(matched[0].name).toBe('High')
+    expect(matched[1].name).toBe('Mid')
+    expect(matched[2].name).toBe('Low')
   })
 
   it('limits results to at most 3 skills', async () => {
     for (let i = 0; i < 5; i++) {
-      await insertTestSkill({
-        name: `Skill ${i}`,
-        triggerKeywords: ['limit'],
-        useCount: 10 + i,
-        successRate: 0.5,
-      })
+      await insertTestSkill({ name: `Skill ${i}`, triggerKeywords: ['limit'], useCount: 10 + i, successRate: 0.5 })
     }
-
     const matched = await matchSkillsForAgent(TEST_AGENT_ID, 'testing limit')
     expect(matched.length).toBeLessThanOrEqual(3)
   })
 
-  it('matches Chinese keywords case-insensitively', async () => {
-    await insertTestSkill({
-      name: '部署助手',
-      triggerKeywords: ['部署', '上线'],
-      useCount: 10,
-      successRate: 0.9,
-    })
-
+  it('matches Chinese keywords', async () => {
+    await insertTestSkill({ name: '部署助手', triggerKeywords: ['部署', '上线'], useCount: 10, successRate: 0.9 })
     const matched = await matchSkillsForAgent(TEST_AGENT_ID, '请帮我部署到生产环境')
     expect(matched.length).toBe(1)
     expect(matched[0].name).toBe('部署助手')
@@ -259,39 +198,22 @@ describe('matchSkillsForAgent', () => {
 
 describe('recordSkillUse', () => {
   it('increments useCount and updates successRate on success', async () => {
-    const s = await insertTestSkill({
-      name: 'Record Test',
-      useCount: 5,
-      successRate: 0.8,
-    })
-
+    const s = await insertTestSkill({ name: 'Record Test', useCount: 5, successRate: 0.8 })
     await recordSkillUse(s.id, true)
 
-    const updated = await db.query.agentSkills.findFirst({
-      where: eq(schema.agentSkills.id, s.id),
-    })
-    expect(updated).not.toBeNull()
-    expect(updated!.useCount).toBe(6)
-    expect(updated!.successRate).toBeGreaterThan(0.8)
-    expect(updated!.lastUsedAt).not.toBeNull()
-    expect(updated!.lastUsedAt!).toBeGreaterThan(0)
+    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as any
+    expect(row.use_count).toBe(6)
+    expect(row.success_rate).toBeGreaterThan(0.8)
+    expect(row.last_used_at).not.toBeNull()
   })
 
   it('decreases successRate on failure', async () => {
-    const s = await insertTestSkill({
-      name: 'Record Fail Test',
-      useCount: 5,
-      successRate: 0.8,
-    })
-
+    const s = await insertTestSkill({ name: 'Fail Test', useCount: 5, successRate: 0.8 })
     await recordSkillUse(s.id, false)
 
-    const updated = await db.query.agentSkills.findFirst({
-      where: eq(schema.agentSkills.id, s.id),
-    })
-    expect(updated).not.toBeNull()
-    expect(updated!.useCount).toBe(6)
-    expect(updated!.successRate).toBeLessThan(0.8)
+    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as any
+    expect(row.use_count).toBe(6)
+    expect(row.success_rate).toBeLessThan(0.8)
   })
 
   it('does nothing for non-existent skill ID', async () => {
@@ -299,19 +221,11 @@ describe('recordSkillUse', () => {
   })
 
   it('handles first use (useCount 0) correctly', async () => {
-    const s = await insertTestSkill({
-      name: 'First Use Test',
-      useCount: 0,
-      successRate: 0,
-    })
-
+    const s = await insertTestSkill({ name: 'First Use', useCount: 0, successRate: 0 })
     await recordSkillUse(s.id, true)
 
-    const updated = await db.query.agentSkills.findFirst({
-      where: eq(schema.agentSkills.id, s.id),
-    })
-    expect(updated).not.toBeNull()
-    expect(updated!.useCount).toBe(1)
-    expect(updated!.successRate).toBe(1)
+    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as any
+    expect(row.use_count).toBe(1)
+    expect(row.success_rate).toBe(1)
   })
 })

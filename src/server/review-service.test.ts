@@ -272,7 +272,7 @@ describe('review-service', () => {
       const db = (globalThis as any).__testDb
       await db.update(schema.reviewCycles)
         .set({ status: 'completed', feedback: 'Looks good!', completedAt: Date.now() })
-        .where({ id: cycle.id })
+        .where(eq(schema.reviewCycles.id, cycle.id))
 
       const resolved = await resolveReview(cycle.id, 'approved')
       expect(resolved.status).toBe('completed')
@@ -289,7 +289,7 @@ describe('review-service', () => {
       const db = (globalThis as any).__testDb
       await db.update(schema.reviewCycles)
         .set({ status: 'completed', feedback: 'Needs work.', completedAt: Date.now() })
-        .where({ id: cycle.id })
+        .where(eq(schema.reviewCycles.id, cycle.id))
 
       const resolved = await resolveReview(cycle.id, 'rejected')
       expect(resolved.status).toBe('rejected')
