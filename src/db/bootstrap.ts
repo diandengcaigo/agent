@@ -420,10 +420,14 @@ function safeAlter(sqlite: Database.Database, stmt: string): void {
 
 /** 已有任意 builtin agent 就跳过；否则一次插入全部。 */
 function ensureBuiltinAgents(sqlite: Database.Database): void {
-  const row = sqlite
-    .prepare('SELECT 1 AS one FROM agents WHERE is_builtin = 1 LIMIT 1')
-    .get()
-  if (row) return
+  const existingIds = new Set(
+    (sqlite
+      .prepare('SELECT id FROM agents WHERE is_builtin = 1')
+      .all() as { id: string }[]).map((r) => r.id),
+  )
+
+  const missingAgents = BUILTIN_AGENTS.filter((a) => !existingIds.has(a.id))
+  if (missingAgents.length === 0) return
 
   const insert = sqlite.prepare(`
     INSERT INTO agents (
@@ -461,7 +465,7 @@ function ensureBuiltinAgents(sqlite: Database.Database): void {
     }
   })
 
-  tx(BUILTIN_AGENTS)
+  tx(missingAgents)
 }
 
 function upgradeBuiltinAgents(sqlite: Database.Database): void {
