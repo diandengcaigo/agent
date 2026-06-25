@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     const conditions = [
       projectId ? eq(schema.projectMemories.projectId, projectId) : null,
       type && ['fact','decision','lesson','convention'].includes(type)
-        ? eq(schema.projectMemories.type, type)
+        ? eq(schema.projectMemories.type, type as 'fact' | 'decision' | 'lesson' | 'convention')
         : null,
       query
         ? or(
