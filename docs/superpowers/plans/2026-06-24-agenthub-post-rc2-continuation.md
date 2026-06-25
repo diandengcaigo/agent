@@ -6,12 +6,15 @@
 
 Move AgentHub from the accepted `native-multi-agent-v1-rc2` local-use baseline to an RC3 local-hardening record while keeping formal v1.0 gated on future provider evidence.
 
+Post-RC3, AgentHub 2.0 work has started. The current operating goal is to stabilize that 2.0 surface without weakening the v1 release boundary: 2.0 may continue behind local validation, but formal Native Multi-Agent v1.0 still requires provider smoke evidence.
+
 ## Current Baseline
 
 - Native Multi-Agent v1 RC2 is accepted for local use with DeepSeek-backed custom-agent evidence.
 - External MCP P0/P1 is complete: global server config, Agent opt-in, Claude Code / Codex adapter wiring, custom adapter MCP client, UI, specs, and tests.
 - Standalone task-event audit page exists at `/audit`.
 - Provider-specific real-agent smoke is waived for the RC3 local-hardening record because no OpenAI / OpenAI-compatible / Anthropic credentials are available in the current environment.
+- AgentHub 2.0 backend work is in progress: Skill, Project Memory, Retro, Cron/Webhook, Review Cycle, Profile, and Notification services/API have landed and require stabilization across schema/bootstrap/tests/UI/docs.
 - Working tree also contains a pre-existing local `next.config.ts` change for `allowedDevOrigins`; do not revert it.
 
 ## Execution Rule
@@ -58,9 +61,21 @@ Default to single-threaded work while touching shared product surfaces. Start mu
 - [x] Keep `README.md`, `OVERVIEW.md`, and relevant specs synchronized after each shipped increment.
 - [x] Keep validation counts as measured snapshots, not durable facts.
 
+## Track E — AgentHub 2.0 Stabilization
+
+- [x] Restore TypeScript compile health after Phase 1-5 backend commits.
+- [x] Add Phase 1 tables (`agent_skills`, `project_memories`, `session_retros`) to Drizzle schema exports.
+- [x] Add 2.0 tables and built-in skill seeding to startup bootstrap for fresh packaged databases.
+- [x] Add/keep focused tests for Skill rendering, Project Memory rendering, Cron parsing, Webhook signatures, and bootstrap-created 2.0 tables.
+- [x] Expose practical UI entry points for Automation, Profiles, Notifications, Review Cycles, Skills, and Project Memory.
+- [x] Re-run `pnpm typecheck` and `pnpm test`; fix regressions before claiming 2.0 stabilization.
+- [x] Add E2E coverage for the highest-risk 2.0 workflow after UI routes settle.
+
 ## Next Immediate Step
 
-RC3 local-hardening is recorded. Provider smoke is ready to run once `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured; the gated Playwright smoke currently skips without those values. Until credentials are available, keep interactive/browser OAuth explicitly deferred and treat provider coverage as a v1.0 follow-up gate.
+RC3 local-hardening is recorded. The active local task is now AgentHub 2.0 stabilization: schema/bootstrap/test/UI/doc sync must stay green while the new team-autonomy surfaces are exposed.
+
+Provider smoke is ready to run once `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured; the gated Playwright smoke currently skips without those values. Until credentials are available, keep interactive/browser OAuth explicitly deferred and treat provider coverage as a v1.0 follow-up gate.
 
 Current external blocker:
 

@@ -4,7 +4,7 @@
  * Cross-references agent_skills DB table with user messages to find
  * relevant procedural guides and inject them into the agent's system prompt.
  */
-import { and, desc, eq, isNull, or, sql } from 'drizzle-orm'
+import { desc, eq, isNull, or } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { AgentSkillRow } from '@/db/schema'
@@ -18,29 +18,29 @@ const MAX_SKILL_TOKENS = 2000
  * Supports agent-specific skills AND global skills (agent_id IS NULL).
  */
 export async function matchSkillsForAgent(
-  agent_id: string,
+  agentId: string,
   message: string,
 ): Promise<AgentSkillRow[]> {
   // Get all skills for this agent + global skills
   const rows = await db.query.agentSkills.findMany({
     where: or(
-      eq(schema.agentSkills.agent_id, agent_id),
-      isNull(schema.agentSkills.agent_id),
+      eq(schema.agentSkills.agentId, agentId),
+      isNull(schema.agentSkills.agentId),
     ),
-    orderBy: [desc(schema.agentSkills.use_count)],
+    orderBy: [desc(schema.agentSkills.useCount)],
   })
 
   // Filter by keyword match
   const lowerMessage = message.toLowerCase()
   const matched = rows.filter((skill) => {
-    const keywords = (skill.trigger_keywords as string[]) ?? []
+    const keywords = skill.triggerKeywords ?? []
     return keywords.some((kw) => lowerMessage.includes(kw.toLowerCase()))
   })
 
   // Sort by use_count * success_rate (higher = more proven)
   matched.sort((a, b) => {
-    const scoreA = a.use_count * (a.success_rate || 0)
-    const scoreB = b.use_count * (b.success_rate || 0)
+    const scoreA = a.useCount * (a.successRate || 0)
+    const scoreB = b.useCount * (b.successRate || 0)
     return scoreB - scoreA
   })
 
@@ -54,7 +54,7 @@ export async function matchSkillsForAgent(
 export function renderSkillsForPrompt(skills: AgentSkillRow[]): string {
   if (skills.length === 0) return ''
 
-  const blocks = skills.map((skill, i) => {
+  const blocks = skills.map((skill) => {
     const truncated = truncateToTokens(skill.content, Math.floor(MAX_SKILL_TOKENS / skills.length))
     return [
       `  <skill name="${skill.name}">`,
@@ -78,34 +78,34 @@ export function renderSkillsForPrompt(skills: AgentSkillRow[]): string {
  * Called by AgentRunner after a message completes.
  */
 export async function recordSkillUse(
-  skill_id: string,
+  skillId: string,
   success: boolean,
 ): Promise<void> {
   const skill = await db.query.agentSkills.findFirst({
-    where: eq(schema.agentSkills.id, skill_id),
+    where: eq(schema.agentSkills.id, skillId),
   })
   if (!skill) return
 
-  const newCount = (skill.use_count || 0) + 1
-  const oldSuccess = skill.success_rate || 0
+  const newCount = (skill.useCount || 0) + 1
+  const oldSuccess = skill.successRate || 0
   const newSuccess = (oldSuccess * (newCount - 1) + (success ? 1 : 0)) / newCount
 
   await db
     .update(schema.agentSkills)
     .set({
-      use_count: newCount,
-      success_rate: Math.round(newSuccess * 100) / 100,
-      last_used_at: Date.now(),
-      updated_at: Date.now(),
+      useCount: newCount,
+      successRate: Math.round(newSuccess * 100) / 100,
+      lastUsedAt: Date.now(),
+      updatedAt: Date.now(),
     })
-    .where(eq(schema.agentSkills.id, skill_id))
+    .where(eq(schema.agentSkills.id, skillId))
 }
 
 /**
  * Upsert a skill (used by agent-skill-editor API route).
  */
 export async function upsertSkill(
-  skill: Omit<AgentSkillRow, 'id' | 'use_count' | 'success_rate' | 'last_used_at' | 'created_at' | 'updated_at'> & { id?: string },
+  skill: Omit<AgentSkillRow, 'id' | 'useCount' | 'successRate' | 'lastUsedAt' | 'createdAt' | 'updatedAt'> & { id?: string },
 ): Promise<AgentSkillRow> {
   const now = Date.now()
 
@@ -117,10 +117,10 @@ export async function upsertSkill(
         name: skill.name,
         description: skill.description,
         content: skill.content,
-        trigger_keywords: skill.trigger_keywords,
+        triggerKeywords: skill.triggerKeywords,
         tags: skill.tags,
-        agent_id: skill.agent_id,
-        updated_at: now,
+        agentId: skill.agentId,
+        updatedAt: now,
       })
       .where(eq(schema.agentSkills.id, skill.id))
     return (await db.query.agentSkills.findFirst({
@@ -132,16 +132,16 @@ export async function upsertSkill(
   const id = `sk_${nanoidSuffix()}`
   await db.insert(schema.agentSkills).values({
     id,
-    agent_id: skill.agent_id,
+    agentId: skill.agentId,
     name: skill.name,
     description: skill.description,
     content: skill.content,
-    trigger_keywords: skill.trigger_keywords ?? [],
+    triggerKeywords: skill.triggerKeywords ?? [],
     tags: skill.tags ?? [],
-    use_count: 0,
-    success_rate: 0,
-    created_at: now,
-    updated_at: now,
+    useCount: 0,
+    successRate: 0,
+    createdAt: now,
+    updatedAt: now,
   })
   return (await db.query.agentSkills.findFirst({
     where: eq(schema.agentSkills.id, id),

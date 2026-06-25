@@ -5,7 +5,7 @@
  */
 
 import { isNotNull, sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type {
   AdapterName,
   AgentHandoffRequest,
@@ -430,6 +430,83 @@ export const appSettings = sqliteTable('app_settings', {
 export type AppSettingsRow = typeof appSettings.$inferSelect
 export type AppSettingsInsert = typeof appSettings.$inferInsert
 
+// ─── Agent Skills (Phase 1: Skill system) ───────────────────
+export const agentSkills = sqliteTable(
+  'agent_skills',
+  {
+    id: text('id').primaryKey(),
+    agentId: text('agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    content: text('content').notNull(),
+    triggerKeywords: text('trigger_keywords', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+    useCount: integer('use_count').notNull().default(0),
+    successRate: real('success_rate').notNull().default(0),
+    lastUsedAt: integer('last_used_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_agent_skills_agent').on(t.agentId),
+    index('idx_agent_skills_name').on(t.name),
+  ],
+)
+
+// ─── Project Memory (Phase 1: Cross-session memory) ─────────
+export const projectMemories = sqliteTable(
+  'project_memories',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    type: text('type', { enum: ['fact', 'decision', 'lesson', 'convention'] }).notNull(),
+    content: text('content').notNull(),
+    source: text('source', { enum: ['agent', 'user', 'retro'] }).notNull(),
+    sourceSessionId: text('source_session_id'),
+    relevanceScore: integer('relevance_score').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [index('idx_project_memories_project').on(t.projectId, t.type)],
+)
+
+// ─── Session Retros (Phase 1: Conversation retrospectives) ───
+export const sessionRetros = sqliteTable(
+  'session_retros',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').notNull(),
+    summary: text('summary').notNull().default(''),
+    keyDecisions: text('key_decisions', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    artifactIds: text('artifact_ids', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    pitfalls: text('pitfalls', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
+    lessonsLearned: text('lessons_learned', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    agentPerformance: text('agent_performance', { mode: 'json' })
+      .$type<Record<string, number>>()
+      .notNull()
+      .default(sql`'{}'`),
+    createdAt: integer('created_at').notNull(),
+    modelUsed: text('model_used'),
+    tokenUsage: integer('token_usage'),
+  },
+  (t) => [index('idx_session_retros_project').on(t.projectId, t.createdAt)],
+)
+
 // ─── 类型导出（推断行类型）─────────────────────────────────
 export type AgentRow = typeof agents.$inferSelect
 export type AgentInsert = typeof agents.$inferInsert
@@ -476,6 +553,15 @@ export type ContextSummaryInsert = typeof contextSummaries.$inferInsert
 
 export type McpServerRow = typeof mcpServers.$inferSelect
 export type McpServerInsert = typeof mcpServers.$inferInsert
+
+export type AgentSkillRow = typeof agentSkills.$inferSelect
+export type AgentSkillInsert = typeof agentSkills.$inferInsert
+
+export type ProjectMemoryRow = typeof projectMemories.$inferSelect
+export type ProjectMemoryInsert = typeof projectMemories.$inferInsert
+
+export type SessionRetroRow = typeof sessionRetros.$inferSelect
+export type SessionRetroInsert = typeof sessionRetros.$inferInsert
 
 // ─── Cron Jobs ────────────────────────────────────────────────
 export const cronJobs = sqliteTable('cron_jobs', {

@@ -2,16 +2,21 @@
  * GET /api/notification-channels — list channels
  * POST /api/notification-channels — create channel
  */
-import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 
 import { db, schema } from '@/db/client'
-import { listChannels } from '@/server/notify-service'
 
 export async function GET() {
   try {
-    const channels = await listChannels()
-    return NextResponse.json(channels.map(c => ({ id: c.id, name: c.name, type: c.type, enabled: c.enabled })))
+    const channels = await db.query.notificationChannels.findMany()
+    return NextResponse.json(channels.map(c => ({
+      id: c.id,
+      name: c.name,
+      type: c.type,
+      enabled: c.enabled,
+      hasSecret: Boolean(c.config.secret),
+      hasTarget: Boolean(c.config.url ?? c.config.email ?? c.config.chat_id),
+    })))
   } catch (err) {
     console.warn('[api/notification-channels] list failed', err)
     return NextResponse.json({ error: 'Failed to list channels' }, { status: 500 })

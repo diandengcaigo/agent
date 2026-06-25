@@ -2432,13 +2432,54 @@ async function consumeStream(
   const outputArtifacts: Record<string, string> = {}
   const outputKeyByArtifactId = new Map<string, string>()
   const toolNameByCallId = new Map<string, string>()
+  const linkedArtifactIds = new Set<string>()
+  const pendingArtifactRefsByMessageId = new Map<string, string[]>()
   let taskReport: TaskResultReport | undefined
   let taskStatusReport: AgentTaskStatusToolReport | undefined
   let currentMessageId: string | null = null
 
+  function recordArtifactForCurrentMessage(artifactId: string) {
+    if (!artifactIds.includes(artifactId)) artifactIds.push(artifactId)
+    if (!currentMessageId || linkedArtifactIds.has(artifactId)) return
+
+    const pending = pendingArtifactRefsByMessageId.get(currentMessageId) ?? []
+    if (!pending.includes(artifactId)) pending.push(artifactId)
+    pendingArtifactRefsByMessageId.set(currentMessageId, pending)
+  }
+
+  async function flushArtifactRefs(messageId: string, conversationId: string) {
+    const pending = pendingArtifactRefsByMessageId.get(messageId)
+    if (!pending?.length) return
+
+    const parts = partsBuffer.get(messageId) ?? []
+    for (const artifactId of pending) {
+      if (linkedArtifactIds.has(artifactId)) continue
+      const partIndex = parts.length
+      const refPart: MessagePart = { type: 'artifact_ref', artifactId }
+      parts.push(refPart)
+      linkedArtifactIds.add(artifactId)
+
+      publish({
+        type: 'part.start',
+        conversationId,
+        timestamp: Date.now(),
+        messageId,
+        partIndex,
+        part: refPart,
+      })
+    }
+
+    pendingArtifactRefsByMessageId.delete(messageId)
+    partsBuffer.set(messageId, parts)
+    await db.update(schema.messages).set({ parts }).where(eq(schema.messages.id, messageId))
+  }
+
   for await (const event of stream) {
     if (event.type === 'message.start') currentMessageId = event.messageId
     if (event.type === 'tool.call') toolNameByCallId.set(event.callId, event.toolName)
+    if (event.type === 'message.end') {
+      await flushArtifactRefs(event.messageId, event.conversationId)
+    }
 
     await persistEvent(event, partsBuffer, runId, agentId, outputMessageIds, artifactIds)
     publish(event)
@@ -2451,24 +2492,7 @@ async function consumeStream(
     // 工具产出的 artifact 自动作为 artifact_ref part 挂到当前 message 末尾，
     // 让用户在聊天流里看到产物卡片而不仅是 tool_result。
     if (event.type === 'artifact.create' && currentMessageId) {
-      const parts = partsBuffer.get(currentMessageId) ?? []
-      const partIndex = parts.length
-      const refPart: MessagePart = { type: 'artifact_ref', artifactId: event.artifact.id }
-      parts.push(refPart)
-      partsBuffer.set(currentMessageId, parts)
-      await db
-        .update(schema.messages)
-        .set({ parts })
-        .where(eq(schema.messages.id, currentMessageId))
-
-      publish({
-        type: 'part.start',
-        conversationId: event.conversationId,
-        timestamp: Date.now(),
-        messageId: currentMessageId,
-        partIndex,
-        part: refPart,
-      })
+      recordArtifactForCurrentMessage(event.artifact.id)
     }
 
     if (event.type === 'deploy.status') {
@@ -2506,6 +2530,10 @@ async function consumeStream(
       }
       const handoff = readArtifactHandoffResult(event.result)
       if (handoff) outputKeyByArtifactId.set(handoff.artifactId, handoff.outputKey)
+      const artifactId = readArtifactResultId(event.result)
+      if (toolName === 'write_artifact' && artifactId) {
+        recordArtifactForCurrentMessage(artifactId)
+      }
     }
     if (event.type === 'tool.call') {
       const control = onToolCall?.(event)
@@ -2553,6 +2581,15 @@ function readArtifactHandoffResult(result: unknown): { artifactId: string; outpu
   if (typeof value.artifactId !== 'string' || typeof value.outputKey !== 'string') return null
   if (!value.outputKey.trim()) return null
   return { artifactId: value.artifactId, outputKey: value.outputKey }
+}
+
+function readArtifactResultId(result: unknown): string | null {
+  if (result === null || typeof result !== 'object') return null
+  const value = result as { artifactId?: unknown; value?: unknown }
+  if (typeof value.artifactId === 'string') return value.artifactId
+  if (value.value === null || typeof value.value !== 'object') return null
+  const nested = value.value as { artifactId?: unknown }
+  return typeof nested.artifactId === 'string' ? nested.artifactId : null
 }
 
 async function persistEvent(
@@ -2670,14 +2707,14 @@ async function insertRun(runId: string, args: RunArgs, agentId: string) {
   })
 }
 
-// Phase 1 helper: resolve conversation's project_id and trigger retro
+// Phase 1 helper: resolve conversation's projectId and trigger retro
 async function triggerRetroForRun(conversationId: string): Promise<void> {
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
-    columns: { project_id: true, auto_retro_enabled: true },
+    columns: { projectId: true, autoRetroEnabled: true },
   })
-  if (conv?.project_id && conv.auto_retro_enabled !== false) {
-    await generateRetro(conversationId, conv.project_id)
+  if (conv?.projectId && conv.autoRetroEnabled !== false) {
+    await generateRetro(conversationId, conv.projectId)
   }
 }
 
@@ -2936,10 +2973,10 @@ async function buildAdapterInput(
   // 项目记忆注入（Phase 1: 检索 project 历史记忆）
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, args.conversationId),
-    columns: { project_id: true },
+    columns: { projectId: true },
   }).catch(() => null)
-  if (conv?.project_id) {
-    const memories = await retrieveRelevantMemories(conv.project_id, prompt, 5).catch((err) => {
+  if (conv?.projectId) {
+    const memories = await retrieveRelevantMemories(conv.projectId, prompt, 5).catch((err) => {
       console.warn('[agent-runner] memory retrieval failed', err)
       return []
     })

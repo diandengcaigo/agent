@@ -3,6 +3,7 @@
  * POST /api/profiles — create profile
  */
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { listProfiles, createProfile } from '@/server/profile-service'
 
@@ -16,18 +17,34 @@ export async function GET() {
   }
 }
 
+const CreateProfileBody = z.object({
+  name: z.string().min(1).max(128),
+  description: z.string().optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
+  isActive: z.boolean().optional(),
+})
+
 export async function POST(req: Request) {
+  const raw = await req.json().catch(() => null)
+  const parsed = CreateProfileBody.safeParse(raw)
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Invalid body', issues: parsed.error.issues },
+      { status: 400 },
+    )
+  }
+
   try {
-    const body = await req.json()
     const profile = await createProfile({
-      name: body.name,
-      description: body.description,
-      config: body.config,
-      isActive: body.isActive,
+      name: parsed.data.name,
+      description: parsed.data.description,
+      config: parsed.data.config,
+      isActive: parsed.data.isActive,
     })
     return NextResponse.json(profile, { status: 201 })
-  } catch (err: any) {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to create profile'
     console.warn('[api/profiles] create failed', err)
-    return NextResponse.json({ error: err.message || 'Failed to create profile' }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 400 })
   }
 }

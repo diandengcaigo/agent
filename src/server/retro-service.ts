@@ -16,25 +16,25 @@ import { upsertMemory } from './project-memory-service'
  * Called asynchronously — does not block the completion event.
  */
 export async function generateRetro(
-  conversation_id: string,
-  project_id: string,
+  conversationId: string,
+  projectId: string,
 ): Promise<SessionRetroRow> {
   // 1. Collect conversation data
   const messages = await db.query.messages.findMany({
-    where: eq(schema.messages.conversation_id, conversation_id),
-    orderBy: [desc(schema.messages.created_at)],
+    where: eq(schema.messages.conversationId, conversationId),
+    orderBy: [desc(schema.messages.createdAt)],
     limit: 50,
   })
 
   const artifacts = await db.query.artifacts.findMany({
-    where: eq(schema.artifacts.conversation_id, conversation_id),
-    orderBy: [desc(schema.artifacts.created_at)],
+    where: eq(schema.artifacts.conversationId, conversationId),
+    orderBy: [desc(schema.artifacts.createdAt)],
     limit: 20,
   })
 
   // 2. Extract key info (simple heuristic — full LLM-based retro in Phase 1.5)
   const artifactIds = artifacts.slice(0, 5).map((a) => a.id)
-  const agentIds = [...new Set(messages.filter((m) => m.agent_id).map((m) => m.agent_id!))]
+  const agentIds = [...new Set(messages.filter((m) => m.agentId).map((m) => m.agentId!))]
 
   // 3. Build summary from messages
   const lastAgentMessages = messages.filter((m) => m.role === 'agent').slice(0, 3)
@@ -50,7 +50,7 @@ export async function generateRetro(
   // 4. Try LLM-based retro (if available — gracefully fall back)
   let richSummary = summaryText
   try {
-    richSummary = await generateRetroWithLLM(messages, project_id)
+    richSummary = await generateRetroWithLLM(messages, projectId)
   } catch {
     // Fall back to heuristic summary
   }
@@ -61,35 +61,35 @@ export async function generateRetro(
 
   await db.insert(schema.sessionRetros).values({
     id,
-    conversation_id,
-    project_id,
+    conversationId,
+    projectId,
     summary: richSummary.slice(0, 500),
-    key_decisions: [],
-    artifact_ids: artifactIds,
+    keyDecisions: [],
+    artifactIds,
     pitfalls: [],
-    lessons_learned: [],
-    agent_performance: {},
-    created_at: now,
+    lessonsLearned: [],
+    agentPerformance: {},
+    createdAt: now,
   })
 
   // 6. Write key lessons to project memory
   if (agentIds.length > 0) {
     void upsertMemory({
-      project_id,
+      projectId,
       type: 'fact',
       content: `会话结束时涉及 ${agentIds.length} 个 Agent: ${agentIds.join(', ')}。产出 ${artifactIds.length} 个产物。`,
       source: 'retro',
-      source_session_id: conversation_id,
+      sourceSessionId: conversationId,
     }).catch(() => undefined)
   }
 
   // 7. Publish retro event
   eventBus.publish({
-    type: 'retro.generated' as any, // TODO: add to StreamEvent types
-    conversationId: conversation_id,
+    type: 'retro.generated',
+    conversationId,
     timestamp: now,
     retroId: id,
-  } as any)
+  })
 
   return (await db.query.sessionRetros.findFirst({
     where: eq(schema.sessionRetros.id, id),
@@ -104,10 +104,11 @@ async function generateRetroWithLLM(
   messages: Array<{
     role: string
     parts: unknown
-    agent_id?: string | null
+    agentId?: string | null
   }>,
-  project_id: string,
+  projectId: string,
 ): Promise<string> {
+  void projectId
   // Build a compact prompt
   const messageSnippets = messages
     .slice(0, 10)
@@ -117,7 +118,7 @@ async function generateRetroWithLLM(
         .filter((p) => p.type === 'text' && p.content)
         .map((p) => p.content!.slice(0, 80))
         .join(' ')
-      return `[${m.role}] ${m.agent_id ? `(${m.agent_id}) ` : ''}${text || '(non-text)'}`
+      return `[${m.role}] ${m.agentId ? `(${m.agentId}) ` : ''}${text || '(non-text)'}`
     })
     .join('\n')
 

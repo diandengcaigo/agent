@@ -8,15 +8,20 @@ import { sql } from 'drizzle-orm'
 
 import { db } from './client'
 
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 function safeCreateTable(stmt: string, tableName: string) {
   try {
     db.run(sql.raw(stmt))
     console.log(`✓ created table ${tableName}`)
-  } catch (err: any) {
-    if (err.message?.includes('already exists')) {
+  } catch (err) {
+    const message = errorMessage(err)
+    if (message.includes('already exists')) {
       console.log(`- table ${tableName} already exists`)
     } else {
-      console.warn(`✗ create table ${tableName} failed:`, err.message)
+      console.warn(`✗ create table ${tableName} failed:`, message)
     }
   }
 }

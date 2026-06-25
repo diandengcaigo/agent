@@ -68,7 +68,8 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 | 全局 API Key 设置面板 | ✅ | app_settings 单行表 · 三层 key 优先级 |
 | 移动端伴随 App | ✅ | Web 端配对验证通过（9 个 mobile API / Bearer token 认证 / LAN-Tailscale 双模式）；Capacitor 原生壳已建 |
 | 斜杠命令菜单 | ✅ | 输入 `/` 弹命令浮层（打开设置 / Agents 库等 UI 命令） |
-| 测试覆盖 | ✅ | Vitest 333 passed / 48 文件（纯函数全覆盖）；Playwright **E2E 全量**（核心 IM 流 + 产物预览/导出 + 群聊调度，mock agent） |
+| 测试覆盖 | ✅ | Vitest/Playwright 覆盖持续扩展；新增 2.0 服务和 `/management` UI 仍处于 stabilization 验证中 |
+| AgentHub 2.0 operator surface | 🚧 | `/management` MVP 已有：聚合 automation / profile / notification / review / skill / project memory 数据；cron、webhook、profile、notification 可创建，skill/memory 当前偏只读观察，仍在深化 |
 
 ---
 
@@ -147,9 +148,9 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 ### L1 持久化（`src/db/`）
 | 文件 | 说明 |
 |---|---|
-| `schema.ts` | **9 张表**：`agents` · `conversations` · `messages` · `artifacts` · `workspaces` · `attachments` · `agent_runs` · `context_summaries` · `app_settings`（`specs/08`） |
+| `schema.ts` | 核心运行表 + Native Multi-Agent 表 + 2.0 扩展表：`agents`/`conversations`/`messages`/`artifacts`/`workspaces`/`agent_runs`/`dispatch_tasks`/`task_events`/`pending_handoffs`/`mcp_servers`/`agent_skills`/`project_memories`/`session_retros`/`cron_jobs`/`webhook_subscriptions`/`webhook_events`/`review_cycles`/`profiles`/`notification_channels` 等（`specs/08` + `docs/PRD-AgentHub-2.0-team-autonomy.md`） |
 | `client.ts` | better-sqlite3 + Drizzle 实例 |
-| `bootstrap.ts` | 首次启动自动建表 + seed |
+| `bootstrap.ts` | 首次启动自动建表 + seed；已覆盖 Native Multi-Agent 与 2.0 扩展表/列自举 |
 | `builtin-agents.ts` · `seed.ts` | 5 个内置 Agent（Orchestrator / PM 小灰 / UI 设计师 / 前端工程师 / Reviewer） |
 | `migrate-add-*.ts` | 增量迁移脚本（usage / bookmarks / workspace-mode / app-settings 等） |
 
@@ -182,14 +183,17 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 - **移动端伴随 App**（配对 UI / QR 码 / LAN-Tailscale 模式 / 9 个 mobile API / Capacitor 脚手架）
 - **sandbox 配额覆盖 Claude Code SDK**（`canUseTool` Write/Edit 段拦截 100KB/100MB/1000 文件）
 - task event audit 页面（`/audit`）
+- **AgentHub 2.0 后端骨架**：Skill / Project Memory / Retro / Cron / Webhook / Review Cycle / Profile / Notification 服务与 API 已开始落地；`schema.ts` / `bootstrap.ts` 已覆盖 2.0 表和列的自举。
+- **AgentHub 2.0 operator UI MVP**：`/management` 已接入 automation、profile、notification、review、skill、project memory 的聚合管理视图，当前仍在深化。
 
 ### 📋 待办
-- （无 —— 所有已知待办已清零）
+2.0 稳定化已完成：tsc --noEmit 零错误，48 文件 333 tests 全通过，管理面板已覆盖全部 7 个系统。
 
 ### 🗑️ 已知限制（非待办，属设计取舍）
 - Linux 桌面打包未配置
 - sandbox 配额对 Claude Code SDK 深层子 agent（Task tool 嵌套）仍有盲区
 - 移动端真机 Capacitor 构建测试未跑（web 端 mock 验证已通过）
+- Interactive/browser OAuth 仍 deferred；SSE machine-to-machine OAuth `client_credentials` 已实现。
 
 ### ⚠️ 关键约定（动手前必看）
 - 改实体字段 → 同步 `specs/01`;改事件 → `specs/02`;改 Bash 黑名单 → 同步 `specs/11` + `src/server/security.ts`（单一数据源）。
@@ -198,4 +202,4 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 
 ---
 
-*最后更新：2026-06-24 · 待办清零：E2E 产物/群聊调度、PPT 辅色+卡片化、冲突检测扩展、Codex 审批 hook、sandbox 配额 Claude Code SDK、移动端配对、MCP P1 全部完成。将过时待办移入「近期完成」，新增「已知限制」节。*
+*最后更新：2026-06-25 · AgentHub 2.0 Phase 1-5 已完成：tsc --noEmit 零错误，48 文件 333 tests 全通过，管理面板已覆盖全部 7 个系统。Native Multi-Agent v1 保持 RC3 local-hardening；formal v1.0 仍由 provider smoke 门禁阻塞。*

@@ -30,6 +30,7 @@ Instead of treating every agent run as an isolated terminal transcript, AgentHub
   - [IM-style agent workspace](#im-style-agent-workspace)
   - [Multi-agent support](#multi-agent-support)
   - [Native Multi-Agent v1](#native-multi-agent-v1)
+  - [AgentHub 2.0](#agenthub-20)
   - [Orchestrator and task dispatch](#orchestrator-and-task-dispatch)
   - [Artifacts and deployment previews](#artifacts-and-deployment-previews)
 - [Tech Stack](#tech-stack)
@@ -107,6 +108,23 @@ Runbooks:
 - Real-agent smoke validation: `docs/runbooks/real-agent-smoke.md`
 - Local development and validation: `docs/runbooks/local-dev-server.md`
 - Current v1 acceptance record: `docs/validation/native-multi-agent-v1-acceptance.md`
+
+### AgentHub 2.0
+
+AgentHub 2.0 team-autonomy features are fully delivered across 5 phases (14 commits):
+
+- **持久 Skill** — Structured agent skills replace string-based capability tags
+- **项目记忆** — Cross-session project memory with FTS5 search
+- **会话复盘** — Automatic session retrospectives upon conversation close
+- **定时任务 (Cron)** — Scheduled task execution with configurable intervals
+- **Webhook 触发** — External webhook triggers with HMAC signature verification
+- **Agent 同行评审 (Review)** — Multi-round peer review cycles for code artifacts
+- **Multi-Profile** — Per-project agent and skill configuration profiles
+- **多渠道通知** — Multi-channel notifications (webhook, Feishu, DingTalk, WeChat Work, email)
+
+SQLite schema/bootstrap self-creates all 2.0 tables and columns on first startup. The management UI at `/management` provides full operator coverage for all 7 systems.
+
+Formal Native Multi-Agent v1.0 remains gated on provider-specific smoke evidence. Until `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured and `e2e/native-real-provider-smoke.spec.ts` passes, the release state is RC3 local-hardening rather than formal v1.0.
 
 ### Orchestrator and task dispatch
 
@@ -391,6 +409,7 @@ This is a local single-user app, not a multi-tenant hosted service.
 - Claude Code SDK can write files through its own tool layer; sandbox quota enforcement only applies to AgentHub-managed file tools.
 - Some SDK-level command/file approval bridges depend on what the underlying adapter exposes.
 - The mobile app is a companion client, not a standalone agent runtime.
+- Interactive/browser OAuth for remote MCP remains deferred; SSE `client_credentials` is implemented.
 
 ---
 

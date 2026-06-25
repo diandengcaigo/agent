@@ -56,11 +56,9 @@ test('artifact: agent creates document artifact and artifact card appears in cha
   await expect(msg).toBeVisible({ timeout: 30_000 })
 
   // 验证产物卡片出现在聊天面板中
-  const artifactRef = msg.locator('[data-part-type="artifact_ref"]')
-  await expect(artifactRef.first()).toBeVisible({ timeout: 15_000 })
-
-  // 验证产物名称可见
-  await expect(msg.getByText('E2E 测试文档')).toBeVisible({ timeout: 10_000 })
+  await expect(msg.getByRole('button', { name: /E2E 测试文档/ })).toBeVisible({
+    timeout: 15_000,
+  })
 })
 
 test('group dispatch: orchestrator dispatches to two agents producing artifacts', async ({

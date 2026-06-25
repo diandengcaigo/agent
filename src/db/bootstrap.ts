@@ -19,6 +19,7 @@
 import type Database from 'better-sqlite3'
 
 import { BUILTIN_AGENTS, UI_DESIGNER_ARTIFACT_PROMPT_HINT } from './builtin-agents'
+import { BUILTIN_SKILLS } from './builtin-agent-skills'
 
 const FRONTEND_DEPLOYMENT_PROMPT_HINT =
   'deploy_artifact / deploy_workspace 返回的 previewPath 是当前 AgentHub 实例下的相对路径，不要在文字总结里把它改写成公网域名或自造完整 URL；让用户点击部署卡片按钮，或原样引用 previewPath。'
@@ -46,6 +47,8 @@ const DDL: string[] = [
     api_base_url TEXT,
     tool_names TEXT NOT NULL,
     workspace_path_allowlist TEXT NOT NULL DEFAULT '[]',
+    mcp_server_ids TEXT NOT NULL DEFAULT '[]',
+    skill_ids TEXT NOT NULL DEFAULT '[]',
     is_builtin INTEGER NOT NULL DEFAULT 0,
     is_orchestrator INTEGER NOT NULL DEFAULT 0,
     supports_vision INTEGER NOT NULL DEFAULT 0,
@@ -63,6 +66,8 @@ const DDL: string[] = [
     archived INTEGER NOT NULL DEFAULT 0,
     pinned_at INTEGER,
     fs_write_approval_mode TEXT NOT NULL DEFAULT 'review',
+    project_id TEXT,
+    auto_retro_enabled INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
@@ -261,6 +266,126 @@ const DDL: string[] = [
     enabled INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL
   )`,
+
+  // ─── agent_skills ─────────────────────────────
+  `CREATE TABLE IF NOT EXISTS agent_skills (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT REFERENCES agents(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    content TEXT NOT NULL,
+    trigger_keywords TEXT NOT NULL DEFAULT '[]',
+    tags TEXT NOT NULL DEFAULT '[]',
+    use_count INTEGER NOT NULL DEFAULT 0,
+    success_rate REAL NOT NULL DEFAULT 0,
+    last_used_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_agent_skills_agent ON agent_skills(agent_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_agent_skills_name ON agent_skills(name)`,
+
+  // ─── project_memories ─────────────────────────
+  `CREATE TABLE IF NOT EXISTS project_memories (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    type TEXT NOT NULL CHECK(type IN ('fact','decision','lesson','convention')),
+    content TEXT NOT NULL,
+    source TEXT NOT NULL CHECK(source IN ('agent','user','retro')),
+    source_session_id TEXT,
+    relevance_score INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_memories_project ON project_memories(project_id, type)`,
+
+  // ─── session_retros ───────────────────────────
+  `CREATE TABLE IF NOT EXISTS session_retros (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    project_id TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    key_decisions TEXT NOT NULL DEFAULT '[]',
+    artifact_ids TEXT NOT NULL DEFAULT '[]',
+    pitfalls TEXT NOT NULL DEFAULT '[]',
+    lessons_learned TEXT NOT NULL DEFAULT '[]',
+    agent_performance TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL,
+    model_used TEXT,
+    token_usage INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_session_retros_project ON session_retros(project_id, created_at)`,
+
+  // ─── cron / webhook automation ────────────────
+  `CREATE TABLE IF NOT EXISTS cron_jobs (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    schedule TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    skill_ids TEXT NOT NULL DEFAULT '[]',
+    agent_id TEXT NOT NULL REFERENCES agents(id),
+    conversation_id TEXT NOT NULL REFERENCES conversations(id),
+    enabled INTEGER NOT NULL DEFAULT 1,
+    last_run_at INTEGER,
+    last_run_status TEXT,
+    next_run_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS webhook_subscriptions (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    path TEXT NOT NULL UNIQUE,
+    secret TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    skill_ids TEXT NOT NULL DEFAULT '[]',
+    agent_id TEXT NOT NULL REFERENCES agents(id),
+    conversation_id TEXT NOT NULL REFERENCES conversations(id),
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS webhook_events (
+    id TEXT PRIMARY KEY,
+    subscription_id TEXT NOT NULL REFERENCES webhook_subscriptions(id),
+    payload TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'received',
+    run_id TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+
+  // ─── review_cycles ────────────────────────────
+  `CREATE TABLE IF NOT EXISTS review_cycles (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    reviewer_agent_id TEXT REFERENCES agents(id),
+    reviewee_agent_id TEXT NOT NULL REFERENCES agents(id),
+    trigger TEXT NOT NULL CHECK(trigger IN ('auto','manual')),
+    status TEXT NOT NULL CHECK(status IN ('pending','in_progress','completed','rejected')),
+    review_prompt TEXT,
+    feedback TEXT,
+    strengths TEXT,
+    improvements TEXT,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  )`,
+
+  // ─── profiles / notifications ─────────────────
+  `CREATE TABLE IF NOT EXISTS profiles (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    config TEXT NOT NULL DEFAULT '{}',
+    is_active INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS notification_channels (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    config TEXT NOT NULL DEFAULT '{}',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  )`,
 ]
 
 /** 建表 / 建索引（幂等）。 */
@@ -275,6 +400,9 @@ function ensureSchema(sqlite: Database.Database): void {
   safeAlter(sqlite, `ALTER TABLE app_settings ADD COLUMN deployment_public_base_url TEXT`)
   safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN workspace_path_allowlist TEXT NOT NULL DEFAULT '[]'`)
   safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN mcp_server_ids TEXT NOT NULL DEFAULT '[]'`)
+  safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN skill_ids TEXT NOT NULL DEFAULT '[]'`)
+  safeAlter(sqlite, `ALTER TABLE conversations ADD COLUMN project_id TEXT`)
+  safeAlter(sqlite, `ALTER TABLE conversations ADD COLUMN auto_retro_enabled INTEGER NOT NULL DEFAULT 1`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN auth_type TEXT NOT NULL DEFAULT 'none'`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_id TEXT`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_secret TEXT`)
@@ -403,8 +531,49 @@ function upgradeBuiltinAgents(sqlite: Database.Database): void {
   }
 }
 
+function ensureBuiltinSkills(sqlite: Database.Database): void {
+  const insertSkill = sqlite.prepare(`
+    INSERT OR IGNORE INTO agent_skills (
+      id, agent_id, name, description, content, trigger_keywords, tags,
+      use_count, success_rate, last_used_at, created_at, updated_at
+    ) VALUES (
+      @id, @agent_id, @name, @description, @content, @trigger_keywords, @tags,
+      0, 0, NULL, @created_at, @updated_at
+    )
+  `)
+  const updateAgentSkills = sqlite.prepare(
+    'UPDATE agents SET skill_ids = ? WHERE id = ? AND is_builtin = 1',
+  )
+
+  const byAgentId = new Map<string, string[]>()
+  const tx = sqlite.transaction(() => {
+    for (const skill of BUILTIN_SKILLS) {
+      if (!skill.agentId) continue
+      insertSkill.run({
+        id: skill.id,
+        agent_id: skill.agentId,
+        name: skill.name,
+        description: skill.description,
+        content: skill.content,
+        trigger_keywords: JSON.stringify(skill.triggerKeywords ?? []),
+        tags: JSON.stringify(skill.tags ?? []),
+        created_at: skill.createdAt,
+        updated_at: skill.updatedAt,
+      })
+      byAgentId.set(skill.agentId, [...(byAgentId.get(skill.agentId) ?? []), skill.id])
+    }
+
+    for (const [agentId, skillIds] of byAgentId) {
+      updateAgentSkills.run(JSON.stringify(skillIds), agentId)
+    }
+  })
+
+  tx()
+}
+
 export function bootstrapDatabase(sqlite: Database.Database): void {
   ensureSchema(sqlite)
   ensureBuiltinAgents(sqlite)
   upgradeBuiltinAgents(sqlite)
+  ensureBuiltinSkills(sqlite)
 }

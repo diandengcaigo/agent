@@ -163,6 +163,8 @@ export async function createConversation(args: CreateConversationArgs): Promise<
     archived: false,
     pinnedAt: null,
     fsWriteApprovalMode: 'review',
+    projectId: null,
+    autoRetroEnabled: true,
     createdAt: now,
     updatedAt: now,
     workspaceMode,

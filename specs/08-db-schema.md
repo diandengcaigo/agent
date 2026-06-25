@@ -2,7 +2,7 @@
 
 > Drizzle ORM + SQLite。本 spec 描述核心表的字段、索引、外键级联策略，是 Spec 01 实体和 native multi-agent 调度状态的物理映射。**修改字段需先讨论。**
 >
-> 7 张「业务表」（agents / conversations / messages / artifacts / workspaces / attachments / agent_runs）映射 Spec 01 的 7 个实体；`conversation_context_summaries` 是上下文压缩基础设施表；`app_settings` 是单行配置表；`mcp_servers` 是外部 MCP server 全局配置表；`dispatch_tasks` / `task_events` / `pending_handoffs` 是 native multi-agent 调度基础设施表。
+> 7 张「业务表」（agents / conversations / messages / artifacts / workspaces / attachments / agent_runs）映射 Spec 01 的 7 个实体；`conversation_context_summaries` 是上下文压缩基础设施表；`app_settings` 是单行配置表；`mcp_servers` 是外部 MCP server 全局配置表；`dispatch_tasks` / `task_events` / `pending_handoffs` 是 native multi-agent 调度基础设施表；`agent_skills` / `project_memories` / `session_retros` / `cron_jobs` / `webhook_subscriptions` / `webhook_events` / `review_cycles` / `profiles` / `notification_channels` 是 AgentHub 2.0 team-autonomy 扩展表。
 
 源文件：`src/db/schema.ts`
 
@@ -37,6 +37,7 @@ agents {
   tool_names      text JSON         // string[]，引用 Spec 07
   workspace_path_allowlist text JSON // string[]，空数组表示整个 effective workspace
   mcp_server_ids  text JSON         // string[]，启用的外部 MCP server ids
+  skill_ids       text JSON         // string[]，启用的 2.0 skill ids
   is_builtin      int  bool default 0
   is_orchestrator int  bool default 0
   supports_vision int  bool default 0
@@ -53,6 +54,7 @@ agents {
 - `model_provider='openai-compatible'` 时（Custom adapter），`api_key` 与 `api_base_url` 必填；`api_base_url` 作为 OpenAI SDK `baseURL` 传入，endpoint 必须支持 Chat Completions
 - `workspace_path_allowlist=[]` 表示沿用整个 conversation effective workspace；非空时 AgentHub 文件工具与 SDK permission bridge 只允许列出的 workspace-relative 路径及其子路径
 - `mcp_server_ids=[]` 表示不启用外部 MCP server；非空时 AgentRunner 只解析存在且 `enabled=true` 的 `mcp_servers` rows 注入 adapter
+- `skill_ids=[]` 表示不显式绑定 2.0 skill；内置 seed 和 skill 匹配逻辑可按服务层策略读取 `agent_skills`
 
 **索引**：无（agent 数量小，全表扫描可接受）
 
@@ -105,6 +107,8 @@ conversations {
   pinned_message_ids       text JSON         // string[]，default '[]'
   archived                 int  bool default 0
   fs_write_approval_mode   text NOT NULL default 'review'  // 'auto'|'review'，agent fs_write 审批策略
+  project_id               text
+  auto_retro_enabled       int bool default 1
   created_at               int  NOT NULL
   updated_at               int  NOT NULL
 }
@@ -115,6 +119,8 @@ INDEX idx_conv_updated ON (updated_at)
 - `mode='single'` 时 `agent_ids.length === 1`，`group` 时 `>= 2`
 - 群聊里 `is_orchestrator=1` 的 agent 最多 1 个（service 层 enforce）
 - `fs_write_approval_mode`：详见 Spec 07「fs_write 审批模式」。人手编辑文件不走审批，只控制 agent
+- `project_id=NULL` 表示该会话不进入 2.0 project memory 归属，行为与 1.0 一致
+- `auto_retro_enabled=true` 表示会话完成后允许 RetroService 生成 `session_retros` 并沉淀到 `project_memories`；是否触发仍由服务层 gate 决定
 - `pinned_message_ids` 上限 5（`PIN_LIMIT_PER_CONVERSATION`，service 层 enforce）；toggle 时**不**更新 `updated_at`（pin 不算「会话活跃」）。UI 入口见 Spec 09
 
 **索引说明**：`idx_conv_updated` 用于侧边栏「按最近活跃排序」列表。
@@ -415,6 +421,159 @@ UNIQUE(dispatch_key) WHERE dispatch_key IS NOT NULL
 
 ---
 
+## 13. AgentHub 2.0 team-autonomy tables
+
+这些表支撑 `docs/PRD-AgentHub-2.0-team-autonomy.md` 中的 Skill、Project Memory、Retro、Automation、Review、Profile、Notification。当前状态是 stabilization / MVP 深化中：schema 与 bootstrap 已落地，`/management` 已提供 MVP operator surface，但不能据此宣称 Native Multi-Agent formal v1.0；formal v1.0 仍由 provider smoke 凭证门禁阻塞。
+
+### 13.1 agent_skills
+
+```ts
+agent_skills {
+  id               text PK
+  agent_id         text FK agents(id) ON DELETE CASCADE nullable
+  name             text NOT NULL
+  description      text NOT NULL
+  content          text NOT NULL
+  trigger_keywords text JSON default []
+  tags             text JSON default []
+  use_count        integer default 0
+  success_rate     real default 0
+  last_used_at     integer nullable
+  created_at       integer NOT NULL
+  updated_at       integer NOT NULL
+}
+INDEX(agent_id)
+INDEX(name)
+```
+
+`agent_id=NULL` 表示全局 skill。`agents.skill_ids` 可显式绑定 skill；服务层仍可按关键词、tag、使用统计做匹配。
+
+### 13.2 project_memories / session_retros
+
+```ts
+project_memories {
+  id                text PK
+  project_id        text NOT NULL
+  type              text NOT NULL // 'fact'|'decision'|'lesson'|'convention'
+  content           text NOT NULL
+  source            text NOT NULL // 'agent'|'user'|'retro'
+  source_session_id text
+  relevance_score   integer default 0
+  created_at        integer NOT NULL
+  updated_at        integer NOT NULL
+}
+INDEX(project_id, type)
+
+session_retros {
+  id                text PK
+  conversation_id   text FK conversations(id) ON DELETE CASCADE
+  project_id        text NOT NULL
+  summary           text NOT NULL default ''
+  key_decisions     text JSON default []
+  artifact_ids      text JSON default []
+  pitfalls          text JSON default []
+  lessons_learned   text JSON default []
+  agent_performance text JSON default {}
+  created_at        integer NOT NULL
+  model_used        text
+  token_usage       integer
+}
+INDEX(project_id, created_at)
+```
+
+`project_memories` 是跨会话可检索事实层；`session_retros` 是会话结束后的复盘快照。`conversations.project_id` 为空时不应写入 project-level memory。
+
+### 13.3 cron_jobs / webhook_subscriptions / webhook_events
+
+```ts
+cron_jobs {
+  id              text PK
+  name            text NOT NULL
+  schedule        text NOT NULL
+  prompt          text NOT NULL
+  skill_ids       text JSON default []
+  agent_id        text FK agents(id)
+  conversation_id text FK conversations(id)
+  enabled         int bool default 1
+  last_run_at     integer
+  last_run_status text // 'success'|'failed'
+  next_run_at     integer NOT NULL
+  created_at      integer NOT NULL
+  updated_at      integer NOT NULL
+}
+
+webhook_subscriptions {
+  id              text PK
+  name            text UNIQUE
+  path            text UNIQUE
+  secret          text NOT NULL
+  prompt          text NOT NULL
+  skill_ids       text JSON default []
+  agent_id        text FK agents(id)
+  conversation_id text FK conversations(id)
+  enabled         int bool default 1
+  created_at      integer NOT NULL
+}
+
+webhook_events {
+  id              text PK
+  subscription_id text FK webhook_subscriptions(id)
+  payload         text NOT NULL
+  status          text NOT NULL default 'received'
+  run_id          text
+  created_at      integer NOT NULL
+}
+```
+
+Cron rows represent scheduled agent prompts. Webhook subscriptions expose named inbound routes under the server API, and `webhook_events` records received payload processing state.
+
+### 13.4 review_cycles
+
+```ts
+review_cycles {
+  id                text PK
+  conversation_id   text FK conversations(id) ON DELETE CASCADE
+  reviewer_agent_id text FK agents(id)
+  reviewee_agent_id text FK agents(id)
+  trigger           text NOT NULL // 'auto'|'manual'
+  status            text NOT NULL // 'pending'|'in_progress'|'completed'|'rejected'
+  review_prompt     text
+  feedback          text
+  strengths         text JSON
+  improvements      text JSON
+  created_at        integer NOT NULL
+  completed_at      integer
+}
+```
+
+Review cycles track agent peer-review work. They are 2.0 quality-loop state, separate from Native Multi-Agent handoff approval state.
+
+### 13.5 profiles / notification_channels
+
+```ts
+profiles {
+  id          text PK
+  name        text UNIQUE
+  description text default ''
+  config      text JSON default {}
+  is_active   int bool default 0
+  created_at  integer NOT NULL
+}
+
+notification_channels {
+  id         text PK
+  name       text NOT NULL
+  type       text NOT NULL // 'webhook'|'email'|'feishu'|'telegram'
+  config     text JSON default {}
+  enabled    int bool default 1
+  created_at integer NOT NULL
+}
+```
+
+Profiles capture named local operating configurations. Notification channels are generic sinks for run/automation events; individual channel type behavior is service-layer policy, not encoded as separate tables.
+
+---
+
 ## Cascade 关系图
 
 ```
@@ -423,11 +582,16 @@ conversations  ─── CASCADE ──┬─► messages
                              ├─► workspaces  (1:1)
                              ├─► attachments
                              ├─► agent_runs
-                             └─► conversation_context_summaries
+                             ├─► conversation_context_summaries
+                             ├─► session_retros
+                             └─► review_cycles
 
 agents ──(no cascade)──── messages.agent_id
                           artifacts.created_by_agent_id
                           agent_runs.agent_id
+                          cron_jobs.agent_id
+                          webhook_subscriptions.agent_id
+                          review_cycles.reviewer_agent_id / reviewee_agent_id
 
 app_settings ──(独立，无外键)── 单行表，与任何业务表都无 FK 关系
 ```
@@ -444,6 +608,7 @@ app_settings ──(独立，无外键)── 单行表，与任何业务表都�
 |---|---|---|
 | `agents.capabilities` | `string[]` | 能力标签 |
 | `agents.tool_names` | `string[]` | 引用 Spec 07 的工具名 |
+| `agents.skill_ids` | `string[]` | 显式绑定的 2.0 skill ids |
 | `conversations.agent_ids` | `string[]` | 参与的 agent |
 | `conversations.pinned_message_ids` | `string[]` | 用户 pin 的消息 |
 | `messages.parts` | `MessagePart[]` | 见 Spec 03 |
@@ -474,6 +639,15 @@ app_settings ──(独立，无外键)── 单行表，与任何业务表都�
 | Attachment | `att_` | `att_qWeR...` |
 | AgentRun | `run_` | `run_xT9m...` |
 | ContextSummary | `ctx_` | `ctx_mN4p...` |
+| AgentSkill | `sk_` | `sk_mN4p...` |
+| ProjectMemory | `pm_` | `pm_mN4p...` |
+| SessionRetro | `retro_` | `retro_mN4p...` |
+| CronJob | `cj_` | `cj_mN4p...` |
+| WebhookSubscription | `wh_` | `wh_mN4p...` |
+| WebhookEvent | `we_` | `we_mN4p...` |
+| ReviewCycle | `rc_` | `rc_mN4p...` |
+| Profile | `pf_` | `pf_mN4p...` |
+| NotificationChannel | `nc_` | `nc_mN4p...` |
 | ToolCall (内存中) | `call_` | `call_aBc...` |
 | AppSettings | `'singleton'` | 不用 nanoid，固定字面量 |
 

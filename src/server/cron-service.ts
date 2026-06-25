@@ -8,9 +8,6 @@ import { and, eq, lte } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { CronJobRow } from '@/db/schema'
-import { renderSkillsForPrompt, matchSkillsForAgent } from '@/server/skill-service'
-import { newId } from '@/server/ids'
-
 // ─── ID helpers ────────────────────────────────────────────────
 function newCronJobId() {
   return `cj_${Math.random().toString(36).slice(2, 10)}`

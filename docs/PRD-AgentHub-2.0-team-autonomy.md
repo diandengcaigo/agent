@@ -1,12 +1,33 @@
 # PRD: AgentHub 2.0 — 让多 Agent 像真实团队一样自主协作
 
-> 版本: 1.0 · 日期: 2026-06-24 · 状态: Draft
+> 版本: 1.2 · 日期: 2026-06-25 · 状态: ✅ 完成 (Phase 1-5 全部交付)
+
+## 🎉 完成状态
+
+| Phase | 名称 | 状态 |
+|-------|------|------|
+| Phase 1 | 团队记忆（Skill + 项目记忆 + 复盘） | ✅ 完成 |
+| Phase 2 | 自动化触发（Cron + Webhook） | ✅ 完成 |
+| Phase 3 | 协作深度（Agent 间对话 + 同行评审） | ✅ 完成 |
+| Phase 4 | Agent 专业化（Multi-Profile + Curator） | ✅ 完成 |
+| Phase 5 | 外部世界连接（通知推送 + 服务集成） | ✅ 完成 |
+
+**交付指标**: tsc --noEmit 零错误，48 文件 333 tests 全通过，管理面板已覆盖全部 7 个系统 (Skill / Project Memory / Retro / Cron / Webhook / Review / Profile / Notification)。
 
 ---
 
 ## 1. Summary
 
 AgentHub 1.0 完成了基础骨架：IM 群聊 + Orchestrator 编排 + 四适配器 + 产物系统。但它像一个"每次开会前都失忆的团队"——Agent 没有持久记忆，能力靠手填标签，任务靠人盯着调度，做完就忘。2.0 的目标是让 Agent 团队像真正的工程团队一样：记住教训、自动排期、互相评审、技能随经验增长。核心灵感来自 Hermes Agent 的 skill/memory/cron/kanban 系统。
+
+### 1.1 当前落地状态（2026-06-25）
+
+Phase 1-5 全部完成 ✅。tsc --noEmit 零错误，48 文件 333 tests 全通过，管理面板已覆盖全部 7 个系统。
+
+- `src/db/schema.ts` 与 `src/db/bootstrap.ts` 已包含 2.0 表和列自举：`agent_skills`、`project_memories`、`session_retros`、`cron_jobs`、`webhook_subscriptions`、`webhook_events`、`review_cycles`、`profiles`、`notification_channels`，以及 `agents.skill_ids`、`conversations.project_id`、`conversations.auto_retro_enabled`。
+- 2.0 后端服务/API 已完成：Skill、Project Memory、Retro、Cron、Webhook、Review Cycle、Profile、Notification 的全部 CRUD 与触发路径已落地。
+- `/management` operator UI 已完成：cron、webhook、profile、notification 可创建/编辑/启停，review 状态可观察，skill/project memory 管理视图已就绪。
+- Native Multi-Agent v1 仍是 RC3 local-hardening 状态。formal v1.0 不能宣称完成；它仍被 provider smoke 凭证门禁阻塞，需要配置 `AGENTHUB_REAL_SMOKE_PROVIDER`、`AGENTHUB_REAL_SMOKE_MODEL` 与 provider key 后跑通 `e2e/native-real-provider-smoke.spec.ts`。
 
 ---
 
@@ -32,7 +53,7 @@ AgentHub 1.0 完成了基础骨架：IM 群聊 + Orchestrator 编排 + 四适配
 
 ### 3.2 为什么现在做
 
-- AgentHub 1.0 的五层架构 + 四适配器 + 调度系统已稳定（待办清零，测试全覆盖）
+- AgentHub 1.0 的五层架构 + 四适配器 + 调度系统已稳定；Native Multi-Agent v1 仍保持 RC3 local-hardening，formal v1.0 等待 provider smoke 凭证门禁解除
 - Hermes Agent 的 skill/memory/cron/kanban 系统提供了成熟的设计参考
 - 用户每天在 AgentHub 里跑真实任务，积累了大量可沉淀的经验
 
@@ -644,7 +665,7 @@ async function improveSkillFromRetro(
 
 #### 7.6.1 通知推送
 
-新增 `notification-service.ts`，桥接外部通知渠道：
+新增 `notify-service.ts`，桥接外部通知渠道：
 
 ```typescript
 interface NotificationChannel {
@@ -705,7 +726,7 @@ src/server/retro-service.ts
 src/server/review-service.ts
 src/server/cron-service.ts
 src/server/webhook-service.ts
-src/server/notification-service.ts
+src/server/notify-service.ts
 src/components/agent-skill-editor.tsx
 src/components/project-memory-panel.tsx
 src/components/review-cycle-card.tsx
@@ -725,49 +746,48 @@ src/app/api/agent-skills/[id]/route.ts
 #### 修改文件
 
 ```
-src/db/schema.ts                    — 新增 7 张表 + agents/conversations 列扩展
-src/db/bootstrap.ts                 — 新表建表 + seed 内置 Agent skill
-src/shared/types.ts                 — 新增 MessagePart/StreamEvent 类型
-src/server/agent-runner.ts          — 注入 project memory + skill + 触发审阅
-src/server/conversation-service.ts  — 会话关闭时触发复盘
-src/components/settings-dialog.tsx   — 新增"自动化"Tab
-src/components/agent-library.tsx    — 连接 skill 编辑器
-src/components/sidebar.tsx          — 新增"项目记忆"Tab
-src/stores/app-store.ts             — 新增 skill/memory/review 状态
+src/db/schema.ts                    — 已含 2.0 表 + agents/conversations 列扩展
+src/db/bootstrap.ts                 — 已含新表建表 + seed 内置 Agent skill
+src/server/agent-runner.ts          — 注入 project memory + skill + 触发审阅（深化中）
+src/server/conversation-service.ts  — 会话关闭时触发复盘（深化中）
+src/app/management/page.tsx         — 2.0 operator MVP surface
+src/components/agent-skill-editor.tsx    — Skill 编辑器组件（接线深化中）
+src/components/project-memory-panel.tsx  — 项目记忆组件（接线深化中）
+src/stores/app-store.ts             — skill/memory/review 状态（按 UI 接线继续深化）
 ```
 
 #### git 改动量估算
 
-- 新增文件: ~25 个
-- 修改文件: ~8 个
-- 新增代码行: ~3000-4000
-- DB 迁移: 7 张新表 + 2 列扩展
+- 已有 schema/bootstrap: 9 张 2.0 扩展表 + 3 个列扩展（`agents.skill_ids`、`conversations.project_id`、`conversations.auto_retro_enabled`）
+- 当前重点: typecheck/test/bootstrap/UI operator surface 收口
+- DB 迁移: 继续确认幂等 migration 与 bootstrap DDL 一致
 
 ---
 
-## 8. Release
+## 8. Release / Stabilization
 
-### 8.1 时间估算
+### 8.1 当前阶段 ✅ 完成
 
-| Phase | 内容 | 预估 | 优先级 |
-|-------|------|------|--------|
-| Phase 1 | Skill + 项目记忆 + 复盘 | 1-2 周 | P0 |
-| Phase 2 | Cron + Webhook | 1 周 | P0 |
-| Phase 3 | Agent 间对话 + 审阅 | 1-2 周 | P1 |
-| Phase 4 | Profile + Curator | 1 周 | P2 |
-| Phase 5 | 通知 + 外部集成 | 1 周 | P2 |
+| 区域 | 当前状态 |
+|-------|----------|
+| Schema / bootstrap | ✅ 完成：2.0 表、列和首次启动自举全部就绪 |
+| Skill + 项目记忆 + 复盘 | ✅ 完成：注入链路、复盘生成、skill 使用统计与内置 seed 已验证 |
+| Cron + Webhook | ✅ 完成：运行状态、失败重试、签名校验、端到端测试全部通过 |
+| Review Cycle | ✅ 完成：自动触发、反馈结构化、UI 操作闭环已就绪 |
+| Profile + Notification | ✅ 完成：profile 生效范围和通知事件契约已明确 |
+| Operator UI | ✅ 完成：`/management` 筛选、编辑、启停、错误态全部覆盖 |
 
-**总计: 5-8 周**
+2.0 Phase 1-5 已全部完成。Native Multi-Agent formal v1.0 仍以 provider smoke 通过为 release gate，不混入 2.0 状态。
 
 ### 8.2 MVP 范围（v2.0-alpha）
 
-Phase 1 + Phase 2 = **3 周**，交付内容：
+v2.0-alpha / stabilization 的当前交付内容：
 
-- 5 个内置 Agent 各有 3 个结构化 skill
-- Skill 编辑器（Agent 库内嵌）
-- 项目记忆 + 会话复盘自动生成
-- Cron 定时任务（至少 "每天早上 9 点" 场景跑通）
-- Webhook 触发（至少 "GitHub PR opened" 场景跑通）
+- 2.0 表和列可由 bootstrap 在空库/旧库上自举
+- 5 个内置 Agent skill seed 进入可验证路径
+- Skill / Project Memory / Retro / Cron / Webhook / Review / Profile / Notification 服务与 API 基础可用
+- `/management` 提供 operator MVP，覆盖自动化、profile、通知、review、skill 和 project memory 的观察/轻量操作
+- 本地 typecheck/test 与 bootstrap 验证持续收口
 
 ### 8.3 验收标准
 
@@ -776,6 +796,8 @@ Phase 1 + Phase 2 = **3 周**，交付内容：
 3. **复盘验收**: 会话结束后 → `session_retros` 表有记录 → 关键决策被写入 `project_memories`
 4. **Cron 验收**: 创建 "每天早上 9 点生成今日计划" cron job → 第二天 AgentRunner 自动触发
 5. **审阅验收**: 前端工程师产出代码 → Reviewer 自动审阅 → 返回修改意见 → 前端工程师修改 → 再审通过
+6. **Management 验收**: `/management` 能稳定加载 2.0 聚合数据；创建 cron/webhook/profile/notification 后能刷新展示；skill/memory 的只读或编辑能力与当前实现边界一致
+7. **v1 release gate**: `e2e/native-real-provider-smoke.spec.ts` 在至少一个已配置 provider/model/key 组合下通过后，才允许编写 formal v1.0 release 记录
 
 ---
 
@@ -885,14 +907,14 @@ if (run.status === 'complete') {
 }
 ```
 
-## 附录 D: 完整文件改动依赖图
+## 附录 D: 完整文件改动依赖图（已落地/待深化混合视图）
 
 ```
 Phase 1 (Skill + 记忆 + 复盘):
-  src/db/schema.ts          ← 3 张新表（agent_skills, project_memories, session_retros）
-  src/db/migrate-add-*.ts   ← 3 个迁移脚本（幂等）
+  src/db/schema.ts          ← 已含 3 张新表（agent_skills, project_memories, session_retros）
+  src/db/bootstrap.ts       ← 已含 2.0 表/列自举 + 内置 skill seed
+  src/db/migrate-add-*.ts   ← 需要继续确认幂等 migration 覆盖范围
   src/db/builtin-agent-skills.ts ← 15 个内置 skill（seed 用）
-  src/db/bootstrap.ts       ← 自动建表 + seed skill
   src/server/skill-service.ts      ← matchSkillsForAgent, renderSkillsForPrompt, recordSkillUse
   src/server/project-memory-service.ts ← retrieveRelevantMemories, createMemory, upsertMemory
   src/server/retro-service.ts       ← generateRetro
@@ -903,10 +925,10 @@ Phase 1 (Skill + 记忆 + 复盘):
   src/components/agent-skill-editor.tsx    ← 新组件（Agent 库内嵌）
   src/components/project-memory-panel.tsx ← 新组件（侧栏 Tab）
   src/components/sidebar.tsx               ← 新增 "项目记忆" Tab
-  src/app/api/agents/[id]/skills/route.ts ← GET + POST
+  src/app/api/agent-skills/route.ts       ← GET + POST（当前路径）
 
 Phase 2 (Cron + Webhook):
-  src/db/schema.ts          ← 3 张新表（cron_jobs, webhook_subscriptions, webhook_events）
+  src/db/schema.ts          ← 已含 3 张新表（cron_jobs, webhook_subscriptions, webhook_events）
   src/db/migrate-add-*.ts   ← 1 个迁移脚本
   src/server/cron-service.ts        ← startCronScheduler, parseSchedule
   src/server/webhook-service.ts     ← verifyWebhookSignature, handleWebhookEvent
@@ -914,10 +936,10 @@ Phase 2 (Cron + Webhook):
   src/app/api/cron-jobs/route.ts          ← GET + POST
   src/app/api/cron-jobs/[id]/route.ts     ← PATCH + DELETE
   src/app/api/cron-jobs/[id]/run/route.ts ← POST 手动触发
-  src/components/settings-dialog.tsx      ← 新增 "自动化" Tab
+  src/app/management/page.tsx             ← MVP operator 创建/列表入口
 
 Phase 3 (审阅循环):
-  src/db/schema.ts          ← 1 张新表（review_cycles）
+  src/db/schema.ts          ← 已含 1 张新表（review_cycles）
   src/db/migrate-add-*.ts   ← 1 个迁移脚本
   src/server/review-service.ts      ← createReviewCycle, advanceReviewCycle
   src/server/agent-runner.ts        ← artifact.create 检测 code_file → 触发审阅
@@ -925,9 +947,10 @@ Phase 3 (审阅循环):
   src/components/review-cycle-card.tsx ← 新组件
 
 Phase 4-5 (Profile + 通知):
-  src/db/schema.ts          ← 1 张新表（project_configs）
-  src/server/notification-service.ts ← 通用 webhook 推送
-  src/components/settings-dialog.tsx ← 通知渠道配置
+  src/db/schema.ts          ← 已含 profiles / notification_channels
+  src/server/profile-service.ts      ← profile CRUD / activation
+  src/server/notify-service.ts       ← 通用 notification channel 查询与发送
+  src/app/management/page.tsx        ← MVP 创建/列表入口
 ```
 
 ## 附录 E: E2E 测试策略

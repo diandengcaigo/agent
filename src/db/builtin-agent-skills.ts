@@ -4,7 +4,7 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
   // ─── Orchestrator skills ───
   {
     id: 'sk_task_decomposition',
-    agent_id: 'ag_orchestrator',
+    agentId: 'ag_orchestrator',
     name: 'task-decomposition',
     description: '如何将复杂用户目标拆解为可并行的子任务',
     content: `# 任务拆解工作流
@@ -28,14 +28,14 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
 - 所有子任务都有明确的 acceptanceCriteria。
 - dependsOn 构成的有向图无环（用 Kahn 算法或 DFS 检测）。
 - 每个 Agent 的能力与任务类型匹配。`,
-    trigger_keywords: ['拆解', '拆分', '分派', '安排', '计划', 'decompose', 'dispatch', 'plan'],
+    triggerKeywords: ['拆解', '拆分', '分派', '安排', '计划', 'decompose', 'dispatch', 'plan'],
     tags: ['orchestration', 'planning'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_agent_selection',
-    agent_id: 'ag_orchestrator',
+    agentId: 'ag_orchestrator',
     name: 'agent-selection',
     description: '如何根据任务类型选择最合适的 Agent',
     content: `# Agent 选择指南
@@ -54,14 +54,14 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
 - 不要让 Reviewer 写代码——只审不写。
 - 不要让 UI 设计师写业务逻辑。
 - 连续两次失败的 Agent 应替换或降低任务复杂度。`,
-    trigger_keywords: ['谁来做', '选哪个', '分配', 'assign', 'which agent', '选择'],
+    triggerKeywords: ['谁来做', '选哪个', '分配', 'assign', 'which agent', '选择'],
     tags: ['orchestration'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_result_aggregation',
-    agent_id: 'ag_orchestrator',
+    agentId: 'ag_orchestrator',
     name: 'result-aggregation',
     description: '如何聚合多个 Agent 的产出为统一回复',
     content: `# 结果聚合工作流
@@ -82,16 +82,16 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
 ## 坑点
 - 不要逐字复制 Agent 产出——只给摘要 + artifact 链接。
 - 聚合回复控制在 500 字以内。`,
-    trigger_keywords: ['汇总', '聚合', '总结', 'aggregate', 'summarize', '结果'],
+    triggerKeywords: ['汇总', '聚合', '总结', 'aggregate', 'summarize', '结果'],
     tags: ['orchestration'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
 
   // ─── PM 小灰 skills ───
   {
     id: 'sk_prd_writing',
-    agent_id: 'ag_pm_xiaohui',
+    agentId: 'ag_pm',
     name: 'prd-writing',
     description: 'PRD 标准模板与 8 节结构',
     content: `# PRD 写作工作流
@@ -111,14 +111,14 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
 ## 坑点
 - 不要替用户做决策——不确定的用 ask_user 问。
 - 不要写成技术实现文档。`,
-    trigger_keywords: ['PRD', '产品需求', '需求文档', '需求规格', 'product requirements'],
+    triggerKeywords: ['PRD', '产品需求', '需求文档', '需求规格', 'product requirements'],
     tags: ['pm', 'document', 'writing'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_user_story_writing',
-    agent_id: 'ag_pm_xiaohui',
+    agentId: 'ag_pm',
     name: 'user-story-writing',
     description: '用户故事 3C 格式（Card/Conversation/Confirmation）',
     content: `# 用户故事写作工作流
@@ -140,14 +140,14 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
 ## 坑点
 - 不要把技术实现写进验收条件（如"用 Redis 缓存"）。
 - 一条故事只描述一个用户目标，不要嵌套。`,
-    trigger_keywords: ['用户故事', 'user story', '故事', '验收条件', 'acceptance criteria'],
+    triggerKeywords: ['用户故事', 'user story', '故事', '验收条件', 'acceptance criteria'],
     tags: ['pm', 'writing'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_stakeholder_analysis',
-    agent_id: 'ag_pm_xiaohui',
+    agentId: 'ag_pm',
     name: 'stakeholder-analysis',
     description: '利益相关者分析（Power/Interest 四象限）',
     content: `# 利益相关者分析
@@ -166,16 +166,16 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
 ## 坑点
 - 不要把"用户"列为利益相关者——分析的是影响项目的组织内角色。
 - Power 不是职级——是"对这个项目的决策影响力"。`,
-    trigger_keywords: ['利益相关者', 'stakeholder', '干系人', '沟通计划'],
+    triggerKeywords: ['利益相关者', 'stakeholder', '干系人', '沟通计划'],
     tags: ['pm', 'analysis'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
 
   // ─── UI 设计师 skills ───
   {
     id: 'sk_style_guide',
-    agent_id: 'ag_ui_designer',
+    agentId: 'ag_designer',
     name: 'style-guide',
     description: '如何生成 UI 风格指南（配色/字体/间距/组件示例）',
     content: `# UI 风格指南生成
@@ -197,14 +197,14 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
 ## 坑点
 - 不要用超过 5 种颜色——会显得杂乱。
 - 必须同时给出深色模式的配色对等方案。`,
-    trigger_keywords: ['风格指南', 'style guide', '配色', 'UI 规范', '设计规范', 'design system'],
+    triggerKeywords: ['风格指南', 'style guide', '配色', 'UI 规范', '设计规范', 'design system'],
     tags: ['design', 'ui', 'document'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_component_design',
-    agent_id: 'ag_ui_designer',
+    agentId: 'ag_designer',
     name: 'component-design',
     description: '组件设计 checklist（状态/无障碍/响应式/深色模式）',
     content: `# 组件设计 Checklist
@@ -230,14 +230,14 @@ export const BUILTIN_SKILLS: AgentSkillInsert[] = [
 ## 深色模式
 - 所有颜色必须有 dark: 变体
 - 阴影在深色模式下减弱`,
-    trigger_keywords: ['组件设计', 'component design', 'UI 组件', '设计 checklist'],
+    triggerKeywords: ['组件设计', 'component design', 'UI 组件', '设计 checklist'],
     tags: ['design', 'ui'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_responsive_layout',
-    agent_id: 'ag_ui_designer',
+    agentId: 'ag_designer',
     name: 'responsive-layout',
     description: '响应式布局最佳实践（mobile-first / breakpoints / grid / container query）',
     content: `# 响应式布局最佳实践
@@ -265,16 +265,16 @@ Mobile-first：先设计移动端布局，再向大屏扩展。
 ## 坑点
 - 不要用固定像素宽度——用百分比/flex/grid。
 - 不要在移动端隐藏重要内容——用折叠/抽屉代替。`,
-    trigger_keywords: ['响应式', 'responsive', '布局', 'layout', 'breakpoint', 'mobile-first'],
+    triggerKeywords: ['响应式', 'responsive', '布局', 'layout', 'breakpoint', 'mobile-first'],
     tags: ['design', 'layout'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
 
   // ─── 前端工程师 skills ───
   {
     id: 'sk_react_component',
-    agent_id: 'ag_frontend_engineer',
+    agentId: 'ag_frontend',
     name: 'react-component',
     description: 'React 组件开发规范（TypeScript strict / hooks / 性能优化）',
     content: `# React 组件开发规范
@@ -303,14 +303,14 @@ Mobile-first：先设计移动端布局，再向大屏扩展。
 ## 坑点
 - 不要在 render 中创建新对象/数组——会导致子组件不必要的重渲染。
 - useCallback 的依赖数组不要漏——会导致闭包陷阱。`,
-    trigger_keywords: ['React', '组件', 'component', 'TypeScript', 'hooks', '前端'],
+    triggerKeywords: ['React', '组件', 'component', 'TypeScript', 'hooks', '前端'],
     tags: ['frontend', 'react', 'typescript'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_api_integration',
-    agent_id: 'ag_frontend_engineer',
+    agentId: 'ag_frontend',
     name: 'api-integration',
     description: 'API 对接步骤（zod 校验 / 错误处理 / 重试 / loading 状态）',
     content: `# API 对接步骤
@@ -336,14 +336,14 @@ const [state, setState] = useState<{data: T|null, loading: boolean, error: strin
 ## 重试策略
 网络错误或 5xx：指数退避重试，最多 3 次（1s/2s/4s）。
 4xx 不重试（客户端错误）。`,
-    trigger_keywords: ['API', 'fetch', '接口', '对接', 'zod', '重试', 'retry'],
+    triggerKeywords: ['API', 'fetch', '接口', '对接', 'zod', '重试', 'retry'],
     tags: ['frontend', 'api'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_deployment_prep',
-    agent_id: 'ag_frontend_engineer',
+    agentId: 'ag_frontend',
     name: 'deployment-prep',
     description: '部署前检查清单（构建/环境变量/bundle/性能/兼容性）',
     content: `# 部署前检查清单
@@ -371,16 +371,16 @@ const [state, setState] = useState<{data: T|null, loading: boolean, error: strin
 ## 坑点
 - 不要在生产环境保留 console.log。
 - 检查是否有未使用的 npm 依赖。`,
-    trigger_keywords: ['部署', 'deploy', '上线', '构建', 'build', '发布', 'lighthouse'],
+    triggerKeywords: ['部署', 'deploy', '上线', '构建', 'build', '发布', 'lighthouse'],
     tags: ['frontend', 'devops'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
 
   // ─── Reviewer skills ───
   {
     id: 'sk_code_review',
-    agent_id: 'ag_reviewer',
+    agentId: 'ag_reviewer',
     name: 'code-review',
     description: '代码审查 checklist（逻辑/命名/错误处理/测试/性能/安全）',
     content: `# 代码审查 Checklist
@@ -409,14 +409,14 @@ const [state, setState] = useState<{data: T|null, loading: boolean, error: strin
 - [ ] 无 N+1 查询。
 - [ ] 大数据集有分页/虚拟滚动。
 - [ ] useEffect 有合理的依赖数组（无无限循环）。`,
-    trigger_keywords: ['审查', 'review', 'code review', '代码审查', '审阅', '检查'],
+    triggerKeywords: ['审查', 'review', 'code review', '代码审查', '审阅', '检查'],
     tags: ['review', 'code'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_security_audit',
-    agent_id: 'ag_reviewer',
+    agentId: 'ag_reviewer',
     name: 'security-audit',
     description: '安全检查项（注入/XSS/CSRF/敏感数据/依赖漏洞）',
     content: `# 安全检查项
@@ -443,14 +443,14 @@ const [state, setState] = useState<{data: T|null, loading: boolean, error: strin
 ## 坑点
 - dangerouslySetInnerHTML 必须搭配 DOMPurify 清洗。
 - .env.local 包含真实 key 时不能被提交——确保它在 .gitignore。`,
-    trigger_keywords: ['安全', 'security', '漏洞', 'XSS', '注入', '审计', 'audit'],
+    triggerKeywords: ['安全', 'security', '漏洞', 'XSS', '注入', '审计', 'audit'],
     tags: ['review', 'security'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
   {
     id: 'sk_performance_review',
-    agent_id: 'ag_reviewer',
+    agentId: 'ag_reviewer',
     name: 'performance-review',
     description: '性能审查要点（bundle/lazy loading/memo/瀑布流/图片/缓存）',
     content: `# 性能审查要点
@@ -483,9 +483,9 @@ const [state, setState] = useState<{data: T|null, loading: boolean, error: strin
 ## 坑点
 - React.memo 不是万能药——只在纯展示组件上有意义。
 - 不要在 useEffect 中做同步操作——会阻塞渲染。`,
-    trigger_keywords: ['性能', 'performance', '优化', 'bundle', '懒加载', 'lazy', 'memo'],
+    triggerKeywords: ['性能', 'performance', '优化', 'bundle', '懒加载', 'lazy', 'memo'],
     tags: ['review', 'performance'],
-    created_at: Date.now(),
-    updated_at: Date.now(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
   },
 ]

@@ -5,7 +5,7 @@
  * associated with a project. Uses FTS5-like text search (LIKE + relevance scoring)
  * for retrieval, injected into agent-runner's buildAdapterInput.
  */
-import { desc, eq, or, like } from 'drizzle-orm'
+import { and, desc, eq, like, or } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { ProjectMemoryRow } from '@/db/schema'
@@ -18,7 +18,7 @@ const MAX_MEMORY_TOKENS = 1500
  * Scores by: exact source match > content match, with recency bonus.
  */
 export async function retrieveRelevantMemories(
-  project_id: string,
+  projectId: string,
   query: string,
   limit: number = MAX_MEMORIES_PER_PROMPT,
 ): Promise<ProjectMemoryRow[]> {
@@ -37,22 +37,21 @@ export async function retrieveRelevantMemories(
   )
 
   const rows = await db.query.projectMemories.findMany({
-    where: or(eq(schema.projectMemories.project_id, project_id), ...conditions.length ? [
-      or(...conditions),
-    ] : [eq(schema.projectMemories.project_id, '')]), // fallback
-    orderBy: [desc(schema.projectMemories.relevance_score), desc(schema.projectMemories.created_at)],
+    where: conditions.length > 0
+      ? and(eq(schema.projectMemories.projectId, projectId), or(...conditions))
+      : eq(schema.projectMemories.projectId, projectId),
+    orderBy: [desc(schema.projectMemories.relevanceScore), desc(schema.projectMemories.createdAt)],
   })
 
-  // Filter to only the target project
-  const matched = rows.filter((r) => r.project_id === project_id).slice(0, limit)
+  const matched = rows.slice(0, limit)
 
   // Boost relevance_score for matched memories
   for (const m of matched) {
     void db
       .update(schema.projectMemories)
       .set({
-        relevance_score: (m.relevance_score || 0) + 1,
-        updated_at: Date.now(),
+        relevanceScore: (m.relevanceScore || 0) + 1,
+        updatedAt: Date.now(),
       })
       .where(eq(schema.projectMemories.id, m.id))
       .catch(() => undefined)
@@ -94,11 +93,11 @@ export function renderMemoriesForPrompt(memories: ProjectMemoryRow[]): string {
 export async function upsertMemory(
   memory: {
     id?: string
-    project_id: string
+    projectId: string
     type: 'fact' | 'decision' | 'lesson' | 'convention'
     content: string
     source: 'agent' | 'user' | 'retro'
-    source_session_id?: string
+    sourceSessionId?: string
   },
 ): Promise<ProjectMemoryRow> {
   const now = Date.now()
@@ -110,7 +109,7 @@ export async function upsertMemory(
         type: memory.type,
         content: memory.content,
         source: memory.source,
-        updated_at: now,
+        updatedAt: now,
       })
       .where(eq(schema.projectMemories.id, memory.id))
 
@@ -122,14 +121,14 @@ export async function upsertMemory(
   const id = `pm_${Math.random().toString(36).slice(2, 10)}`
   await db.insert(schema.projectMemories).values({
     id,
-    project_id: memory.project_id,
+    projectId: memory.projectId,
     type: memory.type,
     content: memory.content,
     source: memory.source,
-    source_session_id: memory.source_session_id ?? null,
-    relevance_score: 1,
-    created_at: now,
-    updated_at: now,
+    sourceSessionId: memory.sourceSessionId ?? null,
+    relevanceScore: 1,
+    createdAt: now,
+    updatedAt: now,
   })
 
   return (await db.query.projectMemories.findFirst({

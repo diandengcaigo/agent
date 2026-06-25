@@ -1,6 +1,6 @@
 'use client'
 
-import { Archive, ArchiveRestore, BarChart3, Bot, ChevronDown, ChevronRight, ClipboardList, Layers, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BarChart3, Bot, ChevronDown, ChevronRight, ClipboardList, Layers, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Settings2, Trash2, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -242,6 +242,17 @@ export function Sidebar() {
         >
           <ClipboardList className="size-4" />
           {!collapsed && <span>审计</span>}
+        </Link>
+        <Link
+          href="/management"
+          className={cn(
+            'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground',
+            collapsed && 'justify-center px-2',
+          )}
+          title="AgentHub 2.0 管理"
+        >
+          <Settings2 className="size-4" />
+          {!collapsed && <span>管理</span>}
         </Link>
       </div>
 

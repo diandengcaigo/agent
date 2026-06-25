@@ -4,7 +4,7 @@
  * Handles review cycle CRUD, auto/manual review triggering, reviewer
  * assignment, and AgentRunner-based review execution with feedback storage.
  */
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { ReviewCycleRow } from '@/db/schema'
@@ -131,12 +131,14 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
       .where(eq(schema.reviewCycles.id, cycleId))
   }
 
+  const reviewerAgentId = cycle.reviewerAgentId ?? DEFAULT_REVIEWER_AGENT_ID
+
   // Verify reviewer exists
   const reviewer = await db.query.agents.findFirst({
-    where: eq(schema.agents.id, cycle.reviewerAgentId),
+    where: eq(schema.agents.id, reviewerAgentId),
   })
   if (!reviewer) {
-    throw new Error(`Reviewer agent not found: ${cycle.reviewerAgentId}`)
+    throw new Error(`Reviewer agent not found: ${reviewerAgentId}`)
   }
 
   // Mark as in_progress
@@ -156,8 +158,8 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
     `Review the recent work done by agent "${revieweeName}" in this conversation. Evaluate code quality, correctness, and completeness. Provide structured feedback with strengths and areas for improvement.`
 
   // Resolve skills for reviewer agent
-  const skillIds = matchSkillsForAgent(cycle.reviewerAgentId)
-  const skillsBlock = skillIds.length > 0 ? renderSkillsForPrompt(skillIds) : ''
+  const matchedSkills = await matchSkillsForAgent(reviewerAgentId, reviewPrompt)
+  const skillsBlock = matchedSkills.length > 0 ? renderSkillsForPrompt(matchedSkills) : ''
 
   const finalPrompt = skillsBlock
     ? `${skillsBlock}\n\n${reviewPrompt}`
@@ -173,7 +175,7 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
     role: 'user',
     parts: [{ type: 'text', content: finalPrompt }],
     status: 'complete',
-    mentionedAgentIds: [cycle.reviewerAgentId],
+    mentionedAgentIds: [reviewerAgentId],
     parentMessageId: null,
     createdAt: now,
   })
@@ -186,8 +188,8 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
 
   // Spawn agent run
   const { AgentRunner } = await import('@/server/agent-runner')
-  const { runId, promise: runPromise } = AgentRunner.run({
-    agentId: cycle.reviewerAgentId,
+  const { promise: runPromise } = AgentRunner.run({
+    agentId: reviewerAgentId,
     conversationId: cycle.conversationId,
     triggerMessageId: messageId,
     overridePrompt: finalPrompt,
@@ -204,8 +206,8 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
           where: eq(schema.messages.id, agentMessages[agentMessages.length - 1]),
         })
         if (lastMsg) {
-          const textParts = lastMsg.parts.filter((p: { type: string }) => p.type === 'text')
-          feedback = textParts.map((p: { content: string }) => p.content).join('\n')
+          const textParts = lastMsg.parts.filter((p) => p.type === 'text')
+          feedback = textParts.map((p) => p.content).join('\n')
         }
       }
 
@@ -259,8 +261,8 @@ export async function triggerAutoReview(
 
   const recentText = recentMessages
     .flatMap((m) => m.parts)
-    .filter((p: { type: string }) => p.type === 'text')
-    .map((p: { content: string }) => p.content)
+    .filter((p) => p.type === 'text')
+    .map((p) => p.content)
     .join(' ')
 
   if (!isCodeRelated(recentText)) {
@@ -359,7 +361,6 @@ export async function resolveReview(
     )
   }
 
-  const newStatus = resolution === 'approved' ? 'completed' : 'rejected'
   // If it was completed and now rejected, change to rejected
   if (resolution === 'rejected') {
     await db

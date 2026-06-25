@@ -4,12 +4,32 @@
  * Dispatches run completion/error/cron events to configured channels.
  * Channels: webhook (POST), email (SMTP stub), feishu (webhook), telegram (bot API).
  */
-import { eq, and } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { NotificationChannelRow } from '@/db/schema'
 
 export type NotificationEventType = 'run.complete' | 'run.failed' | 'cron.triggered' | 'webhook.received'
+
+interface NotificationEvent {
+  type: NotificationEventType
+  title: string
+  body: string
+  conversationId?: string
+  runId?: string
+}
+
+interface NotificationChannelConfig {
+  url?: string
+  secret?: string
+  token?: string
+  chat_id?: string
+  enabledEvents?: NotificationEventType[]
+}
+
+function getChannelConfig(channel: NotificationChannelRow): NotificationChannelConfig {
+  return channel.config as NotificationChannelConfig
+}
 
 export async function listChannels(): Promise<NotificationChannelRow[]> {
   return db.query.notificationChannels.findMany({ where: eq(schema.notificationChannels.enabled, true) })
@@ -17,13 +37,7 @@ export async function listChannels(): Promise<NotificationChannelRow[]> {
 
 export async function sendNotification(
   channelId: string,
-  event: {
-    type: NotificationEventType
-    title: string
-    body: string
-    conversationId?: string
-    runId?: string
-  },
+  event: NotificationEvent,
 ): Promise<boolean> {
   const channel = await db.query.notificationChannels.findFirst({
     where: eq(schema.notificationChannels.id, channelId),
@@ -31,7 +45,7 @@ export async function sendNotification(
 
   if (!channel || !channel.enabled) return false
 
-  const enabledEvents = (channel.config as any)?.enabledEvents ?? []
+  const enabledEvents = getChannelConfig(channel).enabledEvents ?? []
   if (enabledEvents.length > 0 && !enabledEvents.includes(event.type)) return false
 
   try {
@@ -69,11 +83,12 @@ export async function broadcastToMatchingChannels(
 
 // ─── channel-specific senders ──────────────────────────────────
 
-async function sendWebhook(channel: NotificationChannelRow, event: any): Promise<boolean> {
-  const url = (channel.config as any)?.url
+async function sendWebhook(channel: NotificationChannelRow, event: NotificationEvent): Promise<boolean> {
+  const config = getChannelConfig(channel)
+  const url = config.url
   if (!url) return false
 
-  const secret = (channel.config as any)?.secret
+  const secret = config.secret
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (secret) headers['X-Hub-Signature-256'] = `sha256=${secret}`
 
@@ -94,8 +109,8 @@ async function sendWebhook(channel: NotificationChannelRow, event: any): Promise
   return res.ok
 }
 
-async function sendFeishu(channel: NotificationChannelRow, event: any): Promise<boolean> {
-  const url = (channel.config as any)?.url
+async function sendFeishu(channel: NotificationChannelRow, event: NotificationEvent): Promise<boolean> {
+  const url = getChannelConfig(channel).url
   if (!url) return false
 
   const res = await fetch(url, {
@@ -114,9 +129,10 @@ async function sendFeishu(channel: NotificationChannelRow, event: any): Promise<
   return res.ok
 }
 
-async function sendTelegram(channel: NotificationChannelRow, event: any): Promise<boolean> {
-  const token = (channel.config as any)?.token
-  const chatId = (channel.config as any)?.chat_id
+async function sendTelegram(channel: NotificationChannelRow, event: NotificationEvent): Promise<boolean> {
+  const config = getChannelConfig(channel)
+  const token = config.token
+  const chatId = config.chat_id
   if (!token || !chatId) return false
 
   const text = `*${event.title}*\n${event.body}`

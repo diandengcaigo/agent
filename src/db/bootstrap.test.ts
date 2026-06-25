@@ -75,4 +75,131 @@ describe('database bootstrap multi-agent fusion tables', () => {
     ])
     expect(JSON.parse(builtin.mcp_server_ids)).toEqual([])
   })
+
+  it('creates AgentHub 2.0 tables and seeds builtin skills', () => {
+    const sqlite = new Database(':memory:')
+    bootstrapDatabase(sqlite)
+
+    const tables = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .all() as { name: string }[]
+    const tableNames = tables.map((row) => row.name)
+
+    expect(tableNames).toEqual(expect.arrayContaining([
+      'agent_skills',
+      'project_memories',
+      'session_retros',
+      'cron_jobs',
+      'webhook_subscriptions',
+      'webhook_events',
+      'review_cycles',
+      'profiles',
+      'notification_channels',
+    ]))
+
+    const convColumns = sqlite.prepare('PRAGMA table_info(conversations)').all() as {
+      name: string
+    }[]
+    expect(convColumns.map((column) => column.name)).toEqual(expect.arrayContaining([
+      'project_id',
+      'auto_retro_enabled',
+    ]))
+
+    const skillCount = sqlite
+      .prepare('SELECT COUNT(*) AS count FROM agent_skills')
+      .get() as { count: number }
+    const builtin = sqlite
+      .prepare('SELECT skill_ids FROM agents WHERE id = ?')
+      .get('ag_orchestrator') as { skill_ids: string }
+
+    expect(skillCount.count).toBeGreaterThanOrEqual(15)
+    expect(JSON.parse(builtin.skill_ids)).toEqual(expect.arrayContaining([
+      'sk_task_decomposition',
+      'sk_agent_selection',
+      'sk_result_aggregation',
+    ]))
+  })
+
+  it('creates AgentHub 2.0 table columns used by Drizzle service rows', () => {
+    const sqlite = new Database(':memory:')
+    bootstrapDatabase(sqlite)
+
+    const columnsFor = (table: string) =>
+      sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]
+
+    expect(columnsFor('agent_skills').map((column) => column.name)).toEqual([
+      'id',
+      'agent_id',
+      'name',
+      'description',
+      'content',
+      'trigger_keywords',
+      'tags',
+      'use_count',
+      'success_rate',
+      'last_used_at',
+      'created_at',
+      'updated_at',
+    ])
+    expect(columnsFor('project_memories').map((column) => column.name)).toEqual([
+      'id',
+      'project_id',
+      'type',
+      'content',
+      'source',
+      'source_session_id',
+      'relevance_score',
+      'created_at',
+      'updated_at',
+    ])
+    expect(columnsFor('session_retros').map((column) => column.name)).toEqual([
+      'id',
+      'conversation_id',
+      'project_id',
+      'summary',
+      'key_decisions',
+      'artifact_ids',
+      'pitfalls',
+      'lessons_learned',
+      'agent_performance',
+      'created_at',
+      'model_used',
+      'token_usage',
+    ])
+    expect(columnsFor('cron_jobs').map((column) => column.name)).toEqual([
+      'id',
+      'name',
+      'schedule',
+      'prompt',
+      'skill_ids',
+      'agent_id',
+      'conversation_id',
+      'enabled',
+      'last_run_at',
+      'last_run_status',
+      'next_run_at',
+      'created_at',
+      'updated_at',
+    ])
+    expect(columnsFor('webhook_subscriptions').map((column) => column.name)).toEqual([
+      'id',
+      'name',
+      'path',
+      'secret',
+      'prompt',
+      'skill_ids',
+      'agent_id',
+      'conversation_id',
+      'enabled',
+      'created_at',
+    ])
+    expect(columnsFor('webhook_events').map((column) => column.name)).toEqual([
+      'id',
+      'subscription_id',
+      'payload',
+      'status',
+      'run_id',
+      'created_at',
+    ])
+  })
 })
