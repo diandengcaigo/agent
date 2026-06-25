@@ -530,6 +530,26 @@ export const webhookEvents = sqliteTable('webhook_events', {
   createdAt: integer('created_at').notNull(),
 })
 
+// ─── Review Cycles ─────────────────────────────────────────
+export const reviewCycles = sqliteTable('review_cycles', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => conversations.id, { onDelete: 'cascade' }),
+  reviewerAgentId: text('reviewer_agent_id').references(() => agents.id),
+  revieweeAgentId: text('reviewee_agent_id')
+    .notNull()
+    .references(() => agents.id),
+  trigger: text('trigger', { enum: ['auto', 'manual'] }).notNull(),
+  status: text('status', { enum: ['pending', 'in_progress', 'completed', 'rejected'] }).notNull(),
+  reviewPrompt: text('review_prompt'),
+  feedback: text('feedback'),
+  strengths: text('strengths', { mode: 'json' }).$type<string[]>(),
+  improvements: text('improvements', { mode: 'json' }).$type<string[]>(),
+  createdAt: integer('created_at').notNull(),
+  completedAt: integer('completed_at'),
+})
+
 // ─── Cron/Webhook 类型导出 ────────────────────────────────────
 export type CronJobRow = typeof cronJobs.$inferSelect
 export type CronJobInsert = typeof cronJobs.$inferInsert
@@ -537,5 +557,54 @@ export type CronJobInsert = typeof cronJobs.$inferInsert
 export type WebhookSubscriptionRow = typeof webhookSubscriptions.$inferSelect
 export type WebhookSubscriptionInsert = typeof webhookSubscriptions.$inferInsert
 
+// ─── Profiles (Phase 4: Multi-Profile) ─────────────────────────
+export const profiles = sqliteTable('profiles', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  description: text('description').notNull().default(''),
+  config: text('config', { mode: 'json' })
+    .$type<{
+      defaultModel?: string
+      defaultProvider?: string
+      defaultAgentId?: string
+      theme?: 'light' | 'dark' | 'system'
+      locale?: string
+    }>()
+    .notNull()
+    .default(sql`'{}'`),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(false),
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── Notification Channels (Phase 5: Notifications) ────────────
+export const notificationChannels = sqliteTable('notification_channels', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  type: text('type', { enum: ['webhook', 'email', 'feishu', 'telegram'] }).notNull(),
+  config: text('config', { mode: 'json' })
+    .$type<{
+      url?: string
+      secret?: string
+      email?: string
+      chat_id?: string
+      token?: string
+      enabledEvents?: string[]
+    }>()
+    .notNull()
+    .default(sql`'{}'`),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── Phase 4-5 类型导出 ────────────────────────────────────────
+export type ProfileRow = typeof profiles.$inferSelect
+export type ProfileInsert = typeof profiles.$inferInsert
+
+export type NotificationChannelRow = typeof notificationChannels.$inferSelect
+export type NotificationChannelInsert = typeof notificationChannels.$inferInsert
+
 export type WebhookEventRow = typeof webhookEvents.$inferSelect
 export type WebhookEventInsert = typeof webhookEvents.$inferInsert
+
+export type ReviewCycleRow = typeof reviewCycles.$inferSelect
+export type ReviewCycleInsert = typeof reviewCycles.$inferInsert

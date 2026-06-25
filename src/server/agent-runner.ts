@@ -100,6 +100,7 @@ import { assertPathWithinWorkspace, getEffectiveCwd } from './workspace-utils'
 import { matchSkillsForAgent, renderSkillsForPrompt, recordSkillUse } from './skill-service'
 import { retrieveRelevantMemories, renderMemoriesForPrompt } from './project-memory-service'
 import { generateRetro } from './retro-service'
+import { broadcastToMatchingChannels } from './notify-service'
 
 /**
  * AgentRunner — 执行一次 Agent 调用。
@@ -2725,11 +2726,23 @@ async function finalize(
     error,
   })
 
-  // Phase 1: 异步触发会话复盘（仅 complete 状态）
+  // Phase 1: ...
   if (status === 'complete') {
     void triggerRetroForRun(args.conversationId).catch((err) => {
       console.warn('[agent-runner] retro trigger failed', err)
     })
+    // Phase 5: notify completion
+    void broadcastToMatchingChannels(
+      ['run.complete'],
+      { title: 'Agent 运行完成', body: `会话 ${args.conversationId} 运行完成`, conversationId: args.conversationId, runId },
+    ).catch(() => undefined)
+  }
+
+  if (status === 'failed' || status === 'aborted') {
+    void broadcastToMatchingChannels(
+      ['run.failed'],
+      { title: 'Agent 运行失败', body: `会话 ${args.conversationId} 运行${status}`, conversationId: args.conversationId, runId },
+    ).catch(() => undefined)
   }
 
   return {
