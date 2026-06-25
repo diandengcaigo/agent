@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
 
   // 不让 webpack bundle native / SDK 依赖；运行时走 require/import，保留 native binding 与子进程能力
   // 开发期允许 LAN / Tailscale 访问。逗号分隔，可通过环境变量 NEXT_ALLOWED_DEV_ORIGINS 覆盖。
-  allowedDevOrigins: (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? '100.89.214.96,192.168.31.64')
+  allowedDevOrigins: (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? '127.0.0.1,localhost,100.89.214.96,192.168.31.64')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
