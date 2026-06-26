@@ -16,29 +16,32 @@ All notable changes to AgentHub will be documented in this file.
 
 - **FDS 仿真工具链**
   - `fds_sim` 工具：list_cases, validate, run, mesh_check, analyze_plume
+  - `run_async` / `check_status` / `get_results` 异步后台命令
   - `ag_fds_engineer` 内置 Agent（FDS/PyroSim 火灾仿真工程师）
   - `***` 内置 Skill
 
-- **Management UI** — 管理面板扩展 PAAC 项目/任务监控视图
+- **A4.5 实例共享**
+  - `POST /api/instances/export` — 导出实例为 gzip 包（Agent/Skill/Memory/配置）
+  - `POST /api/instances/import/preview` — 上传 + 冲突检测预览
+  - `POST /api/instances/import/confirm` — 冲突解决 + 执行导入
+  - Management UI "实例"tab — 导出按钮 + 实例信息卡片
+  - Agent 脱敏（apiKey/apiBaseUrl 自动剔除）
+
+- **Management UI** — 管理面板扩展 PAAC + 实例 panel
 - **Audit page** — 审计页面支持 PAAC 实体事件类型
-
-### Changed
-
-- `src/db/bootstrap.ts` — 自举 PAAC 表 + FDS agent/skill seed
-- `src/server/tools/registry.ts` — 注册 fds_sim 工具
-- `src/shared/agent-builder-config.ts` — FDS 工具配置
 
 ### Verification
 
 - typecheck ✅
-- 测试：69 files / 457 passed / 1 skipped
+- 测试：70 files / 472 passed / 1 skipped
 - build ✅
 - lint: 0 errors / 7 warnings
 - E2E: 7 passed (native handoff/blocker)
-- Provider smoke: skipped (missing external credentials)
+- Provider smoke: passed (DeepSeek openai-compatible)
+- /audit operator notes: verified with real task event data
 
 ### Known Limitations
 
 - Provider smoke 门禁仍需外部凭据配置
 - Interactive/browser OAuth 仍 deferred
-- FDS run 依赖本地 FDS 二进制
+- FDS run_async 依赖本地 FDS 二进制
