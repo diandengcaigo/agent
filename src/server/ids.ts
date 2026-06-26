@@ -21,3 +21,7 @@ export const newContextSummaryId = () => `ctx_${nano()}`
 export const newDeploymentId = () => `dep_${nano()}`
 export const newMcpServerId = () => `mcp_${nano()}`
 export const newReviewCycleId = () => `rc_${nano()}`
+export const newProjectId = () => `prj_${nano()}`
+export const newProjectTaskId = () => `ptsk_${nano()}`
+export const newProjectEventId = () => `pevt_${nano()}`
+export const newProjectApprovalId = () => `papr_${nano()}`
