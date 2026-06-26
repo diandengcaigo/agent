@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  Boxes,
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
@@ -19,6 +20,7 @@ import {
 import Link from 'next/link'
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 
+import InstancePanel from '@/components/instance-panel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type {
@@ -606,7 +608,7 @@ export default function ManagementPage() {
           <div>
             <h1 className="text-2xl font-semibold tracking-normal">AgentHub 2.0 Management</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Automation, profiles, notifications, reviews, memory, and skills.
+              Automation, profiles, notifications, reviews, memory, skills, and instances.
             </p>
           </div>
           <Link href="/" className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
@@ -943,6 +945,10 @@ export default function ManagementPage() {
                   onAction: () => void runAction(`/api/notification-channels/${channel.id}/test`, 'Test notification'),
                 }))}
               />
+            </Panel>
+
+            <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="实例" description="查看实例信息，导出当前数据或从备份文件导入实例。">
+              <InstancePanel />
             </Panel>
           </div>
         )}
