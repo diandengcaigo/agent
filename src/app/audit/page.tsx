@@ -72,41 +72,50 @@ export default async function AuditPage({
   const agentOptions = buildAgentOptions(taskEvents, agentById)
 
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-6">
-        <header className="flex flex-col gap-2 border-b pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-normal">Task Event Audit</h1>
+    <main className="h-screen overflow-y-auto bg-muted/20">
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 py-4 sm:px-6">
+        <header className="sticky top-0 z-10 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-semibold tracking-normal">Task Event Audit</h1>
+                <span className="rounded-full border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                  latest {taskEvents.length} events
+                </span>
+              </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                Standalone operator view grouped by conversation, agent, and task.
+                Operator audit view grouped by conversation, agent, and task.
               </p>
             </div>
-            <Link
-              href="/"
-              className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
-            >
-              Back to AgentHub
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-4 gap-2">
+                <Metric label="Conversations" value={orderedConversations.length} />
+                <Metric label="Tasks" value={totalTasks} />
+                <Metric label="Agents" value={totalAgents} />
+                <Metric label="Events" value={filteredEvents.length} />
+              </div>
+              <Link
+                href="/"
+                className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+              >
+                Back to AgentHub
+              </Link>
+            </div>
           </div>
-          <AuditFilterForm
-            filters={filters}
-            conversationOptions={conversationOptions}
-            agentOptions={agentOptions}
-          />
-          <div className="grid gap-2 sm:grid-cols-4">
-            <Metric label="Conversations" value={orderedConversations.length} />
-            <Metric label="Tasks" value={totalTasks} />
-            <Metric label="Agents" value={totalAgents} />
-            <Metric label="Events" value={filteredEvents.length} />
+          <div className="mt-3">
+            <AuditFilterForm
+              filters={filters}
+              conversationOptions={conversationOptions}
+              agentOptions={agentOptions}
+            />
           </div>
-          <p className="text-xs text-muted-foreground">
-            Showing {filteredEvents.length} of the latest {taskEvents.length} recorded events.
+          <p className="mt-2 text-xs text-muted-foreground">
+            Showing {filteredEvents.length} matching events across {orderedConversations.length} conversation{orderedConversations.length === 1 ? '' : 's'}.
           </p>
         </header>
 
         {orderedConversations.length === 0 ? (
-          <section className="rounded-lg border px-4 py-10 text-center text-sm text-muted-foreground">
+          <section className="rounded-lg border bg-background px-4 py-10 text-center text-sm text-muted-foreground">
             No task events match the current filters.
           </section>
         ) : (
@@ -136,10 +145,10 @@ function AuditFilterForm({
   agentOptions: Array<{ id: string; label: string }>
 }) {
   return (
-    <form method="get" className="grid gap-3 rounded-md border bg-card p-3 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+    <form method="get" className="grid gap-2 rounded-md border bg-card/70 p-2 lg:grid-cols-[minmax(220px,1.4fr)_minmax(160px,1fr)_minmax(160px,1fr)_minmax(150px,0.8fr)_auto]">
       <label className="grid gap-1 text-xs font-medium">
         Conversation
-        <select name="conversationId" defaultValue={filters.conversationId} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+        <select name="conversationId" defaultValue={filters.conversationId} className="h-8 rounded-md border bg-background px-2 text-sm font-normal">
           <option value="">All conversations</option>
           {conversationOptions.map((option) => (
             <option key={option.id} value={option.id}>
@@ -150,7 +159,7 @@ function AuditFilterForm({
       </label>
       <label className="grid gap-1 text-xs font-medium">
         Agent
-        <select name="agentId" defaultValue={filters.agentId} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+        <select name="agentId" defaultValue={filters.agentId} className="h-8 rounded-md border bg-background px-2 text-sm font-normal">
           <option value="">All agents</option>
           {agentOptions.map((option) => (
             <option key={option.id} value={option.id}>
@@ -161,7 +170,7 @@ function AuditFilterForm({
       </label>
       <label className="grid gap-1 text-xs font-medium">
         Event type
-        <select name="eventType" defaultValue={filters.eventType} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+        <select name="eventType" defaultValue={filters.eventType} className="h-8 rounded-md border bg-background px-2 text-sm font-normal">
           <option value="">All event types</option>
           {TASK_EVENT_TYPES.map((type) => (
             <option key={type} value={type}>
@@ -176,14 +185,14 @@ function AuditFilterForm({
           name="taskId"
           defaultValue={filters.taskId}
           placeholder="task id or row id"
-          className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+          className="h-8 rounded-md border bg-background px-2 text-sm font-normal"
         />
       </label>
       <div className="flex items-end gap-2">
-        <button type="submit" className="h-9 rounded-md border bg-primary px-3 text-sm font-medium text-primary-foreground">
+        <button type="submit" className="h-8 rounded-md border bg-primary px-3 text-sm font-medium text-primary-foreground">
           Apply
         </button>
-        <Link href="/audit" className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
+        <Link href="/audit" className="inline-flex h-8 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
           Clear
         </Link>
       </div>
@@ -209,21 +218,25 @@ function ConversationAudit({
   const latest = events[events.length - 1]
 
   return (
-    <section className="space-y-4 border-b pb-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{conversation?.title ?? conversationId}</h2>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">{conversationId}</p>
+    <section className="overflow-hidden rounded-xl border bg-background shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/30 px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-semibold">{conversation?.title ?? conversationId}</h2>
+          <p className="mt-1 font-mono text-[11px] text-muted-foreground">{conversationId}</p>
         </div>
-        <div className="text-right text-xs text-muted-foreground">
-          <div>{events.length} events</div>
-          <div>latest #{latest.eventOrdinal} · {formatTime(latest.createdAt)}</div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="rounded-full border bg-background px-2 py-1">{events.length} events</span>
+          <span className="rounded-full border bg-background px-2 py-1">latest #{latest.eventOrdinal}</span>
+          <span>{formatTime(latest.createdAt)}</span>
         </div>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <section className="space-y-2">
-          <h3 className="text-sm font-medium">Agents</h3>
+      <div className="grid gap-0 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <aside className="border-b bg-muted/10 p-3 xl:border-b-0 xl:border-r">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-sm font-medium">Agents</h3>
+            <span className="text-[11px] text-muted-foreground">{byAgent.length} active</span>
+          </div>
           {byAgent.length === 0 ? (
             <div className="rounded-md border px-3 py-3 text-xs text-muted-foreground">
               No agent-scoped events.
@@ -233,31 +246,38 @@ function ConversationAudit({
               const agent = agentById.get(group.agentId)
               const audit = describeTaskEventForAudit(group.latestEvent)
               return (
-                <div key={group.agentId} className="rounded-md border bg-card px-3 py-2 text-xs">
+                <div key={group.agentId} className={`mb-2 rounded-md border bg-background px-3 py-2 text-xs ${toneBorderClass(audit.tone)}`}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-medium">{agent?.name ?? group.agentId}</span>
-                    <span className="text-[10px] text-muted-foreground">{group.eventCount} events</span>
+                    <ToneBadge tone={audit.tone} label={audit.title} />
                   </div>
                   <p className="mt-1 text-muted-foreground">
-                    {group.taskIds.length} tasks · latest {audit.title}
+                    {group.taskIds.length} task{group.taskIds.length === 1 ? '' : 's'} · {group.eventCount} events
                   </p>
                 </div>
               )
             })
           )}
-        </section>
+        </aside>
 
-        <section className="space-y-3">
-          <h3 className="text-sm font-medium">Tasks</h3>
+        <section className="space-y-3 p-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium">Task timeline</h3>
+            <span className="text-[11px] text-muted-foreground">{byTask.length} tasks</span>
+          </div>
           {byTask.map((group) => {
             const task = taskByRowId.get(group.dispatchTaskRowId)
             const agent = group.agentId ? agentById.get(group.agentId) : null
             const latestEvent = group.events[group.events.length - 1]
+            const latestAudit = describeTaskEventForAudit(latestEvent)
             return (
-              <div key={group.dispatchTaskRowId} className="rounded-lg border bg-card">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+              <div key={group.dispatchTaskRowId} className={`overflow-hidden rounded-lg border bg-card ${toneBorderClass(latestAudit.tone)}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-3 py-2">
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium">{group.taskId}</div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="truncate text-sm font-medium">{group.taskId}</div>
+                      <ToneBadge tone={latestAudit.tone} label={latestAudit.title} />
+                    </div>
                     <div className="mt-0.5 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
                       <span>{agent?.name ?? group.agentId ?? 'unassigned'}</span>
                       <span>{task?.currentState ?? 'unknown state'}</span>
@@ -272,14 +292,22 @@ function ConversationAudit({
                   {group.events.map((event) => {
                     const audit = describeTaskEventForAudit(event)
                     return (
-                      <div key={event.id} className="grid gap-1 px-3 py-2 text-xs md:grid-cols-[150px_minmax(0,1fr)]">
-                        <div className="font-mono text-[11px] text-muted-foreground">
-                          #{event.eventOrdinal} · {formatTime(event.createdAt)}
+                      <div key={event.id} className="grid gap-2 px-3 py-2 text-xs md:grid-cols-[150px_minmax(0,1fr)]">
+                        <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                          <span className={`size-2 rounded-full ${toneDotClass(audit.tone)}`} />
+                          <span>#{event.eventOrdinal} · {formatTime(event.createdAt)}</span>
                         </div>
                         <div className="min-w-0">
-                          <div className="font-medium">{audit.title}</div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="font-medium">{audit.title}</div>
+                            {audit.metadata.slice(2, 4).map((item) => (
+                              <span key={`${event.id}-${item.label}`} className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                {item.label}: {item.value}
+                              </span>
+                            ))}
+                          </div>
                           {audit.summary ? (
-                            <p className="mt-0.5 truncate text-muted-foreground">{audit.summary}</p>
+                            <p className="mt-0.5 line-clamp-2 text-muted-foreground">{audit.summary}</p>
                           ) : null}
                         </div>
                       </div>
@@ -297,11 +325,64 @@ function ConversationAudit({
 
 function Metric({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-md border bg-card px-3 py-2">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
+    <div className="min-w-[84px] rounded-md border bg-card px-2.5 py-1.5">
+      <div className="text-[10px] text-muted-foreground">{label}</div>
+      <div className="text-lg font-semibold leading-tight tabular-nums">{value}</div>
     </div>
   )
+}
+
+function ToneBadge({ tone, label }: { tone: ReturnType<typeof describeTaskEventForAudit>['tone']; label: string }) {
+  return (
+    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${toneBadgeClass(tone)}`}>
+      {label}
+    </span>
+  )
+}
+
+function toneBorderClass(tone: ReturnType<typeof describeTaskEventForAudit>['tone']): string {
+  switch (tone) {
+    case 'success':
+      return 'border-l-4 border-l-emerald-500'
+    case 'danger':
+      return 'border-l-4 border-l-red-500'
+    case 'warning':
+      return 'border-l-4 border-l-amber-500'
+    case 'info':
+      return 'border-l-4 border-l-sky-500'
+    default:
+      return 'border-l-4 border-l-border'
+  }
+}
+
+function toneBadgeClass(tone: ReturnType<typeof describeTaskEventForAudit>['tone']): string {
+  switch (tone) {
+    case 'success':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700'
+    case 'danger':
+      return 'border-red-200 bg-red-50 text-red-700'
+    case 'warning':
+      return 'border-amber-200 bg-amber-50 text-amber-700'
+    case 'info':
+      return 'border-sky-200 bg-sky-50 text-sky-700'
+    default:
+      return 'border-border bg-muted text-muted-foreground'
+  }
+}
+
+function toneDotClass(tone: ReturnType<typeof describeTaskEventForAudit>['tone']): string {
+  switch (tone) {
+    case 'success':
+      return 'bg-emerald-500'
+    case 'danger':
+      return 'bg-red-500'
+    case 'warning':
+      return 'bg-amber-500'
+    case 'info':
+      return 'bg-sky-500'
+    default:
+      return 'bg-muted-foreground/40'
+  }
 }
 
 function groupBy<T>(items: T[], readKey: (item: T) => string): Map<string, T[]> {

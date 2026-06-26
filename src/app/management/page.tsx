@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Download,
+  FolderKanban,
   Loader2,
   Plus,
   RefreshCw,
@@ -25,7 +26,11 @@ import type {
   CronJobRow,
   NotificationChannelRow,
   ProfileRow,
+  ProjectApprovalRow,
+  ProjectEventRow,
   ProjectMemoryRow,
+  ProjectRow,
+  ProjectTaskRow,
   ReviewCycleRow,
   WebhookSubscriptionRow,
 } from '@/db/schema'
@@ -35,6 +40,10 @@ type ReviewCyclesResponse = { cycles: ReviewCycleRow[] } | { error: string }
 type WebhookSubscriptionsResponse = { subscriptions: WebhookSubscriptionRow[] } | { error: string }
 type AgentSkillsResponse = { skills: AgentSkillRow[] } | { error: string }
 type ProjectMemoriesResponse = { memories: ProjectMemoryRow[] } | { error: string }
+type ProjectsResponse = { projects: ProjectRow[] } | { error: string }
+type ProjectTasksResponse = { tasks: ProjectTaskRow[] } | { error: string }
+type ProjectApprovalsResponse = { approvals: ProjectApprovalRow[] } | { error: string }
+type ProjectEventsResponse = { events: ProjectEventRow[] } | { error: string }
 type ProfileSummary = Pick<ProfileRow, 'id' | 'name' | 'isActive'>
 type NotificationChannelSummary = Pick<NotificationChannelRow, 'id' | 'name' | 'type' | 'enabled'> & {
   hasSecret?: boolean
@@ -49,6 +58,10 @@ interface ManagementData {
   reviewCycles: ReviewCycleRow[]
   agentSkills: AgentSkillRow[]
   projectMemories: ProjectMemoryRow[]
+  projects: ProjectRow[]
+  projectTasks: ProjectTaskRow[]
+  projectApprovals: ProjectApprovalRow[]
+  projectEvents: ProjectEventRow[]
 }
 
 interface ManagementForms {
@@ -81,6 +94,14 @@ interface ManagementForms {
   reviewAgentId: string
   reviewConversationId: string
   reviewPrompt: string
+  projectName: string
+  projectGoal: string
+  activeProjectId: string
+  taskTitle: string
+  taskDependsOn: string
+  taskLeaseOwner: string
+  approvalRiskLevel: 'low' | 'medium' | 'high'
+  approvalRequest: string
 }
 
 const EMPTY_FORMS: ManagementForms = {
@@ -113,6 +134,14 @@ const EMPTY_FORMS: ManagementForms = {
   reviewAgentId: '',
   reviewConversationId: '',
   reviewPrompt: '',
+  projectName: '',
+  projectGoal: '',
+  activeProjectId: '',
+  taskTitle: '',
+  taskDependsOn: '',
+  taskLeaseOwner: 'operator',
+  approvalRiskLevel: 'medium',
+  approvalRequest: '{"action":"review"}',
 }
 
 export default function ManagementPage() {
@@ -124,6 +153,10 @@ export default function ManagementPage() {
     reviewCycles: [],
     agentSkills: [],
     projectMemories: [],
+    projects: [],
+    projectTasks: [],
+    projectApprovals: [],
+    projectEvents: [],
   })
   const [forms, setForms] = useState<ManagementForms>(EMPTY_FORMS)
   const [loading, setLoading] = useState(true)
@@ -142,16 +175,17 @@ export default function ManagementPage() {
     [data.reviewCycles],
   )
 
-  async function loadManagementData(memoryOverride?: { projectId?: string; search?: string; type?: string }) {
+  async function loadManagementData(override?: { projectId?: string; search?: string; type?: string; activeProjectId?: string }) {
     setError(null)
-    const projectId = memoryOverride?.projectId ?? forms.memoryProjectId
-    const search = memoryOverride?.search ?? forms.memorySearch
-    const type = memoryOverride?.type ?? forms.memoryType
+    const projectId = override?.projectId ?? forms.memoryProjectId
+    const search = override?.search ?? forms.memorySearch
+    const type = override?.type ?? forms.memoryType
     const memoryParams = new URLSearchParams()
     if (projectId.trim()) memoryParams.set('projectId', projectId.trim())
     if (search.trim()) memoryParams.set('q', search.trim())
     if (type.trim()) memoryParams.set('type', type.trim())
     const memoryUrl = memoryParams.size > 0 ? `/api/project-memories?${memoryParams}` : '/api/project-memories'
+    const activeProjectId = (override?.activeProjectId ?? forms.activeProjectId).trim()
 
     const [
       cronJobs,
@@ -161,6 +195,10 @@ export default function ManagementPage() {
       reviewCycles,
       agentSkills,
       projectMemories,
+      projects,
+      projectTasks,
+      projectApprovals,
+      projectEvents,
     ] = await Promise.all([
       fetchJson<CronJobsResponse>('/api/cron-jobs'),
       fetchJson<WebhookSubscriptionsResponse>('/api/webhook-subscriptions'),
@@ -169,6 +207,16 @@ export default function ManagementPage() {
       fetchJson<ReviewCyclesResponse>('/api/review-cycles'),
       fetchJson<AgentSkillsResponse>('/api/agent-skills'),
       fetchJson<ProjectMemoriesResponse>(memoryUrl),
+      fetchJson<ProjectsResponse>('/api/projects'),
+      activeProjectId
+        ? fetchJson<ProjectTasksResponse>(`/api/projects/${encodeURIComponent(activeProjectId)}/tasks`)
+        : Promise.resolve({ tasks: [] }),
+      activeProjectId
+        ? fetchJson<ProjectApprovalsResponse>(`/api/projects/${encodeURIComponent(activeProjectId)}/approvals`)
+        : Promise.resolve({ approvals: [] }),
+      activeProjectId
+        ? fetchJson<ProjectEventsResponse>(`/api/projects/${encodeURIComponent(activeProjectId)}/events`)
+        : Promise.resolve({ events: [] }),
     ])
 
     setData({
@@ -179,6 +227,10 @@ export default function ManagementPage() {
       reviewCycles: 'cycles' in reviewCycles ? reviewCycles.cycles : [],
       agentSkills: 'skills' in agentSkills ? agentSkills.skills : [],
       projectMemories: 'memories' in projectMemories ? projectMemories.memories : [],
+      projects: 'projects' in projects ? projects.projects : [],
+      projectTasks: 'tasks' in projectTasks ? projectTasks.tasks : [],
+      projectApprovals: 'approvals' in projectApprovals ? projectApprovals.approvals : [],
+      projectEvents: 'events' in projectEvents ? projectEvents.events : [],
     })
 
     const errors = [
@@ -191,6 +243,10 @@ export default function ManagementPage() {
       'error' in reviewCycles ? `Review cycles: ${reviewCycles.error}` : null,
       'error' in agentSkills ? `Skills: ${agentSkills.error}` : null,
       'error' in projectMemories ? `Project memory: ${projectMemories.error}` : null,
+      'error' in projects ? `Projects: ${projects.error}` : null,
+      'error' in projectTasks ? `Project tasks: ${projectTasks.error}` : null,
+      'error' in projectApprovals ? `Project approvals: ${projectApprovals.error}` : null,
+      'error' in projectEvents ? `Project events: ${projectEvents.error}` : null,
     ].filter(Boolean)
 
     if (errors.length > 0) setError(errors.join(' · '))
@@ -434,13 +490,117 @@ export default function ManagementPage() {
     })
   }
 
+  async function handleCreateProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await withBusy('project-create', async () => {
+      const payload = await postJson('/api/projects', {
+        name: forms.projectName.trim(),
+        goal: forms.projectGoal.trim(),
+        autonomyLevel: 1,
+      }) as { project?: ProjectRow }
+      const projectId = payload.project?.id ?? ''
+      setForms((current) => ({ ...current, projectName: '', projectGoal: '', activeProjectId: projectId || current.activeProjectId }))
+      await loadManagementData(projectId ? { activeProjectId: projectId } : undefined)
+    })
+  }
+
+  async function selectProject(projectId: string) {
+    setForms((current) => ({ ...current, activeProjectId: projectId }))
+    await withBusy(`project-select-${projectId}`, async () => {
+      await loadManagementData({ activeProjectId: projectId })
+    })
+  }
+
+  async function handleCreateProjectTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const projectId = forms.activeProjectId.trim()
+    if (!projectId) {
+      setError('Select a project before creating tasks')
+      return
+    }
+    await withBusy('project-task-create', async () => {
+      await postJson(`/api/projects/${encodeURIComponent(projectId)}/tasks`, {
+        title: forms.taskTitle.trim(),
+        dependsOnTaskIds: splitList(forms.taskDependsOn),
+      })
+      setForms((current) => ({ ...current, taskTitle: '', taskDependsOn: '' }))
+      await loadManagementData()
+    })
+  }
+
+  async function claimProjectTask() {
+    const projectId = forms.activeProjectId.trim()
+    if (!projectId) {
+      setError('Select a project before claiming tasks')
+      return
+    }
+    await withBusy('project-task-claim', async () => {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/tasks/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leaseOwner: forms.taskLeaseOwner.trim() || 'operator' }),
+      })
+      if (response.status === 204) {
+        setNotice('No ready project task')
+      } else if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string }
+        throw new Error(payload.error ?? response.statusText)
+      } else {
+        setNotice('Task claimed')
+      }
+      await loadManagementData()
+    })
+  }
+
+  async function completeProjectTask(task: ProjectTaskRow) {
+    await withBusy(`project-task-complete-${task.id}`, async () => {
+      await postJson(`/api/project-tasks/${encodeURIComponent(task.id)}/complete`, {
+        expectedVersion: task.version,
+      })
+      await loadManagementData()
+    })
+  }
+
+  async function handleCreateProjectApproval(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const projectId = forms.activeProjectId.trim()
+    if (!projectId) {
+      setError('Select a project before creating approvals')
+      return
+    }
+    await withBusy('project-approval-create', async () => {
+      let request: Record<string, unknown>
+      try {
+        request = JSON.parse(forms.approvalRequest) as Record<string, unknown>
+      } catch {
+        throw new Error('Approval request must be valid JSON')
+      }
+      await postJson(`/api/projects/${encodeURIComponent(projectId)}/approvals`, {
+        riskLevel: forms.approvalRiskLevel,
+        request,
+      })
+      await loadManagementData()
+    })
+  }
+
+  async function resolveProjectApproval(approval: ProjectApprovalRow, status: 'APPROVED' | 'REJECTED') {
+    await withBusy(`project-approval-${approval.id}`, async () => {
+      await postJson(`/api/project-approvals/${encodeURIComponent(approval.id)}/resolve`, {
+        expectedVersion: approval.version,
+        status,
+        resolvedBy: 'operator',
+      })
+      await loadManagementData()
+    })
+  }
+
   function validateProfileConfig() {
     const active = data.profiles.find((profile) => profile.isActive)
     setNotice(active ? `Active profile OK: ${active.name}` : 'No active profile configured')
   }
 
   return (
-    <main className="min-h-screen bg-background">
+    <main className="h-screen overflow-y-auto bg-background">
       <div className="mx-auto flex max-w-7xl flex-col gap-5 px-6 py-6">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
           <div>
@@ -470,6 +630,97 @@ export default function ManagementPage() {
           </div>
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
+            <Panel icon={<FolderKanban className="size-4 text-muted-foreground" />} title="Projects" description="Create PAAC projects, manage task leases, approvals, and event history.">
+              <form onSubmit={(event) => void handleCreateProject(event)} className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 md:grid-cols-2">
+                  <TextField label="Project name" value={forms.projectName} onChange={(value) => updateForm('projectName', value)} required />
+                  <TextField label="Project goal" value={forms.projectGoal} onChange={(value) => updateForm('projectGoal', value)} required />
+                </div>
+                <Button type="submit" size="sm" className="w-fit" disabled={busy === 'project-create'}>
+                  {busy === 'project-create' ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                  Create project
+                </Button>
+              </form>
+              <ItemList
+                empty="No PAAC projects recorded."
+                items={data.projects.map((project) => ({
+                  id: project.id,
+                  title: project.name,
+                  meta: `${project.status} · v${project.version}`,
+                  detail: project.goal,
+                  actionLabel: project.id === forms.activeProjectId ? 'Selected' : 'Select project',
+                  onAction: () => void selectProject(project.id),
+                }))}
+              />
+              <form onSubmit={(event) => void handleCreateProjectTask(event)} className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 md:grid-cols-3">
+                  <TextField label="Task title" value={forms.taskTitle} onChange={(value) => updateForm('taskTitle', value)} required />
+                  <TextField label="Depends on task IDs" value={forms.taskDependsOn} onChange={(value) => updateForm('taskDependsOn', value)} />
+                  <TextField label="Lease owner" value={forms.taskLeaseOwner} onChange={(value) => updateForm('taskLeaseOwner', value)} />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" size="sm" disabled={busy === 'project-task-create'}>
+                    {busy === 'project-task-create' ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                    Create task
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void claimProjectTask()} disabled={busy === 'project-task-claim'}>
+                    {busy === 'project-task-claim' ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+                    Claim ready task
+                  </Button>
+                </div>
+              </form>
+              <ItemList
+                empty={forms.activeProjectId ? 'No tasks for selected project.' : 'Select a project to load tasks.'}
+                items={data.projectTasks.map((task) => ({
+                  id: task.id,
+                  title: task.title,
+                  meta: `${task.status} · v${task.version}`,
+                  detail: task.leaseOwner ? `lease ${task.leaseOwner} until ${formatTime(task.leaseExpiresAt)}` : task.kind,
+                  actionLabel: task.status === 'COMPLETED' ? undefined : 'Complete',
+                  onAction: task.status === 'COMPLETED' ? undefined : () => void completeProjectTask(task),
+                }))}
+              />
+              <form onSubmit={(event) => void handleCreateProjectApproval(event)} className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 md:grid-cols-[140px_1fr]">
+                  <label className="grid gap-1 text-xs font-medium">
+                    Risk
+                    <select value={forms.approvalRiskLevel} onChange={(event) => updateForm('approvalRiskLevel', event.currentTarget.value as ManagementForms['approvalRiskLevel'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                      <option value="low">low</option>
+                      <option value="medium">medium</option>
+                      <option value="high">high</option>
+                    </select>
+                  </label>
+                  <TextField label="Approval request JSON" value={forms.approvalRequest} onChange={(value) => updateForm('approvalRequest', value)} required />
+                </div>
+                <Button type="submit" size="sm" className="w-fit" disabled={busy === 'project-approval-create'}>
+                  {busy === 'project-approval-create' ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                  Create approval
+                </Button>
+              </form>
+              <ItemList
+                empty="No approvals for selected project."
+                items={data.projectApprovals.map((approval) => ({
+                  id: approval.id,
+                  title: JSON.stringify(approval.request),
+                  meta: `${approval.status} · ${approval.riskLevel}`,
+                  detail: approval.decisionReason ?? formatTime(approval.createdAt),
+                  actionLabel: approval.status === 'PENDING' ? 'Approve' : undefined,
+                  onAction: approval.status === 'PENDING' ? () => void resolveProjectApproval(approval, 'APPROVED') : undefined,
+                  secondaryActionLabel: approval.status === 'PENDING' ? 'Reject' : undefined,
+                  onSecondaryAction: approval.status === 'PENDING' ? () => void resolveProjectApproval(approval, 'REJECTED') : undefined,
+                }))}
+              />
+              <ItemList
+                empty="No project events for selected project."
+                items={data.projectEvents.map((event) => ({
+                  id: event.id,
+                  title: event.type,
+                  meta: event.actorType,
+                  detail: JSON.stringify(event.payload),
+                }))}
+              />
+            </Panel>
+
             <Panel icon={<Wrench className="size-4 text-muted-foreground" />} title="Skill editor" description="Create, update, bind, and tune trigger keywords.">
               <div className="flex flex-wrap gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-accent">
