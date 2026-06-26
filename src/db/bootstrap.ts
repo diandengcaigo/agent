@@ -73,6 +73,84 @@ const DDL: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_conv_updated ON conversations(updated_at)`,
 
+  // ─── PAAC projects ─────────────────────────────
+  `CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    goal TEXT NOT NULL,
+    status TEXT NOT NULL,
+    status_reason TEXT,
+    primary_conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+    workspace_id TEXT,
+    owner_id TEXT NOT NULL DEFAULT 'local-user',
+    autonomy_level INTEGER NOT NULL DEFAULT 1,
+    budget_tokens INTEGER,
+    budget_cost_micros INTEGER,
+    spent_tokens INTEGER NOT NULL DEFAULT 0,
+    spent_cost_micros INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_projects_status_updated ON projects(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_projects_owner_updated ON projects(owner_id, updated_at)`,
+
+  // ─── PAAC project tasks ────────────────────────
+  `CREATE TABLE IF NOT EXISTS project_tasks (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT,
+    status TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'implementation',
+    assignee_agent_id TEXT REFERENCES agents(id),
+    lease_owner TEXT,
+    lease_expires_at INTEGER,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    completed_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_tasks_project_status ON project_tasks(project_id, status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_project_tasks_lease ON project_tasks(status, lease_expires_at)`,
+  `CREATE TABLE IF NOT EXISTS project_task_dependencies (
+    task_id TEXT NOT NULL REFERENCES project_tasks(id) ON DELETE CASCADE,
+    depends_on_task_id TEXT NOT NULL REFERENCES project_tasks(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_project_task_dependencies ON project_task_dependencies(task_id, depends_on_task_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_project_task_dependencies_depends_on ON project_task_dependencies(depends_on_task_id)`,
+
+  // ─── PAAC project events / approvals ───────────
+  `CREATE TABLE IF NOT EXISTS project_events (
+    event_ordinal INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    task_id TEXT REFERENCES project_tasks(id) ON DELETE SET NULL,
+    type TEXT NOT NULL,
+    actor_type TEXT NOT NULL,
+    actor_id TEXT,
+    idempotency_key TEXT,
+    payload TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_events_project_ordinal ON project_events(project_id, event_ordinal)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_project_events_idempotency ON project_events(project_id, idempotency_key) WHERE idempotency_key IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS project_approvals (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    task_id TEXT REFERENCES project_tasks(id) ON DELETE SET NULL,
+    status TEXT NOT NULL,
+    risk_level TEXT NOT NULL,
+    request TEXT NOT NULL,
+    resolved_by TEXT,
+    decision_reason TEXT,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_approvals_project_status ON project_approvals(project_id, status, created_at)`,
+
   // ─── messages ──────────────────────────────────
   `CREATE TABLE IF NOT EXISTS messages (
     id TEXT PRIMARY KEY,

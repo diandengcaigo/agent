@@ -120,6 +120,32 @@ describe('database bootstrap multi-agent fusion tables', () => {
     ]))
   })
 
+  it('seeds the built-in FDS engineer with fds_sim tool and skill', () => {
+    const sqlite = new Database(':memory:')
+    bootstrapDatabase(sqlite)
+
+    const fdsAgent = sqlite
+      .prepare('SELECT tool_names, skill_ids FROM agents WHERE id = ?')
+      .get('ag_fds_engineer') as { tool_names: string; skill_ids: string } | undefined
+    const fdsSkill = sqlite
+      .prepare('SELECT agent_id, trigger_keywords FROM agent_skills WHERE id = ?')
+      .get('sk_fds_simulation') as { agent_id: string; trigger_keywords: string } | undefined
+
+    expect(fdsAgent).toBeDefined()
+    expect(JSON.parse(fdsAgent?.tool_names ?? '[]')).toEqual(expect.arrayContaining([
+      'fds_sim',
+      'fs_read',
+      'fs_list',
+    ]))
+    expect(JSON.parse(fdsAgent?.skill_ids ?? '[]')).toContain('sk_fds_simulation')
+    expect(fdsSkill).toMatchObject({ agent_id: 'ag_fds_engineer' })
+    expect(JSON.parse(fdsSkill?.trigger_keywords ?? '[]')).toEqual(expect.arrayContaining([
+      'FDS',
+      'PyroSim',
+      '火灾仿真',
+    ]))
+  })
+
   it('creates AgentHub 2.0 table columns used by Drizzle service rows', () => {
     const sqlite = new Database(':memory:')
     bootstrapDatabase(sqlite)
@@ -201,5 +227,142 @@ describe('database bootstrap multi-agent fusion tables', () => {
       'run_id',
       'created_at',
     ])
+  })
+
+  it('creates PAAC project domain tables and indexes', () => {
+    const sqlite = new Database(':memory:')
+    bootstrapDatabase(sqlite)
+
+    const tables = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .all() as { name: string }[]
+    const projectColumns = sqlite.prepare('PRAGMA table_info(projects)').all() as {
+      name: string
+    }[]
+    const indexes = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'projects'")
+      .all() as { name: string }[]
+
+    expect(tables.map((row) => row.name)).toContain('projects')
+    expect(projectColumns.map((column) => column.name)).toEqual([
+      'id',
+      'name',
+      'goal',
+      'status',
+      'status_reason',
+      'primary_conversation_id',
+      'workspace_id',
+      'owner_id',
+      'autonomy_level',
+      'budget_tokens',
+      'budget_cost_micros',
+      'spent_tokens',
+      'spent_cost_micros',
+      'version',
+      'created_at',
+      'updated_at',
+    ])
+    expect(indexes.map((index) => index.name)).toEqual(expect.arrayContaining([
+      'idx_projects_status_updated',
+      'idx_projects_owner_updated',
+    ]))
+  })
+
+  it('creates PAAC task domain tables and indexes', () => {
+    const sqlite = new Database(':memory:')
+    bootstrapDatabase(sqlite)
+
+    const taskColumns = sqlite.prepare('PRAGMA table_info(project_tasks)').all() as {
+      name: string
+    }[]
+    const dependencyColumns = sqlite.prepare('PRAGMA table_info(project_task_dependencies)').all() as {
+      name: string
+    }[]
+    const taskIndexes = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'project_tasks'")
+      .all() as { name: string }[]
+    const dependencyIndexes = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'project_task_dependencies'")
+      .all() as { name: string }[]
+
+    expect(taskColumns.map((column) => column.name)).toEqual([
+      'id',
+      'project_id',
+      'title',
+      'description',
+      'status',
+      'kind',
+      'assignee_agent_id',
+      'lease_owner',
+      'lease_expires_at',
+      'version',
+      'created_at',
+      'updated_at',
+      'completed_at',
+    ])
+    expect(dependencyColumns.map((column) => column.name)).toEqual([
+      'task_id',
+      'depends_on_task_id',
+      'created_at',
+    ])
+    expect(taskIndexes.map((index) => index.name)).toEqual(expect.arrayContaining([
+      'idx_project_tasks_project_status',
+      'idx_project_tasks_lease',
+    ]))
+    expect(dependencyIndexes.map((index) => index.name)).toEqual(expect.arrayContaining([
+      'uq_project_task_dependencies',
+      'idx_project_task_dependencies_depends_on',
+    ]))
+  })
+
+  it('creates PAAC event and approval tables and indexes', () => {
+    const sqlite = new Database(':memory:')
+    bootstrapDatabase(sqlite)
+
+    const eventColumns = sqlite.prepare('PRAGMA table_info(project_events)').all() as {
+      name: string
+    }[]
+    const approvalColumns = sqlite.prepare('PRAGMA table_info(project_approvals)').all() as {
+      name: string
+    }[]
+    const eventIndexes = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'project_events'")
+      .all() as { name: string }[]
+    const approvalIndexes = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'project_approvals'")
+      .all() as { name: string }[]
+
+    expect(eventColumns.map((column) => column.name)).toEqual([
+      'event_ordinal',
+      'id',
+      'project_id',
+      'task_id',
+      'type',
+      'actor_type',
+      'actor_id',
+      'idempotency_key',
+      'payload',
+      'created_at',
+    ])
+    expect(approvalColumns.map((column) => column.name)).toEqual([
+      'id',
+      'project_id',
+      'task_id',
+      'status',
+      'risk_level',
+      'request',
+      'resolved_by',
+      'decision_reason',
+      'version',
+      'created_at',
+      'resolved_at',
+    ])
+    expect(eventIndexes.map((index) => index.name)).toEqual(expect.arrayContaining([
+      'idx_project_events_project_ordinal',
+      'uq_project_events_idempotency',
+    ]))
+    expect(approvalIndexes.map((index) => index.name)).toEqual(expect.arrayContaining([
+      'idx_project_approvals_project_status',
+    ]))
   })
 })

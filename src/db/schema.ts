@@ -456,6 +456,139 @@ export const agentSkills = sqliteTable(
   ],
 )
 
+// ─── PAAC Projects ───────────────────────────────────────────
+export const projects = sqliteTable(
+  'projects',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    goal: text('goal').notNull(),
+    status: text('status', {
+      enum: [
+        'DRAFT',
+        'DISCOVERY',
+        'PLANNING',
+        'EXECUTING',
+        'VERIFYING',
+        'AWAITING_APPROVAL',
+        'DEPLOYING',
+        'COMPLETED',
+        'PAUSED',
+        'FAILED',
+        'TERMINATED',
+      ],
+    }).notNull(),
+    statusReason: text('status_reason'),
+    primaryConversationId: text('primary_conversation_id').references(() => conversations.id, {
+      onDelete: 'set null',
+    }),
+    workspaceId: text('workspace_id'),
+    ownerId: text('owner_id').notNull().default('local-user'),
+    autonomyLevel: integer('autonomy_level').notNull().default(1),
+    budgetTokens: integer('budget_tokens'),
+    budgetCostMicros: integer('budget_cost_micros'),
+    spentTokens: integer('spent_tokens').notNull().default(0),
+    spentCostMicros: integer('spent_cost_micros').notNull().default(0),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_projects_status_updated').on(t.status, t.updatedAt),
+    index('idx_projects_owner_updated').on(t.ownerId, t.updatedAt),
+  ],
+)
+
+// ─── PAAC Project Tasks ──────────────────────────────────────
+export const projectTasks = sqliteTable(
+  'project_tasks',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description'),
+    status: text('status', {
+      enum: ['READY', 'WAITING_DEPENDENCY', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'],
+    }).notNull(),
+    kind: text('kind').notNull().default('implementation'),
+    assigneeAgentId: text('assignee_agent_id').references(() => agents.id),
+    leaseOwner: text('lease_owner'),
+    leaseExpiresAt: integer('lease_expires_at'),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    completedAt: integer('completed_at'),
+  },
+  (t) => [
+    index('idx_project_tasks_project_status').on(t.projectId, t.status, t.updatedAt),
+    index('idx_project_tasks_lease').on(t.status, t.leaseExpiresAt),
+  ],
+)
+
+export const projectTaskDependencies = sqliteTable(
+  'project_task_dependencies',
+  {
+    taskId: text('task_id')
+      .notNull()
+      .references(() => projectTasks.id, { onDelete: 'cascade' }),
+    dependsOnTaskId: text('depends_on_task_id')
+      .notNull()
+      .references(() => projectTasks.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('uq_project_task_dependencies').on(t.taskId, t.dependsOnTaskId),
+    index('idx_project_task_dependencies_depends_on').on(t.dependsOnTaskId),
+  ],
+)
+
+// ─── PAAC Project Events And Approvals ───────────────────────
+export const projectEvents = sqliteTable(
+  'project_events',
+  {
+    eventOrdinal: integer('event_ordinal').primaryKey({ autoIncrement: true }),
+    id: text('id').notNull().unique(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    taskId: text('task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
+    type: text('type').notNull(),
+    actorType: text('actor_type', { enum: ['system', 'user', 'agent', 'tool'] }).notNull(),
+    actorId: text('actor_id'),
+    idempotencyKey: text('idempotency_key'),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_project_events_project_ordinal').on(t.projectId, t.eventOrdinal),
+    uniqueIndex('uq_project_events_idempotency')
+      .on(t.projectId, t.idempotencyKey)
+      .where(isNotNull(t.idempotencyKey)),
+  ],
+)
+
+export const projectApprovals = sqliteTable(
+  'project_approvals',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    taskId: text('task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
+    status: text('status', { enum: ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] }).notNull(),
+    riskLevel: text('risk_level', { enum: ['low', 'medium', 'high'] }).notNull(),
+    request: text('request', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    resolvedBy: text('resolved_by'),
+    decisionReason: text('decision_reason'),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    resolvedAt: integer('resolved_at'),
+  },
+  (t) => [index('idx_project_approvals_project_status').on(t.projectId, t.status, t.createdAt)],
+)
+
 // ─── Project Memory (Phase 1: Cross-session memory) ─────────
 export const projectMemories = sqliteTable(
   'project_memories',
@@ -513,6 +646,17 @@ export type AgentInsert = typeof agents.$inferInsert
 
 export type ConversationRow = typeof conversations.$inferSelect
 export type ConversationInsert = typeof conversations.$inferInsert
+
+export type ProjectRow = typeof projects.$inferSelect
+export type ProjectInsert = typeof projects.$inferInsert
+export type ProjectTaskRow = typeof projectTasks.$inferSelect
+export type ProjectTaskInsert = typeof projectTasks.$inferInsert
+export type ProjectTaskDependencyRow = typeof projectTaskDependencies.$inferSelect
+export type ProjectTaskDependencyInsert = typeof projectTaskDependencies.$inferInsert
+export type ProjectEventRow = typeof projectEvents.$inferSelect
+export type ProjectEventInsert = typeof projectEvents.$inferInsert
+export type ProjectApprovalRow = typeof projectApprovals.$inferSelect
+export type ProjectApprovalInsert = typeof projectApprovals.$inferInsert
 
 /**
  * Conversation 行 + 关联 workspace 的 mode / boundPath（前端需要在多处显示
