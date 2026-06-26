@@ -22,7 +22,7 @@ export default function RootLayout({
       className="h-full antialiased"
       suppressHydrationWarning
     >
-      <body className="h-screen overflow-hidden">
+      <body className="h-screen overflow-hidden" suppressHydrationWarning>
         <ThemeProvider>
           <StreamProvider>{children}</StreamProvider>
         </ThemeProvider>
