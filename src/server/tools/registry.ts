@@ -3,6 +3,7 @@ import { bashTool } from './bash'
 import { deployArtifactTool } from './deploy-artifact'
 import { deployWorkspaceTool } from './deploy-workspace'
 import { etfLabTool } from './etf-lab'
+import { fdsSimTool } from './fds-sim'
 import { fsListTool } from './fs-list'
 import { fsReadTool } from './fs-read'
 import { fsWriteTool } from './fs-write'
@@ -77,6 +78,7 @@ function buildRegistry(): ToolRegistry {
   reg.register(bashTool)
   reg.register(askUserTool)
   reg.register(etfLabTool)
+  reg.register(fdsSimTool)
   return reg
 }
 

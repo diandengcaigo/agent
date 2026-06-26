@@ -579,4 +579,68 @@ compare 命令一次返回所有策略的指标，方便横向对比。
     createdAt: Date.now(),
     updatedAt: Date.now(),
   },
+
+  // ─── FDS 工程师 skills ───
+  {
+    id: 'sk_fds_simulation',
+    agentId: 'ag_fds_engineer',
+    name: 'fds-simulation',
+    description: 'FDS/PyroSim 火灾仿真检查、运行与结果分析工作流',
+    content: `# FDS/PyroSim 火灾仿真工作流
+
+## 触发条件
+用户提到 FDS、PyroSim、火灾仿真、热羽流、HRR、烟气、温度场、mesh、算例运行或 .fds 文件。
+
+## 步骤
+
+### 1. 定位算例
+先用 fds_sim(command='list_cases') 查看 FDS_CASE_DIR 下的 .fds 算例。如果用户已经给出 casePath，确认它是 FDS_CASE_DIR 下的相对路径。
+
+### 2. 跑前检查
+在运行前调用：
+
+\`\`\`json
+{
+  "command": "mesh_check",
+  "casePath": "case.fds"
+}
+\`\`\`
+
+检查 MESH、OBST、VENT、SURF、DEVC 数量，以及是否有 HRRPUA、RAMP_Q 或 MASS_FLUX 火源线索。
+
+### 3. 验证或运行
+如果只是做语法/启动检查，调用：
+
+\`\`\`json
+{
+  "command": "validate",
+  "casePath": "case.fds",
+  "timeoutMs": 60000
+}
+\`\`\`
+
+需要正式运行时再调用 run，并根据用户场景选择合理 timeoutMs。长算例必须先说明耗时风险。
+
+### 4. 输出分析
+仿真后调用：
+
+\`\`\`json
+{
+  "command": "analyze_plume",
+  "casePath": "case.fds"
+}
+\`\`\`
+
+重点读取 .out、.err、_hrr.csv、_devc.csv 的尾部证据，报告 HRR 当前/峰值、温度响应、热流响应、错误和是否可继续。
+
+## 坑点
+- 语法通过不代表仿真可信；必须看 HRR 和近火设备响应。
+- FDS_BINARY 缺失是环境阻塞，不是模型失败。
+- casePath 不能越出 FDS_CASE_DIR；不要要求工具读取任意绝对路径。
+- 长算例前先跑短验证；缺 HRR 或 fatal error 时先修模型。`,
+    triggerKeywords: ['FDS', 'PyroSim', '火灾仿真', '热羽流', 'HRR', '烟气', 'mesh', '.fds'],
+    tags: ['fds', 'pyrosim', 'simulation', 'fire'],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  },
 ]

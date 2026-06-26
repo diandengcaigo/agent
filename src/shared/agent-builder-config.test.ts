@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAgentPermissionMatrix } from './agent-builder-config'
+import {
+  AVAILABLE_AGENT_TOOLS,
+  AGENT_TOOL_META,
+  buildAgentPermissionMatrix,
+} from './agent-builder-config'
 
 describe('buildAgentPermissionMatrix', () => {
   it('groups configured custom tools into visible permission rows', () => {
@@ -47,6 +51,16 @@ describe('buildAgentPermissionMatrix', () => {
     expect(rows.find((row) => row.id === 'workspace_write')).toMatchObject({
       enabled: false,
       tools: [],
+    })
+  })
+
+  it('exposes fds_sim as a selectable command-execution tool', () => {
+    expect(AVAILABLE_AGENT_TOOLS).toContain('fds_sim')
+    expect(AGENT_TOOL_META.fds_sim.label).toBe('FDS 仿真')
+
+    expect(buildAgentPermissionMatrix(['fds_sim']).find((row) => row.id === 'command_execute')).toMatchObject({
+      enabled: true,
+      tools: ['fds_sim'],
     })
   })
 })
