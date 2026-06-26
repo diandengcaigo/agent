@@ -2,7 +2,7 @@ import { eq, inArray, and } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { InstancePackage, ImportResult, ConflictResolution } from '@/server/instance-export-service'
 import { ARCHIVE_VERSION, MAX_ARCHIVE_SIZE } from '@/server/instance-export-service'
-import { genId } from '@/server/ids'
+import { newId } from '@/server/ids'
 
 export type ConflictStrategy = 'skip' | 'overwrite' | 'rename'
 export type ConflictEntityType = 'agent' | 'skill' | 'memory' | 'cron' | 'webhook' | 'conversation'
