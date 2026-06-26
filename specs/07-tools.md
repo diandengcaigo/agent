@@ -80,6 +80,8 @@ export const toolRegistry = buildRegistry()
 | `fs_read` | 读 workspace 内文本文件 | 读文件系统 | 需要看用户项目代码的 agent |
 | `fs_write` | 写 workspace 内文本文件 | 写文件系统 | 需要生成 / 修改文件的 agent |
 | `bash` | 在 workspace 内跑 shell 命令 | 进程 / 文件系统 | 需要 git / 编译 / 测试的 agent |
+| `etf_lab` | 调本地 ETF 回测 CLI | 进程 / 外部项目文件系统 | ETF 分析师 |
+| `fds_sim` | 列出、检查、验证、运行 FDS/PyroSim 算例并汇总输出 | 进程 / FDS case 目录读写 | FDS 工程师；需要火灾仿真的自建 agent |
 
 ### write_artifact
 
@@ -410,6 +412,42 @@ curl -s http://127.0.0.1:3000/health
 
 **返回**：`{ cwd, command, exitCode, output, truncated, timedOut }`
 
+### fds_sim
+
+源文件：`src/server/tools/fds-sim.ts`
+
+**用途**：把 FDS/PyroSim 火灾仿真作为 AgentHub 工具暴露给 `ag_fds_engineer` 和用户自建 agent。工具只处理本地 `.fds` 算例，不联网，不创建 AgentHub artifact。
+
+**配置**：
+- `FDS_CASE_DIR`：FDS case 根目录。未配置时回退到 `EV_FIRE_PROJECT_DIR`，再回退到 `E:\pyrosim`。
+- `FDS_BINARY`：FDS 可执行文件路径。显式配置时只尝试该路径；未配置时尝试常见 Windows 安装路径和 `fds`。
+
+**参数**：
+
+```typescript
+{
+  command: 'list_cases' | 'mesh_check' | 'analyze_plume' | 'validate' | 'run'
+  casePath?: string
+  parallelCores?: number
+  timeoutMs?: number
+}
+```
+
+`casePath` 必须是 `FDS_CASE_DIR` 下的相对 `.fds` 路径。工具会解析并拒绝路径逃逸。
+
+**命令行为**：
+- `list_cases`：递归列出 `FDS_CASE_DIR` 下最多 50 个 `.fds` 文件，不需要 FDS binary。
+- `mesh_check`：读取 `.fds` 文本，统计 `&MESH` / `&OBST` / `&VENT` / `&DEVC` / `&SURF` 等记录，并抽取火源线索，不需要 FDS binary。
+- `analyze_plume`：汇总同目录 `.out` / `.err` / `_hrr.csv` / `_devc.csv` 的尾部内容，用于仿真后解释 HRR、温度、热流或错误日志，不需要 FDS binary。
+- `validate`：运行 `fds -v <case>`，用于语法校验。
+- `run`：运行 `fds <case>`；`parallelCores > 1` 时使用 `-m <cores>`。
+
+**安全约束**：
+- `validate` / `run` 使用 `child_process.spawn(binary, args)`，不走 shell 字符串拼接。
+- 最大超时 1,800,000 ms。默认 `run` 900,000 ms，默认 `validate` 120,000 ms。
+- stdout/stderr 截断返回，避免把完整仿真日志塞入模型上下文。
+- `ctx.abortSignal` 会杀掉正在运行的 FDS 子进程。
+
 ---
 
 ## 工具调用生命周期
@@ -497,9 +535,9 @@ AgentRunner 在构造 `AdapterInput.systemPrompt` 时会追加按可用工具生
    ```
 3. **在 `registry.ts` 注册**：`reg.register(myTool)`
 4. **决定哪些 agent 装备**：
-   - 改 `src/db/seed.ts` 把工具加到对应 agent 的 `toolNames`（影响新种子）
+   - 改 `src/db/builtin-agents.ts` 把工具加到对应内置 agent 的 `toolNames`（影响新种子 / bootstrap）
    - 已存在的 agent 通过「编辑 Agent」对话框勾选（影响数据库现状）
-   - 在 `src/components/create-agent-dialog.tsx` 的 `AVAILABLE_TOOLS` 数组加上工具名（UI 才能勾选）
+   - 在 `src/shared/agent-builder-config.ts` 的 `AVAILABLE_AGENT_TOOLS` / `AGENT_TOOL_META` / `TOOL_PERMISSION_IDS` 加上工具名（UI 和 draft schema 才能勾选 / 校验）
 5. **JSON Schema 注意点**：
    - 用 `type: 'object'` 而不是 `oneOf`（DeepSeek / OpenAI 对复杂 schema 兼容性差）
    - `description` 越具体越好，LLM 主要靠这个判断什么时候调用

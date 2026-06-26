@@ -2,7 +2,7 @@
 
 > 产品化 + 生态打通 — 不改架构，在现有五层模型上扩展
 >
-> 版本: 1.0 · 日期: 2026-06-25 · 状态: 就绪
+> 版本: 1.1 · 日期: 2026-06-26 · 状态: A1/A2/A3/A4/B1/B2 已被代码追上；formal v1.0 仍等待 provider smoke
 
 ---
 
@@ -15,6 +15,18 @@
 5. [开源项目依赖](#5-开源项目依赖)
 6. [测试策略](#6-测试策略)
 7. [Release 计划](#7-release-计划)
+
+---
+
+## 0. 当前执行状态（2026-06-26）
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| A1/A2/A3/A4 | ✅ 已落地 | 当前代码与提交已覆盖 roadmap 中产品化项，不再作为开放待办处理 |
+| B1 ETF | ✅ 已落地 | `etf_lab`、`ag_etf_analyst`、内置 Skill 已接入 |
+| B2 FDS | ✅ 已落地 | `src/server/tools/fds-sim.ts`、`ag_fds_engineer`、`sk_fds_simulation` 已接入；focused tests 覆盖工具注册、case 列表、路径逃逸、mesh/analyze、缺失 binary |
+
+下一步 release gate 不是继续做 A/B roadmap，而是配置真实 provider smoke 凭据并复跑 gates；`/audit` operator notes 需要在未来真实 provider task-event 数据下复看。
 
 ---
 
@@ -43,7 +55,7 @@
 | A | Docker 一键部署 | `docker compose up` |
 | A | Skill 导出/导入 | AgentHub 实例间分享 Skill |
 | B | ETF 量化分析师 | `etf_lab` 工具 + 内置 Agent + Skill |
-| B | FDS 火灾仿真工程师 | `fds_sim` 工具 + 内置 Agent + Skill |
+| B | FDS 火灾仿真工程师 | ✅ `fds_sim` 工具 + 内置 Agent + Skill |
 
 ---
 
@@ -550,11 +562,11 @@ reg.register(etfLabTool)
 
 ---
 
-### 3.3 B2 — FDS 火灾仿真工程师
+### 3.3 B2 — FDS 火灾仿真工程师 ✅ 已实现
 
 #### 概述
 
-新增 `fds_sim` 工具，让 AgentHub Agent 能调用 FDS/PyroSim 命令进行火灾仿真。
+已新增 `fds_sim` 工具，让 AgentHub Agent 能调用 FDS/PyroSim 命令进行火灾仿真。当前实现不是 PRD 初稿里的占位 Python 后处理，而是确定性 Node 工具：`list_cases` / `mesh_check` / `analyze_plume` 不依赖 FDS binary；`validate` / `run` 通过 `FDS_BINARY` 或本机 FDS 路径执行。
 
 ev-fire-monitor (v0.3) 是一个舆情监控项目，不是仿真引擎。FDS 仿真通过本地 `fds` 命令行工具驱动（[FDS-SMV](https://github.com/firemodels/fds)，NIST 开源火灾仿真软件）。
 
@@ -569,7 +581,7 @@ ev-fire-monitor (v0.3) 是一个舆情监控项目，不是仿真引擎。FDS �
 
 #### 3.3.1 工具定义
 
-**新文件**：`src/server/tools/fds-sim.ts`
+**已新增文件**：`src/server/tools/fds-sim.ts`
 
 ```typescript
 /**
@@ -804,7 +816,7 @@ function extractSimSummary(stdout: string): string {
 | 3 | `docker-compose.yml` | A3 | ~15 |
 | 4 | `.dockerignore` | A3 | ~10 |
 | 5 | `src/server/tools/etf-lab.ts` | B1 | ~150 |
-| 6 | `src/server/tools/fds-sim.ts` | B2 | ~200 |
+| 6 | `src/server/tools/fds-sim.ts` | B2 | 已新增 |
 
 ### 4.2 修改文件
 
@@ -859,4 +871,4 @@ function extractSimSummary(stdout: string): string {
 | v0.3.0 | B1 (ETF 量化 Agent) | 4 文件 |
 | v0.4.0 | A3 + B2 (Docker + FDS Agent) | 6 文件 |
 
-**Phase 1（本周）**：A1 + A2 + B1 并行执行。A4 可在 B1 之后随管理 UI 一起交付。
+**当前状态**：A1/A2/A3/A4/B1/B2 已追上。下一步是 provider smoke gate 与真实 provider 数据下的 `/audit` 复看。

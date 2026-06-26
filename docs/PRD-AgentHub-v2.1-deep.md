@@ -2,7 +2,7 @@
 
 > 每条需求精确到函数签名、参数、错误处理、测试用例
 >
-> 版本: 2.0 · 日期: 2026-06-25 · 状态: 就绪执行
+> 版本: 2.1 · 日期: 2026-06-26 · 状态: A1/A2/A3/A4/B1/B2 已由当前代码追上；formal v1.0 仍等待 provider smoke
 
 ---
 
@@ -17,6 +17,14 @@
 7. [文件改动全矩阵](#文件改动全矩阵)
 8. [测试计划](#测试计划)
 9. [Release 里程碑](#release-里程碑)
+
+---
+
+## 当前执行状态（2026-06-26）
+
+Roadmap 初稿中的 A1/A2/A3/A4/B1/B2 不再是开放待办：当前代码已实现这些产品化/生态项。B2 现在落点为 `fds_sim` + `ag_fds_engineer` + `sk_fds_simulation`，没有把 `ev_fire_monitor` 一并落入本轮工具集；舆情监控可作为后续独立工具再评估。
+
+剩余 release 阻塞是 formal Native Multi-Agent v1.0 的 provider smoke：配置 `AGENTHUB_REAL_SMOKE_PROVIDER`、`AGENTHUB_REAL_SMOKE_MODEL` 和 provider key 后运行 readiness check 与 real-provider Playwright smoke。若 smoke 暴露 adapter 或 prompt drift，先修复再跑 targeted/final gates。`/audit` operator notes 需要未来真实 provider task-event 数据复看。
 
 ---
 
@@ -936,27 +944,26 @@ async function spawnAndCollect(
 
 ---
 
-## B2 · FDS 仿真 + 舆情监控 Agent
+## B2 · FDS 仿真 Agent ✅ 已实现
 
-### 两个项目，一个 Agent
+### 当前实现边界
 
-你同时在维护两个相关项目：
+当前已落地的是 FDS/PyroSim 仿真工具与 Agent，不包含 PRD 草案中提到的 `ev_fire_monitor` 舆情监控工具。后者可作为后续独立生态工具处理，避免把舆情日报和仿真工程混成一个 release 阻塞项。
 
 | 项目 | 路径 | 定位 | CLI |
 |------|------|------|-----|
 | ev-fire-monitor | `E:\ev_fire_monitor` | 舆情监控，日产日报 | `python main.py run` |
 | FDS/PyroSim | `E:\pyrosim` | 火灾仿真 | `fds case.fds` |
 
-**方案**：做**两个工具**挂到一个 Agent 上：
+**当前 `ag_fds_engineer` 工具集**：
 
 ```typescript
-// ag_fds_engineer 的 toolNames:
-['fds_sim', 'ev_fire_monitor', 'bash', 'fs_read', 'fs_list', 'read_artifact', 'ask_user']
+['fds_sim', 'bash', 'fs_read', 'fs_list', 'read_artifact', 'ask_user']
 ```
 
-### 工具 1：`fds_sim`（仿真）
+### 工具：`fds_sim`（仿真）
 
-同 PRD v1 定义，补充：
+实现文件：`src/server/tools/fds-sim.ts`。支持 `list_cases`、`mesh_check`、`analyze_plume`、`validate`、`run`。`FDS_CASE_DIR` / `EV_FIRE_PROJECT_DIR` 定位 case 根目录；`FDS_BINARY` 显式配置时只使用该 binary；casePath 必须留在 case 根目录内。下方错误分类保留作未来增强参考：
 
 #### 错误分类
 

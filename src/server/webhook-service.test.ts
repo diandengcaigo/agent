@@ -1,16 +1,24 @@
 import { createHmac } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bootstrapDatabase } from '@/db/bootstrap'
 import * as schema from '@/db/schema'
 
 let sqliteMem: Database.Database
+type TestGlobal = typeof globalThis & { __testDb?: BetterSQLite3Database<typeof schema> }
+
+function testDb(): BetterSQLite3Database<typeof schema> {
+  const db = (globalThis as TestGlobal).__testDb
+  if (!db) throw new Error('test db is not initialized')
+  return db
+}
 
 vi.mock('@/db/client', () => ({
   get db() {
-    return (globalThis as any).__testDb
+    return testDb()
   },
   schema,
 }))
@@ -54,12 +62,12 @@ beforeEach(() => {
   sqliteMem = new Database(':memory:')
   sqliteMem.pragma('foreign_keys = ON')
   bootstrapDatabase(sqliteMem)
-  ;(globalThis as any).__testDb = drizzle(sqliteMem, { schema })
+  ;(globalThis as TestGlobal).__testDb = drizzle(sqliteMem, { schema })
 })
 
 afterEach(() => {
   sqliteMem.close()
-  ;(globalThis as any).__testDb = undefined
+  ;(globalThis as TestGlobal).__testDb = undefined
 })
 
 // ─── verifyWebhookSignature (pure function, no DB needed) ───
@@ -126,7 +134,7 @@ describe('webhook subscription CRUD', () => {
     expect(typeof sub.createdAt).toBe('number')
 
     // Verify it's queryable
-    const db = (globalThis as any).__testDb
+    const db = testDb()
     const rows = await db.query.webhookSubscriptions.findMany()
     expect(rows.length).toBe(1)
   })
@@ -198,7 +206,7 @@ describe('webhook subscription CRUD', () => {
 
     await deleteSubscription(sub.id)
 
-    const db = (globalThis as any).__testDb
+    const db = testDb()
     const rows = await db.query.webhookSubscriptions.findMany()
     expect(rows.length).toBe(0)
   })

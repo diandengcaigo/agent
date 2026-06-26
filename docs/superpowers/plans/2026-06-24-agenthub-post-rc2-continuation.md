@@ -71,11 +71,21 @@ Default to single-threaded work while touching shared product surfaces. Start mu
 - [x] Re-run `pnpm typecheck` and `pnpm test`; fix regressions before claiming 2.0 stabilization.
 - [x] Add E2E coverage for the highest-risk 2.0 workflow after UI routes settle.
 
+## Track F — v2.1 Ecosystem Productization
+
+- [x] A1/A2/A3/A4 are tracked as code-complete in current roadmap/PRD state; do not treat stale roadmap text as open work.
+- [x] B1 ETF analyst is code-complete with `etf_lab`, `ag_etf_analyst`, and built-in Skill.
+- [x] B2 FDS engineer is code-complete with `fds_sim`, `ag_fds_engineer`, and `sk_fds_simulation`.
+- [x] Expose `fds_sim` through the custom-agent tool picker shared config.
+- [x] Sync README, OVERVIEW, specs, roadmap, PRDs, OpenSpec task checklists, and validation notes.
+
 ## Next Immediate Step
 
-RC3 local-hardening is recorded. The active local task is now AgentHub 2.0 stabilization: schema/bootstrap/test/UI/doc sync must stay green while the new team-autonomy surfaces are exposed.
+RC3 local-hardening is recorded. AgentHub 2.0 stabilization and v2.1 ETF/FDS productization are now code-complete locally; keep schema/bootstrap/test/UI/doc sync green while running release gates.
 
 Provider smoke is ready to run once `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured; the gated Playwright smoke currently skips without those values. Until credentials are available, keep interactive/browser OAuth explicitly deferred and treat provider coverage as a v1.0 follow-up gate.
+
+Provider readiness rerun on 2026-06-26 after Node SQLite ABI restoration still reports automated smoke ready = no because provider/model are not configured. If the future smoke exposes adapter or prompt drift, fix the drift first, then rerun targeted/final gates.
 
 Current external blocker:
 

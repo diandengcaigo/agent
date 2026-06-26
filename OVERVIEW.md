@@ -58,7 +58,7 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 | CodexAdapter | ✅ | @openai/codex-sdk + 线程续接 + AgentHub MCP bridge |
 | 自建 Agent | ✅ | 表单/对话式创建,自定义 prompt + 工具集 |
 | Orchestrator 编排 | ✅ | 三阶段规划 + DAG 调度 + 级联中止 + 可视化卡 + 同波次代码冲突检测（检测+上报，不自动合并） |
-| 工具系统 | ✅ | write/deploy/read_artifact · read_attachment · fs_read/fs_write/bash · plan_tasks · ask_user |
+| 工具系统 | ✅ | write/deploy/read_artifact · read_attachment · fs_read/fs_write/bash · plan_tasks · ask_user · etf_lab · fds_sim |
 | Artifact 预览/编辑 | ✅ | web_app(iframe + preview URL + 本地静态发布/源码包/容器包) / document(md) / image / 版本对比 diff（历史 diff 只读兼容） / **ppt(幻灯片分页预览 + 完整 theme token + 导出真 .pptx)** · code_file workspace 预览/编辑 · 版本链 v1↔v2 · 选区改写 · 面板内编辑(CodeMirror)→提交新版本 · 导出 |
 | Workspace 沙箱 | ✅ | sandbox/local 双模式 · fs_write 审批(Review/Auto) · 双平台 Bash 黑名单 |
 | Token 计量 | ✅ | per-run/per-message · cache 命中率 · 全局分析 Tab |
@@ -69,7 +69,7 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 | 移动端伴随 App | ✅ | Web 端配对验证通过（9 个 mobile API / Bearer token 认证 / LAN-Tailscale 双模式）；Capacitor 原生壳已建 |
 | 斜杠命令菜单 | ✅ | 输入 `/` 弹命令浮层（打开设置 / Agents 库等 UI 命令） |
 | 测试覆盖 | ✅ | Vitest/Playwright 覆盖持续扩展；新增 2.0 服务和 `/management` UI 仍处于 stabilization 验证中 |
-| AgentHub 2.0 operator surface | 🚧 | `/management` MVP 已有：聚合 automation / profile / notification / review / skill / project memory 数据；cron、webhook、profile、notification 可创建，skill/memory 当前偏只读观察，仍在深化 |
+| AgentHub 2.0 operator surface | ✅ | `/management` 已覆盖 Skill、Project Memory、Cron/Webhook、Review Cycle、Profile、Notification；schema/bootstrap/tests/UI/docs 已完成稳定化 |
 
 ---
 
@@ -143,7 +143,7 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 | `mock-adapter.ts` | 假事件流,开发用 |
 
 ### 工具系统（`src/server/tools/`）
-`types.ts`（工具签名） · `registry.ts`（注册） · `write-artifact.ts` · `read-artifact.ts` · `read-attachment.ts` · `fs-read.ts` · `fs-write.ts` · `bash.ts` · `plan-tasks.ts`（Orchestrator DAG） · `ask-user.ts`。详见 `specs/07`。
+`types.ts`（工具签名） · `registry.ts`（注册） · `write-artifact.ts` · `read-artifact.ts` · `read-attachment.ts` · `fs-read.ts` · `fs-write.ts` · `bash.ts` · `plan-tasks.ts`（Orchestrator DAG） · `ask-user.ts` · `etf-lab.ts` · `fds-sim.ts`。详见 `specs/07`。
 
 ### L1 持久化（`src/db/`）
 | 文件 | 说明 |
@@ -151,7 +151,7 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 | `schema.ts` | 核心运行表 + Native Multi-Agent 表 + 2.0 扩展表：`agents`/`conversations`/`messages`/`artifacts`/`workspaces`/`agent_runs`/`dispatch_tasks`/`task_events`/`pending_handoffs`/`mcp_servers`/`agent_skills`/`project_memories`/`session_retros`/`cron_jobs`/`webhook_subscriptions`/`webhook_events`/`review_cycles`/`profiles`/`notification_channels` 等（`specs/08` + `docs/PRD-AgentHub-2.0-team-autonomy.md`） |
 | `client.ts` | better-sqlite3 + Drizzle 实例 |
 | `bootstrap.ts` | 首次启动自动建表 + seed；已覆盖 Native Multi-Agent 与 2.0 扩展表/列自举 |
-| `builtin-agents.ts` · `seed.ts` | 5 个内置 Agent（Orchestrator / PM 小灰 / UI 设计师 / 前端工程师 / Reviewer） |
+| `builtin-agents.ts` · `seed.ts` | 7 个内置 Agent（Orchestrator / PM 小灰 / UI 设计师 / 前端工程师 / Reviewer / ETF 分析师 / FDS 工程师） |
 | `migrate-add-*.ts` | 增量迁移脚本（usage / bookmarks / workspace-mode / app-settings 等） |
 
 DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/<conv_xxx>/`（sandbox 模式）。
@@ -185,9 +185,10 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 - task event audit 页面（`/audit`）
 - **AgentHub 2.0 后端骨架**：Skill / Project Memory / Retro / Cron / Webhook / Review Cycle / Profile / Notification 服务与 API 已开始落地；`schema.ts` / `bootstrap.ts` 已覆盖 2.0 表和列的自举。
 - **AgentHub 2.0 operator UI MVP**：`/management` 已接入 automation、profile、notification、review、skill、project memory 的聚合管理视图，当前仍在深化。
+- **v2.1 生态工具**：`etf_lab` 与 `ag_etf_analyst` 已落地；`fds_sim`、`ag_fds_engineer`、`sk_fds_simulation` 已落地，支持 FDS case 列表、mesh 检查、输出分析、validate/run。
 
 ### 📋 待办
-2.0 稳定化已完成：tsc --noEmit 零错误，48 文件 333 tests 全通过，管理面板已覆盖全部 7 个系统。
+当前本地可执行待办集中在验证门禁：formal Native Multi-Agent v1.0 仍需 provider smoke；`/audit` 仍需未来真实 provider task-event 数据复看 operator notes。v2.1 roadmap 中 A1/A2/A3/A4/B1/B2 已被代码和提交追上，不能再当作普通待办。
 
 ### 🗑️ 已知限制（非待办，属设计取舍）
 - Linux 桌面打包未配置
@@ -202,4 +203,4 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 
 ---
 
-*最后更新：2026-06-25 · AgentHub 2.0 Phase 1-5 已完成：tsc --noEmit 零错误，48 文件 333 tests 全通过，管理面板已覆盖全部 7 个系统。Native Multi-Agent v1 保持 RC3 local-hardening；formal v1.0 仍由 provider smoke 门禁阻塞。*
+*最后更新：2026-06-26 · AgentHub 2.0 Phase 1-5 已稳定；v2.1 ETF/FDS 生态工具、内置 Agent 与 Skill 已同步进代码和规格。Native Multi-Agent v1 保持 RC3 local-hardening；formal v1.0 仍由 provider smoke 门禁阻塞。*

@@ -146,6 +146,7 @@ Observed results:
 - Node SQLite ABI restored after build.
 - Provider smoke readiness check on 2026-06-24: not ready because `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and provider key env vars are not configured in the current environment.
 - Gated provider Playwright smoke on 2026-06-24: `pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium` reported 1 skipped because the required provider configuration was absent.
+- Provider smoke readiness check rerun on 2026-06-26 after restoring Node SQLite ABI: `pnpm validation:provider-smoke:check` exited 0 and reported automated smoke ready = no. Missing environment values were `AGENTHUB_REAL_SMOKE_PROVIDER=openai|openai-compatible|anthropic` and `AGENTHUB_REAL_SMOKE_MODEL`; provider-specific key checks did not run because no provider was selected.
 
 ## Next Phase
 
@@ -155,6 +156,8 @@ Post-RC3-local-hardening work should focus on provider expansion and operator fe
 2. Harden Orchestrator remediation against read-only recovery drift across providers.
 3. Review the standalone `/audit` page with real-provider task-event data and adjust grouping, filters, or operator notes if triage gaps remain.
 4. Decide whether provider-backed evidence is sufficient for a formal v1.0 release record.
+
+Current OAuth boundary: SSE machine-to-machine OAuth `client_credentials` is implemented for custom MCP servers. Interactive/browser OAuth remains deferred and should not be counted as an incomplete SSE `client_credentials` item.
 
 ## RC3 / v1.0 Decision
 

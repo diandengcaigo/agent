@@ -5,6 +5,6 @@
 - [x] 5. Add `outputKey` support to `write_artifact` and collect output-key artifact mappings.
 - [x] 6. Inject handoff contract blocks into child prompts and enforce required inputs/outputs.
 - [x] 7. Update the dispatch plan card to display inputs, outputs, and acceptance criteria.
-- [ ] 8. Add focused regression tests and run validation.
+- [x] 8. Add focused regression tests and run validation.
 
-Validation note: focused `dispatch-plan` tests, `pnpm typecheck`, `pnpm lint`, and full `pnpm test` pass. `pnpm build` is blocked before Next compile by the local Electron `better-sqlite3` ABI rebuild path: native binary is busy/locked and no Visual Studio C++ toolchain is available for node-gyp fallback.
+Validation note: focused `dispatch-plan` tests, `pnpm typecheck`, `pnpm lint`, and full `pnpm test` pass. 2026-06-26 focused regression rerun: `pnpm exec vitest run src/server/dispatch-plan.test.ts src/server/agent-runner-handoff.test.ts` passed 2 files / 43 tests. `dispatch-run-evidence.test.ts` is not present in the current tree; `agent-runner-handoff.test.ts` covers handoff evidence gates and dispatch-result behavior.

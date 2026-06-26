@@ -6,6 +6,21 @@
 
 ---
 
+## 当前状态（2026-06-26）
+
+| 项 | 状态 | 当前落点 |
+|---|---|---|
+| A1 数据目录可配置 | ✅ 已落地 | `AGENTHUB_DATA_DIR` 已接入启动和验证路径 |
+| A2 启动页选择实例 | ✅ 已落地 | 实例选择/数据目录启动路径已由当前代码追上 |
+| A3 Docker 一键部署 | ✅ 已落地 | 容器化交付已由当前代码追上 |
+| A4 Skill 导出/导入 | ✅ 已落地 | Skill 迁移能力已由当前代码追上 |
+| B1 ETF 量化分析师 | ✅ 已落地 | `etf_lab` + `ag_etf_analyst` + Skill |
+| B2 FDS 火灾仿真工程师 | ✅ 已落地 | `fds_sim` + `ag_fds_engineer` + `sk_fds_simulation` |
+
+本文件以下保留原设计说明作历史上下文；不要再把 A1/A2/A3/A4/B1/B2 当作开放待办。当前真正的 release 阻塞是 provider smoke 和未来真实 provider 数据下的 `/audit` operator notes 复看。
+
+---
+
 ## 路线 A：产品化（4 阶段）
 
 ### A1 · 数据目录可配置（L1 改动）
@@ -181,11 +196,11 @@
 
 ---
 
-### B2 · FDS 火灾仿真工程师
+### B2 · FDS 火灾仿真工程师 ✅ 已落地
 
 **工具 `fds_sim`**
 
-新增 `src/server/tools/fds-sim.ts`：
+已新增 `src/server/tools/fds-sim.ts`。当前实现支持 `list_cases`、`mesh_check`、`analyze_plume`、`validate`、`run`，使用 `FDS_CASE_DIR` / `EV_FIRE_PROJECT_DIR` 定位算例目录，使用 `FDS_BINARY` 或本机 FDS 路径运行 validate/run，并限制 casePath 不能逃逸 case 根目录。下方原始草案保留作设计背景：
 
 ```typescript
 {
@@ -204,7 +219,7 @@
 }
 ```
 
-**新增内置 Agent**（加到 `builtin-agents.ts`）：
+**已新增内置 Agent**（`src/db/builtin-agents.ts`）：
 
 ```typescript
 {
@@ -237,16 +252,16 @@
 ## 执行路线图
 
 ```
-Phase 1 (本阶段)          Phase 2               Phase 3
+已完成                   下一步                后续
 ┌──────────────────┐    ┌──────────────┐     ┌──────────────┐
-│ A1 数据目录可配   │ →  │ A2 启动页     │ →   │ A3 Docker    │
-│ A4 Skill 导出导入 ├─→  │              │ ─→  │              │
-│ B1 ETF 量化 Agent │    │ B2 FDS Agent  │     │ A4.5 实例共享 │
+│ A1/A2/A3/A4      │ →  │ Provider      │ →   │ A4.5 实例共享 │
+│ B1 ETF Agent     ├─→  │ smoke gate    │ ─→  │ FDS 长任务轮询 │
+│ B2 FDS Agent     │    │ /audit 复看    │     │ provider 扩展  │
 └──────────────────┘    └──────────────┘     └──────────────┘
-  本周                     下周                   下下周
+  本地产品化完成             formal v1.0 gate       体验深化
 ```
 
-**Phase 1 启动顺序**：A1（1 文件改动）→ B1（4 文件新增）→ A4（2 文件改动）——三件事独立，可并行。
+**当前执行顺序**：先补 provider smoke 凭据并跑 `pnpm validation:provider-smoke:check` + `e2e/native-real-provider-smoke.spec.ts`；若暴露 adapter 或 prompt drift，修复后跑 targeted/final gates；然后用真实 provider task-event 数据复看 `/audit` operator notes。
 
 ---
 

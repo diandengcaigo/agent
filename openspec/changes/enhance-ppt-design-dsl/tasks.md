@@ -10,7 +10,7 @@
 - [x] 2.1 Update `SlideDeckView` / `SlideView` to render canonical blocks for headings, paragraphs, bullets, metrics, quotes, timelines, columns, callouts, dividers, and spacers.
 - [x] 2.2 Preserve the existing legacy PPT preview appearance through the normalization layer.
 - [x] 2.3 Update the PPT JSON edit view examples or placeholder content so users can understand the richer DSL.
-- [ ] 2.4 Verify long slide text does not overflow fixed slide bounds in desktop-sized preview and fullscreen preview.
+- [x] 2.4 Verify long slide text does not overflow fixed slide bounds in desktop-sized preview and fullscreen preview.
 
 ## 3. Editable PPTX Export
 
@@ -37,4 +37,6 @@
 - [x] 6.1 Run targeted tests for PPT normalization and PPT export.
 - [x] 6.2 Run `pnpm exec eslint` on touched files.
 - [x] 6.3 Run `pnpm typecheck`.
-- [ ] 6.4 Manually inspect at least one enhanced PPT artifact in preview and one downloaded editable PPTX.
+- [x] 6.4 Manually inspect at least one enhanced PPT artifact in preview and one downloaded editable PPTX.
+
+Manual verification note (2026-06-26): generated an enhanced PPT artifact with intentionally long heading, paragraph, bullet, metric, quote, timeline, columns, and callout content in `conv_ppt_manual_verify`. Inspected desktop preview and fullscreen preview screenshots at `test-results/manual-ppt/desktop-preview-open.png` and `test-results/manual-ppt/fullscreen-preview-open.png`; long text was clipped/wrapped inside fixed slide bounds without visible overlap. Exported editable PPTX through `/api/artifacts/art_ppt_manual_verify/export`; output file `test-results/manual-ppt/enhanced-ppt-manual-verification.pptx` was 69,308 bytes and had ZIP/PPTX magic `PK`. Focused automated rerun: `pnpm exec vitest run src/shared/ppt-normalize.test.ts src/server/ppt-export.test.ts src/server/artifact-content.test.ts` passed 3 files / 34 tests.

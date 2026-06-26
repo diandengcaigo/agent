@@ -124,6 +124,8 @@ AgentHub 2.0 team-autonomy features are fully delivered across 5 phases (14 comm
 
 SQLite schema/bootstrap self-creates all 2.0 tables and columns on first startup. The management UI at `/management` provides full operator coverage for all 7 systems.
 
+The v2.1 ecosystem pass adds local specialist agents on top of the same runtime shell: ETF backtesting through `etf_lab`, and FDS/PyroSim fire simulation through `fds_sim` plus the built-in `ag_fds_engineer` agent and `sk_fds_simulation` skill.
+
 Formal Native Multi-Agent v1.0 remains gated on provider-specific smoke evidence. Until `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured and `e2e/native-real-provider-smoke.spec.ts` passes, the release state is RC3 local-hardening rather than formal v1.0.
 
 ### Orchestrator and task dispatch
@@ -410,6 +412,7 @@ This is a local single-user app, not a multi-tenant hosted service.
 - Some SDK-level command/file approval bridges depend on what the underlying adapter exposes.
 - The mobile app is a companion client, not a standalone agent runtime.
 - Interactive/browser OAuth for remote MCP remains deferred; SSE `client_credentials` is implemented.
+- FDS/PyroSim integration requires local cases under `FDS_CASE_DIR` or `EV_FIRE_PROJECT_DIR`; `validate` and `run` also require `FDS_BINARY` or `fds` on `PATH`.
 
 ---
 

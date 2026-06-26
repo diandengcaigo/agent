@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bootstrapDatabase } from '@/db/bootstrap'
@@ -8,10 +8,16 @@ import * as schema from '@/db/schema'
 import type { AgentSkillRow } from '@/db/schema'
 
 let sqliteMem: Database.Database
+type TestGlobal = typeof globalThis & { __testDb?: BetterSQLite3Database<typeof schema> }
+type AgentSkillCounterRow = {
+  use_count: number
+  success_rate: number
+  last_used_at: number | null
+}
 
 vi.mock('@/db/client', () => ({
   get db() {
-    return (globalThis as any).__testDb
+    return (globalThis as TestGlobal).__testDb
   },
   schema,
 }))
@@ -86,13 +92,13 @@ beforeEach(() => {
   sqliteMem = new Database(':memory:')
   sqliteMem.pragma('foreign_keys = ON')
   bootstrapDatabase(sqliteMem)
-  ;(globalThis as any).__testDb = drizzle(sqliteMem, { schema })
+  ;(globalThis as TestGlobal).__testDb = drizzle(sqliteMem, { schema })
   seedAgents()
 })
 
 afterEach(() => {
   sqliteMem.close()
-  ;(globalThis as any).__testDb = undefined
+  ;(globalThis as TestGlobal).__testDb = undefined
 })
 
 describe('renderSkillsForPrompt', () => {
@@ -201,7 +207,7 @@ describe('recordSkillUse', () => {
     const s = await insertTestSkill({ name: 'Record Test', useCount: 5, successRate: 0.8 })
     await recordSkillUse(s.id, true)
 
-    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as any
+    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as AgentSkillCounterRow
     expect(row.use_count).toBe(6)
     expect(row.success_rate).toBeGreaterThan(0.8)
     expect(row.last_used_at).not.toBeNull()
@@ -211,7 +217,7 @@ describe('recordSkillUse', () => {
     const s = await insertTestSkill({ name: 'Fail Test', useCount: 5, successRate: 0.8 })
     await recordSkillUse(s.id, false)
 
-    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as any
+    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as AgentSkillCounterRow
     expect(row.use_count).toBe(6)
     expect(row.success_rate).toBeLessThan(0.8)
   })
@@ -224,7 +230,7 @@ describe('recordSkillUse', () => {
     const s = await insertTestSkill({ name: 'First Use', useCount: 0, successRate: 0 })
     await recordSkillUse(s.id, true)
 
-    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as any
+    const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as AgentSkillCounterRow
     expect(row.use_count).toBe(1)
     expect(row.success_rate).toBe(1)
   })

@@ -1,16 +1,24 @@
 import { eq } from 'drizzle-orm'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bootstrapDatabase } from '@/db/bootstrap'
 import * as schema from '@/db/schema'
 
 let sqliteMem: Database.Database
+type TestGlobal = typeof globalThis & { __testDb?: BetterSQLite3Database<typeof schema> }
+
+function testDb(): BetterSQLite3Database<typeof schema> {
+  const db = (globalThis as TestGlobal).__testDb
+  if (!db) throw new Error('test db is not initialized')
+  return db
+}
 
 vi.mock('@/db/client', () => ({
   get db() {
-    return (globalThis as any).__testDb
+    return testDb()
   },
   schema,
 }))
@@ -80,12 +88,12 @@ beforeEach(() => {
   sqliteMem = new Database(':memory:')
   sqliteMem.pragma('foreign_keys = ON')
   bootstrapDatabase(sqliteMem)
-  ;(globalThis as any).__testDb = drizzle(sqliteMem, { schema })
+  ;(globalThis as TestGlobal).__testDb = drizzle(sqliteMem, { schema })
 })
 
 afterEach(() => {
   sqliteMem.close()
-  ;(globalThis as any).__testDb = undefined
+  ;(globalThis as TestGlobal).__testDb = undefined
 })
 
 describe('review-service', () => {
@@ -124,7 +132,7 @@ describe('review-service', () => {
         conversationId: convId,
       })
 
-      const db = (globalThis as any).__testDb
+      const db = testDb()
       const rows = await db.query.reviewCycles.findMany()
       expect(rows.length).toBe(1)
       expect(rows[0].status).toBe('pending')
@@ -269,7 +277,7 @@ describe('review-service', () => {
       await executeReview(cycle.id)
 
       // Manually set status to completed since the async run won't complete
-      const db = (globalThis as any).__testDb
+      const db = testDb()
       await db.update(schema.reviewCycles)
         .set({ status: 'completed', feedback: 'Looks good!', completedAt: Date.now() })
         .where(eq(schema.reviewCycles.id, cycle.id))
@@ -286,7 +294,7 @@ describe('review-service', () => {
 
       await executeReview(cycle.id)
 
-      const db = (globalThis as any).__testDb
+      const db = testDb()
       await db.update(schema.reviewCycles)
         .set({ status: 'completed', feedback: 'Needs work.', completedAt: Date.now() })
         .where(eq(schema.reviewCycles.id, cycle.id))

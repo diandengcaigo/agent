@@ -156,11 +156,19 @@ Configuration check on 2026-06-24:
 
 Result: provider-specific smoke was attempted through the gated Playwright spec on 2026-06-24 and reported 1 skipped because the required provider configuration is absent.
 
+Configuration check rerun on 2026-06-26:
+
+- `AGENTHUB_REAL_SMOKE_PROVIDER`: not set in environment
+- `AGENTHUB_REAL_SMOKE_MODEL`: not set in environment
+
+Result: `pnpm validation:provider-smoke:check` exited 0 and reported automated smoke ready = no. Provider-specific key checks did not run because no provider was selected; this remains an external credential/configuration gate, not a failing adapter result.
+
 Local hardening completed after RC2:
 
 - External MCP P0/P1 is implemented across Claude Code, Codex, and custom adapter paths.
 - P2 local safety hardening now includes custom/Claude `trust='ask'` approval, Codex `trust='always'` stdio narrowing, settings listTools preview, reserved `agenthub` namespace validation, dangerous stdio command acknowledgement, custom SSE connection pooling, and SSE OAuth `client_credentials`.
 - Interactive/browser OAuth flow support remains deferred until a target provider, redirect URI, token storage, and refresh policy are selected.
+- SSE machine-to-machine OAuth `client_credentials` is implemented and should not be grouped with the deferred interactive/browser OAuth work.
 
 ### Decision
 
