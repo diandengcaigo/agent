@@ -93,6 +93,24 @@ export interface InstancePackage {
   artifacts: ArtifactExport[]
 }
 
+// ─── Import types ───
+
+export type ConflictStrategy = 'skip' | 'overwrite' | 'rename'
+
+export interface ConflictResolution {
+  id: string; type: string
+  strategy: ConflictStrategy; newName?: string
+}
+
+export interface ImportError {
+  itemType: string; itemId: string; message: string
+}
+
+export interface ImportResult {
+  imported: Record<string, number>
+  skipped: number; errors: ImportError[]
+}
+
 // ─── Sanitize ───
 
 export function sanitizeAgent(row: Record<string, any>): AgentExport {
