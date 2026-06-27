@@ -15,12 +15,14 @@ import type { WorkspaceRow } from '@/db/schema'
 import { recordRunFileWrite } from '@/server/dispatch-run-evidence'
 import { recordBashFileWrite } from '@/server/dispatch-file-writes'
 import {
+  getWorkspaceForConversation,
   MAX_WRITE_BYTES,
   readIfExists,
   SANDBOX_TOTAL_BYTES,
   SANDBOX_TOTAL_FILES,
   scanWorkspaceUsage,
 } from '@/server/fs-service'
+import { getConversationById } from '@/server/conversation-service'
 import { newMessageId, newToolCallId } from '@/server/ids'
 import { pendingMcpToolApprovals } from '@/server/pending-mcp-tool-approvals'
 import { pendingWrites } from '@/server/pending-writes'
@@ -92,15 +94,11 @@ export class ClaudeCodeAdapter implements AgentPlatformAdapter {
     }) as StreamEvent
 
     // 取 workspace + 审批模式（用于 canUseTool）
-    const workspace = await db.query.workspaces.findFirst({
-      where: eq(schema.workspaces.conversationId, input.conversationId),
-    })
+    const workspace = await getWorkspaceForConversation(input.conversationId)
     if (!workspace) {
       throw new Error(`Workspace not found for conversation ${input.conversationId}`)
     }
-    const conv = await db.query.conversations.findFirst({
-      where: eq(schema.conversations.id, input.conversationId),
-    })
+    const conv = await getConversationById(input.conversationId)
     const approvalMode = conv?.fsWriteApprovalMode ?? 'review'
 
     const controller = new AbortController()

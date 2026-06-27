@@ -62,6 +62,16 @@ export interface CreateConversationArgs {
   boundPath?: string
 }
 
+// ─── 读取单个会话 ────────────────────────────────────────────
+export async function getConversationById(
+  conversationId: string,
+): Promise<typeof schema.conversations.$inferSelect | null> {
+  const conv = await db.query.conversations.findFirst({
+    where: eq(schema.conversations.id, conversationId),
+  })
+  return conv ?? null
+}
+
 export async function createConversation(args: CreateConversationArgs): Promise<ConversationWithMeta> {
   if (args.agentIds.length === 0) {
     throw new Error('At least one agent is required')
