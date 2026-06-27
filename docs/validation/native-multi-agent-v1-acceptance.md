@@ -163,6 +163,13 @@ Configuration check rerun on 2026-06-26:
 
 Result: `pnpm validation:provider-smoke:check` exited 0 and reported automated smoke ready = no. Provider-specific key checks did not run because no provider was selected; this remains an external credential/configuration gate, not a failing adapter result.
 
+Configuration check rerun on 2026-06-27 after A4.5 instance-sharing completion:
+
+- `AGENTHUB_REAL_SMOKE_PROVIDER`: not set in environment
+- `AGENTHUB_REAL_SMOKE_MODEL`: not set in environment
+
+Result: `pnpm validation:provider-smoke:check` exited 0 and reported automated smoke ready = no. `pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium` exited 0 with 1 skipped because provider configuration is absent. This remains an external credential/configuration gate, not a failing adapter result.
+
 Local hardening completed after RC2:
 
 - External MCP P0/P1 is implemented across Claude Code, Codex, and custom adapter paths.

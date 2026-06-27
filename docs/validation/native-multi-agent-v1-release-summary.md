@@ -147,6 +147,8 @@ Observed results:
 - Provider smoke readiness check on 2026-06-24: not ready because `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and provider key env vars are not configured in the current environment.
 - Gated provider Playwright smoke on 2026-06-24: `pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium` reported 1 skipped because the required provider configuration was absent.
 - Provider smoke readiness check rerun on 2026-06-26 after restoring Node SQLite ABI: `pnpm validation:provider-smoke:check` exited 0 and reported automated smoke ready = no. Missing environment values were `AGENTHUB_REAL_SMOKE_PROVIDER=openai|openai-compatible|anthropic` and `AGENTHUB_REAL_SMOKE_MODEL`; provider-specific key checks did not run because no provider was selected.
+- Provider smoke readiness check rerun on 2026-06-27 after A4.5 instance-sharing completion: `pnpm validation:provider-smoke:check` exited 0 and reported automated smoke ready = no. Missing values remain `AGENTHUB_REAL_SMOKE_PROVIDER=openai|openai-compatible|anthropic` and `AGENTHUB_REAL_SMOKE_MODEL`.
+- Gated provider Playwright smoke rerun on 2026-06-27: `pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium` exited 0 with 1 skipped because provider configuration is absent.
 
 ## Next Phase
 
