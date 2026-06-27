@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   materializeHandoffRequest,
-  normalizeRemediationPlanItem,
   resolveBlockedReport,
-} from './agent-runner'
+} from './agent-runner-handoff'
+import { normalizeRemediationPlanItem } from './agent-runner'
 
 describe('AgentRunner native handoff helpers', () => {
   it('maps user input blockers to waiting_input', () => {

@@ -7,13 +7,9 @@ import type { ChatCompletionMessageParam } from 'openai/resources/chat/completio
 import { db, schema } from '@/db/client'
 import type { AgentRow, ArtifactRow, DispatchTaskRow, MessageRow, WorkspaceRow } from '@/db/schema'
 import type {
-  AgentHandoffRequest,
-  AgentHandoffToolInput,
   AgentTaskStatusReport,
   AgentTaskStatusToolReport,
   ArtifactContent,
-  BlockerType,
-  DispatchTaskState,
   DispatchExpectedOutputType,
   DispatchExpectedOutput,
   DispatchPlanItem,
@@ -32,12 +28,6 @@ import { agentRegistry } from './adapters/registry'
 import type { AdapterAttachment, AdapterInput } from './adapters/types'
 import { resolveAgentMcpServers } from './mcp-service'
 import { getAttachmentAbsolutePath } from './attachment-service'
-import {
-  normalizeActionIds,
-  normalizeCapabilityIds,
-  normalizePermissionIds,
-  normalizeRequestedToolIds,
-} from './capability-registry'
 import {
   getLatestContextSummary,
   prefixPromptWithContextSummary,
@@ -72,7 +62,7 @@ import {
   type ReplanTaskView,
 } from './dispatch-plan'
 import { eventBus } from './event-bus'
-import { buildRequestKey, classifyHandoffRisk, type RiskClassifierOptions } from './handoff-risk'
+import { classifyHandoffRisk } from './handoff-risk'
 import { newArtifactId, newId, newRunId } from './ids'
 import {
   buildPendingHandoffDraft,
@@ -101,6 +91,34 @@ import { matchSkillsForAgent, renderSkillsForPrompt, recordSkillUse } from './sk
 import { retrieveRelevantMemories, renderMemoriesForPrompt } from './project-memory-service'
 import { generateRetro } from './retro-service'
 import { broadcastToMatchingChannels } from './notify-service'
+import { ensureIncludes, escapeXml, extractTextFromParts, xmlAttr } from './agent-runner-helpers'
+import {
+  buildAgentHubToolGuidance as buildAgentHubToolGuidanceV2,
+  buildAggregatePrompt as buildAggregatePromptV2,
+  buildOrchestratorAggregatePrompt as buildOrchestratorAggregatePromptV2,
+  buildOrchestratorPlanPrompt as buildOrchestratorPlanPromptV2,
+  buildSubAgentPrompt as buildSubAgentPromptV2,
+  buildWorkspaceContextBlock as buildWorkspaceContextBlockV2,
+  GROUP_CHAT_SYSTEM_NOTE as GROUP_CHAT_SYSTEM_NOTE_V2,
+} from './agent-runner-prompts'
+import {
+  buildHandoffRiskContext,
+  materializeHandoffRequest,
+  resolveBlockedReport,
+  resolveHandoffTargetOutcome,
+} from './agent-runner-handoff'
+export { buildHandoffRiskContext, materializeHandoffRequest, resolveBlockedReport, resolveHandoffTargetOutcome } from './agent-runner-handoff'
+export type { BlockerResolution } from './agent-runner-handoff'
+import type { ChildTaskContext, RunArgs, RunResult } from './agent-runner-types'
+
+export type {
+  AgentTargetResolution,
+  ChildTaskContext,
+  HandoffTargetOutcome,
+  MaterializedHandoff,
+  RunArgs,
+  RunResult,
+} from './agent-runner-types'
 
 /**
  * AgentRunner — 执行一次 Agent 调用。
@@ -111,37 +129,6 @@ import { broadcastToMatchingChannels } from './notify-service'
  *
  * 详细规格见 specs/06-orchestrator-flow.md。
  */
-
-export interface RunArgs {
-  agentId: string
-  conversationId: string
-  triggerMessageId: string
-  parentRunId?: string
-  /** 子 agent 调度时覆盖 prompt（外部 prompt，由 Orchestrator 构造） */
-  overridePrompt?: string
-  /** 覆盖 system prompt（Orchestrator 不同 stage 用不同 prompt） */
-  overrideSystemPrompt?: string
-  /** 覆盖工具集（Orchestrator aggregate 阶段不带 plan_tasks） */
-  overrideToolNames?: string[]
-  /** 子任务运行必须通过 report_task_result 显式上报语义结果 */
-  requireTaskReport?: boolean
-  /** 父 run 的 AbortSignal — 用于级联中止：parent abort → child abort */
-  parentSignal?: AbortSignal
-  /** Orchestrator child task bookkeeping; only set for dispatched sub-task runs. */
-  dispatchTaskRowId?: string
-  childTaskContext?: ChildTaskContext
-}
-
-export interface RunResult {
-  runId: string
-  status: 'complete' | 'failed' | 'aborted'
-  error?: string
-  artifactIds: string[]
-  outputMessageIds: string[]
-  outputArtifacts: Record<string, string>
-  taskReport?: TaskResultReport
-  taskStatusReport?: AgentTaskStatusToolReport
-}
 
 interface RunExecutionResult {
   artifactIds: string[]
@@ -272,201 +259,8 @@ const nativeDispatchQueue = new Set<string>()
 let nativeDispatchQueueDraining = false
 let nativeDispatchRecoveryStarted = false
 
-export type BlockerResolution =
-  | { action: 'transition'; state: DispatchTaskState }
-  | { action: 'replan' }
-  | { action: 'redispatch' }
-  | { action: 'fail'; reason: string }
-
-export type AgentTargetResolution =
-  | { status: 'resolved'; agentId: string }
-  | { status: 'missing' }
-  | { status: 'unknown'; mention: string }
-  | { status: 'ambiguous'; candidateIds: string[] }
-  | { status: 'orchestrator' }
-
-export type HandoffTargetOutcome =
-  | { action: 'continue'; forcePending?: boolean; forceHighRisk?: boolean }
-  | { action: 'reject'; reason: string }
-  | { action: 'replan'; reason: string }
-
-export interface ChildTaskContext {
-  conversationId: string
-  parentRunId: string
-  childRunId: string
-  taskId: string
-  agentId: string
-  lineage: string[]
-  handoffDepth: number
-  workspaceId: string
-  currentBlockers: string[]
-  autoDispatchEnabled: boolean
-  allowedAutoDispatchKinds: Array<'read_only' | 'artifact_only'>
-  maxHandoffDepth: number
-  agents: Array<{
-    id: string
-    name: string
-    isOrchestrator: boolean
-    capabilities: string[]
-    toolNames: string[]
-  }>
-}
-
-export interface MaterializedHandoff {
-  request: AgentHandoffRequest
-  targetResolution: AgentTargetResolution
-  registryUnknowns: {
-    capabilities: string[]
-    tools: string[]
-    permissions: string[]
-    actions: string[]
-  }
-}
-
 function emptyRunExecutionResult(): RunExecutionResult {
   return { artifactIds: [], outputMessageIds: [], outputArtifacts: {} }
-}
-
-export function resolveHandoffTargetOutcome(
-  resolution: AgentTargetResolution,
-  context: ChildTaskContext,
-): HandoffTargetOutcome {
-  void context
-  switch (resolution.status) {
-    case 'resolved':
-      return { action: 'continue' }
-    case 'missing':
-      return { action: 'continue', forcePending: true }
-    case 'ambiguous':
-      return { action: 'continue', forcePending: true, forceHighRisk: true }
-    case 'unknown':
-      return { action: 'reject', reason: `Unknown target Agent: ${resolution.mention}` }
-    case 'orchestrator':
-      return { action: 'replan', reason: 'Handoff target is Orchestrator' }
-  }
-}
-
-export function resolveBlockedReport(blockerType: BlockerType): BlockerResolution {
-  switch (blockerType) {
-    case 'dependency':
-    case 'external_condition':
-      return { action: 'transition', state: 'waiting_dependency' }
-    case 'user_input':
-      return { action: 'transition', state: 'waiting_input' }
-    case 'approval':
-      return { action: 'transition', state: 'waiting_approval' }
-    case 'missing_capability':
-      return { action: 'replan' }
-    case 'missing_tool':
-      return { action: 'redispatch' }
-    case 'unrecoverable':
-      return { action: 'fail', reason: 'Task reported unrecoverable blocker' }
-  }
-}
-
-export function materializeHandoffRequest(
-  input: AgentHandoffToolInput,
-  context: ChildTaskContext,
-): MaterializedHandoff {
-  const capabilities = normalizeCapabilityIds(input.requiredCapabilities)
-  const tools = normalizeRequestedToolIds(input.requestedTools)
-  const permissions = normalizePermissionIds(input.requestedPermissions)
-  const actions = normalizeActionIds(input.requestedActions)
-  const targetResolution = resolveAgentTarget(input.suggestedToAgentId, input.suggestedToAgentMention, context.agents)
-  const request: AgentHandoffRequest = {
-    ...input,
-    suggestedToAgentId: targetResolution.status === 'resolved' ? targetResolution.agentId : null,
-    id: newId('hr'),
-    sourceTaskId: context.taskId,
-    parentRunId: context.parentRunId,
-    fromAgentId: context.agentId,
-    requiredCapabilities: capabilities.known,
-    requestedTools: tools.known,
-    requestedPermissions: permissions.known,
-    requestedActions: actions.known,
-    lineage: [...context.lineage, context.taskId],
-    handoffDepth: context.handoffDepth + 1,
-    requestKey: '',
-  }
-
-  return {
-    request: { ...request, requestKey: buildRequestKey(request) },
-    targetResolution,
-    registryUnknowns: {
-      capabilities: capabilities.unknown,
-      tools: tools.unknown,
-      permissions: permissions.unknown,
-      actions: actions.unknown,
-    },
-  }
-}
-
-export function buildHandoffRiskContext(
-  request: AgentHandoffRequest,
-  childContext: ChildTaskContext,
-  registryUnknowns: MaterializedHandoff['registryUnknowns'],
-): RiskClassifierOptions {
-  const unknownRegistryValues = Object.values(registryUnknowns).flat()
-  return {
-    autoDispatchEnabled: childContext.autoDispatchEnabled,
-    allowedAutoDispatchKinds: childContext.allowedAutoDispatchKinds,
-    hasFileConflict: false,
-    hasCrossWorkspaceTarget: false,
-    hasCrossConversationTarget: false,
-    hasFailedEvidence: request.evidence.some((item) => item.passed === false),
-    hasUpstreamBlockers: childContext.currentBlockers.length > 0,
-    hasMissingTargetPaths: request.relevantFiles.length === 0 && request.changedFiles.length === 0,
-    hasMajorPhaseBoundary: false,
-    modifiesExistingFiles: request.changedFiles.some((file) => existsSync(path.join(childContext.workspaceId, file))),
-    missingCapabilities: missingTargetCapabilities(request, childContext),
-    unknownRegistryValues,
-    duplicateRequest: false,
-    maxHandoffDepth: childContext.maxHandoffDepth,
-  }
-}
-
-function resolveAgentTarget(
-  suggestedToAgentId: string | null | undefined,
-  suggestedToAgentMention: string | undefined,
-  agents: ChildTaskContext['agents'],
-): AgentTargetResolution {
-  if (suggestedToAgentId) {
-    const byId = agents.find((agent) => agent.id === suggestedToAgentId)
-    if (!byId) return { status: 'unknown', mention: suggestedToAgentId }
-    return byId.isOrchestrator ? { status: 'orchestrator' } : { status: 'resolved', agentId: byId.id }
-  }
-
-  const mention = suggestedToAgentMention?.trim()
-  if (!mention) return { status: 'missing' }
-
-  const normalizedCandidates = normalizeAgentMentionCandidates(mention)
-  const idMatches = agents.filter((agent) => normalizedCandidates.includes(agent.id.trim().toLowerCase()))
-  if (idMatches.length === 1) {
-    return idMatches[0].isOrchestrator ? { status: 'orchestrator' } : { status: 'resolved', agentId: idMatches[0].id }
-  }
-  if (idMatches.length > 1) return { status: 'ambiguous', candidateIds: idMatches.map((agent) => agent.id) }
-
-  const matches = agents.filter((agent) => normalizedCandidates.includes(agent.name.trim().toLowerCase()))
-  if (matches.length === 0) return { status: 'unknown', mention }
-  if (matches.length > 1) return { status: 'ambiguous', candidateIds: matches.map((agent) => agent.id) }
-  return matches[0].isOrchestrator ? { status: 'orchestrator' } : { status: 'resolved', agentId: matches[0].id }
-}
-
-function normalizeAgentMentionCandidates(mention: string): string[] {
-  const trimmed = mention.trim()
-  const withoutAt = trimmed.replace(/^@/, '').trim()
-  const parenValues = Array.from(withoutAt.matchAll(/\(([^)]+)\)/g), (match) => match[1]?.trim()).filter(
-    (value): value is string => Boolean(value),
-  )
-  const withoutParens = withoutAt.replace(/\([^)]*\)/g, '').trim()
-  return Array.from(new Set([withoutAt, withoutParens, ...parenValues].map((value) => value.toLowerCase()).filter(Boolean)))
-}
-
-function missingTargetCapabilities(request: AgentHandoffRequest, context: ChildTaskContext): string[] {
-  if (!request.suggestedToAgentId) return request.requiredCapabilities
-  const target = context.agents.find((agent) => agent.id === request.suggestedToAgentId)
-  if (!target) return request.requiredCapabilities
-  return request.requiredCapabilities.filter((capability) => !target.capabilities.includes(capability))
 }
 
 export const AgentRunner = {
@@ -807,8 +601,8 @@ async function executeOrchestratorRun(
   }
 
   // ─── Stage 3: AGGREGATE ────────────────────────────────
-  const aggregateSystemPrompt = buildOrchestratorAggregatePrompt(agent.systemPrompt)
-  const aggregateUserPrompt = await buildAggregatePrompt(
+  const aggregateSystemPrompt = buildOrchestratorAggregatePromptV2(agent.systemPrompt)
+  const aggregateUserPrompt = await buildAggregatePromptV2(
     userPrompt,
     [...planItemsById.values()],
     mergedResults,
@@ -862,7 +656,7 @@ async function runPlanStage(
   replanContext: string | null,
   resolvedExternalTasks: readonly DispatchPlanItem[] = [],
 ): Promise<{ plan: DispatchPlanItem[] | null; planRun: RunExecutionResult }> {
-  const planSystemPrompt = buildOrchestratorPlanPrompt(agent.systemPrompt, otherAgents, workspace)
+  const planSystemPrompt = buildOrchestratorPlanPromptV2(agent.systemPrompt, otherAgents, workspace)
   const planToolNames = ensureIncludes(
     ensureIncludes(
       agent.toolNames.filter((name) => ORCHESTRATOR_PLAN_ALLOWED_TOOLS.has(name)),
@@ -1477,7 +1271,7 @@ async function runChildTask(
       if (claimed) publishTaskEvents([claimed.event])
     }
 
-    const basePrompt = await buildSubAgentPrompt(
+    const basePrompt = await buildSubAgentPromptV2(
       task,
       upstream,
       ctx.conversationId,
@@ -2953,8 +2747,8 @@ async function buildAdapterInput(
 ): Promise<AdapterInput> {
   const effectiveCwd = getEffectiveCwd(workspace)
   const baseSystemPrompt = systemPromptOverride ?? agent.systemPrompt
-  let systemPromptWithWorkspace = buildWorkspaceContextBlock(workspace) + '\n\n' + baseSystemPrompt
-  const toolGuidance = buildAgentHubToolGuidance(agent, toolNames, workspace)
+  let systemPromptWithWorkspace = buildWorkspaceContextBlockV2(workspace) + '\n\n' + baseSystemPrompt
+  const toolGuidance = buildAgentHubToolGuidanceV2(agent, toolNames, workspace)
   if (toolGuidance) systemPromptWithWorkspace += '\n\n' + toolGuidance
 
   // Skill 注入（Phase 1: 匹配 agent 绑定的 skill，注入到 system prompt）
@@ -3015,7 +2809,7 @@ async function buildAdapterInput(
       where: eq(schema.conversations.id, args.conversationId),
     })
     if ((conv?.agentIds.length ?? 0) > 1) {
-      systemPromptWithWorkspace += '\n\n' + GROUP_CHAT_SYSTEM_NOTE
+      systemPromptWithWorkspace += '\n\n' + GROUP_CHAT_SYSTEM_NOTE_V2
     }
 
     const limits = getModelLimits(agent.modelProvider, agent.modelId)
@@ -3101,33 +2895,6 @@ function pickSettingsKey(
     default:
       return null
   }
-}
-
-/**
- * 给 LLM 注入「我在哪个目录工作」的 XML 块。
- *
- * 解决 LLM 看到 fs_read/fs_write/bash 的工具描述「inside the workspace」时
- * 误以为是隔离沙箱、声称「无法访问本地文件」的问题（即使 workspace 实际绑定
- * 到用户的真实项目）。
- */
-function buildWorkspaceContextBlock(workspace: WorkspaceRow): string {
-  const cwd = getEffectiveCwd(workspace)
-  if (workspace.mode === 'local') {
-    return [
-      '<workspace_info>',
-      `  <cwd>${cwd}</cwd>`,
-      `  <mode>local</mode>`,
-      `  <note>This directory is the user's REAL local project on their machine. Files inside it are their actual code. When you use fs_list / fs_read / fs_write / bash, you are reading and modifying real files — be careful. You CAN access these files directly via the workspace tools; do not tell the user you cannot access local files.</note>`,
-      '</workspace_info>',
-    ].join('\n')
-  }
-  return [
-    '<workspace_info>',
-    `  <cwd>${cwd}</cwd>`,
-    `  <mode>sandbox</mode>`,
-    `  <note>This is an isolated sandbox directory (under .agenthub-data/). It is NOT the user's real codebase. Files you write here are only visible inside this conversation.</note>`,
-    '</workspace_info>',
-  ].join('\n')
 }
 
 // ─── Prompt 构造 ───────────────────────────────────────────
@@ -3622,14 +3389,6 @@ function renderArtifactSummaryXml(artifact: ArtifactRow): string {
   return `  <artifact id="${artifact.id}" type="${artifact.type}" title=${JSON.stringify(artifact.title)} />`
 }
 
-function xmlAttr(s: string): string {
-  return `"${escapeXml(s).replace(/"/g, '&quot;')}"`
-}
-
-function escapeXml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
-
 async function buildAggregatePrompt(
   originalUserPrompt: string,
   plan: DispatchPlanItem[],
@@ -3742,30 +3501,3 @@ function renderTaskResultReportXml(report: TaskResultReport): string {
   ].join('\n')
 }
 
-// ─── 杂项 ──────────────────────────────────────────────────
-function extractTextFromParts(parts: MessagePart[]): string {
-  return parts
-    .map((p) => {
-      if (p.type === 'text' || p.type === 'thinking') return p.content
-      if (p.type === 'code') return '```' + p.language + '\n' + p.content + '\n```'
-      if (p.type === 'image_attachment') {
-        return `[图片附件: ${p.fileName} (${formatSize(p.size)}, ${p.mimeType}) · id=${p.attachmentId}]`
-      }
-      if (p.type === 'file_attachment') {
-        return `[文件附件: ${p.fileName} (${formatSize(p.size)}, ${p.mimeType}) · id=${p.attachmentId}]`
-      }
-      return ''
-    })
-    .filter(Boolean)
-    .join('\n\n')
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes}B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)}MB`
-}
-
-function ensureIncludes(arr: string[], v: string): string[] {
-  return arr.includes(v) ? arr : [...arr, v]
-}
