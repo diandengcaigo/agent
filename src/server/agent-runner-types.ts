@@ -31,6 +31,14 @@ export interface RunResult {
   taskStatusReport?: AgentTaskStatusToolReport
 }
 
+export interface RunExecutionResult {
+  artifactIds: string[]
+  outputMessageIds: string[]
+  outputArtifacts: Record<string, string>
+  taskReport?: TaskResultReport
+  taskStatusReport?: AgentTaskStatusToolReport
+}
+
 export interface ChildTaskContext {
   conversationId: string
   parentRunId: string
