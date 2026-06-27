@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 
+import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 
 import { newMessageId } from '@/server/ids'
@@ -35,20 +36,14 @@ interface AccumulatingToolCall {
   argsBuffer: string
 }
 
-interface CustomChatClient {
-  chat: {
-    completions: {
-      create: OpenAI['chat']['completions']['create']
-    }
-  }
-}
+type CustomModelClient = OpenAI | Anthropic
 
 interface CustomAgentAdapterDeps {
   buildClient?: (
     provider: ModelProvider,
     overrideKey?: string | null,
     apiBaseUrl?: string | null,
-  ) => CustomChatClient
+  ) => CustomModelClient
   createExternalMcpSession?: typeof createExternalMcpSession
 }
 
@@ -80,7 +75,7 @@ export class CustomAgentAdapter implements AgentPlatformAdapter {
     const systemPrompt = input.systemPrompt
     const apiKey = input.apiKey
 
-    const client = this.buildClient(modelProvider, apiKey, input.apiBaseUrl)
+    const client = this.buildClient(modelProvider, apiKey, input.apiBaseUrl) as OpenAI
 
     const toolDefs = toolRegistry.resolve(input.toolNames)
     let externalMcpSession: ExternalMcpSession | null = null
@@ -130,6 +125,25 @@ export class CustomAgentAdapter implements AgentPlatformAdapter {
       ...(input.history ?? []),
       { role: 'user', content: userContent },
     ]
+
+    if (modelProvider === 'anthropic') {
+      for await (const event of runAnthropicCustomAgent({
+        input,
+        signal,
+        modelId,
+        systemPrompt,
+        apiKey,
+        apiBaseUrl: input.apiBaseUrl,
+        apiTools,
+        messages,
+        externalMcpSession,
+        toolCtx: ctx,
+        supportsVision: !!supportsVision,
+      })) {
+        yield event
+      }
+      return
+    }
 
     const MAX_TURNS = 8
     let turn = 0
@@ -415,7 +429,21 @@ function buildClient(
   provider: ModelProvider,
   overrideKey?: string | null,
   apiBaseUrl?: string | null,
-): OpenAI {
+): OpenAI | Anthropic {
+  if (provider === 'anthropic') {
+    const config = resolveCustomProviderClientConfig(provider, overrideKey, apiBaseUrl)
+    return config.baseURL
+      ? new Anthropic({
+          apiKey: null,
+          authToken: config.apiKey,
+          baseURL: config.baseURL,
+          maxRetries: MAX_API_RETRIES,
+        })
+      : new Anthropic({
+          apiKey: config.apiKey,
+          maxRetries: MAX_API_RETRIES,
+        })
+  }
   return new OpenAI({
     ...resolveCustomProviderClientConfig(provider, overrideKey, apiBaseUrl),
     maxRetries: MAX_API_RETRIES,
@@ -492,6 +520,395 @@ function buildMultimodalUserContent(
     }
   }
   return blocks
+}
+
+async function* runAnthropicCustomAgent(args: {
+  input: AdapterInput
+  signal: AbortSignal
+  modelId: string
+  systemPrompt: string
+  apiKey: string | null
+  apiBaseUrl: string | null
+  apiTools: OpenAI.Chat.Completions.ChatCompletionTool[]
+  messages: ChatMessage[]
+  externalMcpSession: ExternalMcpSession | null
+  toolCtx: ToolContext
+  supportsVision: boolean
+}): AsyncIterable<StreamEvent> {
+  const client = buildAnthropicClient(args.apiKey, args.apiBaseUrl)
+  const anthropicTools = args.apiTools.flatMap((tool) =>
+    tool.type === 'function' ? [toAnthropicTool(tool)] : [],
+  )
+  const anthropicMessages = toAnthropicMessages(args.messages, args.supportsVision)
+  const runUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheCreationTokens: 0,
+    cacheReadTokens: 0,
+    lastInputTokens: 0,
+  }
+
+  const MAX_TURNS = 8
+  let turn = 0
+  while (turn < MAX_TURNS) {
+    if (args.signal.aborted) return
+    turn++
+
+    const messageId = newMessageId()
+    yield baseEvent(args.input, {
+      type: 'message.start',
+      messageId,
+      agentId: args.input.agentId,
+      runId: args.input.runId,
+    })
+
+    let response: Anthropic.Message
+    try {
+      response = await client.messages.create({
+        model: args.modelId,
+        max_tokens: 4096,
+        system: args.systemPrompt,
+        messages: anthropicMessages,
+        tools: anthropicTools.length > 0 ? anthropicTools : undefined,
+      })
+    } catch (err) {
+      yield baseEvent(args.input, { type: 'message.end', messageId })
+      throw err
+    }
+
+    const contentBlocks = response.content ?? []
+    let textPartIndex = -1
+    let thinkingPartIndex = -1
+    let nextPartIndex = 0
+    const toolCalls = contentBlocks.filter(isAnthropicToolUseBlock)
+
+    for (const block of contentBlocks) {
+      if (block.type === 'text' && block.text) {
+        if (textPartIndex < 0) {
+          textPartIndex = nextPartIndex++
+          yield baseEvent(args.input, {
+            type: 'part.start',
+            messageId,
+            partIndex: textPartIndex,
+            part: { type: 'text', content: '' },
+          })
+        }
+        yield baseEvent(args.input, {
+          type: 'part.delta',
+          messageId,
+          partIndex: textPartIndex,
+          delta: { type: 'text.append', text: block.text },
+        })
+      } else if (block.type === 'thinking' && block.thinking) {
+        if (thinkingPartIndex < 0) {
+          thinkingPartIndex = nextPartIndex++
+          yield baseEvent(args.input, {
+            type: 'part.start',
+            messageId,
+            partIndex: thinkingPartIndex,
+            part: { type: 'thinking', content: '' },
+          })
+        }
+        yield baseEvent(args.input, {
+          type: 'part.delta',
+          messageId,
+          partIndex: thinkingPartIndex,
+          delta: { type: 'thinking.append', text: block.thinking },
+        })
+      }
+    }
+
+    if (thinkingPartIndex >= 0) {
+      yield baseEvent(args.input, { type: 'part.end', messageId, partIndex: thinkingPartIndex })
+    }
+    if (textPartIndex >= 0) {
+      yield baseEvent(args.input, { type: 'part.end', messageId, partIndex: textPartIndex })
+    }
+
+    anthropicMessages.push({
+      role: 'assistant',
+      content: normalizeAnthropicAssistantContent(contentBlocks),
+    })
+
+    const usage = response.usage
+    if (usage) {
+      const inp = usage.input_tokens ?? 0
+      const out = usage.output_tokens ?? 0
+      const cachedCreation = usage.cache_creation_input_tokens ?? 0
+      const cachedRead = usage.cache_read_input_tokens ?? 0
+      runUsage.inputTokens += inp
+      runUsage.outputTokens += out
+      runUsage.cacheCreationTokens += cachedCreation
+      runUsage.cacheReadTokens += cachedRead
+      runUsage.lastInputTokens = inp
+    }
+
+    if (toolCalls.length === 0 || response.stop_reason !== 'tool_use') {
+      if (usage && (usage.input_tokens > 0 || usage.output_tokens > 0)) {
+        yield baseEvent(args.input, {
+          type: 'message.usage',
+          messageId,
+          usage: {
+            inputTokens: usage.input_tokens ?? 0,
+            outputTokens: usage.output_tokens ?? 0,
+            cacheCreationTokens: usage.cache_creation_input_tokens ?? 0,
+            cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+          },
+        })
+      }
+      yield baseEvent(args.input, { type: 'message.end', messageId })
+      yield baseEvent(args.input, {
+        type: 'run.usage',
+        runId: args.input.runId,
+        usage: { ...runUsage, model: args.modelId },
+      })
+      return
+    }
+
+    for (const block of toolCalls) {
+      yield baseEvent(args.input, {
+        type: 'tool.call',
+        messageId,
+        callId: block.id,
+        toolName: block.name,
+        args: block.input,
+      })
+
+      const result =
+        args.externalMcpSession && isExternalMcpToolName(block.name)
+          ? await args.externalMcpSession.callTool(block.name, block.input)
+          : await toolRegistry.execute(block.name, block.input, args.toolCtx)
+      const value = result.ok ? result.value : { error: result.error }
+
+      yield baseEvent(args.input, {
+        type: 'tool.result',
+        messageId,
+        callId: block.id,
+        result: value,
+        isError: !result.ok,
+      })
+
+      if (block.name === 'write_artifact' && result.ok && hasArtifactId(value)) {
+        const artifactId = (value as { artifactId: string }).artifactId
+        const { db, schema } = await import('@/db/client')
+        const { eq } = await import('drizzle-orm')
+        const artifact = await db.query.artifacts.findFirst({
+          where: eq(schema.artifacts.id, artifactId),
+        })
+        if (artifact) {
+          yield baseEvent(args.input, {
+            type: 'artifact.create',
+            artifact: {
+              id: artifact.id,
+              conversationId: artifact.conversationId,
+              type: artifact.type,
+              title: artifact.title,
+              content: artifact.content,
+              version: artifact.version,
+              parentArtifactId: artifact.parentArtifactId ?? undefined,
+              createdByAgentId: artifact.createdByAgentId,
+              createdAt: artifact.createdAt,
+            },
+          })
+        }
+      }
+
+      if (
+        (block.name === 'deploy_artifact' || block.name === 'deploy_workspace') &&
+        result.ok &&
+        isDeployStatusRecord(value)
+      ) {
+        yield baseEvent(args.input, {
+          type: 'deploy.status',
+          messageId,
+          deployment: value,
+        })
+      }
+
+      anthropicMessages.push({
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: block.id,
+            content: JSON.stringify(value),
+            is_error: !result.ok,
+          },
+        ],
+      })
+    }
+
+    if (usage && (usage.input_tokens > 0 || usage.output_tokens > 0)) {
+      yield baseEvent(args.input, {
+        type: 'message.usage',
+        messageId,
+        usage: {
+          inputTokens: usage.input_tokens ?? 0,
+          outputTokens: usage.output_tokens ?? 0,
+          cacheCreationTokens: usage.cache_creation_input_tokens ?? 0,
+          cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+        },
+      })
+    }
+    yield baseEvent(args.input, { type: 'message.end', messageId })
+  }
+
+  yield baseEvent(args.input, {
+    type: 'run.usage',
+    runId: args.input.runId,
+    usage: { ...runUsage, model: args.modelId },
+  })
+}
+
+function toAnthropicMessages(
+  messages: ChatMessage[],
+  supportsVision: boolean,
+): Anthropic.MessageParam[] {
+  const out: Anthropic.MessageParam[] = []
+  for (const message of messages) {
+    if (message.role === 'system') continue
+    if (message.role === 'assistant') {
+      out.push({
+        role: 'assistant',
+        content: toAnthropicAssistantContent(message),
+      })
+      continue
+    }
+    if (message.role === 'user') {
+      out.push({
+        role: 'user',
+        content: toAnthropicUserContent(message.content, supportsVision),
+      })
+    }
+  }
+  return out
+}
+
+function toAnthropicAssistantContent(message: ChatMessage): Anthropic.MessageParam['content'] {
+  const content: Anthropic.ContentBlockParam[] = []
+  const text = extractOpenAITextContent(message.content)
+  if (text) {
+    content.push({ type: 'text', text })
+  }
+  if ('tool_calls' in message && message.tool_calls) {
+    for (const toolCall of message.tool_calls) {
+      if (toolCall.type !== 'function') continue
+      content.push({
+        type: 'tool_use',
+        id: toolCall.id,
+        name: toolCall.function.name,
+        input: safeParseJson(toolCall.function.arguments),
+      })
+    }
+  }
+  return content.length > 0 ? content : ''
+}
+
+function toAnthropicUserContent(
+  content: ChatMessage['content'],
+  supportsVision: boolean,
+): Anthropic.MessageParam['content'] {
+  if (typeof content === 'string') return content
+  const blocks: Anthropic.ContentBlockParam[] = []
+  for (const part of content ?? []) {
+    if (part.type === 'text') {
+      blocks.push({ type: 'text', text: part.text })
+      continue
+    }
+    if (!supportsVision || part.type !== 'image_url') continue
+    const image = toAnthropicImageSource(part.image_url.url)
+    if (image) blocks.push({ type: 'image', source: image })
+  }
+  return blocks.length > 0 ? blocks : ''
+}
+
+function extractOpenAITextContent(content: ChatMessage['content']): string {
+  if (typeof content === 'string') return content
+  const parts: string[] = []
+  for (const block of content ?? []) {
+    if (block.type === 'text') parts.push(block.text)
+  }
+  return parts.join('')
+}
+
+function toAnthropicImageSource(
+  url: string,
+): Anthropic.Base64ImageSource | Anthropic.URLImageSource | null {
+  const trimmed = url.trim()
+  if (/^https?:\/\//i.test(trimmed)) {
+    return { type: 'url', url: trimmed }
+  }
+  const match = /^data:(image\/(?:jpeg|png|gif|webp));base64,(.+)$/i.exec(trimmed)
+  if (!match) return null
+  return {
+    type: 'base64',
+    media_type: match[1].toLowerCase() as Anthropic.Base64ImageSource['media_type'],
+    data: match[2],
+  }
+}
+
+function normalizeAnthropicAssistantContent(
+  blocks: Anthropic.Message['content'],
+): Anthropic.ContentBlockParam[] {
+  const content: Anthropic.ContentBlockParam[] = []
+  for (const block of blocks) {
+    if (block.type === 'text') {
+      content.push({ type: 'text', text: block.text })
+      continue
+    }
+    if (block.type === 'thinking') {
+      content.push({ type: 'thinking', thinking: block.thinking, signature: block.signature })
+      continue
+    }
+    if (block.type === 'tool_use') {
+      content.push({
+        type: 'tool_use',
+        id: block.id,
+        name: block.name,
+        input: block.input,
+      })
+    }
+  }
+  return content
+}
+
+function toAnthropicTool(
+  tool: Extract<OpenAI.Chat.Completions.ChatCompletionTool, { type: 'function' }>,
+): Anthropic.Tool {
+  return {
+    name: tool.function.name,
+    description: tool.function.description,
+    input_schema: tool.function.parameters as Anthropic.Tool.InputSchema,
+  }
+}
+
+function isAnthropicToolUseBlock(
+  block: Anthropic.Message['content'][number],
+): block is Anthropic.ToolUseBlock {
+  return block.type === 'tool_use'
+}
+
+function safeParseJson(value: string): unknown {
+  try {
+    return value ? JSON.parse(value) : {}
+  } catch {
+    return {}
+  }
+}
+
+function buildAnthropicClient(apiKey: string | null, apiBaseUrl: string | null): Anthropic {
+  const config = resolveCustomProviderClientConfig('anthropic', apiKey, apiBaseUrl)
+  return config.baseURL
+    ? new Anthropic({
+        apiKey: null,
+        authToken: config.apiKey,
+        baseURL: config.baseURL,
+        maxRetries: MAX_API_RETRIES,
+      })
+    : new Anthropic({
+        apiKey: config.apiKey,
+        maxRetries: MAX_API_RETRIES,
+      })
 }
 
 function baseEvent<T extends Omit<StreamEvent, 'conversationId' | 'timestamp'>>(

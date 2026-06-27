@@ -17,7 +17,7 @@ import type { AdapterName, ModelProvider } from '@/shared/types'
 
 export interface CreateAgentArgs {
   name: string
-  avatar: string
+  avatar?: string
   description: string
   capabilities: string[]
   systemPrompt: string
@@ -37,6 +37,8 @@ export interface CreateAgentArgs {
   apiBaseUrl?: string | null
   /** 该 agent 启用的外部 MCP server ID 列表 */
   mcpServerIds?: string[]
+  /** 是否为群聊 Orchestrator */
+  isOrchestrator?: boolean
 }
 
 export async function createCustomAgent(args: CreateAgentArgs) {
@@ -57,7 +59,7 @@ export async function createCustomAgent(args: CreateAgentArgs) {
   const row = {
     id,
     name: args.name.trim(),
-    avatar: args.avatar.trim() || '🤖',
+    avatar: args.avatar?.trim() || '🤖',
     description: args.description.trim(),
     capabilities: args.capabilities,
     systemPrompt: args.systemPrompt,
@@ -70,7 +72,7 @@ export async function createCustomAgent(args: CreateAgentArgs) {
     toolNames: adapterName === 'custom' ? args.toolNames : [],
     workspacePathAllowlist: cleanWorkspacePathAllowlist(args.workspacePathAllowlist),
     isBuiltin: false,
-    isOrchestrator: false,
+    isOrchestrator: args.isOrchestrator ?? false,
     supportsVision: args.supportsVision ?? false,
     mcpServerIds: args.mcpServerIds ?? [],
     createdAt,
@@ -100,6 +102,7 @@ export async function deleteCustomAgent(agentId: string): Promise<void> {
 
 export interface UpdateAgentPatch {
   name?: string
+  avatar?: string
   description?: string
   capabilities?: string[]
   systemPrompt?: string
@@ -115,6 +118,8 @@ export interface UpdateAgentPatch {
   apiBaseUrl?: string | null
   /** 该 agent 启用的外部 MCP server ID 列表 */
   mcpServerIds?: string[]
+  /** 是否为群聊 Orchestrator */
+  isOrchestrator?: boolean
 }
 
 export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch) {
@@ -143,6 +148,7 @@ export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch
   }
 
   if (patch.name !== undefined) updates.name = patch.name.trim()
+  if (patch.avatar !== undefined) updates.avatar = patch.avatar.trim() || '🤖'
   if (patch.description !== undefined) updates.description = patch.description.trim()
   if (patch.capabilities !== undefined) updates.capabilities = patch.capabilities
   if (patch.systemPrompt !== undefined) updates.systemPrompt = patch.systemPrompt
@@ -155,6 +161,7 @@ export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch
   if (patch.apiKey !== undefined) updates.apiKey = patch.apiKey?.trim() || null
   if (patch.apiBaseUrl !== undefined) updates.apiBaseUrl = patch.apiBaseUrl?.trim() || null
   if (patch.mcpServerIds !== undefined) updates.mcpServerIds = patch.mcpServerIds
+  if (patch.isOrchestrator !== undefined) updates.isOrchestrator = patch.isOrchestrator
 
   if (nextAdapterName === 'custom') {
     if (patch.modelProvider !== undefined) updates.modelProvider = patch.modelProvider

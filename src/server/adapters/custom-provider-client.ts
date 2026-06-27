@@ -38,6 +38,14 @@ export function resolveCustomProviderClientConfig(
     if (!apiKey) throw new Error('OPENAI_API_KEY not set and agent has no apiKey')
     return { apiKey }
   }
+  if (provider === 'anthropic') {
+    const apiKey = overrideKey?.trim() || process.env.ANTHROPIC_API_KEY
+    if (!apiKey) throw new Error('ANTHROPIC_API_KEY not set and agent has no apiKey')
+    return {
+      apiKey,
+      baseURL: apiBaseUrl?.trim() || undefined,
+    }
+  }
   if (provider === 'openai-compatible') {
     const baseUrlError = validateOpenAICompatibleBaseUrl(provider, apiBaseUrl)
     if (baseUrlError) throw new Error(baseUrlError)

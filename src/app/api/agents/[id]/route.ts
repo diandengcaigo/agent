@@ -10,6 +10,7 @@ interface RouteContext {
 const PatchBody = z
   .object({
     name: z.string().min(1).max(64).optional(),
+    avatar: z.string().max(2048).optional(),
     description: z.string().min(1).max(280).optional(),
     capabilities: z.array(z.string()).optional(),
     systemPrompt: z.string().min(1).optional(),
@@ -25,6 +26,7 @@ const PatchBody = z
     apiKey: z.union([z.string(), z.null()]).optional(),
     apiBaseUrl: z.union([z.string(), z.null()]).optional(),
     mcpServerIds: z.array(z.string()).optional(),
+    isOrchestrator: z.boolean().optional(),
   })
   .strict()
 

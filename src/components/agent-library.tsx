@@ -1,7 +1,7 @@
 'use client'
 
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { useRef, useState } from 'react'
 
 import { AgentInfoPopover } from '@/components/agent-info-popover'
 import { CreateAgentDialog } from '@/components/create-agent-dialog'
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { AgentRow } from '@/db/schema'
-import { deleteAgent as deleteAgentAPI } from '@/lib/api'
+import { deleteAgent as deleteAgentAPI, exportAgentConfig, importAgentConfig } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAgentList, useAppStore } from '@/stores/app-store'
 
@@ -26,12 +26,14 @@ import { useAgentList, useAppStore } from '@/stores/app-store'
  */
 export function AgentLibrary() {
   const agents = useAgentList()
+  const upsertAgent = useAppStore((s) => s.upsertAgent)
   const removeAgent = useAppStore((s) => s.removeAgent)
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingAgent, setEditingAgent] = useState<AgentRow | null>(null)
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const importFileRef = useRef<HTMLInputElement | null>(null)
 
   const deleteTarget = deleteTargetId ? agents.find((a) => a.id === deleteTargetId) : null
 
@@ -62,17 +64,64 @@ export function AgentLibrary() {
     }
   }
 
+  const handleExport = async (agent: AgentRow) => {
+    try {
+      const payload = await exportAgentConfig(agent.id)
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `${agent.name || 'agent'}.agent.json`
+      anchor.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      console.error('[AgentLibrary] export failed', err)
+    }
+  }
+
+  const handleImportFile = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const text = await file.text()
+      const payload = JSON.parse(text) as Parameters<typeof importAgentConfig>[0]
+      const agent = await importAgentConfig(payload)
+      upsertAgent(agent)
+    } catch (err) {
+      console.error('[AgentLibrary] import failed', err)
+    } finally {
+      if (importFileRef.current) importFileRef.current.value = ''
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-3 pt-3">
-        <Button
-          className="w-full justify-start gap-2"
-          variant="outline"
-          onClick={openCreate}
-        >
-          <Plus className="size-4" />
-          创建 Agent
-        </Button>
+        <div className="flex gap-2">
+          <Button className="flex-1 justify-start gap-2" variant="outline" onClick={openCreate}>
+            <Plus className="size-4" />
+            创建 Agent
+          </Button>
+          <Button
+            className="gap-2"
+            variant="outline"
+            onClick={() => importFileRef.current?.click()}
+          >
+            <Upload className="size-4" />
+            导入
+          </Button>
+          <input
+            ref={importFileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              void handleImportFile(file)
+            }}
+          />
+        </div>
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
@@ -111,6 +160,19 @@ export function AgentLibrary() {
                   </div>
                 </div>
                 <div className="flex shrink-0 self-center gap-1 opacity-0 transition group-hover:opacity-100">
+                  {!a.isBuiltin && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void handleExport(a)
+                      }}
+                      title="导出 Agent"
+                      className="text-muted-foreground transition hover:text-foreground"
+                    >
+                      <Download className="size-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {
