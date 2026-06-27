@@ -41,7 +41,8 @@ All notable changes to AgentHub will be documented in this file.
 - 测试：72 files / 486 passed / 1 skipped（隔离 `AGENTHUB_DATA_DIR`）
 - build ✅
 - lint: 0 errors / 7 warnings
-- E2E: 7 passed (native handoff/blocker)
+- E2E: 7 passed (native handoff/blocker); Management e2e 2 passed
+- P5 local hardening: mobile build ✅; Docker compose config ✅; FDS focused tests ✅
 - Provider smoke: configuration-gated; formal v1.0 still requires real provider smoke evidence
 - /audit operator notes: verified with real task event data
 

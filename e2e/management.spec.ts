@@ -87,12 +87,13 @@ test('management page supports deep 2.0 operations', async ({ page, request }) =
   await page.goto('/management')
 
   await expect(page.getByRole('heading', { name: 'Skill editor' })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit skill' }).first().click()
   await page.getByLabel('Skill name').fill('Management Skill Updated')
   await page.getByLabel('Bind agent ID').fill('ag_e2e_mock')
   await page.getByLabel('Keywords').fill('management, ops, updated')
   await page.getByRole('button', { name: 'Save skill' }).click()
   await expect(page.getByText('Management Skill Updated')).toBeVisible()
-  await expect(page.getByText('ag_e2e_mock')).toBeVisible()
+  await expect(page.getByText('ag_e2e_mock', { exact: true })).toBeVisible()
 
   await expect(page.getByRole('heading', { name: 'Project memory' })).toBeVisible()
   await page.getByLabel('Project filter').fill('project-management-e2e')
@@ -101,7 +102,7 @@ test('management page supports deep 2.0 operations', async ({ page, request }) =
   await page.getByRole('button', { name: 'Archive memory' }).first().click()
   await expect(page.getByText('Management memory should be searchable')).toHaveCount(0)
 
-  await expect(page.getByText('signed')).toBeVisible()
+  await expect(page.getByText('signed', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Retry cron' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open review' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Resolve approved' })).toBeVisible()
