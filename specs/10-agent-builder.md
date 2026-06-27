@@ -17,7 +17,7 @@
 - 能力：custom 走 toolNames（勾选）+ supportsVision；SDK adapter 使用各自内置工具集
 - 外部 MCP：从全局 `mcp_servers` 中显式勾选 `mcpServerIds`；默认不启用任何外部 MCP
 
-**自建不可成为 Orchestrator**：当前 service 把 `isOrchestrator` 写死为 `false`（`agent-service.ts:44`）。Orchestrator 只能通过 seed 数据预置（`src/db/seed.ts`）。UI 没有创建 Orchestrator 的入口。**TODO**：未来如要支持「自建 Orchestrator」，需要：
+**自建不可成为 Orchestrator**：当前 service 把 `isOrchestrator` 写死为 `false`（`agent-service.ts:44`）。Orchestrator 只能通过 seed 数据预置（`src/db/seed.ts`）。UI 没有创建 Orchestrator 的入口。未来如要支持「自建 Orchestrator」，需要：
 1. CreateAgentDialog 加 `isOrchestrator` toggle
 2. service 加约束「装备了 plan_tasks 才能 isOrchestrator=true」
 3. 群聊新建对话时 enforce 「最多 1 个 Orchestrator」
@@ -66,7 +66,7 @@
 - `claude-code`：使用 `@anthropic-ai/claude-agent-sdk`，`toolNames=[]`，SDK 内置工具集；Review 模式通过 `canUseTool` 桥到 AgentHub 审批。
 - `codex`：使用 `@openai/codex-sdk`，`toolNames=[]`，SDK 内置本地命令 / 文件变更 / MCP / 计划事件；Review 模式以 read-only sandbox 运行，Auto 模式以 workspace-write sandbox 运行；自定义 Base URL 必须支持 Codex/Responses，DeepSeek 没有 `/responses`，不能走 Codex adapter。
 
-**用户选 Anthropic 会发生什么**：创建 / 编辑成功（DB 行写入），但发消息时 Adapter throw → run 失败 → 错误消息显示在对话里。**TODO**：UI 应该在选 Anthropic 时给警告 banner，或者干脆暂时下掉这个选项。
+**用户选 Anthropic 会发生什么**：创建 / 编辑成功（DB 行写入），但发消息时 Adapter throw → run 失败 → 错误消息显示在对话里。UI 仍应在选 Anthropic 时给出明确风险提示，或者在正式支持前暂时下掉这个选项。
 
 ---
 
@@ -256,13 +256,25 @@ zod 校验 body 在每个 route 文件内。
 
 ---
 
-## 待补功能 (TODO)
+## 待补功能
 
-- **自建 Orchestrator**：UI 不能创建带 `isOrchestrator=true` 的 agent；需要 plan_tasks 工具 + 群聊约束
+### 必须做
+
+- 暂无。当前 `specs/10-agent-builder.md` 对应的主流程已经闭口，剩余项都不是当前产品主线的硬阻塞。
+
+### 可选增强
+
 - **Avatar 选择器**：当前自建 agent 默认 `'🤖'`，用户不能改。UI 可加 emoji picker / 上传图
 - **导入 / 导出 agent 配置**：JSON 格式导出，分享配置；导入时校验
-- **删除自建 agent 的二次确认**：当前一键删除，加 Dialog 确认更稳
-- **Anthropic 路径实装**：buildClient 不要 throw，接入 `@anthropic-ai/sdk` 的 messages API
+
+### 未来能力
+
+- **自建 Orchestrator**：UI 不能创建带 `isOrchestrator=true` 的 agent；需要 `plan_tasks` 工具 + 群聊约束
+- **Anthropic 路径实装**：`buildClient` 目前仍会 throw，正式支持前需要接入 `@anthropic-ai/sdk` 的 messages API
+
+## 已收口
+
+- **删除自建 agent 的二次确认**：已在 `src/components/agent-library.tsx` 中实现删除确认对话框。
 
 ---
 

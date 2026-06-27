@@ -8,6 +8,10 @@
 
 **Tech Stack:** Next.js 16 App Router, React, Zustand, SQLite via Drizzle/better-sqlite3, Playwright, Vitest, AgentHub adapters for mock/custom/Claude Code/Codex.
 
+## Archive Status
+
+This plan is complete and retained as historical record only. The active state tracker is `docs/superpowers/plans/2026-06-24-agenthub-post-rc2-continuation.md`; use that document for current work, not the historical checklist below.
+
 ---
 
 ## Current Baseline
@@ -46,7 +50,7 @@ This plan has drifted from the implementation history. Use this section as the c
 - [x] RC3 local-hardening release record is written with the provider-smoke waiver explicitly documented.
 - [x] Formal v1.0 release record gate is satisfied after the openai-compatible DeepSeek smoke pass on 2026-06-27; future provider smoke is optional cross-provider expansion, not a blocker.
 
-> **Historical detail note:** The detailed phase/task checklists below are retained as implementation history and original work instructions. Their unchecked boxes are not the current source of truth. For active status, use this Status Refresh plus `docs/superpowers/plans/2026-06-24-agenthub-post-rc2-continuation.md`.
+> **Historical detail note:** The detailed phase/task checklists below are retained as implementation history and original work instructions. Their unchecked boxes are not the current source of truth and should not be interpreted as active work.
 
 ## File Structure
 

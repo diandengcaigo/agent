@@ -8,6 +8,10 @@
 
 **Tech Stack:** Next.js 16, React 19, TypeScript strict mode, Drizzle/SQLite, Vitest, Playwright, PowerShell on Windows.
 
+## Archive Status
+
+This plan is complete and retained as release history only. The active tracker for any remaining follow-up is `docs/superpowers/plans/2026-06-24-agenthub-post-rc2-continuation.md`.
+
 ---
 
 ### Task 1: Environment And Release Gate Baseline
