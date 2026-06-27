@@ -42,7 +42,7 @@ This plan has drifted from the implementation history. Use this section as the c
 - [x] External MCP P0 is implemented: `mcp_servers`, `agents.mcpServerIds`, settings-page server management, Agent opt-in UI, and Claude Code / Codex SDK adapter wiring.
 - [x] External MCP P1 is implemented: custom adapter MCP client layer, namespaced tool exposure, call routing, and run teardown.
 - [x] External MCP P2 safety hardening is partially implemented: custom/Claude `trust='ask'` approval, Codex `trust='always'` stdio narrowing, settings listTools preview, reserved `agenthub` namespace, dangerous command prompts, SSE connection pooling, and SSE OAuth `client_credentials`.
-- [ ] External MCP P2 remaining: interactive/browser OAuth flow is deferred until a target provider, redirect URI, token storage, and refresh policy are selected.
+- [x] External MCP P2 remaining: interactive/browser OAuth flow is implemented as SSE Authorization Code + PKCE with a local callback redirect URI, per-server token storage, and SDK-managed refresh handling.
 - [x] RC3 local-hardening release record is written with the provider-smoke waiver explicitly documented.
 - [x] Formal v1.0 release record gate is satisfied after the openai-compatible DeepSeek smoke pass on 2026-06-27; future provider smoke is optional cross-provider expansion, not a blocker.
 

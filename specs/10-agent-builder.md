@@ -131,7 +131,7 @@ UI 当前允许勾选产物、附件、workspace、生态集成等常用工具�
 - 默认 `[]`，即不启用任何外部 MCP server。
 - AgentRunner 只会解析存在且 `enabled=true` 的 server rows；删除 server 时 service 会清理所有 Agent 上的悬空引用。
 - Claude Code adapter 接收 stdio / SSE server；Codex adapter 当前只接收 `trust='always'` stdio server；Custom adapter 已接入 stdio / SSE MCP client，其中 SSE 使用 bounded connection pool。
-- UI 必须提示外部 MCP server 在 AgentHub workspace 沙箱之外运行，这是用户显式授予的信任；设置页对 risky stdio command 要求保存前确认。SSE MCP 支持静态 headers 或 OAuth `client_credentials`；交互式浏览器 OAuth flow 仍 deferred。
+- UI 必须提示外部 MCP server 在 AgentHub workspace 沙箱之外运行，这是用户显式授予的信任；设置页对 risky stdio command 要求保存前确认。SSE MCP 支持静态 headers、OAuth `client_credentials`，以及浏览器 OAuth Authorization Code + PKCE 流。
 | 产物交付 | `write_artifact` / `deploy_artifact` / `deploy_workspace` / `read_artifact` / `read_attachment` / `ask_user` | PRD、设计稿、网页原型、文档等聊天内交付；也可发布已有 workspace 静态目录 |
 | 审查验证 | `read_artifact` / `read_attachment` / `ask_user` / `fs_read` / `bash` | 读取产物或本地代码并运行检查，不默认写文件 |
 

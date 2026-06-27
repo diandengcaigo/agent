@@ -24,7 +24,7 @@
 
 Roadmap 初稿中的 A1/A2/A3/A4/B1/B2 不再是开放待办：当前代码已实现这些产品化/生态项。B2 现在落点为 `fds_sim` + `ag_fds_engineer` + `sk_fds_simulation`，没有把 `ev_fire_monitor` 一并落入本轮工具集；舆情监控可作为后续独立工具再评估。
 
-formal Native Multi-Agent v1.0 的 provider smoke gate 已由 2026-06-27 的 openai-compatible DeepSeek smoke pass 满足。若后续新增 provider smoke 暴露 adapter 或 prompt drift，再修复并重跑 targeted/final gates。`/audit` 已按当前 real-provider task-event 数据复核，现有分组和过滤足够，后续只需在新增 provider 数据出现时再回看 operator notes。interactive/browser OAuth 仍是 deferred 的独立项。
+formal Native Multi-Agent v1.0 的 provider smoke gate 已由 2026-06-27 的 openai-compatible DeepSeek smoke pass 满足。若后续新增 provider smoke 暴露 adapter 或 prompt drift，再修复并重跑 targeted/final gates。`/audit` 已按当前 real-provider task-event 数据复核，现有分组和过滤足够，后续只需在新增 provider 数据出现时再回看 operator notes。interactive/browser OAuth 已实现为 SSE Authorization Code + PKCE 流，不再是 deferred。
 
 ---
 

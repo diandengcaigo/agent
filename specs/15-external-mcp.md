@@ -2,7 +2,7 @@
 
 > 让**任意 adapter** 的 Agent 接入「用户配置的外部 MCP server」,把工具扩展统一到 MCP 协议上,而不必为每个能力手写内置工具。
 >
-> **状态: P0/P1 已落地，P2 部分落地。** 已实现全局 `mcp_servers` 数据模型、`agents.mcpServerIds` opt-in、设置页 server 管理与 listTools 预览、Agent 创建/编辑勾选、Claude Code / Codex SDK adapter 接线，以及 custom adapter MCP client。P2 的 `trust='ask'` per-tool-per-conversation 审批门已覆盖 custom 与 Claude Code；Codex 仅暴露 `trust='always'` stdio server。危险 stdio command 会在登记/更新时提示并要求确认；custom SSE 连接已加入 bounded idle pool；SSE 支持静态 headers 或 OAuth `client_credentials`。交互式浏览器 OAuth flow 仍待目标 provider / redirect / token storage 策略确定后实现。
+> **状态: P0/P1 已落地，P2 基本落地。** 已实现全局 `mcp_servers` 数据模型、`agents.mcpServerIds` opt-in、设置页 server 管理与 listTools 预览、Agent 创建/编辑勾选、Claude Code / Codex SDK adapter 接线，以及 custom adapter MCP client。P2 的 `trust='ask'` per-tool-per-conversation 审批门已覆盖 custom 与 Claude Code；Codex 仅暴露 `trust='always'` stdio server。危险 stdio command 会在登记/更新时提示并要求确认；custom SSE 连接已加入 bounded idle pool；SSE 支持静态 headers、OAuth `client_credentials`，以及浏览器 OAuth Authorization Code + PKCE 流。
 
 主要源文件:`src/server/mcp-service.ts` · `src/server/external-mcp-client.ts` · `src/app/api/mcp-servers/**` · `src/components/settings-dialog.tsx` · `src/components/create-agent-dialog.tsx` · `src/server/adapters/custom-agent-adapter.ts` · `src/server/adapters/claude-code-adapter.ts` · `src/server/adapters/codex-adapter.ts`
 
@@ -33,7 +33,7 @@
 **非目标(首版)**
 - 不替换内置工具(`agenthub` server 仍是内部桥接,见 spec 05/07)。
 - 不做 MCP server 的**发布/托管**(AgentHub 仍只作为 MCP client)。
-- 首版不做交互式浏览器 OAuth-flow 鉴权的远程 MCP；SSE 支持静态 headers 或 OAuth `client_credentials`，两者互斥。UI/spec 明确 browser OAuth deferred。
+- 首版不做交互式浏览器 OAuth-flow 鉴权的远程 MCP；SSE 支持静态 headers、OAuth `client_credentials`，以及浏览器 OAuth Authorization Code + PKCE 流。
 - P0 不为 custom adapter 暴露外部 MCP 工具;P1 已补 custom adapter MCP 工具暴露。
 - P0 不实现 per-tool-per-conversation 的 `ask` 审批门;当前 `trust` 先作为持久化/展示字段。
 
@@ -151,9 +151,9 @@ createdAt     integer
 |---|---|---|
 | **P0** | 数据模型(`mcp_servers` + `agents.mcpServerIds`)+ **claude-code/codex 接线** + 全局 server 配置 + agent 选用 | ✅ 已实现 |
 | **P1** | **custom 的 MCP 客户端层**(连接 / listTools / 名字空间 / loop 路由 / 清理) | ✅ 已实现 |
-| **P2** | `ask` 审批门、SSE/OAuth、连接池、危险命令提示 | 部分实现: custom/Claude `trust='ask'` gate, Codex skips `ask`, settings preview, dangerous command prompts, custom SSE pool, SSE OAuth `client_credentials`; browser OAuth deferred |
+| **P2** | `ask` 审批门、SSE/OAuth、连接池、危险命令提示 | 已实现: custom/Claude `trust='ask'` gate, Codex skips `ask`, settings preview, dangerous command prompts, custom SSE pool, SSE OAuth `client_credentials`, browser OAuth Authorization Code + PKCE |
 
-> 即「先让真 agent 平台(claude-code/codex)接上外部 MCP(便宜),再补 custom(贵)」。当前 P0/P1 均已完成,custom/Claude P2 审批门、Codex `trust='always'` 收敛、设置页 listTools 预览、reserved namespace、危险命令提示、custom SSE pool 与 SSE OAuth `client_credentials` 已落地;后续重点转向 browser OAuth 设计与 provider smoke。
+> 即「先让真 agent 平台(claude-code/codex)接上外部 MCP(便宜),再补 custom(贵)」。当前 P0/P1 均已完成,custom/Claude P2 审批门、Codex `trust='always'` 收敛、设置页 listTools 预览、reserved namespace、危险命令提示、custom SSE pool、SSE OAuth `client_credentials` 与 browser OAuth Authorization Code + PKCE 已落地;后续重点转向新增 provider smoke 和更细的安全硬化。
 
 ---
 

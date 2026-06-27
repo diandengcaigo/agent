@@ -159,7 +159,7 @@ Do not leave A1/A2/A3/A4/B1 as future work when code already landed.
 
 - [x] **Step 3: Keep release docs precise**
 
-State that formal v1.0 remains gated on provider smoke credentials and that interactive/browser OAuth remains deferred while SSE `client_credentials` is implemented.
+State that formal v1.0 remains gated on provider smoke credentials and that interactive/browser OAuth is implemented for SSE Authorization Code + PKCE while SSE `client_credentials` is also implemented.
 
 ### Task 5: OpenSpec Residual Checkboxes
 
