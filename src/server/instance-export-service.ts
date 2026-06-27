@@ -62,10 +62,17 @@ export interface MemoryExport {
 
 export interface CronJobExport {
   id: string; name: string; schedule: string; prompt: string
+  skillIds: string[]; agentId: string; conversationId: string
+  enabled: boolean; lastRunAt: number | null
+  lastRunStatus: 'success' | 'failed' | null
+  nextRunAt: number
 }
 
 export interface WebhookExport {
   id: string; name: string; path: string; skillIds: string[]
+  secret: string; prompt: string
+  agentId: string; conversationId: string
+  enabled: boolean
 }
 
 export interface ConversationExport {
@@ -83,6 +90,8 @@ export interface MessageExport {
 export interface ArtifactExport {
   id: string; type: string; name: string
   content: string; conversationId: string
+  version: number; parentArtifactId: string | null
+  createdByAgentId: string; createdAt: number
 }
 
 export interface InstancePackage {
@@ -197,6 +206,13 @@ export async function gatherCronJobs(): Promise<CronJobExport[]> {
     name: row.name ?? row.id.slice(0, 8),
     schedule: row.schedule,
     prompt: row.prompt,
+    skillIds: row.skillIds ?? [],
+    agentId: row.agentId,
+    conversationId: row.conversationId,
+    enabled: row.enabled,
+    lastRunAt: row.lastRunAt,
+    lastRunStatus: row.lastRunStatus,
+    nextRunAt: row.nextRunAt,
   }))
 }
 
@@ -206,7 +222,12 @@ export async function gatherWebhooks(): Promise<WebhookExport[]> {
     id: row.id,
     name: row.name,
     path: row.path,
+    secret: row.secret,
+    prompt: row.prompt,
     skillIds: (row.skillIds as string[]) ?? [],
+    agentId: row.agentId,
+    conversationId: row.conversationId,
+    enabled: row.enabled,
   }))
 }
 
@@ -253,6 +274,10 @@ export async function gatherConversations(
         name: art.title ?? art.id.slice(0, 12),
         content,
         conversationId: art.conversationId,
+        version: art.version,
+        parentArtifactId: art.parentArtifactId,
+        createdByAgentId: art.createdByAgentId,
+        createdAt: art.createdAt,
       })
     }
   }

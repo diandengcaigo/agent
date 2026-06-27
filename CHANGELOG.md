@@ -27,7 +27,8 @@ All notable changes to AgentHub will be documented in this file.
   - Management UI "实例"tab — 实例信息、导出下载、导入预览、冲突策略、确认导入
   - Agent 脱敏（apiKey/apiBaseUrl 自动剔除）
   - Preview/confirm 使用共享 pending token store，避免预览 token 确认时丢失
-  - 导入执行覆盖 Agent、Skill、Memory、Conversation、Message；Cron/Webhook 仍需补齐 schema 关系字段后恢复执行
+  - 导入执行覆盖 Agent、Skill、Memory、Conversation、Message、Cron、Webhook、Artifact
+  - 冲突策略支持 skip / overwrite / rename，预览区分 ID、Memory 内容、Webhook path 冲突
 
 - **Management UI** — 管理面板扩展 PAAC + 实例 panel
 - **Audit page** — 审计页面支持 PAAC 实体事件类型
@@ -36,7 +37,8 @@ All notable changes to AgentHub will be documented in this file.
 
 - typecheck ✅
 - A4.5 focused tests ✅ (`instance-export-service`, `instance-import-service`, import preview→confirm route)
-- 测试：72 files / 479 passed / 1 skipped（隔离 `AGENTHUB_DATA_DIR`）
+- A4.5 round-trip ✅（临时源实例导出 → 临时目标实例导入 → 校验实体计数）
+- 测试：72 files / 486 passed / 1 skipped（隔离 `AGENTHUB_DATA_DIR`）
 - build ✅
 - lint: 0 errors / 7 warnings
 - E2E: 7 passed (native handoff/blocker)

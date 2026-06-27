@@ -40,13 +40,14 @@ interface ConversationListResponse {
 }
 
 type ImportEntityType = 'agent' | 'skill' | 'memory' | 'cron' | 'webhook' | 'conversation'
-type ImportStrategy = 'skip' | 'overwrite'
+type ImportStrategy = 'skip' | 'overwrite' | 'rename'
 
 interface PreviewItem {
   id: string
   name: string
   status: 'new' | 'conflict'
   existingName?: string
+  conflictReason?: 'id' | 'content' | 'path'
 }
 
 interface ImportPreview {
@@ -403,6 +404,7 @@ export default function InstancePanel() {
                       </div>
                       <div className="mt-0.5 truncate text-xs text-muted-foreground">
                         {entityLabel(item.type)} · {item.id}
+                        {item.conflictReason ? ` · ${conflictReasonLabel(item.conflictReason)}` : ''}
                       </div>
                     </div>
                     <select
@@ -416,6 +418,7 @@ export default function InstancePanel() {
                       }}
                     >
                       <option value="overwrite">导入</option>
+                      <option value="rename">重命名导入</option>
                       <option value="skip">跳过</option>
                     </select>
                   </div>
@@ -508,4 +511,13 @@ function entityLabel(type: ImportEntityType): string {
     conversation: 'Conversation',
   }
   return labels[type]
+}
+
+function conflictReasonLabel(reason: NonNullable<PreviewItem['conflictReason']>): string {
+  const labels: Record<NonNullable<PreviewItem['conflictReason']>, string> = {
+    id: 'ID 冲突',
+    content: '内容重复',
+    path: 'Path 冲突',
+  }
+  return labels[reason]
 }

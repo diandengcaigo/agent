@@ -1,12 +1,16 @@
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import { gunzipSync } from 'zlib'
+import { newId } from '@/server/ids'
 import type {
   AgentInsert,
   AgentSkillInsert,
+  ArtifactInsert,
   ConversationInsert,
+  CronJobInsert,
   MessageInsert,
   ProjectMemoryInsert,
+  WebhookSubscriptionInsert,
 } from '@/db/schema'
 import type {
   InstancePackage,
@@ -24,6 +28,7 @@ export interface PreviewItem {
   id: string; name: string
   status: 'new' | 'conflict'
   existingName?: string
+  conflictReason?: 'id' | 'content' | 'path'
 }
 
 export interface ImportPreview {
@@ -40,6 +45,47 @@ export interface ImportError {
 
 function getErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
+}
+
+type ImportEntity = 'agent' | 'skill' | 'memory' | 'conversation' | 'cron' | 'webhook' | 'artifact'
+
+async function deleteExisting(type: ImportEntity, id: string): Promise<void> {
+  switch (type) {
+    case 'agent':
+      await db.delete(schema.agents).where(eq(schema.agents.id, id))
+      return
+    case 'skill':
+      await db.delete(schema.agentSkills).where(eq(schema.agentSkills.id, id))
+      return
+    case 'memory':
+      await db.delete(schema.projectMemories).where(eq(schema.projectMemories.id, id))
+      return
+    case 'conversation':
+      await db.delete(schema.conversations).where(eq(schema.conversations.id, id))
+      return
+    case 'cron':
+      await db.delete(schema.cronJobs).where(eq(schema.cronJobs.id, id))
+      return
+    case 'webhook':
+      await db.delete(schema.webhookSubscriptions).where(eq(schema.webhookSubscriptions.id, id))
+      return
+    case 'artifact':
+      await db.delete(schema.artifacts).where(eq(schema.artifacts.id, id))
+      return
+  }
+}
+
+function renamedId(type: ImportEntity): string {
+  const prefixes: Record<ImportEntity, string> = {
+    agent: 'ag',
+    skill: 'sk',
+    memory: 'pm',
+    conversation: 'conv',
+    cron: 'cron',
+    webhook: 'wh',
+    artifact: 'art',
+  }
+  return newId(prefixes[type])
 }
 
 // ─── Unpack ───
@@ -98,12 +144,16 @@ async function checkConflicts(
     .from(table)
     .where(inArray(table.id, ids))
   const existingMap = new Map(existing.map((row) => [row.id, row.name]))
-  return ids.map(id => ({
-    id,
-    name: id.slice(0, 12),
-    status: existingMap.has(id) ? 'conflict' as const : 'new' as const,
-    existingName: existingMap.get(id),
-  }))
+  return ids.map(id => {
+    const hasConflict = existingMap.has(id)
+    return {
+      id,
+      name: id.slice(0, 12),
+      status: hasConflict ? 'conflict' as const : 'new' as const,
+      existingName: existingMap.get(id),
+      conflictReason: hasConflict ? 'id' as const : undefined,
+    }
+  })
 }
 
 async function checkMemoriesByContent(memories: MemoryExport[]): Promise<PreviewItem[]> {
@@ -118,6 +168,8 @@ async function checkMemoriesByContent(memories: MemoryExport[]): Promise<Preview
     id: m.id,
     name: m.content.slice(0, 40),
     status: existingMap.has(`${m.type}:${m.content}`) ? 'conflict' as const : 'new' as const,
+    existingName: existingMap.get(`${m.type}:${m.content}`),
+    conflictReason: existingMap.has(`${m.type}:${m.content}`) ? 'content' as const : undefined,
   }))
 }
 
@@ -132,6 +184,7 @@ async function checkWebhooksByPath(webhooks: WebhookExport[]): Promise<PreviewIt
     id: w.id,
     name: w.name,
     status: existingPaths.has(w.path) ? 'conflict' as const : 'new' as const,
+    conflictReason: existingPaths.has(w.path) ? 'path' as const : undefined,
   }))
 }
 
@@ -149,8 +202,13 @@ export async function executeImport(
       const key = `agent:${agent.id}`
       const resolution = resolutionMap.get(key)
       if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const id = resolution.strategy === 'rename' ? renamedId('agent') : agent.id
+      const name = resolution.strategy === 'rename' && resolution.newName ? resolution.newName : agent.name
+      if (resolution.strategy === 'overwrite') {
+        await deleteExisting('agent', agent.id)
+      }
       const row: AgentInsert = {
-        id: agent.id, name: agent.name,
+        id, name,
         avatar: agent.avatar, description: agent.description,
         capabilities: agent.capabilities,
         systemPrompt: agent.systemPrompt,
@@ -180,8 +238,13 @@ export async function executeImport(
       const key = `skill:${skill.id}`
       const resolution = resolutionMap.get(key)
       if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const id = resolution.strategy === 'rename' ? renamedId('skill') : skill.id
+      const name = resolution.strategy === 'rename' && resolution.newName ? resolution.newName : skill.name
+      if (resolution.strategy === 'overwrite') {
+        await deleteExisting('skill', skill.id)
+      }
       const row: AgentSkillInsert = {
-        id: skill.id, name: skill.name,
+        id, name,
         description: skill.description, content: skill.content,
         triggerKeywords: skill.triggerKeywords,
         tags: skill.tags,
@@ -204,8 +267,12 @@ export async function executeImport(
       const key = `memory:${memory.id}`
       const resolution = resolutionMap.get(key)
       if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const id = resolution.strategy === 'rename' ? renamedId('memory') : memory.id
+      if (resolution.strategy === 'overwrite') {
+        await deleteExisting('memory', memory.id)
+      }
       const row: ProjectMemoryInsert = {
-        id: memory.id,
+        id,
         projectId: 'imported',
         type: memory.type,
         content: memory.content,
@@ -233,9 +300,14 @@ export async function executeImport(
       const resolution = resolutionMap.get(key)
       if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
       const now = Date.now()
+      const id = resolution.strategy === 'rename' ? renamedId('conversation') : conversation.id
+      const title = resolution.strategy === 'rename' && resolution.newName ? resolution.newName : conversation.title
+      if (resolution.strategy === 'overwrite') {
+        await deleteExisting('conversation', conversation.id)
+      }
       const conversationRow: ConversationInsert = {
-        id: conversation.id,
-        title: conversation.title,
+        id,
+        title,
         mode: conversation.mode,
         agentIds: conversation.agentIds,
         createdAt: now,
@@ -246,8 +318,8 @@ export async function executeImport(
 
       for (const message of conversation.messages) {
         const messageRow: MessageInsert = {
-          id: message.id,
-          conversationId: conversation.id,
+          id: resolution.strategy === 'rename' ? newId('msg') : message.id,
+          conversationId: id,
           role: message.role as MessageInsert['role'],
           parts: message.parts as MessageInsert['parts'],
           status: 'complete',
@@ -262,6 +334,111 @@ export async function executeImport(
         result.skipped++
       } else {
         result.errors.push({ itemType: 'conversation', itemId: conversation.id, message })
+      }
+    }
+  }
+
+  for (const cronJob of pkg.cronJobs) {
+    try {
+      const key = `cron:${cronJob.id}`
+      const resolution = resolutionMap.get(key)
+      if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const now = Date.now()
+      const id = resolution.strategy === 'rename' ? renamedId('cron') : cronJob.id
+      const name = resolution.strategy === 'rename' && resolution.newName ? resolution.newName : cronJob.name
+      if (resolution.strategy === 'overwrite') {
+        await deleteExisting('cron', cronJob.id)
+      }
+      const row: CronJobInsert = {
+        id,
+        name,
+        schedule: cronJob.schedule,
+        prompt: cronJob.prompt,
+        skillIds: cronJob.skillIds,
+        agentId: cronJob.agentId,
+        conversationId: cronJob.conversationId,
+        enabled: cronJob.enabled,
+        lastRunAt: cronJob.lastRunAt,
+        lastRunStatus: cronJob.lastRunStatus,
+        nextRunAt: cronJob.nextRunAt,
+        createdAt: now,
+        updatedAt: now,
+      }
+      await db.insert(schema.cronJobs).values(row)
+      result.imported.cronJobs = (result.imported.cronJobs ?? 0) + 1
+    } catch (err) {
+      const message = getErrorMessage(err)
+      if (message.includes('UNIQUE constraint')) {
+        result.skipped++
+      } else {
+        result.errors.push({ itemType: 'cron', itemId: cronJob.id, message })
+      }
+    }
+  }
+
+  for (const webhook of pkg.webhooks) {
+    try {
+      const key = `webhook:${webhook.id}`
+      const resolution = resolutionMap.get(key)
+      if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const id = resolution.strategy === 'rename' ? renamedId('webhook') : webhook.id
+      const name = resolution.strategy === 'rename' && resolution.newName ? resolution.newName : webhook.name
+      if (resolution.strategy === 'overwrite') {
+        await deleteExisting('webhook', webhook.id)
+      }
+      const row: WebhookSubscriptionInsert = {
+        id,
+        name,
+        path: webhook.path,
+        secret: webhook.secret,
+        prompt: webhook.prompt,
+        skillIds: webhook.skillIds,
+        agentId: webhook.agentId,
+        conversationId: webhook.conversationId,
+        enabled: webhook.enabled,
+        createdAt: Date.now(),
+      }
+      await db.insert(schema.webhookSubscriptions).values(row)
+      result.imported.webhooks = (result.imported.webhooks ?? 0) + 1
+    } catch (err) {
+      const message = getErrorMessage(err)
+      if (message.includes('UNIQUE constraint')) {
+        result.skipped++
+      } else {
+        result.errors.push({ itemType: 'webhook', itemId: webhook.id, message })
+      }
+    }
+  }
+
+  for (const artifact of pkg.artifacts) {
+    try {
+      const key = `artifact:${artifact.id}`
+      const resolution = resolutionMap.get(key)
+      if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const id = resolution.strategy === 'rename' ? renamedId('artifact') : artifact.id
+      const title = resolution.strategy === 'rename' && resolution.newName ? resolution.newName : artifact.name
+      if (resolution.strategy === 'overwrite') {
+        await deleteExisting('artifact', artifact.id)
+      }
+      const row: ArtifactInsert = {
+        id,
+        conversationId: artifact.conversationId,
+        type: artifact.type as ArtifactInsert['type'],
+        title,
+        content: JSON.parse(artifact.content) as ArtifactInsert['content'],
+        version: artifact.version,
+        parentArtifactId: artifact.parentArtifactId,
+        createdByAgentId: artifact.createdByAgentId,
+        createdAt: artifact.createdAt,
+      }
+      await db.insert(schema.artifacts).values(row)
+      result.imported.artifacts = (result.imported.artifacts ?? 0) + 1
+    } catch (err) {
+      const message = getErrorMessage(err)
+      if (message.includes('UNIQUE constraint')) {
+        result.skipped++
+      } else {
+        result.errors.push({ itemType: 'artifact', itemId: artifact.id, message })
       }
     }
   }

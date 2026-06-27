@@ -4,6 +4,8 @@ import {
   ExportOptionsSchema,
   exportInstance,
   gatherConversations,
+  gatherCronJobs,
+  gatherWebhooks,
   packArchive,
 } from './instance-export-service'
 import type { InstancePackage } from './instance-export-service'
@@ -296,6 +298,76 @@ describe('gatherConversations', () => {
     const orderBy = dbMocks.messagesFindMany.mock.calls[0][0].orderBy
     expect(orderBy({ createdAt: 'messages.createdAt' }, { asc: drizzleMocks.asc })).toEqual([
       { op: 'asc', field: 'messages.createdAt' },
+    ])
+  })
+})
+
+// ====== gatherCronJobs / gatherWebhooks ======
+
+describe('gatherCronJobs', () => {
+  it('exports fields required to recreate cron jobs', async () => {
+    dbMocks.cronJobsFindMany.mockResolvedValue([
+      {
+        id: 'cron_1',
+        name: 'Daily plan',
+        schedule: '0 9 * * *',
+        prompt: 'Plan the day',
+        skillIds: ['sk_1'],
+        agentId: 'ag_1',
+        conversationId: 'conv_1',
+        enabled: true,
+        lastRunAt: 100,
+        lastRunStatus: 'success',
+        nextRunAt: 200,
+      },
+    ])
+
+    await expect(gatherCronJobs()).resolves.toEqual([
+      {
+        id: 'cron_1',
+        name: 'Daily plan',
+        schedule: '0 9 * * *',
+        prompt: 'Plan the day',
+        skillIds: ['sk_1'],
+        agentId: 'ag_1',
+        conversationId: 'conv_1',
+        enabled: true,
+        lastRunAt: 100,
+        lastRunStatus: 'success',
+        nextRunAt: 200,
+      },
+    ])
+  })
+})
+
+describe('gatherWebhooks', () => {
+  it('exports fields required to recreate webhook subscriptions', async () => {
+    dbMocks.webhookSubscriptionsFindMany.mockResolvedValue([
+      {
+        id: 'wh_1',
+        name: 'Deploy hook',
+        path: '/deploy',
+        secret: 'shared-secret',
+        prompt: 'Handle deploy',
+        skillIds: ['sk_1'],
+        agentId: 'ag_1',
+        conversationId: 'conv_1',
+        enabled: true,
+      },
+    ])
+
+    await expect(gatherWebhooks()).resolves.toEqual([
+      {
+        id: 'wh_1',
+        name: 'Deploy hook',
+        path: '/deploy',
+        secret: 'shared-secret',
+        prompt: 'Handle deploy',
+        skillIds: ['sk_1'],
+        agentId: 'ag_1',
+        conversationId: 'conv_1',
+        enabled: true,
+      },
     ])
   })
 })
