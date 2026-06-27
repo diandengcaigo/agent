@@ -33,7 +33,7 @@
 **非目标(首版)**
 - 不替换内置工具(`agenthub` server 仍是内部桥接,见 spec 05/07)。
 - 不做 MCP server 的**发布/托管**(AgentHub 仍只作为 MCP client)。
-- 首版不做交互式浏览器 OAuth-flow 鉴权的远程 MCP；SSE 支持静态 headers、OAuth `client_credentials`，以及浏览器 OAuth Authorization Code + PKCE 流。
+- SSE 支持静态 headers、OAuth `client_credentials`，以及浏览器 OAuth Authorization Code + PKCE 流。
 - P0 不为 custom adapter 暴露外部 MCP 工具;P1 已补 custom adapter MCP 工具暴露。
 - P0 不实现 per-tool-per-conversation 的 `ask` 审批门;当前 `trust` 先作为持久化/展示字段。
 

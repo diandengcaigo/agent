@@ -1610,9 +1610,9 @@ function McpServersSettings({
                       className="font-mono text-xs"
                     />
                   </div>
-                  <p className="text-[11px] leading-4 text-muted-foreground">
-                    仅支持机器到机器 client_credentials。交互式 browser OAuth 仍需目标 provider、redirect URI 和 token 存储策略。
-                  </p>
+                    <p className="text-[11px] leading-4 text-muted-foreground">
+                      支持静态 headers、OAuth client_credentials，以及浏览器 OAuth Authorization Code + PKCE。
+                    </p>
                 </div>
               ) : null}
               {form.authType === 'oauth_authorization_code' ? (

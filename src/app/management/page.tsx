@@ -18,6 +18,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 
 import InstancePanel from '@/components/instance-panel'
@@ -147,6 +148,8 @@ const EMPTY_FORMS: ManagementForms = {
 }
 
 export default function ManagementPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
   const [data, setData] = useState<ManagementData>({
     cronJobs: [],
     webhookSubscriptions: [],
@@ -270,6 +273,18 @@ export default function ManagementPage() {
     // Initial management snapshot only; filters reload through the search form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    const oauthStatus = searchParams.get('mcp_oauth')
+    if (!oauthStatus) return
+    const message = searchParams.get('message')
+    if (oauthStatus === 'success') {
+      setNotice('External MCP browser OAuth connected successfully')
+    } else if (oauthStatus === 'error') {
+      setError(message ? `External MCP browser OAuth failed: ${message}` : 'External MCP browser OAuth failed')
+    }
+    router.replace('/management')
+  }, [router, searchParams])
 
   function updateForm<K extends keyof ManagementForms>(key: K, value: ManagementForms[K]) {
     setForms((current) => ({ ...current, [key]: value }))
