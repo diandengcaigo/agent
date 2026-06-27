@@ -24,8 +24,10 @@ All notable changes to AgentHub will be documented in this file.
   - `POST /api/instances/export` — 导出实例为 gzip 包（Agent/Skill/Memory/配置）
   - `POST /api/instances/import/preview` — 上传 + 冲突检测预览
   - `POST /api/instances/import/confirm` — 冲突解决 + 执行导入
-  - Management UI "实例"tab — 导出按钮 + 实例信息卡片
+  - Management UI "实例"tab — 实例信息、导出下载、导入预览、冲突策略、确认导入
   - Agent 脱敏（apiKey/apiBaseUrl 自动剔除）
+  - Preview/confirm 使用共享 pending token store，避免预览 token 确认时丢失
+  - 导入执行覆盖 Agent、Skill、Memory、Conversation、Message；Cron/Webhook 仍需补齐 schema 关系字段后恢复执行
 
 - **Management UI** — 管理面板扩展 PAAC + 实例 panel
 - **Audit page** — 审计页面支持 PAAC 实体事件类型
@@ -33,11 +35,12 @@ All notable changes to AgentHub will be documented in this file.
 ### Verification
 
 - typecheck ✅
-- 测试：70 files / 472 passed / 1 skipped
+- A4.5 focused tests ✅ (`instance-export-service`, `instance-import-service`, import preview→confirm route)
+- 测试：72 files / 479 passed / 1 skipped（隔离 `AGENTHUB_DATA_DIR`）
 - build ✅
 - lint: 0 errors / 7 warnings
 - E2E: 7 passed (native handoff/blocker)
-- Provider smoke: passed (DeepSeek openai-compatible)
+- Provider smoke: configuration-gated; formal v1.0 still requires real provider smoke evidence
 - /audit operator notes: verified with real task event data
 
 ### Known Limitations

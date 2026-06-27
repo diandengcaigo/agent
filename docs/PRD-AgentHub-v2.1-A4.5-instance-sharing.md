@@ -4,6 +4,15 @@
 
 ---
 
+## 实现状态（2026-06-27）
+
+- 已落地：实例导出 gzip、Agent 脱敏、导入预览、preview→confirm 共享 token、Management 实例页导入预览/冲突策略/确认导入。
+- 已覆盖导入执行：Agent、Skill、Memory、Conversation、Message。
+- 已验证：`pnpm vitest run src/server/instance-export-service.test.ts src/server/instance-import-service.test.ts src/app/api/instances/import/route.test.ts`；`pnpm typecheck`。
+- 当前限制：Cron/Webhook 的 PRD 导出结构缺少真实 schema 必填关系字段（agentId、conversationId、secret/prompt 等），当前只参与预览，执行导入需在导出格式补字段后恢复。
+
+---
+
 ## 文件清单（精确）
 
 ```

@@ -1,5 +1,6 @@
 import { eq, inArray } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
+import { createHash } from 'crypto'
 
 export const ARCHIVE_VERSION = 1
 export const MAX_ARCHIVE_SIZE = 100 * 1024 * 1024
@@ -113,7 +114,22 @@ export interface ImportResult {
 
 // ─── Sanitize ───
 
-export function sanitizeAgent(row: Record<string, any>): AgentExport {
+type SanitizableAgent = {
+  [key: string]: unknown
+  id?: string
+  name?: string
+  avatar?: string | null
+  description?: string | null
+  capabilities?: unknown
+  systemPrompt?: string | null
+  adapterName?: string | null
+  modelProvider?: string | null
+  modelId?: string | null
+  toolNames?: unknown
+  supportsVision?: boolean | null
+}
+
+export function sanitizeAgent(row: SanitizableAgent): AgentExport {
   return {
     id: row.id ?? '',
     name: row.name ?? '',
@@ -149,7 +165,6 @@ export async function gatherSkills(skillIds?: string[]): Promise<SkillExport[]> 
       })
     : await db.query.agentSkills.findMany()
   return rows
-    .filter((row) => !row.isBuiltin)
     .map((row) => ({
       id: row.id,
       name: row.name,
@@ -171,7 +186,7 @@ export async function gatherMemories(): Promise<MemoryExport[]> {
     id: row.id,
     type: row.type as MemoryExport['type'],
     content: row.content,
-    tags: (row.tags as string[]) ?? [],
+    tags: [],
   }))
 }
 
@@ -208,6 +223,7 @@ export async function gatherConversations(
   for (const conv of convRows) {
     const msgRows = await db.query.messages.findMany({
       where: eq(schema.messages.conversationId, conv.id),
+      orderBy: (messages, { asc }) => [asc(messages.createdAt)],
       limit: 1000,
     })
     conversations.push({
@@ -229,12 +245,13 @@ export async function gatherConversations(
       where: inArray(schema.artifacts.conversationId, ids),
     })
     for (const art of artRows) {
-      if (!art.content || Buffer.byteLength(art.content, 'utf8') > MAX_ARTIFACT_SIZE) continue
+      const content = JSON.stringify(art.content)
+      if (!content || Buffer.byteLength(content, 'utf8') > MAX_ARTIFACT_SIZE) continue
       artifacts.push({
         id: art.id,
         type: art.type ?? 'unknown',
-        name: art.name ?? art.id.slice(0, 12),
-        content: art.content,
+        name: art.title ?? art.id.slice(0, 12),
+        content,
         conversationId: art.conversationId,
       })
     }
@@ -253,11 +270,10 @@ function buildManifest(
   webhooks: WebhookExport[],
   convData: { conversations: ConversationExport[]; artifacts: ArtifactExport[] },
 ): InstanceManifest {
-  const crypto = require('crypto')
   return {
     version: 1,
     exportedAt: Date.now(),
-    sourceFingerprint: crypto.createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16),
+    sourceFingerprint: createHash('sha256').update(process.cwd()).digest('hex').slice(0, 16),
     agentCount: agents.length,
     skillCount: skills.length,
     memoryCount: memories.length,
@@ -305,6 +321,10 @@ export async function exportInstance(options: ExportOptions): Promise<{
     artifacts: convData.artifacts,
   }
 
+  return { pkg, buffer: await packArchive(pkg) }
+}
+
+export async function packArchive(pkg: InstancePackage): Promise<Buffer> {
   const json = JSON.stringify(pkg)
   const { gzipSync } = await import('zlib')
   const compressed = gzipSync(json)
@@ -313,5 +333,5 @@ export async function exportInstance(options: ExportOptions): Promise<{
     throw new Error('Archive exceeds maximum size of 100MB')
   }
 
-  return { pkg, buffer: compressed }
+  return compressed
 }

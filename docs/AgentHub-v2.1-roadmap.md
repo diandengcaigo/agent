@@ -14,6 +14,7 @@
 | A2 启动页选择实例 | ✅ 已落地 | 实例选择/数据目录启动路径已由当前代码追上 |
 | A3 Docker 一键部署 | ✅ 已落地 | 容器化交付已由当前代码追上 |
 | A4 Skill 导出/导入 | ✅ 已落地 | Skill 迁移能力已由当前代码追上 |
+| A4.5 实例共享 | ✅ 已落地 | Management 实例页支持导出、导入预览、冲突策略、确认导入；Cron/Webhook 执行导入待关系字段补齐 |
 | B1 ETF 量化分析师 | ✅ 已落地 | `etf_lab` + `ag_etf_analyst` + Skill |
 | B2 FDS 火灾仿真工程师 | ✅ 已落地 | `fds_sim` + `ag_fds_engineer` + `sk_fds_simulation` |
 

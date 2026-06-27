@@ -1,8 +1,21 @@
-import { eq, inArray, and } from 'drizzle-orm'
+import { inArray } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
-import type { InstancePackage, ImportResult, ConflictResolution } from '@/server/instance-export-service'
+import { gunzipSync } from 'zlib'
+import type {
+  AgentInsert,
+  AgentSkillInsert,
+  ConversationInsert,
+  MessageInsert,
+  ProjectMemoryInsert,
+} from '@/db/schema'
+import type {
+  InstancePackage,
+  ImportResult,
+  ConflictResolution,
+  MemoryExport,
+  WebhookExport,
+} from '@/server/instance-export-service'
 import { ARCHIVE_VERSION, MAX_ARCHIVE_SIZE } from '@/server/instance-export-service'
-import { newId } from '@/server/ids'
 
 export type ConflictStrategy = 'skip' | 'overwrite' | 'rename'
 export type ConflictEntityType = 'agent' | 'skill' | 'memory' | 'cron' | 'webhook' | 'conversation'
@@ -25,10 +38,13 @@ export interface ImportError {
   itemType: string; itemId: string; message: string
 }
 
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 // ─── Unpack ───
 
 export function unpackArchive(buffer: Buffer): InstancePackage {
-  const { gunzipSync } = require('zlib')
   const data = gunzipSync(buffer)
   if (data.length > MAX_ARCHIVE_SIZE * 2) {
     throw new Error('Archive too large after decompression')
@@ -45,12 +61,12 @@ export function unpackArchive(buffer: Buffer): InstancePackage {
 export async function previewImport(pkg: InstancePackage): Promise<ImportPreview> {
   const [agents, skills, memories, cronJobs, webhooks, conversations] =
     await Promise.all([
-      checkConflicts('agents', pkg.agents.map(a => a.id), 'name'),
-      checkConflicts('agentSkills', pkg.skills.map(s => s.id), 'name'),
+      checkConflicts('agents', pkg.agents.map(a => a.id)),
+      checkConflicts('agentSkills', pkg.skills.map(s => s.id)),
       checkMemoriesByContent(pkg.memories),
-      checkConflicts('cronJobs', pkg.cronJobs.map(c => c.id), 'name'),
+      checkConflicts('cronJobs', pkg.cronJobs.map(c => c.id)),
       checkWebhooksByPath(pkg.webhooks),
-      checkConflicts('conversations', pkg.conversations.map(c => c.id), 'title'),
+      checkConflicts('conversations', pkg.conversations.map(c => c.id)),
     ])
 
   const all = [...agents, ...skills, ...memories, ...cronJobs, ...webhooks, ...conversations]
@@ -66,15 +82,22 @@ export async function previewImport(pkg: InstancePackage): Promise<ImportPreview
 async function checkConflicts(
   tableName: 'agents' | 'agentSkills' | 'conversations' | 'cronJobs',
   ids: string[],
-  nameField: string,
 ): Promise<PreviewItem[]> {
   if (!ids.length) return []
   const table = schema[tableName]
+  const nameColumn =
+    tableName === 'conversations'
+      ? schema.conversations.title
+      : tableName === 'agents'
+        ? schema.agents.name
+        : tableName === 'agentSkills'
+          ? schema.agentSkills.name
+          : schema.cronJobs.name
   const existing = await db
-    .select({ id: table.id, name: (table as any)[nameField] })
+    .select({ id: table.id, name: nameColumn })
     .from(table)
     .where(inArray(table.id, ids))
-  const existingMap = new Map(existing.map((r: any) => [r.id, r.name]))
+  const existingMap = new Map(existing.map((row) => [row.id, row.name]))
   return ids.map(id => ({
     id,
     name: id.slice(0, 12),
@@ -83,7 +106,7 @@ async function checkConflicts(
   }))
 }
 
-async function checkMemoriesByContent(memories: ImportPreview['memories']): Promise<PreviewItem[]> {
+async function checkMemoriesByContent(memories: MemoryExport[]): Promise<PreviewItem[]> {
   if (!memories.length) return []
   const all = await db.select({
     id: schema.projectMemories.id,
@@ -93,12 +116,12 @@ async function checkMemoriesByContent(memories: ImportPreview['memories']): Prom
   const existingMap = new Map(all.map(m => [`${m.type}:${m.content}`, m.id]))
   return memories.map(m => ({
     id: m.id,
-    name: m.name,
-    status: existingMap.has(`${(m as any).type}:${(m as any).content}`) ? 'conflict' as const : 'new' as const,
+    name: m.content.slice(0, 40),
+    status: existingMap.has(`${m.type}:${m.content}`) ? 'conflict' as const : 'new' as const,
   }))
 }
 
-async function checkWebhooksByPath(webhooks: ImportPreview['webhooks']): Promise<PreviewItem[]> {
+async function checkWebhooksByPath(webhooks: WebhookExport[]): Promise<PreviewItem[]> {
   if (!webhooks.length) return []
   const all = await db.select({
     id: schema.webhookSubscriptions.id,
@@ -108,7 +131,7 @@ async function checkWebhooksByPath(webhooks: ImportPreview['webhooks']): Promise
   return webhooks.map(w => ({
     id: w.id,
     name: w.name,
-    status: existingPaths.has((w as any).path) ? 'conflict' as const : 'new' as const,
+    status: existingPaths.has(w.path) ? 'conflict' as const : 'new' as const,
   }))
 }
 
@@ -119,32 +142,35 @@ export async function executeImport(
   resolutions: ConflictResolution[],
 ): Promise<ImportResult> {
   const result: ImportResult = { imported: {}, skipped: 0, errors: [] }
-  const resolutionMap = new Map(resolutions.map(r => [r.id, `${r.type}:${r.id}`]))
+  const resolutionMap = new Map(resolutions.map(r => [`${r.type}:${r.id}`, r]))
 
   for (const agent of pkg.agents) {
     try {
       const key = `agent:${agent.id}`
-      if (!resolutionMap.has(key)) { result.skipped++; continue }
-      await db.insert(schema.agents).values({
+      const resolution = resolutionMap.get(key)
+      if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const row: AgentInsert = {
         id: agent.id, name: agent.name,
         avatar: agent.avatar, description: agent.description,
-        capabilities: agent.capabilities as any,
+        capabilities: agent.capabilities,
         systemPrompt: agent.systemPrompt,
-        adapterName: agent.adapterName as any,
-        modelProvider: agent.modelProvider,
+        adapterName: agent.adapterName as AgentInsert['adapterName'],
+        modelProvider: agent.modelProvider as AgentInsert['modelProvider'],
         modelId: agent.modelId,
-        toolNames: agent.toolNames as any,
-        workspacePathAllowlist: [] as any,
+        toolNames: agent.toolNames,
+        workspacePathAllowlist: [],
         supportsVision: agent.supportsVision,
         isBuiltin: false, isOrchestrator: false,
-        createdAt: Date.now(), updatedAt: Date.now(),
-      } as any)
+        createdAt: Date.now(),
+      }
+      await db.insert(schema.agents).values(row)
       result.imported.agents = (result.imported.agents ?? 0) + 1
-    } catch (err: any) {
-      if (err.message?.includes('UNIQUE constraint')) {
+    } catch (err) {
+      const message = getErrorMessage(err)
+      if (message.includes('UNIQUE constraint')) {
         result.skipped++
       } else {
-        result.errors.push({ itemType: 'agent', itemId: agent.id, message: err.message })
+        result.errors.push({ itemType: 'agent', itemId: agent.id, message })
       }
     }
   }
@@ -152,21 +178,90 @@ export async function executeImport(
   for (const skill of pkg.skills) {
     try {
       const key = `skill:${skill.id}`
-      if (!resolutionMap.has(key)) { result.skipped++; continue }
-      await db.insert(schema.agentSkills).values({
+      const resolution = resolutionMap.get(key)
+      if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const row: AgentSkillInsert = {
         id: skill.id, name: skill.name,
         description: skill.description, content: skill.content,
-        triggerKeywords: skill.triggerKeywords as any,
-        tags: skill.tags as any,
-        isBuiltin: false,
+        triggerKeywords: skill.triggerKeywords,
+        tags: skill.tags,
         createdAt: Date.now(), updatedAt: Date.now(),
-      } as any)
+      }
+      await db.insert(schema.agentSkills).values(row)
       result.imported.skills = (result.imported.skills ?? 0) + 1
-    } catch (err: any) {
-      if (err.message?.includes('UNIQUE constraint')) {
+    } catch (err) {
+      const message = getErrorMessage(err)
+      if (message.includes('UNIQUE constraint')) {
         result.skipped++
       } else {
-        result.errors.push({ itemType: 'skill', itemId: skill.id, message: err.message })
+        result.errors.push({ itemType: 'skill', itemId: skill.id, message })
+      }
+    }
+  }
+
+  for (const memory of pkg.memories) {
+    try {
+      const key = `memory:${memory.id}`
+      const resolution = resolutionMap.get(key)
+      if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const row: ProjectMemoryInsert = {
+        id: memory.id,
+        projectId: 'imported',
+        type: memory.type,
+        content: memory.content,
+        source: 'user',
+        sourceSessionId: null,
+        relevanceScore: 0,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }
+      await db.insert(schema.projectMemories).values(row)
+      result.imported.memories = (result.imported.memories ?? 0) + 1
+    } catch (err) {
+      const message = getErrorMessage(err)
+      if (message.includes('UNIQUE constraint')) {
+        result.skipped++
+      } else {
+        result.errors.push({ itemType: 'memory', itemId: memory.id, message })
+      }
+    }
+  }
+
+  for (const conversation of pkg.conversations) {
+    try {
+      const key = `conversation:${conversation.id}`
+      const resolution = resolutionMap.get(key)
+      if (!resolution || resolution.strategy === 'skip') { result.skipped++; continue }
+      const now = Date.now()
+      const conversationRow: ConversationInsert = {
+        id: conversation.id,
+        title: conversation.title,
+        mode: conversation.mode,
+        agentIds: conversation.agentIds,
+        createdAt: now,
+        updatedAt: now,
+      }
+      await db.insert(schema.conversations).values(conversationRow)
+      result.imported.conversations = (result.imported.conversations ?? 0) + 1
+
+      for (const message of conversation.messages) {
+        const messageRow: MessageInsert = {
+          id: message.id,
+          conversationId: conversation.id,
+          role: message.role as MessageInsert['role'],
+          parts: message.parts as MessageInsert['parts'],
+          status: 'complete',
+          createdAt: message.createdAt,
+        }
+        await db.insert(schema.messages).values(messageRow)
+        result.imported.messages = (result.imported.messages ?? 0) + 1
+      }
+    } catch (err) {
+      const message = getErrorMessage(err)
+      if (message.includes('UNIQUE constraint')) {
+        result.skipped++
+      } else {
+        result.errors.push({ itemType: 'conversation', itemId: conversation.id, message })
       }
     }
   }

@@ -1,8 +1,70 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import {
   sanitizeAgent,
   ExportOptionsSchema,
+  exportInstance,
+  gatherConversations,
+  packArchive,
 } from './instance-export-service'
+import type { InstancePackage } from './instance-export-service'
+
+const dbMocks = vi.hoisted(() => ({
+  agentsFindMany: vi.fn(),
+  agentSkillsFindMany: vi.fn(),
+  appSettingsFindFirst: vi.fn(),
+  projectMemoriesFindMany: vi.fn(),
+  cronJobsFindMany: vi.fn(),
+  webhookSubscriptionsFindMany: vi.fn(),
+  conversationsFindMany: vi.fn(),
+  messagesFindMany: vi.fn(),
+  artifactsFindMany: vi.fn(),
+}))
+
+const drizzleMocks = vi.hoisted(() => ({
+  eq: vi.fn((field, value) => ({ op: 'eq', field, value })),
+  inArray: vi.fn((field, values) => ({ op: 'inArray', field, values })),
+  asc: vi.fn((field) => ({ op: 'asc', field })),
+}))
+
+vi.mock('drizzle-orm', () => ({
+  eq: drizzleMocks.eq,
+  inArray: drizzleMocks.inArray,
+}))
+
+vi.mock('@/db/client', () => ({
+  db: {
+    query: {
+      agents: { findMany: dbMocks.agentsFindMany },
+      agentSkills: { findMany: dbMocks.agentSkillsFindMany },
+      appSettings: { findFirst: dbMocks.appSettingsFindFirst },
+      projectMemories: { findMany: dbMocks.projectMemoriesFindMany },
+      cronJobs: { findMany: dbMocks.cronJobsFindMany },
+      webhookSubscriptions: { findMany: dbMocks.webhookSubscriptionsFindMany },
+      conversations: { findMany: dbMocks.conversationsFindMany },
+      messages: { findMany: dbMocks.messagesFindMany },
+      artifacts: { findMany: dbMocks.artifactsFindMany },
+    },
+  },
+  schema: {
+    conversations: { id: 'conversations.id' },
+    messages: { conversationId: 'messages.conversationId', createdAt: 'messages.createdAt' },
+    artifacts: { conversationId: 'artifacts.conversationId' },
+  },
+}))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  dbMocks.agentsFindMany.mockResolvedValue([])
+  dbMocks.agentSkillsFindMany.mockResolvedValue([])
+  dbMocks.appSettingsFindFirst.mockResolvedValue(null)
+  dbMocks.projectMemoriesFindMany.mockResolvedValue([])
+  dbMocks.cronJobsFindMany.mockResolvedValue([])
+  dbMocks.webhookSubscriptionsFindMany.mockResolvedValue([])
+  dbMocks.conversationsFindMany.mockResolvedValue([])
+  dbMocks.messagesFindMany.mockResolvedValue([])
+  dbMocks.artifactsFindMany.mockResolvedValue([])
+  drizzleMocks.asc.mockClear()
+})
 
 // ====== sanitizeAgent ======
 
@@ -117,5 +179,123 @@ describe('ExportOptionsSchema', () => {
       includeArtifacts: true,
     })
     expect(result.success).toBe(true)
+  })
+})
+
+// ====== packArchive ======
+
+describe('packArchive', () => {
+  it('produces a gzip buffer containing the package JSON', async () => {
+    const { gunzipSync } = await import('zlib')
+    const pkg: InstancePackage = {
+      manifest: {
+        version: 1,
+        exportedAt: 123,
+        sourceFingerprint: 'fingerprint',
+        agentCount: 0,
+        skillCount: 0,
+        memoryCount: 0,
+        cronCount: 0,
+        webhookCount: 0,
+        conversationCount: 0,
+        artifactCount: 0,
+      },
+      agents: [],
+      skills: [],
+      config: null,
+      memories: [],
+      cronJobs: [],
+      webhooks: [],
+      conversations: [],
+      artifacts: [],
+    }
+
+    const buffer = await packArchive(pkg)
+    const unpacked = JSON.parse(gunzipSync(buffer).toString('utf8'))
+
+    expect(buffer.length).toBeGreaterThan(0)
+    expect(unpacked).toEqual(pkg)
+  })
+})
+
+// ====== exportInstance ======
+
+describe('exportInstance', () => {
+  it('defaults to exporting only non-builtin agents without secrets', async () => {
+    dbMocks.agentsFindMany.mockResolvedValue([
+      {
+        id: 'ag_builtin',
+        name: 'Builtin',
+        isBuiltin: true,
+        apiKey: 'builtin-secret',
+        apiBaseUrl: 'https://builtin.example.com',
+      },
+      {
+        id: 'ag_custom',
+        name: 'Custom Agent',
+        avatar: 'C',
+        description: 'Custom description',
+        capabilities: ['code'],
+        systemPrompt: 'Be useful',
+        adapterName: 'codex',
+        modelProvider: 'openai',
+        modelId: 'gpt-5',
+        toolNames: ['fs_read'],
+        supportsVision: true,
+        isBuiltin: false,
+        apiKey: 'custom-secret',
+        apiBaseUrl: 'https://custom.example.com',
+      },
+    ])
+
+    const { pkg, buffer } = await exportInstance(ExportOptionsSchema.parse({}))
+
+    expect(buffer.length).toBeGreaterThan(0)
+    expect(pkg.manifest.agentCount).toBe(1)
+    expect(pkg.agents).toEqual([
+      {
+        id: 'ag_custom',
+        name: 'Custom Agent',
+        avatar: 'C',
+        description: 'Custom description',
+        capabilities: ['code'],
+        systemPrompt: 'Be useful',
+        adapterName: 'codex',
+        modelProvider: 'openai',
+        modelId: 'gpt-5',
+        toolNames: ['fs_read'],
+        supportsVision: true,
+      },
+    ])
+    expect(pkg.agents[0]).not.toHaveProperty('apiKey')
+    expect(pkg.agents[0]).not.toHaveProperty('apiBaseUrl')
+  })
+})
+
+// ====== gatherConversations ======
+
+describe('gatherConversations', () => {
+  it('requests messages in ascending createdAt order for stable archives', async () => {
+    dbMocks.conversationsFindMany.mockResolvedValue([
+      {
+        id: 'conv_1',
+        title: 'Conversation',
+        mode: 'group',
+        agentIds: ['ag_1'],
+      },
+    ])
+
+    await gatherConversations(['conv_1'], false)
+
+    expect(dbMocks.messagesFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: expect.any(Function),
+      }),
+    )
+
+    const orderBy = dbMocks.messagesFindMany.mock.calls[0][0].orderBy
+    expect(orderBy({ createdAt: 'messages.createdAt' }, { asc: drizzleMocks.asc })).toEqual([
+      { op: 'asc', field: 'messages.createdAt' },
+    ])
   })
 })

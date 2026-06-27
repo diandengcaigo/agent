@@ -11,23 +11,23 @@ export async function POST(request: NextRequest) {
       new Date().toISOString().slice(0, 10)
     }.agenthub-instance.gz`
 
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       headers: {
         'Content-Type': 'application/gzip',
         'Content-Disposition': `attachment; filename="${filename}"`,
         'Content-Length': String(buffer.length),
       },
     })
-  } catch (err: any) {
-    if (err.name === 'ZodError') {
+  } catch (err) {
+    if (err instanceof Error && err.name === 'ZodError') {
       return NextResponse.json(
-        { error: 'Invalid export options', details: err.errors },
+        { error: 'Invalid export options', details: 'errors' in err ? err.errors : undefined },
         { status: 400 },
       )
     }
     console.warn('[api/instances/export]', err)
     return NextResponse.json(
-      { error: err.message || 'Export failed' },
+      { error: err instanceof Error ? err.message : 'Export failed' },
       { status: 500 },
     )
   }

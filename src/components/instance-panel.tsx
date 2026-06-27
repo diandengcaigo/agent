@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  CheckCircle2,
   Database,
   Download,
   FolderOpen,
@@ -38,6 +39,33 @@ interface ConversationListResponse {
   error?: string
 }
 
+type ImportEntityType = 'agent' | 'skill' | 'memory' | 'cron' | 'webhook' | 'conversation'
+type ImportStrategy = 'skip' | 'overwrite'
+
+interface PreviewItem {
+  id: string
+  name: string
+  status: 'new' | 'conflict'
+  existingName?: string
+}
+
+interface ImportPreview {
+  agents: PreviewItem[]
+  skills: PreviewItem[]
+  memories: PreviewItem[]
+  cronJobs: PreviewItem[]
+  webhooks: PreviewItem[]
+  conversations: PreviewItem[]
+  conflictCount: number
+  newCount: number
+}
+
+interface ImportResult {
+  imported: Record<string, number>
+  skipped: number
+  errors: Array<{ itemType: string; itemId: string; message: string }>
+}
+
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB']
@@ -54,6 +82,10 @@ export default function InstancePanel() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [importToken, setImportToken] = useState<string | null>(null)
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
+  const [importStrategies, setImportStrategies] = useState<Record<string, ImportStrategy>>({})
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -125,13 +157,71 @@ export default function InstancePanel() {
     fileRef.current?.click()
   }
 
-  function handleFileSelected(event: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileSelected(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
-    // TODO: Upload to /api/instances/import/preview, show conflict UI, then confirm
-    setNotice(`已选择文件: ${file.name}（导入功能即将上线）`)
-    // Reset so the same file can be selected again
-    if (fileRef.current) fileRef.current.value = ''
+    setBusy('import-preview')
+    setError(null)
+    setNotice(null)
+    setImportToken(null)
+    setImportPreview(null)
+    setImportResult(null)
+    try {
+      const formData = new FormData()
+      formData.set('file', file)
+      const response = await fetch('/api/instances/import/preview', {
+        method: 'POST',
+        body: formData,
+      })
+      const payload = (await response.json().catch(() => ({}))) as {
+        token?: string
+        preview?: ImportPreview
+        error?: string
+      }
+      if (!response.ok || !payload.token || !payload.preview) {
+        throw new Error(payload.error ?? response.statusText)
+      }
+
+      setImportToken(payload.token)
+      setImportPreview(payload.preview)
+      setImportStrategies(buildDefaultStrategies(payload.preview))
+      setNotice(`已载入导入预览: ${file.name}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function handleConfirmImport() {
+    if (!importToken || !importPreview) return
+    setBusy('import-confirm')
+    setError(null)
+    setNotice(null)
+    try {
+      const resolutions = flattenPreview(importPreview).map((item) => ({
+        id: item.id,
+        type: item.type,
+        strategy: importStrategies[item.id] ?? (item.status === 'conflict' ? 'skip' : 'overwrite'),
+      }))
+      const response = await fetch('/api/instances/import/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: importToken, resolutions }),
+      })
+      const payload = (await response.json().catch(() => ({}))) as ImportResult & { error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+
+      setImportResult(payload)
+      setImportToken(null)
+      setImportPreview(null)
+      setNotice('实例导入完成')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+    }
   }
 
   return (
@@ -244,7 +334,7 @@ export default function InstancePanel() {
             导出实例 (.gz)
           </Button>
 
-          {/* Import — file picker + placeholder */}
+          {/* Import */}
           <input
             ref={fileRef}
             type="file"
@@ -267,12 +357,11 @@ export default function InstancePanel() {
           </Button>
 
           <span className="text-xs text-muted-foreground">
-            选择 .agenthub-instance.gz 文件，预览冲突后确认导入
+            .agenthub-instance.gz
           </span>
         </CardContent>
       </Card>
 
-      {/* Import placeholder: future preview + confirm UI */}
       <Card size="sm">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">
@@ -280,16 +369,143 @@ export default function InstancePanel() {
             导入预览
           </CardTitle>
           <CardDescription>
-            TODO: 上传 .gz 后将调用 /api/instances/import/preview 显示冲突列表，确认后调用 /api/instances/import/confirm 执行导入
+            {importPreview
+              ? `${importPreview.newCount} 个新增，${importPreview.conflictCount} 个冲突`
+              : importResult
+                ? `已导入 ${Object.values(importResult.imported).reduce((sum, value) => sum + value, 0)} 项，跳过 ${importResult.skipped} 项`
+                : '选择归档文件后显示导入内容'}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-            导入功能的冲突预览和确认 UI 即将在此处实现。<br />
-            API 路由已就绪（POST /api/instances/import/preview + POST /api/instances/import/confirm）。
-          </div>
+          {importPreview ? (
+            <div className="space-y-3">
+              <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {previewGroups(importPreview).map((group) => (
+                  <div key={group.type} className="rounded-md border px-3 py-2">
+                    <div className="text-xs text-muted-foreground">{group.label}</div>
+                    <div className="mt-1 text-lg font-semibold tabular-nums">{group.items.length}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="max-h-72 overflow-auto rounded-md border">
+                {flattenPreview(importPreview).map((item) => (
+                  <div
+                    key={`${item.type}:${item.id}`}
+                    className="flex items-center justify-between gap-3 border-b px-3 py-2 last:border-b-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={item.status === 'conflict' ? 'destructive' : 'outline'}>
+                          {item.status === 'conflict' ? '冲突' : '新增'}
+                        </Badge>
+                        <span className="truncate text-sm font-medium">{item.name || item.id}</span>
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {entityLabel(item.type)} · {item.id}
+                      </div>
+                    </div>
+                    <select
+                      className="h-7 rounded-md border bg-background px-2 text-xs"
+                      value={importStrategies[item.id] ?? (item.status === 'conflict' ? 'skip' : 'overwrite')}
+                      onChange={(event) => {
+                        setImportStrategies((current) => ({
+                          ...current,
+                          [item.id]: event.target.value as ImportStrategy,
+                        }))
+                      }}
+                    >
+                      <option value="overwrite">导入</option>
+                      <option value="skip">跳过</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setImportToken(null)
+                    setImportPreview(null)
+                    setImportStrategies({})
+                  }}
+                >
+                  取消
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={busy === 'import-confirm'}
+                  onClick={() => void handleConfirmImport()}
+                >
+                  {busy === 'import-confirm' ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="size-3.5" />
+                  )}
+                  确认导入
+                </Button>
+              </div>
+            </div>
+          ) : importResult ? (
+            <div className="rounded-md border px-4 py-3 text-sm">
+              <div className="font-medium">导入结果</div>
+              <div className="mt-1 text-muted-foreground">
+                导入 {Object.values(importResult.imported).reduce((sum, value) => sum + value, 0)} 项，
+                跳过 {importResult.skipped} 项，
+                错误 {importResult.errors.length} 项
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
+              尚未选择导入文件
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
   )
+}
+
+function previewGroups(preview: ImportPreview): Array<{
+  type: ImportEntityType
+  label: string
+  items: PreviewItem[]
+}> {
+  return [
+    { type: 'agent', label: 'Agents', items: preview.agents ?? [] },
+    { type: 'skill', label: 'Skills', items: preview.skills ?? [] },
+    { type: 'memory', label: 'Memory', items: preview.memories ?? [] },
+    { type: 'cron', label: 'Cron', items: preview.cronJobs ?? [] },
+    { type: 'webhook', label: 'Webhook', items: preview.webhooks ?? [] },
+    { type: 'conversation', label: 'Conversations', items: preview.conversations ?? [] },
+  ]
+}
+
+function flattenPreview(preview: ImportPreview): Array<PreviewItem & { type: ImportEntityType }> {
+  return previewGroups(preview).flatMap((group) =>
+    group.items.map((item) => ({ ...item, type: group.type })),
+  )
+}
+
+function buildDefaultStrategies(preview: ImportPreview): Record<string, ImportStrategy> {
+  return Object.fromEntries(
+    flattenPreview(preview).map((item) => [
+      item.id,
+      item.status === 'conflict' ? 'skip' : 'overwrite',
+    ]),
+  )
+}
+
+function entityLabel(type: ImportEntityType): string {
+  const labels: Record<ImportEntityType, string> = {
+    agent: 'Agent',
+    skill: 'Skill',
+    memory: 'Memory',
+    cron: 'Cron',
+    webhook: 'Webhook',
+    conversation: 'Conversation',
+  }
+  return labels[type]
 }

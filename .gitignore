@@ -46,6 +46,8 @@ next-env.d.ts
 # AgentHub runtime data
 /.agenthub-data/
 /.agenthub-data-e2e/
+/.runtime/
+/knowledge/_uploads/
 /.tmp/
 /drizzle/
 
