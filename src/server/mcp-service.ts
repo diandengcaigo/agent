@@ -20,10 +20,11 @@ export interface CreateMcpServerArgs {
   env?: Record<string, string> | null
   url?: string | null
   headers?: Record<string, string> | null
-  authType?: 'none' | 'oauth_client_credentials'
+  authType?: 'none' | 'oauth_client_credentials' | 'oauth_authorization_code'
   oauthClientId?: string | null
   oauthClientSecret?: string | null
   oauthScope?: string | null
+  oauthRedirectUri?: string | null
   trust?: 'always' | 'ask'
   enabled?: boolean
   riskAcknowledged?: boolean
@@ -51,6 +52,7 @@ export async function createMcpServer(args: CreateMcpServerArgs): Promise<McpSer
     oauthClientId: args.oauthClientId?.trim() || null,
     oauthClientSecret: args.oauthClientSecret?.trim() || null,
     oauthScope: args.oauthScope?.trim() || null,
+    oauthRedirectUri: args.oauthRedirectUri?.trim() || null,
     trust: args.trust ?? 'ask',
     enabled: args.enabled ?? true,
     createdAt: Date.now(),
@@ -68,10 +70,11 @@ export interface UpdateMcpServerPatch {
   env?: Record<string, string> | null
   url?: string | null
   headers?: Record<string, string> | null
-  authType?: 'none' | 'oauth_client_credentials'
+  authType?: 'none' | 'oauth_client_credentials' | 'oauth_authorization_code'
   oauthClientId?: string | null
   oauthClientSecret?: string | null
   oauthScope?: string | null
+  oauthRedirectUri?: string | null
   trust?: 'always' | 'ask'
   enabled?: boolean
   riskAcknowledged?: boolean
@@ -93,6 +96,7 @@ export async function updateMcpServer(id: string, patch: UpdateMcpServerPatch): 
     oauthClientId: patch.oauthClientId !== undefined ? patch.oauthClientId : current.oauthClientId,
     oauthClientSecret: patch.oauthClientSecret !== undefined ? patch.oauthClientSecret : current.oauthClientSecret,
     oauthScope: patch.oauthScope !== undefined ? patch.oauthScope : current.oauthScope,
+    oauthRedirectUri: patch.oauthRedirectUri !== undefined ? patch.oauthRedirectUri : current.oauthRedirectUri,
     trust: patch.trust ?? current.trust,
     enabled: patch.enabled ?? current.enabled,
   }
@@ -121,6 +125,7 @@ export async function updateMcpServer(id: string, patch: UpdateMcpServerPatch): 
   if (patch.oauthClientId !== undefined) updates.oauthClientId = patch.oauthClientId?.trim() || null
   if (patch.oauthClientSecret !== undefined) updates.oauthClientSecret = patch.oauthClientSecret?.trim() || null
   if (patch.oauthScope !== undefined) updates.oauthScope = patch.oauthScope?.trim() || null
+  if (patch.oauthRedirectUri !== undefined) updates.oauthRedirectUri = patch.oauthRedirectUri?.trim() || null
   if (patch.trust !== undefined) updates.trust = patch.trust
   if (patch.enabled !== undefined) updates.enabled = patch.enabled
 
@@ -179,9 +184,10 @@ export function validateMcpServerConfig(config: {
   command?: string | null
   url?: string | null
   headers?: Record<string, string> | null
-  authType?: 'none' | 'oauth_client_credentials' | null
+  authType?: 'none' | 'oauth_client_credentials' | 'oauth_authorization_code' | null
   oauthClientId?: string | null
   oauthClientSecret?: string | null
+  oauthRedirectUri?: string | null
   trust?: 'always' | 'ask' | null
 }): void {
   if (!config.name || !/^[a-z0-9_]+$/.test(config.name)) {
@@ -199,8 +205,8 @@ export function validateMcpServerConfig(config: {
   if (config.transport === 'sse' && (!config.url || !config.url.trim())) {
     throw new Error('SSE 模式必须填写 url')
   }
-  if (config.authType && !['none', 'oauth_client_credentials'].includes(config.authType)) {
-    throw new Error('MCP server auth type must be none or oauth_client_credentials')
+  if (config.authType && !['none', 'oauth_client_credentials', 'oauth_authorization_code'].includes(config.authType)) {
+    throw new Error('MCP server auth type must be none, oauth_client_credentials, or oauth_authorization_code')
   }
   if (config.authType === 'oauth_client_credentials') {
     if (config.transport !== 'sse') {
@@ -211,6 +217,25 @@ export function validateMcpServerConfig(config: {
     }
     if (config.headers && Object.keys(config.headers).length > 0) {
       throw new Error('OAuth MCP servers cannot also define static headers')
+    }
+  }
+  if (config.authType === 'oauth_authorization_code') {
+    if (config.transport !== 'sse') {
+      throw new Error('Browser OAuth is only supported for SSE MCP servers')
+    }
+    if (!config.oauthClientId?.trim()) {
+      throw new Error('OAuth authorization_code requires client id')
+    }
+    if (config.headers && Object.keys(config.headers).length > 0) {
+      throw new Error('OAuth MCP servers cannot also define static headers')
+    }
+    if (config.oauthRedirectUri?.trim()) {
+      try {
+        const url = new URL(config.oauthRedirectUri.trim())
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('invalid protocol')
+      } catch {
+        throw new Error('OAuth redirect URI must be a valid http(s) URL')
+      }
     }
   }
   if (config.trust && !['always', 'ask'].includes(config.trust)) {

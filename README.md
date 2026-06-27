@@ -80,7 +80,7 @@ AgentHub is built for that workflow. It is local by default, uses SQLite, and ke
 | Mock | Local development without spending tokens. |
 
 You can create custom agents in the UI with their own model, provider, system prompt, base URL, API key, and tool set.
-External MCP servers can be managed globally in Settings, previewed with listTools, and enabled per agent. They run outside AgentHub's workspace sandbox, so only opt in servers you trust; custom and Claude Code agents can require per-tool approval with `trust='ask'`, while Codex exposes only `trust='always'` stdio servers. Risky stdio commands require an explicit save-time acknowledgement, custom SSE servers use bounded connection pooling, and SSE servers support either static headers or OAuth `client_credentials`. Interactive browser OAuth remains deferred.
+External MCP servers can be managed globally in Settings, previewed with listTools, and enabled per agent. They run outside AgentHub's workspace sandbox, so only opt in servers you trust; custom and Claude Code agents can require per-tool approval with `trust='ask'`, while Codex exposes only `trust='always'` stdio servers. Risky stdio commands require an explicit save-time acknowledgement, custom SSE servers use bounded connection pooling, and SSE servers support either static headers, OAuth `client_credentials`, or browser Authorization Code + PKCE flow.
 
 ### Native Multi-Agent v1
 
@@ -128,7 +128,7 @@ The v2.1 ecosystem pass adds local specialist agents on top of the same runtime 
 
 The standalone `/audit` page is grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. It has already been reviewed against the current real-provider smoke data stored in the local DB, and the existing shape is sufficient for that dataset.
 
-Formal Native Multi-Agent v1.0 now has provider smoke evidence from an `openai-compatible` DeepSeek configuration (`e2e/native-real-provider-smoke.spec.ts` passed on 2026-06-27). The remaining interactive/browser OAuth work for external MCP is still deferred and does not block the v1 provider gate.
+Formal Native Multi-Agent v1.0 now has provider smoke evidence from an `openai-compatible` DeepSeek configuration (`e2e/native-real-provider-smoke.spec.ts` passed on 2026-06-27). Browser OAuth for external MCP is implemented for SSE Authorization Code + PKCE servers and does not block the v1 provider gate.
 
 ### Orchestrator and task dispatch
 
@@ -413,7 +413,7 @@ This is a local single-user app, not a multi-tenant hosted service.
 - Claude Code SDK can write files through its own tool layer; sandbox quota enforcement only applies to AgentHub-managed file tools.
 - Some SDK-level command/file approval bridges depend on what the underlying adapter exposes.
 - The mobile app is a companion client, not a standalone agent runtime.
-- Interactive/browser OAuth for remote MCP remains deferred; SSE `client_credentials` is implemented.
+- Browser OAuth for remote MCP is implemented for SSE Authorization Code + PKCE servers; SSE `client_credentials` is implemented separately.
 - FDS/PyroSim integration requires local cases under `FDS_CASE_DIR` or `EV_FIRE_PROJECT_DIR`; `validate` and `run` also require `FDS_BINARY` or `fds` on `PATH`.
 
 ---

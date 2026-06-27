@@ -98,6 +98,40 @@ describe('mcp-service config validation', () => {
       }),
     ).toThrow('OAuth MCP servers cannot also define static headers')
   })
+
+  it('validates browser OAuth config for SSE servers', () => {
+    expect(() =>
+      validateMcpServerConfig({
+        name: 'remote',
+        transport: 'sse',
+        url: 'https://example.com/sse',
+        authType: 'oauth_authorization_code',
+        oauthClientId: '',
+        oauthRedirectUri: 'http://localhost:3000/api/mcp-servers/oauth/callback',
+      }),
+    ).toThrow('OAuth authorization_code requires client id')
+
+    expect(() =>
+      validateMcpServerConfig({
+        name: 'remote',
+        transport: 'stdio',
+        command: 'node',
+        authType: 'oauth_authorization_code',
+        oauthClientId: 'client',
+      }),
+    ).toThrow('Browser OAuth is only supported for SSE MCP servers')
+
+    expect(() =>
+      validateMcpServerConfig({
+        name: 'remote',
+        transport: 'sse',
+        url: 'https://example.com/sse',
+        authType: 'oauth_authorization_code',
+        oauthClientId: 'client',
+        oauthRedirectUri: 'not-a-url',
+      }),
+    ).toThrow('OAuth redirect URI must be a valid http(s) URL')
+  })
 })
 
 describe('mcp-service command risk acknowledgement', () => {

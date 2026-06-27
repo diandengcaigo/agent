@@ -44,6 +44,7 @@ import {
   fetchConnectionHints,
   fetchMcpServers,
   previewMcpServerTools,
+  startMcpServerOAuth,
   regenerateMobileDeviceToken,
   updateAppSettings,
   updateMcpServer,
@@ -79,10 +80,11 @@ interface McpServerForm {
   envText: string
   url: string
   headersText: string
-  authType: 'none' | 'oauth_client_credentials'
+  authType: 'none' | 'oauth_client_credentials' | 'oauth_authorization_code'
   oauthClientId: string
   oauthClientSecret: string
   oauthScope: string
+  oauthRedirectUri: string
   trust: 'always' | 'ask'
   enabled: boolean
 }
@@ -99,6 +101,7 @@ const EMPTY_MCP_FORM: McpServerForm = {
   oauthClientId: '',
   oauthClientSecret: '',
   oauthScope: '',
+  oauthRedirectUri: '',
   trust: 'ask',
   enabled: true,
 }
@@ -633,6 +636,7 @@ export function SettingsDialog({
   const [mcpEditingId, setMcpEditingId] = useState<string | null>(null)
   const [mcpForm, setMcpForm] = useState<McpServerForm>(EMPTY_MCP_FORM)
   const [mcpPreviewBusyId, setMcpPreviewBusyId] = useState<string | null>(null)
+  const [mcpOAuthBusyId, setMcpOAuthBusyId] = useState<string | null>(null)
   const [mcpPreviewById, setMcpPreviewById] = useState<Record<string, McpServerPreviewResult>>({})
   const [mcpRiskAcknowledged, setMcpRiskAcknowledged] = useState(false)
   const [tab, setTab] = useState('keys')
@@ -853,6 +857,7 @@ export function SettingsDialog({
       oauthClientId: server.oauthClientId ?? '',
       oauthClientSecret: server.oauthClientSecret ?? '',
       oauthScope: server.oauthScope ?? '',
+      oauthRedirectUri: server.oauthRedirectUri ?? '',
       trust: server.trust,
       enabled: server.enabled,
     })
@@ -937,6 +942,24 @@ export function SettingsDialog({
       }))
     } finally {
       setMcpPreviewBusyId(null)
+    }
+  }
+
+  const handleStartBrowserOAuth = async (server: McpServerRow) => {
+    if (mcpOAuthBusyId) return
+    setMcpOAuthBusyId(server.id)
+    setMcpError(null)
+    try {
+      const result = await startMcpServerOAuth(server.id)
+      const target = result.status === 'REDIRECT' ? result.authorizationUrl : null
+      if (target) {
+        const opened = window.open(target, '_blank', 'noopener,noreferrer')
+        if (!opened) window.location.assign(target)
+      }
+    } catch (err) {
+      setMcpError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setMcpOAuthBusyId(null)
     }
   }
 
@@ -1088,6 +1111,8 @@ export function SettingsDialog({
                   previewBusyId={mcpPreviewBusyId}
                   previewById={mcpPreviewById}
                   onPreview={(server) => void handlePreviewMcpServer(server)}
+                  onStartOAuth={(server) => void handleStartBrowserOAuth(server)}
+                  oauthBusyId={mcpOAuthBusyId}
                 />
               </TabsContent>
             </div>
@@ -1410,6 +1435,8 @@ function McpServersSettings({
   previewBusyId,
   previewById,
   onPreview,
+  onStartOAuth,
+  oauthBusyId,
 }: {
   servers: McpServerRow[]
   form: McpServerForm
@@ -1428,6 +1455,8 @@ function McpServersSettings({
   previewBusyId: string | null
   previewById: Record<string, McpServerPreviewResult>
   onPreview: (server: McpServerRow) => void
+  onStartOAuth: (server: McpServerRow) => void
+  oauthBusyId: string | null
 }) {
   const commandRisk = assessMcpFormCommandRisk(form)
   const requiresRiskAcknowledgement = isMcpCommandRiskAcknowledgementRequired(commandRisk)
@@ -1532,14 +1561,18 @@ function McpServersSettings({
                   onChange={(event) =>
                     onFormChange({
                       ...form,
-                      authType: event.target.value as 'none' | 'oauth_client_credentials',
-                      headersText: event.target.value === 'oauth_client_credentials' ? '' : form.headersText,
+                      authType: event.target.value as
+                        | 'none'
+                        | 'oauth_client_credentials'
+                        | 'oauth_authorization_code',
+                      headersText: event.target.value === 'none' ? form.headersText : '',
                     })
                   }
                   className="h-9 rounded-md border bg-background px-2 text-xs"
                 >
                   <option value="none">static headers / none</option>
                   <option value="oauth_client_credentials">OAuth client credentials</option>
+                  <option value="oauth_authorization_code">OAuth browser authorization</option>
                 </select>
               </label>
               {form.authType === 'none' ? (
@@ -1579,6 +1612,52 @@ function McpServersSettings({
                   </div>
                   <p className="text-[11px] leading-4 text-muted-foreground">
                     仅支持机器到机器 client_credentials。交互式 browser OAuth 仍需目标 provider、redirect URI 和 token 存储策略。
+                  </p>
+                </div>
+              ) : null}
+              {form.authType === 'oauth_authorization_code' ? (
+                <div className="grid gap-2 rounded-md border bg-background p-2">
+                  <div className="grid gap-1.5">
+                    <label className="text-xs font-medium">OAuth Client ID</label>
+                    <Input
+                      value={form.oauthClientId}
+                      onChange={(event) => onFormChange({ ...form, oauthClientId: event.target.value })}
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <label className="text-xs font-medium">OAuth Client Secret</label>
+                    <Input
+                      value={form.oauthClientSecret}
+                      onChange={(event) => onFormChange({ ...form, oauthClientSecret: event.target.value })}
+                      type="password"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <label className="text-xs font-medium">OAuth Redirect URI</label>
+                    <Input
+                      value={form.oauthRedirectUri}
+                      onChange={(event) => onFormChange({ ...form, oauthRedirectUri: event.target.value })}
+                      placeholder="http://localhost:3000/api/mcp-servers/oauth/callback"
+                      className="font-mono text-xs"
+                    />
+                    <p className="text-[11px] leading-4 text-muted-foreground">
+                      留空时会使用本地默认回调地址。token 会存到 MCP server 记录里，刷新由 SDK 自动处理。
+                    </p>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <label className="text-xs font-medium">OAuth Scope</label>
+                    <Input
+                      value={form.oauthScope}
+                      onChange={(event) => onFormChange({ ...form, oauthScope: event.target.value })}
+                      placeholder="read write"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <p className="text-[11px] leading-4 text-muted-foreground">
+                    这是 browser / authorization_code flow：AgentHub 会把 PKCE verifier、token 与 discovery 状态存到
+                    当前 MCP server 记录里，access token 过期后按 refresh token 自动续期。
                   </p>
                 </div>
               ) : null}
@@ -1677,6 +1756,11 @@ function McpServersSettings({
                           disabled
                         </span>
                       ) : null}
+                      {server.authType === 'oauth_authorization_code' ? (
+                        <span className="rounded border px-1 py-0.5 text-[10px] text-muted-foreground">
+                          {server.oauthTokens ? 'oauth ready' : 'oauth pending'}
+                        </span>
+                      ) : null}
                     </div>
                     <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
                       {server.transport === 'stdio'
@@ -1698,6 +1782,19 @@ function McpServersSettings({
                     <Button type="button" variant="ghost" size="icon-sm" title="启用/禁用" onClick={() => onToggle(server)} disabled={busy}>
                       <Power className="size-4" />
                     </Button>
+                    {server.authType === 'oauth_authorization_code' ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onStartOAuth(server)}
+                        disabled={busy || oauthBusyId === server.id}
+                        title="开始 browser OAuth"
+                      >
+                        {oauthBusyId === server.id ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+                        授权
+                      </Button>
+                    ) : null}
                     <Button type="button" variant="ghost" size="sm" onClick={() => onEdit(server)} disabled={busy}>
                       编辑
                     </Button>
@@ -1888,16 +1985,20 @@ function mcpFormToPayload(form: McpServerForm) {
     headers: form.transport === 'sse' && form.authType === 'none' ? linesToRecord(form.headersText) : null,
     authType: form.transport === 'sse' ? form.authType : 'none',
     oauthClientId:
-      form.transport === 'sse' && form.authType === 'oauth_client_credentials'
+      form.transport === 'sse' && form.authType !== 'none'
         ? form.oauthClientId.trim() || null
         : null,
     oauthClientSecret:
-      form.transport === 'sse' && form.authType === 'oauth_client_credentials'
+      form.transport === 'sse' && form.authType !== 'none'
         ? form.oauthClientSecret.trim() || null
         : null,
     oauthScope:
-      form.transport === 'sse' && form.authType === 'oauth_client_credentials'
+      form.transport === 'sse' && form.authType !== 'none'
         ? form.oauthScope.trim() || null
+        : null,
+    oauthRedirectUri:
+      form.transport === 'sse' && form.authType === 'oauth_authorization_code'
+        ? form.oauthRedirectUri.trim() || null
         : null,
     trust: form.trust,
     enabled: form.enabled,

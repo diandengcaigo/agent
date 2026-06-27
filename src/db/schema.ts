@@ -83,13 +83,18 @@ export const mcpServers = sqliteTable('mcp_servers', {
   env: text('env', { mode: 'json' }).$type<Record<string, string>>(),
   url: text('url'),
   headers: text('headers', { mode: 'json' }).$type<Record<string, string>>(),
-  authType: text('auth_type', { enum: ['none', 'oauth_client_credentials'] })
-    .$type<'none' | 'oauth_client_credentials'>()
+  authType: text('auth_type', { enum: ['none', 'oauth_client_credentials', 'oauth_authorization_code'] })
+    .$type<'none' | 'oauth_client_credentials' | 'oauth_authorization_code'>()
     .notNull()
     .default('none'),
   oauthClientId: text('oauth_client_id'),
   oauthClientSecret: text('oauth_client_secret'),
   oauthScope: text('oauth_scope'),
+  oauthRedirectUri: text('oauth_redirect_uri'),
+  oauthState: text('oauth_state'),
+  oauthCodeVerifier: text('oauth_code_verifier'),
+  oauthTokens: text('oauth_tokens', { mode: 'json' }).$type<Record<string, unknown>>(),
+  oauthDiscoveryState: text('oauth_discovery_state', { mode: 'json' }).$type<Record<string, unknown>>(),
   trust: text('trust', { enum: ['always', 'ask'] }).$type<'always' | 'ask'>().notNull().default('ask'),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at').notNull(),

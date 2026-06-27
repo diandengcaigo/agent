@@ -862,10 +862,11 @@ export interface CreateMcpServerBody {
   env?: Record<string, string> | null
   url?: string | null
   headers?: Record<string, string> | null
-  authType?: 'none' | 'oauth_client_credentials'
+  authType?: 'none' | 'oauth_client_credentials' | 'oauth_authorization_code'
   oauthClientId?: string | null
   oauthClientSecret?: string | null
   oauthScope?: string | null
+  oauthRedirectUri?: string | null
   trust?: 'always' | 'ask'
   enabled?: boolean
   riskAcknowledged?: boolean
@@ -890,10 +891,11 @@ export interface UpdateMcpServerBody {
   env?: Record<string, string> | null
   url?: string | null
   headers?: Record<string, string> | null
-  authType?: 'none' | 'oauth_client_credentials'
+  authType?: 'none' | 'oauth_client_credentials' | 'oauth_authorization_code'
   oauthClientId?: string | null
   oauthClientSecret?: string | null
   oauthScope?: string | null
+  oauthRedirectUri?: string | null
   trust?: 'always' | 'ask'
   enabled?: boolean
   riskAcknowledged?: boolean
@@ -930,4 +932,15 @@ export async function previewMcpServerTools(id: string): Promise<McpServerPrevie
     fetch(`/api/mcp-servers/${id}/preview`, { method: 'POST' }),
   )
   return preview
+}
+
+export type McpOAuthStartResult =
+  | { status: 'AUTHORIZED'; redirectUri: string }
+  | { status: 'REDIRECT'; authorizationUrl: string; redirectUri: string }
+
+export async function startMcpServerOAuth(id: string): Promise<McpOAuthStartResult> {
+  const { result } = await json<{ result: McpOAuthStartResult }>(
+    fetch(`/api/mcp-servers/${id}/oauth/start`, { method: 'POST' }),
+  )
+  return result
 }

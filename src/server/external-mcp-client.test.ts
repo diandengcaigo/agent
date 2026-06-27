@@ -212,6 +212,23 @@ describe('external MCP SSE transport options', () => {
     expect(options.requestInit).toBeUndefined()
   })
 
+  it('uses a browser OAuth auth provider for authorization code servers', () => {
+    const options = buildSseClientTransportOptions(
+      serverRow({
+        transport: 'sse',
+        url: 'https://example.com/sse',
+        command: null,
+        authType: 'oauth_authorization_code',
+        oauthClientId: 'client-id',
+        oauthRedirectUri: 'http://localhost:3000/api/mcp-servers/oauth/callback',
+      }),
+    )
+
+    expect(options.authProvider).toBeTruthy()
+    expect(options.eventSourceInit).toBeUndefined()
+    expect(options.requestInit).toBeUndefined()
+  })
+
   it('keeps static headers for non-OAuth SSE servers', () => {
     const options = buildSseClientTransportOptions(
       serverRow({
@@ -358,6 +375,11 @@ function serverRow(patch: Partial<McpServerRow>): McpServerRow {
     oauthClientId: null,
     oauthClientSecret: null,
     oauthScope: null,
+    oauthRedirectUri: null,
+    oauthState: null,
+    oauthCodeVerifier: null,
+    oauthTokens: null,
+    oauthDiscoveryState: null,
     trust: 'always',
     enabled: true,
     createdAt: 1,

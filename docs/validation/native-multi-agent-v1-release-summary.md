@@ -12,7 +12,7 @@
 
 Native Multi-Agent v1 is accepted as a local-hardening release candidate.
 
-This RC3 record intentionally waived additional provider-specific smoke for the first pass because no extra OpenAI / OpenAI-compatible / Anthropic credentials were available in the environment at that time. A later openai-compatible DeepSeek smoke pass on 2026-06-27 satisfied the formal v1 provider gate. The remaining interactive/browser OAuth work for external MCP is still deferred, but it does not block the v1 provider gate.
+This RC3 record intentionally waived additional provider-specific smoke for the first pass because no extra OpenAI / OpenAI-compatible / Anthropic credentials were available in the environment at that time. A later openai-compatible DeepSeek smoke pass on 2026-06-27 satisfied the formal v1 provider gate. The remaining interactive/browser OAuth work for external MCP has since been implemented for SSE Authorization Code + PKCE servers and does not block the v1 provider gate.
 
 The core loop is working with real custom agents backed by DeepSeek:
 
@@ -118,7 +118,7 @@ RC2 gate found stale E2E selectors after the task event audit timeline was added
 - Provider coverage is now partially expanded. DeepSeek-backed custom agents still have real-use evidence, and the openai-compatible DeepSeek smoke pass on 2026-06-27 satisfied the formal v1 provider gate. OpenAI and Anthropic / Claude Code remain future cross-provider expansion coverage, not a blocker for this release line.
 - Scenario C originally required prompt constraints to keep the remediation task as `taskKind=analysis`. Tests now cover read-only remediation downgrade behavior, but provider-specific prompting may still expose drift.
 - Standalone auditability now exists at `/audit`, grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. Current real-provider smoke data in the local DB reviews cleanly with this shape, so no audit grouping or filter changes were required in this pass.
-- External MCP P0/P1 is implemented across Claude Code, Codex, and custom adapter paths. `trust='ask'` per-tool approval is implemented for custom and Claude Code; Codex only exposes `trust='always'` stdio MCP servers. Settings-page connection/listTools preview, dangerous stdio command acknowledgement, reserved `agenthub` namespace validation, custom SSE connection pooling, and SSE OAuth `client_credentials` are implemented. Interactive/browser OAuth flow support remains deferred.
+- External MCP P0/P1 is implemented across Claude Code, Codex, and custom adapter paths. `trust='ask'` per-tool approval is implemented for custom and Claude Code; Codex only exposes `trust='always'` stdio MCP servers. Settings-page connection/listTools preview, dangerous stdio command acknowledgement, reserved `agenthub` namespace validation, custom SSE connection pooling, SSE OAuth `client_credentials`, and SSE browser OAuth Authorization Code + PKCE support are implemented.
 - Cleanup dry-run on 2026-06-23 matched 0 validation conversations, 0 agents, and 0 directories; no cleanup apply was needed.
 
 ## Verification Commands
@@ -157,9 +157,9 @@ Post-RC3-local-hardening work should focus on provider expansion and operator fe
 1. Run provider-specific real-agent smoke for OpenAI, OpenAI-compatible, and Anthropic / Claude Code.
 2. Harden Orchestrator remediation against read-only recovery drift across providers.
 3. Keep `/audit` notes aligned with future provider runs if new triage gaps appear; the current real-provider smoke data already validates the existing grouping and filters.
-4. The formal v1.0 provider evidence gate is satisfied by the openai-compatible DeepSeek smoke pass on 2026-06-27; interactive/browser OAuth remains deferred but does not block the provider gate.
+4. The formal v1.0 provider evidence gate is satisfied by the openai-compatible DeepSeek smoke pass on 2026-06-27; browser OAuth support is implemented and does not block the provider gate.
 
-Current OAuth boundary: SSE machine-to-machine OAuth `client_credentials` is implemented for custom MCP servers. Interactive/browser OAuth remains deferred and should not be counted as an incomplete SSE `client_credentials` item.
+Current OAuth boundary: SSE machine-to-machine OAuth `client_credentials` is implemented for custom MCP servers. SSE browser OAuth Authorization Code + PKCE support is implemented separately and should not be counted as an incomplete `client_credentials` item.
 
 ## RC3 / v1.0 Decision
 

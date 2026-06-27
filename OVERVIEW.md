@@ -188,13 +188,13 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 - **v2.1 生态工具**：`etf_lab` 与 `ag_etf_analyst` 已落地；`fds_sim`、`ag_fds_engineer`、`sk_fds_simulation` 已落地，支持 FDS case 列表、mesh 检查、输出分析、validate/run。
 
 ### 📋 待办
-当前本地可执行待办只剩明确 deferred 项：External MCP 的 interactive/browser OAuth；`/audit` 已按当前 real-provider task-event 数据复核，现有分组/过滤足够，后续只需在新增 provider 数据出现时再回看 operator notes。v1 provider smoke 已在 openai-compatible DeepSeek 配置上通过，v2.1 roadmap 中 A1/A2/A3/A4/B1/B2 也都已被代码和提交追上，不能再当作普通待办。
+当前本地可执行待办已收敛到收尾验证与文档同步；External MCP 的 interactive/browser OAuth 已实现为 SSE Authorization Code + PKCE 流，`/audit` 也已按当前 real-provider task-event 数据复核，现有分组/过滤足够，后续只需在新增 provider 数据出现时再回看 operator notes。v1 provider smoke 已在 openai-compatible DeepSeek 配置上通过，v2.1 roadmap 中 A1/A2/A3/A4/B1/B2 也都已被代码和提交追上，不能再当作普通待办。
 
 ### 🗑️ 已知限制（非待办，属设计取舍）
 - Linux 桌面打包未配置
 - sandbox 配额对 Claude Code SDK 深层子 agent（Task tool 嵌套）仍有盲区
 - 移动端真机 Capacitor 构建测试未跑（web 端 mock 验证已通过）
-- Interactive/browser OAuth 仍 deferred；SSE machine-to-machine OAuth `client_credentials` 已实现。
+- Browser OAuth 已实现为 SSE Authorization Code + PKCE；SSE machine-to-machine OAuth `client_credentials` 已实现。
 
 ### ⚠️ 关键约定（动手前必看）
 - 改实体字段 → 同步 `specs/01`;改事件 → `specs/02`;改 Bash 黑名单 → 同步 `specs/11` + `src/server/security.ts`（单一数据源）。
@@ -203,4 +203,4 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 
 ---
 
-*最后更新：2026-06-27 · AgentHub 2.0 Phase 1-5 已稳定；v2.1 ETF/FDS 生态工具、内置 Agent 与 Skill 已同步进代码和规格。Native Multi-Agent v1 的 openai-compatible provider smoke 已通过；interactive/browser OAuth 仍 deferred，但不再阻塞 v1 provider gate。*
+*最后更新：2026-06-27 · AgentHub 2.0 Phase 1-5 已稳定；v2.1 ETF/FDS 生态工具、内置 Agent 与 Skill 已同步进代码和规格。Native Multi-Agent v1 的 openai-compatible provider smoke 已通过；browser OAuth 已实现，但不再阻塞 v1 provider gate。*

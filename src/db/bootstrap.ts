@@ -340,6 +340,11 @@ const DDL: string[] = [
     oauth_client_id TEXT,
     oauth_client_secret TEXT,
     oauth_scope TEXT,
+    oauth_redirect_uri TEXT,
+    oauth_state TEXT,
+    oauth_code_verifier TEXT,
+    oauth_tokens TEXT,
+    oauth_discovery_state TEXT,
     trust TEXT NOT NULL DEFAULT 'ask',
     enabled INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL
@@ -485,6 +490,11 @@ function ensureSchema(sqlite: Database.Database): void {
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_id TEXT`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_secret TEXT`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_scope TEXT`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_redirect_uri TEXT`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_state TEXT`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_code_verifier TEXT`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_tokens TEXT`)
+  safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_discovery_state TEXT`)
 }
 
 function safeAlter(sqlite: Database.Database, stmt: string): void {

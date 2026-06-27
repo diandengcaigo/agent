@@ -6,6 +6,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { McpServerRow } from '@/db/schema'
 
 import { buildChildProcessEnv } from './adapters/adapter-utils'
+import { createBrowserOAuthProvider, resolveBrowserOAuthRedirectUri } from './mcp-oauth'
 import type { ToolResult } from './tools/types'
 
 export interface ExternalMcpTool {
@@ -184,6 +185,12 @@ export function buildSseClientTransportOptions(server: McpServerRow): SSEClientT
       }),
     }
   }
+  if (server.authType === 'oauth_authorization_code') {
+    const redirectUri = resolveBrowserOAuthRedirectUri(server, 'http://localhost:3000')
+    return {
+      authProvider: createBrowserOAuthProvider(server.id, redirectUri),
+    }
+  }
   return {
     ...(server.headers
       ? {
@@ -321,6 +328,7 @@ function connectionPoolKey(server: McpServerRow): string {
     oauthClientId: server.oauthClientId,
     oauthClientSecret: server.oauthClientSecret,
     oauthScope: server.oauthScope,
+    oauthRedirectUri: server.oauthRedirectUri,
   })
 }
 

@@ -46,7 +46,7 @@ Default to single-threaded work while touching shared product surfaces. Start mu
 - [x] P2: add dangerous command prompts for risky stdio registrations.
 - [x] P2: add bounded SSE connection pooling for custom adapter MCP sessions; stdio remains per-run.
 - [x] P2: add SSE OAuth `client_credentials` support for custom adapter MCP servers.
-- [ ] P2 remaining: interactive/browser OAuth flow is deferred until a target provider, redirect URI, token storage, and refresh policy are selected.
+- [x] P2 remaining: interactive/browser OAuth flow for SSE MCP servers is implemented with a local callback redirect URI, per-server token storage, and SDK-managed refresh handling.
 
 ## Track C — Operator Auditability
 
@@ -83,7 +83,7 @@ Default to single-threaded work while touching shared product surfaces. Start mu
 
 RC3 local-hardening is recorded. AgentHub 2.0 stabilization and v2.1 ETF/FDS productization are now code-complete locally; keep schema/bootstrap/test/UI/doc sync green while running release gates.
 
-Provider smoke passed on 2026-06-27 with the openai-compatible DeepSeek config from `.env.local`, so the formal v1 provider gate is satisfied. The current real-provider smoke data already validates the `/audit` grouping and filters, so only future provider additions should revisit the operator notes. The only deferred external MCP item is interactive/browser OAuth, which remains a separate follow-up and does not block the v1 gate.
+Provider smoke passed on 2026-06-27 with the openai-compatible DeepSeek config from `.env.local`, so the formal v1 provider gate is satisfied. The current real-provider smoke data already validates the `/audit` grouping and filters, so only future provider additions should revisit the operator notes. The remaining external MCP browser OAuth work has now been implemented for SSE Authorization Code + PKCE servers and no longer blocks the v1 gate.
 
 Current follow-up, if you want broader cross-provider confidence later:
 
@@ -97,4 +97,4 @@ pnpm validation:provider-smoke:check
 pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium
 ```
 
-Interactive/browser OAuth flow is not part of the RC3 gate unless a concrete target provider and token storage/refresh policy are selected first. SSE machine-to-machine OAuth `client_credentials` is implemented.
+Interactive/browser OAuth flow is now implemented for SSE Authorization Code + PKCE MCP servers, with local callback redirect handling and token persistence in the MCP server record. SSE machine-to-machine OAuth `client_credentials` is also implemented.
