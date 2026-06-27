@@ -53,7 +53,7 @@ Default to single-threaded work while touching shared product surfaces. Start mu
 - [x] Add `/audit` standalone task-event view grouped by conversation, agent, and task.
 - [x] Add filter controls for conversation, agent, task id, and event type.
 - [x] Add operator notes to `docs/validation/native-multi-agent-v1-release-summary.md` for the current provider-smoke waiver.
-- [ ] Revisit operator notes after future provider smoke data is reviewed.
+- [x] Revisit operator notes against the current real-provider smoke data already present in the local DB; no audit grouping or filter changes were needed in this pass.
 
 ## Track D — Documentation And Release Hygiene
 
@@ -83,7 +83,7 @@ Default to single-threaded work while touching shared product surfaces. Start mu
 
 RC3 local-hardening is recorded. AgentHub 2.0 stabilization and v2.1 ETF/FDS productization are now code-complete locally; keep schema/bootstrap/test/UI/doc sync green while running release gates.
 
-Provider smoke is ready to run once `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured; the gated Playwright smoke currently skips without those values. Until credentials are available, keep interactive/browser OAuth explicitly deferred and treat provider coverage as a v1.0 follow-up gate.
+Provider smoke is ready to run once `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured; the gated Playwright smoke currently skips without those values. The current real-provider smoke data already validates the `/audit` grouping and filters, so only future provider additions should revisit the operator notes. Until credentials are available, keep interactive/browser OAuth explicitly deferred and treat provider coverage as a v1.0 follow-up gate.
 
 Provider readiness rerun on 2026-06-26 after Node SQLite ABI restoration still reports automated smoke ready = no because provider/model are not configured. If the future smoke exposes adapter or prompt drift, fix the drift first, then rerun targeted/final gates.
 

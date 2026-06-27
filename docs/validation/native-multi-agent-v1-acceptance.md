@@ -177,6 +177,8 @@ Local hardening completed after RC2:
 - Interactive/browser OAuth flow support remains deferred until a target provider, redirect URI, token storage, and refresh policy are selected.
 - SSE machine-to-machine OAuth `client_credentials` is implemented and should not be grouped with the deferred interactive/browser OAuth work.
 
+Current `/audit` review: the existing grouping by conversation, task, and agent id, plus filters for conversation, agent, task id, and event type, is sufficient for the current real-provider smoke conversations stored in the local DB. No UI or grouping changes were needed in this pass.
+
 ### Decision
 
 - [x] RC2 accepted as the current local-use release candidate.

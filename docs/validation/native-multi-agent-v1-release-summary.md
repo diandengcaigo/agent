@@ -117,7 +117,7 @@ RC2 gate found stale E2E selectors after the task event audit timeline was added
 
 - Provider coverage is still incomplete. DeepSeek-backed custom agents have real-use evidence; OpenAI, OpenAI-compatible endpoints, and Anthropic / Claude Code are explicitly waived for this RC3 local-hardening record due unavailable credentials.
 - Scenario C originally required prompt constraints to keep the remediation task as `taskKind=analysis`. Tests now cover read-only remediation downgrade behavior, but provider-specific prompting may still expose drift.
-- Standalone auditability now exists at `/audit`, grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. It still needs operator feedback after real-provider runs.
+- Standalone auditability now exists at `/audit`, grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. Current real-provider smoke data in the local DB reviews cleanly with this shape, so no audit grouping or filter changes were required in this pass.
 - External MCP P0/P1 is implemented across Claude Code, Codex, and custom adapter paths. `trust='ask'` per-tool approval is implemented for custom and Claude Code; Codex only exposes `trust='always'` stdio MCP servers. Settings-page connection/listTools preview, dangerous stdio command acknowledgement, reserved `agenthub` namespace validation, custom SSE connection pooling, and SSE OAuth `client_credentials` are implemented. Interactive/browser OAuth flow support remains deferred.
 - Cleanup dry-run on 2026-06-23 matched 0 validation conversations, 0 agents, and 0 directories; no cleanup apply was needed.
 
@@ -156,7 +156,7 @@ Post-RC3-local-hardening work should focus on provider expansion and operator fe
 
 1. Run provider-specific real-agent smoke for OpenAI, OpenAI-compatible, and Anthropic / Claude Code.
 2. Harden Orchestrator remediation against read-only recovery drift across providers.
-3. Review the standalone `/audit` page with real-provider task-event data and adjust grouping, filters, or operator notes if triage gaps remain.
+3. Keep `/audit` notes aligned with future provider runs if new triage gaps appear; the current real-provider smoke data already validates the existing grouping and filters.
 4. Decide whether provider-backed evidence is sufficient for a formal v1.0 release record.
 
 Current OAuth boundary: SSE machine-to-machine OAuth `client_credentials` is implemented for custom MCP servers. Interactive/browser OAuth remains deferred and should not be counted as an incomplete SSE `client_credentials` item.

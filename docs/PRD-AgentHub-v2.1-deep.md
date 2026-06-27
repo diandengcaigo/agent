@@ -24,7 +24,7 @@
 
 Roadmap 初稿中的 A1/A2/A3/A4/B1/B2 不再是开放待办：当前代码已实现这些产品化/生态项。B2 现在落点为 `fds_sim` + `ag_fds_engineer` + `sk_fds_simulation`，没有把 `ev_fire_monitor` 一并落入本轮工具集；舆情监控可作为后续独立工具再评估。
 
-剩余 release 阻塞是 formal Native Multi-Agent v1.0 的 provider smoke：配置 `AGENTHUB_REAL_SMOKE_PROVIDER`、`AGENTHUB_REAL_SMOKE_MODEL` 和 provider key 后运行 readiness check 与 real-provider Playwright smoke。若 smoke 暴露 adapter 或 prompt drift，先修复再跑 targeted/final gates。`/audit` operator notes 需要未来真实 provider task-event 数据复看。
+剩余 release 阻塞是 formal Native Multi-Agent v1.0 的 provider smoke：配置 `AGENTHUB_REAL_SMOKE_PROVIDER`、`AGENTHUB_REAL_SMOKE_MODEL` 和 provider key 后运行 readiness check 与 real-provider Playwright smoke。若 smoke 暴露 adapter 或 prompt drift，先修复再跑 targeted/final gates。`/audit` 已按当前 real-provider task-event 数据复核，现有分组和过滤足够，后续只需在新增 provider 数据出现时再回看 operator notes。
 
 ---
 

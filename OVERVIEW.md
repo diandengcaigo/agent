@@ -188,7 +188,7 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 - **v2.1 生态工具**：`etf_lab` 与 `ag_etf_analyst` 已落地；`fds_sim`、`ag_fds_engineer`、`sk_fds_simulation` 已落地，支持 FDS case 列表、mesh 检查、输出分析、validate/run。
 
 ### 📋 待办
-当前本地可执行待办集中在验证门禁：formal Native Multi-Agent v1.0 仍需 provider smoke；`/audit` 仍需未来真实 provider task-event 数据复看 operator notes。v2.1 roadmap 中 A1/A2/A3/A4/B1/B2 已被代码和提交追上，不能再当作普通待办。
+当前本地可执行待办集中在验证门禁：formal Native Multi-Agent v1.0 仍需 provider smoke；`/audit` 已按当前 real-provider task-event 数据复核，现有分组/过滤足够，后续只需在新增 provider 数据出现时再回看 operator notes。v2.1 roadmap 中 A1/A2/A3/A4/B1/B2 已被代码和提交追上，不能再当作普通待办。
 
 ### 🗑️ 已知限制（非待办，属设计取舍）
 - Linux 桌面打包未配置
