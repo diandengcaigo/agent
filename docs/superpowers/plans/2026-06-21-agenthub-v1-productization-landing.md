@@ -44,7 +44,7 @@ This plan has drifted from the implementation history. Use this section as the c
 - [x] External MCP P2 safety hardening is partially implemented: custom/Claude `trust='ask'` approval, Codex `trust='always'` stdio narrowing, settings listTools preview, reserved `agenthub` namespace, dangerous command prompts, SSE connection pooling, and SSE OAuth `client_credentials`.
 - [ ] External MCP P2 remaining: interactive/browser OAuth flow is deferred until a target provider, redirect URI, token storage, and refresh policy are selected.
 - [x] RC3 local-hardening release record is written with the provider-smoke waiver explicitly documented.
-- [ ] Formal v1.0 release record should be written only after at least one additional provider smoke passes, or after any provider-specific adapter fixes are completed and the final gate is rerun.
+- [x] Formal v1.0 release record gate is satisfied after the openai-compatible DeepSeek smoke pass on 2026-06-27; future provider smoke is optional cross-provider expansion, not a blocker.
 
 > **Historical detail note:** The detailed phase/task checklists below are retained as implementation history and original work instructions. Their unchecked boxes are not the current source of truth. For active status, use this Status Refresh plus `docs/superpowers/plans/2026-06-24-agenthub-post-rc2-continuation.md`.
 

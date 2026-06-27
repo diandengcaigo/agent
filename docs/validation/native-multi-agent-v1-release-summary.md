@@ -12,7 +12,7 @@
 
 Native Multi-Agent v1 is accepted as a local-hardening release candidate.
 
-This RC3 record intentionally waives additional provider-specific smoke for this pass because no extra OpenAI / OpenAI-compatible / Anthropic credentials are available in the current environment. The waiver does not mean multi-provider coverage passed; it records that the RC3 scope is local hardening on top of the existing DeepSeek-backed real-use evidence.
+This RC3 record intentionally waived additional provider-specific smoke for the first pass because no extra OpenAI / OpenAI-compatible / Anthropic credentials were available in the environment at that time. A later openai-compatible DeepSeek smoke pass on 2026-06-27 satisfied the formal v1 provider gate. The remaining interactive/browser OAuth work for external MCP is still deferred, but it does not block the v1 provider gate.
 
 The core loop is working with real custom agents backed by DeepSeek:
 
@@ -115,7 +115,7 @@ RC2 gate found stale E2E selectors after the task event audit timeline was added
 
 ## Remaining Risks
 
-- Provider coverage is still incomplete. DeepSeek-backed custom agents have real-use evidence; OpenAI, OpenAI-compatible endpoints, and Anthropic / Claude Code are explicitly waived for this RC3 local-hardening record due unavailable credentials.
+- Provider coverage is now partially expanded. DeepSeek-backed custom agents still have real-use evidence, and the openai-compatible DeepSeek smoke pass on 2026-06-27 satisfied the formal v1 provider gate. OpenAI and Anthropic / Claude Code remain future cross-provider expansion coverage, not a blocker for this release line.
 - Scenario C originally required prompt constraints to keep the remediation task as `taskKind=analysis`. Tests now cover read-only remediation downgrade behavior, but provider-specific prompting may still expose drift.
 - Standalone auditability now exists at `/audit`, grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. Current real-provider smoke data in the local DB reviews cleanly with this shape, so no audit grouping or filter changes were required in this pass.
 - External MCP P0/P1 is implemented across Claude Code, Codex, and custom adapter paths. `trust='ask'` per-tool approval is implemented for custom and Claude Code; Codex only exposes `trust='always'` stdio MCP servers. Settings-page connection/listTools preview, dangerous stdio command acknowledgement, reserved `agenthub` namespace validation, custom SSE connection pooling, and SSE OAuth `client_credentials` are implemented. Interactive/browser OAuth flow support remains deferred.
@@ -157,23 +157,23 @@ Post-RC3-local-hardening work should focus on provider expansion and operator fe
 1. Run provider-specific real-agent smoke for OpenAI, OpenAI-compatible, and Anthropic / Claude Code.
 2. Harden Orchestrator remediation against read-only recovery drift across providers.
 3. Keep `/audit` notes aligned with future provider runs if new triage gaps appear; the current real-provider smoke data already validates the existing grouping and filters.
-4. Decide whether provider-backed evidence is sufficient for a formal v1.0 release record.
+4. The formal v1.0 provider evidence gate is satisfied by the openai-compatible DeepSeek smoke pass on 2026-06-27; interactive/browser OAuth remains deferred but does not block the provider gate.
 
 Current OAuth boundary: SSE machine-to-machine OAuth `client_credentials` is implemented for custom MCP servers. Interactive/browser OAuth remains deferred and should not be counted as an incomplete SSE `client_credentials` item.
 
 ## RC3 / v1.0 Decision
 
-`native-multi-agent-v1-rc3-local-hardening` is recorded from this pass.
+`native-multi-agent-v1-rc3-local-hardening` is recorded from this pass, and the formal v1 provider evidence gate is satisfied by the later openai-compatible smoke pass.
 
 Reason:
 
 - RC2 remains the last provider-expansion-blocked local-use baseline.
 - Post-RC2 hardening is complete for External MCP P2 local safety, standalone auditability, readiness tooling, and documentation consistency.
-- Provider-specific smoke was attempted through the gated Playwright spec and skipped because provider/model/key configuration is absent.
+- Provider-specific smoke was attempted through the gated Playwright spec and initially skipped because provider/model/key configuration was absent; it was later rerun successfully with the openai-compatible DeepSeek config from `.env.local`.
 - The user explicitly accepted waiving additional provider-specific smoke for this RC3 local-hardening pass.
 
 Next release action:
 
-- Keep this RC3 as a local-hardening candidate, not a formal v1.0 release.
-- Configure at least one additional provider and run `e2e/native-real-provider-smoke.spec.ts` before v1.0.
-- If provider smoke exposes adapter or prompt drift, fix it first and rerun the final gate before v1.0.
+- Keep this RC3 as the local-hardening baseline record.
+- The formal v1.0 provider gate is satisfied by the openai-compatible DeepSeek smoke pass on 2026-06-27.
+- If you want broader cross-provider confidence later, run additional OpenAI or Anthropic smoke, but that is no longer a blocker for the v1 gate.

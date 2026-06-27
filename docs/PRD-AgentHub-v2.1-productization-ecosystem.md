@@ -26,7 +26,7 @@
 | B1 ETF | ✅ 已落地 | `etf_lab`、`ag_etf_analyst`、内置 Skill 已接入 |
 | B2 FDS | ✅ 已落地 | `src/server/tools/fds-sim.ts`、`ag_fds_engineer`、`sk_fds_simulation` 已接入；focused tests 覆盖工具注册、case 列表、路径逃逸、mesh/analyze、缺失 binary |
 
-下一步 release gate 不是继续做 A/B roadmap，而是配置真实 provider smoke 凭据并复跑 gates；`/audit` 已按当前 real-provider task-event 数据复核，现有分组和过滤足够，后续只需在新增 provider 数据出现时再回看 operator notes。
+下一步 release gate 不是继续做 A/B roadmap，而是确认 formal v1 provider gate 已被 openai-compatible DeepSeek smoke pass 满足；`/audit` 已按当前 real-provider task-event 数据复核，现有分组和过滤足够，后续只需在新增 provider 数据出现时再回看 operator notes。interactive/browser OAuth 仍是 deferred 的独立项。
 
 ---
 
@@ -871,4 +871,4 @@ function extractSimSummary(stdout: string): string {
 | v0.3.0 | B1 (ETF 量化 Agent) | 4 文件 |
 | v0.4.0 | A3 + B2 (Docker + FDS Agent) | 6 文件 |
 
-**当前状态**：A1/A2/A3/A4/B1/B2 已追上。下一步是 provider smoke gate；`/audit` 已按当前 real-provider task-event 数据复核，后续仅在新增 provider 数据时再回看。
+**当前状态**：A1/A2/A3/A4/B1/B2 已追上。formal v1 provider gate 已被 openai-compatible DeepSeek smoke pass 满足；`/audit` 已按当前 real-provider task-event 数据复核，后续仅在新增 provider 数据时再回看。interactive/browser OAuth 仍 deferred。

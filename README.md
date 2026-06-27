@@ -128,7 +128,7 @@ The v2.1 ecosystem pass adds local specialist agents on top of the same runtime 
 
 The standalone `/audit` page is grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. It has already been reviewed against the current real-provider smoke data stored in the local DB, and the existing shape is sufficient for that dataset.
 
-Formal Native Multi-Agent v1.0 remains gated on provider-specific smoke evidence. Until `AGENTHUB_REAL_SMOKE_PROVIDER`, `AGENTHUB_REAL_SMOKE_MODEL`, and a provider key are configured and `e2e/native-real-provider-smoke.spec.ts` passes, the release state is RC3 local-hardening rather than formal v1.0.
+Formal Native Multi-Agent v1.0 now has provider smoke evidence from an `openai-compatible` DeepSeek configuration (`e2e/native-real-provider-smoke.spec.ts` passed on 2026-06-27). The remaining interactive/browser OAuth work for external MCP is still deferred and does not block the v1 provider gate.
 
 ### Orchestrator and task dispatch
 

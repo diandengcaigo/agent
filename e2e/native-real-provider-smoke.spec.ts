@@ -48,6 +48,7 @@ test.describe('native real provider smoke', () => {
     )
 
     await page.reload()
+    await openConversation(page, title)
     await expect(page.getByText(/Task event audit timeline/)).toBeVisible({ timeout: 30_000 })
   })
 })

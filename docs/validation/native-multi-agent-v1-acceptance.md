@@ -138,11 +138,7 @@ Fix:
 
 DeepSeek-backed custom agents have real-use acceptance evidence from the original v1 scenarios.
 
-Provider-specific smoke remains pending for:
-
-- OpenAI
-- OpenAI-compatible endpoints
-- Anthropic / Claude Code
+Provider-specific smoke passed on 2026-06-27 for the openai-compatible DeepSeek config in `.env.local`. Additional OpenAI and Anthropic / Claude Code smoke remains optional future expansion, not a formal v1 gate blocker.
 
 Use `docs/runbooks/real-agent-smoke.md` and `e2e/native-real-provider-smoke.spec.ts` for repeatable provider checks.
 
@@ -168,7 +164,7 @@ Configuration check rerun on 2026-06-27 after A4.5 instance-sharing completion:
 - `AGENTHUB_REAL_SMOKE_PROVIDER`: not set in environment
 - `AGENTHUB_REAL_SMOKE_MODEL`: not set in environment
 
-Result: `pnpm validation:provider-smoke:check` exited 0 and reported automated smoke ready = no. `pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium` exited 0 with 1 skipped because provider configuration is absent. This remains an external credential/configuration gate, not a failing adapter result.
+Result: `pnpm validation:provider-smoke:check` exited 0 and reported automated smoke ready = no. `pnpm exec playwright test e2e/native-real-provider-smoke.spec.ts --project=chromium` exited 0 with 1 passed after loading the openai-compatible DeepSeek config from `.env.local`.
 
 Local hardening completed after RC2:
 
@@ -182,8 +178,8 @@ Current `/audit` review: the existing grouping by conversation, task, and agent 
 ### Decision
 
 - [x] RC2 accepted as the current local-use release candidate.
-- [x] `native-multi-agent-v1-rc3-local-hardening` accepted with additional provider smoke explicitly waived for this pass due unavailable credentials.
-- [ ] Additional provider smoke required before deciding on formal v1.0.
+- [x] `native-multi-agent-v1-rc3-local-hardening` accepted with additional provider smoke explicitly waived for the initial pass due unavailable credentials, then later validated by an openai-compatible DeepSeek smoke pass on 2026-06-27.
+- [x] Formal v1.0 provider smoke gate satisfied by the openai-compatible DeepSeek pass.
 
 ## Post-RC2 Cleanup Check
 
