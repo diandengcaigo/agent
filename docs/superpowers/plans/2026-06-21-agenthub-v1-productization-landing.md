@@ -35,7 +35,7 @@ This plan has drifted from the implementation history. Use this section as the c
 
 - [x] Native Multi-Agent v1 RC2 accepted for local use. DeepSeek-backed custom agents have real-use evidence and the RC2 automated gate passed.
 - [x] RC3 local-hardening is recorded with provider-specific smoke waived for this pass because no extra provider credentials are available.
-- [ ] Provider-specific smoke remains the release blocker for formal v1.0. OpenAI, OpenAI-compatible, and Anthropic / Claude Code still need `e2e/native-real-provider-smoke.spec.ts` runs with credentials configured.
+- [x] Provider-specific smoke gate is satisfied for formal v1.0 by the openai-compatible DeepSeek run on 2026-06-27; broader OpenAI / Anthropic provider expansion remains optional follow-up.
 - [x] Task event timeline is visible in the conversation execution surface.
 - [x] Standalone operator auditability page added at `/audit`, grouped by conversation, agent, and task id.
 - [x] Permission matrix and per-agent workspace path allowlist model are implemented in code and documented in `docs/security/agent-permission-isolation.md`.

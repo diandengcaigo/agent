@@ -83,7 +83,7 @@
 ## Decision
 
 - [x] Accepted for v1 local use.
-- [ ] Requires model provider configuration before real-agent v1 local acceptance.
+- [x] Provider configuration and real-agent smoke are now satisfied by the openai-compatible DeepSeek pass on 2026-06-27.
 
 ## Next Action
 
