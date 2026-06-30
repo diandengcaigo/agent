@@ -22,13 +22,16 @@ export default function Home() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar />
-      <ChatPanel />
-      <FileExplorerPanel />
-      <ArtifactPreviewPanel />
-      <SelectionPopover />
-      <MessageHighlightLayer />
+    <div className="app-canvas h-dvh overflow-hidden bg-background p-3 text-foreground">
+      <div className="workspace-glow" aria-hidden="true" />
+      <div className="surface-panel-strong relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-[28px]">
+        <Sidebar />
+        <ChatPanel />
+        <FileExplorerPanel />
+        <ArtifactPreviewPanel />
+        <SelectionPopover />
+        <MessageHighlightLayer />
+      </div>
     </div>
   )
 }

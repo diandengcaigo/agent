@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { AddAgentDialog } from '@/components/add-agent-dialog'
 import { AgentInfoPopover } from '@/components/agent-info-popover'
+import { AttentionBudgetSummary } from '@/components/attention-budget'
 import { AskUserQuestionDialog } from '@/components/ask-user-question-dialog'
 import { ArtifactLibrary } from '@/components/artifact-library'
 import { ConversationOutline } from '@/components/conversation-outline'
@@ -147,7 +148,7 @@ export function ChatPanel() {
 
   if (!conv) {
     return (
-      <main className="flex min-w-0 flex-1 items-center justify-center bg-background">
+      <main className="flex min-w-0 flex-1 items-center justify-center bg-background/50">
         <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center">
           <div className="flex size-16 items-center justify-center rounded-2xl bg-muted">
             <MessagesSquare className="size-7 text-muted-foreground" />
@@ -166,8 +167,8 @@ export function ChatPanel() {
   const participantAgents = conv.agentIds.map((id) => agents[id]).filter(Boolean)
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 items-center gap-3 overflow-hidden border-b px-3 py-2">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background/55 backdrop-blur-xl">
+      <header className="surface-panel flex shrink-0 items-center gap-3 overflow-hidden border-b border-border/70 px-3 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           {/* 移动端汉堡按钮：打开 sidebar 抽屉 */}
           <Button
@@ -242,10 +243,13 @@ export function ChatPanel() {
           </Badge>
         </div>
       </header>
+      <div className="border-b border-border/70 bg-background/20 px-3 py-2">
+        <AttentionBudgetSummary conversationId={conv.id} />
+      </div>
 
       {/* Tab bar：仅在有打开的文件 / diff 时显示（避免单 chat tab 时浪费空间） */}
       {openFiles.length > 0 && (
-        <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b bg-card/50 px-2 py-1 text-xs">
+        <div className="surface-panel-soft flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-2 py-1 text-xs">
           <TabButton
             label="对话"
             active={activeTab === 'chat'}

@@ -121,8 +121,8 @@ export function ArtifactPreviewPanel() {
   const hasMultiple = versionCount > 1
 
   return (
-    <aside className="flex w-1/2 min-w-[420px] shrink-0 flex-col border-l bg-card max-md:fixed max-md:inset-0 max-md:z-40 max-md:w-full max-md:min-w-0">
-      <header className="flex shrink-0 items-center justify-between border-b px-4 py-3">
+    <aside className="flex w-1/2 min-w-[420px] shrink-0 flex-col border-l border-border/70 bg-card/70 backdrop-blur-xl max-md:fixed max-md:inset-0 max-md:z-40 max-md:w-full max-md:min-w-0">
+      <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background/20 px-4 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <TypeIcon type={artifact.type} />
           <div className="min-w-0 flex-1">
@@ -1404,8 +1404,8 @@ function ProjectView({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-72 shrink-0 flex-col border-r bg-muted/10">
-        <div className="shrink-0 border-b px-3 py-2">
+      <aside className="flex w-72 shrink-0 flex-col border-r border-border/70 bg-muted/20 backdrop-blur-xl">
+        <div className="shrink-0 border-b border-border/70 px-3 py-2">
           <div className="flex items-center gap-2 text-xs font-medium">
             <FolderGit2 className="size-4 text-muted-foreground" />
             <span>项目文件</span>
