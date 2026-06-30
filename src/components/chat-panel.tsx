@@ -1,7 +1,9 @@
 'use client'
 
 import { AlertTriangle, FilePenLine, FolderOpen, FolderTree, Layers, Menu, MessagesSquare, UserPlus, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
 
 import { AddAgentDialog } from '@/components/add-agent-dialog'
 import { AgentInfoPopover } from '@/components/agent-info-popover'
@@ -50,7 +52,10 @@ import {
   useTaskEventsForConversation,
 } from '@/stores/app-store'
 
+gsap.registerPlugin(useGSAP)
+
 export function ChatPanel() {
+  const panelRef = useRef<HTMLElement>(null)
   const conv = useActiveConversation()
   const agents = useAppStore((s) => s.agents)
   const streamConnected = useAppStore((s) => s.streamConnected)
@@ -76,6 +81,28 @@ export function ChatPanel() {
   const pendingById = useMemo(
     () => new Map(pendingWrites.map((p) => [p.id, p])),
     [pendingWrites],
+  )
+
+  useGSAP(
+    () => {
+      const root = panelRef.current
+      if (!root) return
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+      const activeTab = root.querySelector<HTMLElement>('[data-tab-active="true"]')
+      if (!activeTab) return
+
+      gsap.fromTo(
+        activeTab,
+        { scale: 0.96, y: 2 },
+        { scale: 1, y: 0, duration: 0.28, ease: 'back.out(1.7)' },
+      )
+    },
+    {
+      scope: panelRef,
+      dependencies: [activeTab, conv?.id],
+      revertOnUpdate: true,
+    },
   )
 
   // Pending 被 resolve（其他客户端 / SSE 移除）后，关闭对应的 diff tab —— 即使该 tab 当前在后台
@@ -167,7 +194,11 @@ export function ChatPanel() {
   const participantAgents = conv.agentIds.map((id) => agents[id]).filter(Boolean)
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background/55 backdrop-blur-xl">
+    <main
+      ref={panelRef}
+      data-motion-surface="chat"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background/55 backdrop-blur-xl"
+    >
       <header className="surface-panel flex shrink-0 items-center gap-3 overflow-hidden border-b border-border/70 px-3 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           {/* 移动端汉堡按钮：打开 sidebar 抽屉 */}
@@ -475,6 +506,7 @@ function TabButton({
 }) {
   return (
     <div
+      data-tab-active={active ? 'true' : 'false'}
       title={tooltip}
       className={cn(
         'group flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 transition',
