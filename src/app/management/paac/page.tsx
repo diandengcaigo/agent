@@ -2,10 +2,11 @@
 
 import { Activity, ArrowLeft, Bell, Boxes, ClipboardCheck, Download, FolderKanban, Loader2, ShieldAlert, ShieldCheck, TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
+import { OpsFrame } from '@/components/ops-frame'
 import { Button } from '@/components/ui/button'
-import type { ProjectRow } from '@/db/schema'
+import type { AgentLifecycleEventRow, AgentLifecycleSubjectRow, GlobalAdmissionRequestRow, ProjectRow } from '@/db/schema'
 
 type ProjectResponse = { projects: ProjectRow[] } | { error: string }
 
@@ -220,6 +221,45 @@ type RuntimeBenchmarkFinalBomSummary = {
 }
 
 type RuntimeBenchmarkFinalBomResponse = RuntimeBenchmarkFinalBomSummary | { error: string }
+
+type GlobalAdmissionSummary = {
+  total: number
+  queued: number
+  admitted: number
+  released: number
+  denied: number
+  activeProjects: number
+  maxActivePerProject: number
+  minActivePerProject: number
+  fairnessSkew: number
+  schedulerState: 'idle' | 'balanced' | 'skewed' | 'saturated'
+}
+
+type GlobalAdmissionGraphSnapshot = {
+  projects: ProjectRow[]
+  requests: GlobalAdmissionRequestRow[]
+  summary: GlobalAdmissionSummary
+}
+
+type GlobalAdmissionGraphResponse = GlobalAdmissionGraphSnapshot | { error: string }
+
+type LongHorizonOpsSummary = {
+  stopState: 'READY_TO_STOP' | 'NEEDS_CLEANUP' | 'ACTIVE_WORK'
+  readyToStop: boolean
+  activeRuns: number
+  activeWorkflows: number
+  pendingHandoffs: number
+  recoverableSideEffects: number
+  preparedWorkflowMigrations: number
+  documentedRunbooks: boolean
+  supportPackReady: boolean
+  cleanupRunbookReady: boolean
+  blockers: string[]
+  cleanupTargets: string[]
+  evidence: string[]
+}
+
+type LongHorizonOpsResponse = LongHorizonOpsSummary | { error: string }
 
 type UsageBucket = {
   inputTokens: number
@@ -1002,6 +1042,68 @@ type ChaosSuiteSummary = {
 
 type ChaosSuiteResponse = ChaosSuiteSummary | { error: string }
 
+type StandardAcceptanceScenario = {
+  id: string
+  title: string
+  description: string
+  agentCount: number
+  maxCostMicros: number
+  recoveryRequirement: string
+  hardGate: string
+}
+
+type StandardAcceptanceSuiteCheck = {
+  id: string
+  title: string
+  target: string
+  status: 'pass' | 'warn' | 'fail' | 'n/a'
+  current: string
+  evidence: string[]
+}
+
+type StandardAcceptanceSuiteSummary = {
+  scenarioCount: number
+  multiAgentScenarioCount: number
+  hardGateCount: number
+  recoveryRequirementCount: number
+  maxScenarioCostMicros: number
+  totalCostBudgetMicros: number
+  checks: StandardAcceptanceSuiteCheck[]
+  scenarios: StandardAcceptanceScenario[]
+  evidence: string[]
+}
+
+type StandardAcceptanceSuiteResponse = StandardAcceptanceSuiteSummary | { error: string }
+
+type AgentLifecycleSubjectType = 'definition' | 'version' | 'instance' | 'team'
+type AgentLifecycleStatus = 'draft' | 'active' | 'draining' | 'terminated' | 'retired'
+
+type AgentLifecycleSummary = {
+  subjects: AgentLifecycleSubjectRow[]
+  events: AgentLifecycleEventRow[]
+  totals: {
+    subjects: number
+    events: number
+    byType: Record<AgentLifecycleSubjectType, number>
+    byStatus: Record<AgentLifecycleStatus, number>
+  }
+}
+
+type AgentLifecycleResponse = AgentLifecycleSummary | { error: string }
+
+type TeamTemplateSummary = {
+  id: string
+  name: string
+  description: string
+  ownerId: string
+  recommendedAgentIds: string[]
+  workflowStages: string[]
+  outcomeContract: string
+  readinessRequirement: string
+}
+
+type TeamTemplatesResponse = { templates: TeamTemplateSummary[] } | { error: string }
+
 type PaacToolSliceEntry = {
   name: string
   title: string
@@ -1025,6 +1127,8 @@ type PaacToolSlice = {
 }
 
 type PaacToolSliceResponse = PaacToolSlice | { error: string }
+
+type LifecycleSubjectTypeOption = AgentLifecycleSubjectType
 
 type PaacToolSliceGateCheck = {
   id: string
@@ -1143,6 +1247,7 @@ const DOC_LINKS = [
   { label: 'Agent eval gate', path: 'docs/paac-agent-eval-gate.md', note: 'agent evaluation' },
   { label: 'Capacity harness', path: 'docs/paac-capacity-harness.md', note: 'load envelope' },
   { label: 'Chaos suite', path: 'docs/paac-chaos-suite.md', note: 'failure recovery' },
+  { label: 'Standard acceptance suite', path: 'docs/paac-standard-acceptance-suite.md', note: 'fixed multi-agent scenarios' },
   { label: 'Local compose', path: 'docs/paac-compose-gate.md', note: 'docker compose / daemon' },
   { label: 'Helm chart boundary', path: 'docs/paac-helm-chart.md', note: 'helm boundary' },
   { label: 'Helm chart operator', path: 'docs/paac-helm-chart-operator.md', note: 'helm operator guide' },
@@ -1194,6 +1299,15 @@ const DOC_LINKS = [
   { label: 'AgentScope contract spike operator', path: 'docs/paac-agentscope-contract-spike-operator.md', note: 'field manual' },
   { label: 'MetaGPT team template', path: 'docs/paac-metagpt-team-template.md', note: 'template / gate / evidence' },
   { label: 'MetaGPT team template operator', path: 'docs/paac-metagpt-team-template-operator.md', note: 'field manual' },
+  { label: 'Service catalog', path: 'docs/paac-service-catalog.md', note: 'cross-team contracts' },
+  { label: 'Counterexample suite', path: 'docs/paac-counterexample-suite.md', note: 'negative cases / mutation checks' },
+  { label: 'Mutation suite', path: 'docs/paac-mutation-suite.md', note: 'mutation / invariant checks' },
+  { label: 'Component freeze ADR', path: 'docs/paac-component-freeze-adr.md', note: 'freeze / exit standard' },
+  { label: 'Agent lifecycle registry', path: 'docs/paac-agent-lifecycle.md', note: 'definition / version / instance / team' },
+  { label: 'Agent lifecycle replace API', path: 'src/app/api/paac/agent-lifecycle/replace/route.ts', note: 'replace / bundle' },
+  { label: 'Shared resource arbitration', path: 'docs/paac-shared-resource-arbitration.md', note: 'lease / queue / budget' },
+  { label: 'Shared resource arbitration API', path: 'src/app/api/paac/shared-resource-arbitration/route.ts', note: 'admit / renew / release' },
+  { label: 'Component exit docs', path: 'docs/paac-component-exit-docs.md', note: 'owner / rollback / migration' },
   { label: 'Dify/Flowise provider adapter', path: 'docs/paac-dify-flowise-provider-adapter.md', note: 'provider / gate / evidence' },
   { label: 'Dify/Flowise provider operator', path: 'docs/paac-dify-flowise-provider-adapter-operator.md', note: 'field manual' },
   { label: 'LlamaIndex retrieval adapter', path: 'docs/paac-llamaindex-retrieval-adapter.md', note: 'retrieval / gate / evidence' },
@@ -1222,6 +1336,8 @@ export default function PaacManagementPage() {
   const [agentRuntimePortSummary, setAgentRuntimePortSummary] = useState<AgentRuntimePortSummary | null>(null)
   const [runtimeBenchmarkFinalBomSummary, setRuntimeBenchmarkFinalBomSummary] =
     useState<RuntimeBenchmarkFinalBomSummary | null>(null)
+  const [globalAdmissionSummary, setGlobalAdmissionSummary] = useState<GlobalAdmissionGraphSnapshot | null>(null)
+  const [longHorizonOpsSummary, setLongHorizonOpsSummary] = useState<LongHorizonOpsSummary | null>(null)
   const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null)
   const [composeGateSummary, setComposeGateSummary] = useState<PaacComposeGateSummary | null>(null)
   const [postgresqlBootstrapGateSummary, setPostgresqlBootstrapGateSummary] =
@@ -1263,6 +1379,10 @@ export default function PaacManagementPage() {
   const [agentEvalGateSummary, setAgentEvalGateSummary] = useState<AgentEvalGateSummary | null>(null)
   const [capacityHarnessSummary, setCapacityHarnessSummary] = useState<CapacityHarnessSummary | null>(null)
   const [chaosSuiteSummary, setChaosSuiteSummary] = useState<ChaosSuiteSummary | null>(null)
+  const [standardAcceptanceSuiteSummary, setStandardAcceptanceSuiteSummary] =
+    useState<StandardAcceptanceSuiteSummary | null>(null)
+  const [agentLifecycleSummary, setAgentLifecycleSummary] = useState<AgentLifecycleSummary | null>(null)
+  const [teamTemplates, setTeamTemplates] = useState<TeamTemplateSummary[]>([])
   const [activeProjectId, setActiveProjectId] = useState<string>('')
   const [acceptanceRun, setAcceptanceRun] = useState<PaacAcceptanceRun | null>(null)
   const [dossierRun, setDossierRun] = useState<PaacDossierRun | null>(null)
@@ -1271,14 +1391,38 @@ export default function PaacManagementPage() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [lifecycleSubjectType, setLifecycleSubjectType] = useState<LifecycleSubjectTypeOption>('definition')
+  const [lifecycleSubjectName, setLifecycleSubjectName] = useState('')
+  const [lifecycleSubjectDescription, setLifecycleSubjectDescription] = useState('')
+  const [lifecycleOwnerId, setLifecycleOwnerId] = useState('')
+  const [lifecycleParentId, setLifecycleParentId] = useState('')
+  const [lifecycleStatus, setLifecycleStatus] = useState<AgentLifecycleStatus>('draft')
+  const [lifecycleStateTransferBundle, setLifecycleStateTransferBundle] = useState('{}')
+  const [lifecycleSubjectId, setLifecycleSubjectId] = useState('')
+  const [lifecycleActorId, setLifecycleActorId] = useState('')
+  const [lifecycleNextStatus, setLifecycleNextStatus] = useState<AgentLifecycleStatus>('active')
+  const [lifecycleTransitionReason, setLifecycleTransitionReason] = useState('')
+  const [lifecycleTransitionBundle, setLifecycleTransitionBundle] = useState('{}')
+  const [lifecycleReplacementName, setLifecycleReplacementName] = useState('')
+  const [lifecycleReplacementOwnerId, setLifecycleReplacementOwnerId] = useState('')
+  const [lifecycleReplacementReason, setLifecycleReplacementReason] = useState('')
+  const [lifecycleReplacementActivate, setLifecycleReplacementActivate] = useState(true)
+  const [lifecycleReplacementBundle, setLifecycleReplacementBundle] = useState('{}')
+  const [teamTemplateId, setTeamTemplateId] = useState('')
+  const [teamTemplateName, setTeamTemplateName] = useState('')
+  const [teamTemplateOwnerId, setTeamTemplateOwnerId] = useState('')
+  const [teamTemplateDescription, setTeamTemplateDescription] = useState('')
+  const [teamTemplateParentId, setTeamTemplateParentId] = useState('')
 
   const activeProject = useMemo(
     () => projects.find((project) => project.id === activeProjectId) ?? null,
     [activeProjectId, projects],
   )
+  const recentLifecycleSubjects = useMemo(() => agentLifecycleSummary?.subjects.slice(0, 6) ?? [], [agentLifecycleSummary])
+  const recentLifecycleEvents = useMemo(() => agentLifecycleSummary?.events.slice(0, 6) ?? [], [agentLifecycleSummary])
 
   const loadSnapshot = useCallback(async () => {
-    const [projectsResponse, providersResponse, langGraphAdapterResponse, openAIAgentsSdkAdapterResponse, a2ARuntimeGatewayResponse, crewAIContractSpikeResponse, agentScopeContractSpikeResponse, metaGPTTeamTemplateResponse, difyFlowiseProviderAdapterResponse, llamaIndexRetrievalAdapterResponse, agentRuntimePortSummaryResponse, runtimeBenchmarkFinalBomResponse, usageResponse, composeGateResponse, postgresqlBootstrapGateResponse, helmChartGateResponse, helmChartDeployResponse, cloudNativePGValkeySummaryResponse, cloudNativePGValkeyGateResponse, keycloakOryPolisSummaryResponse, keycloakOryPolisGateResponse, openBaoEsoSummaryResponse, openBaoEsoGateResponse, openFgaOpaSummaryResponse, openFgaOpaGateResponse, spireSummaryResponse, spireGateResponse, apisixSvixSummaryResponse, apisixSvixGateResponse, auditTraceCostResponse, gitOpsRolloutsSummaryResponse, gitOpsRolloutsGateResponse, toolSliceResponse, toolSliceGateResponse, observabilityResponse, observabilityGateResponse, supplyChainResponse, supplyChainSbomResponse, supplyChainGateResponse, supplyChainProvenanceSlotResponse, artifactStoreGateResponse, securitySuiteResponse, releaseRunSuiteResponse, tenantContextResponse, tenantIsolationSuiteResponse, agentEvalGateResponse, capacityHarnessResponse, chaosSuiteResponse] = await Promise.all([
+    const [projectsResponse, providersResponse, langGraphAdapterResponse, openAIAgentsSdkAdapterResponse, a2ARuntimeGatewayResponse, crewAIContractSpikeResponse, agentScopeContractSpikeResponse, metaGPTTeamTemplateResponse, difyFlowiseProviderAdapterResponse, llamaIndexRetrievalAdapterResponse, agentRuntimePortSummaryResponse, runtimeBenchmarkFinalBomResponse, globalAdmissionResponse, longHorizonOpsResponse, usageResponse, composeGateResponse, postgresqlBootstrapGateResponse, helmChartGateResponse, helmChartDeployResponse, cloudNativePGValkeySummaryResponse, cloudNativePGValkeyGateResponse, keycloakOryPolisSummaryResponse, keycloakOryPolisGateResponse, openBaoEsoSummaryResponse, openBaoEsoGateResponse, openFgaOpaSummaryResponse, openFgaOpaGateResponse, spireSummaryResponse, spireGateResponse, apisixSvixSummaryResponse, apisixSvixGateResponse, auditTraceCostResponse, gitOpsRolloutsSummaryResponse, gitOpsRolloutsGateResponse, toolSliceResponse, toolSliceGateResponse, observabilityResponse, observabilityGateResponse, supplyChainResponse, supplyChainSbomResponse, supplyChainGateResponse, supplyChainProvenanceSlotResponse, artifactStoreGateResponse, securitySuiteResponse, releaseRunSuiteResponse, tenantContextResponse, tenantIsolationSuiteResponse, agentEvalGateResponse, capacityHarnessResponse, chaosSuiteResponse, standardAcceptanceSuiteResponse, agentLifecycleResponse, teamTemplatesResponse] = await Promise.all([
       fetchJson<ProjectResponse>('/api/projects'),
       fetchJson<RuntimeProviderCatalogResponse>('/api/runtime/providers'),
       fetchJson<LangGraphAdapterResponse>('/api/paac/langgraph-adapter'),
@@ -1291,6 +1435,8 @@ export default function PaacManagementPage() {
       fetchJson<LlamaIndexRetrievalAdapterResponse>('/api/paac/llamaindex-retrieval-adapter'),
       fetchJson<AgentRuntimePortSummaryResponse>('/api/paac/agent-runtime-port-summary'),
       fetchJson<RuntimeBenchmarkFinalBomResponse>('/api/paac/runtime-benchmark-final-bom'),
+      fetchJson<GlobalAdmissionGraphResponse>('/api/paac/global-admission?resourceClass=global'),
+      fetchJson<LongHorizonOpsResponse>('/api/paac/long-horizon-ops'),
       fetchJson<UsageSummaryResponse>('/api/usage/summary'),
       fetchJson<PaacComposeGateResponse>('/api/paac/compose-gate'),
       fetchJson<PaacPostgresqlBootstrapGateResponse>('/api/paac/postgresql-bootstrap-gate'),
@@ -1327,6 +1473,9 @@ export default function PaacManagementPage() {
       fetchJson<AgentEvalGateResponse>('/api/paac/agent-eval-gate'),
       fetchJson<CapacityHarnessResponse>('/api/paac/capacity-harness'),
       fetchJson<ChaosSuiteResponse>('/api/paac/chaos-suite'),
+      fetchJson<StandardAcceptanceSuiteResponse>('/api/paac/standard-acceptance-suite'),
+      fetchJson<AgentLifecycleResponse>('/api/paac/agent-lifecycle'),
+      fetchJson<TeamTemplatesResponse>('/api/paac/team-templates'),
     ])
     setProjects('projects' in projectsResponse ? projectsResponse.projects : [])
     setProviders('providers' in providersResponse ? providersResponse.providers : [])
@@ -1350,6 +1499,8 @@ export default function PaacManagementPage() {
     setRuntimeBenchmarkFinalBomSummary(
       'runtimeCatalogCount' in runtimeBenchmarkFinalBomResponse ? runtimeBenchmarkFinalBomResponse : null,
     )
+    setGlobalAdmissionSummary('summary' in globalAdmissionResponse ? globalAdmissionResponse : null)
+    setLongHorizonOpsSummary('stopState' in longHorizonOpsResponse ? longHorizonOpsResponse : null)
     setUsageSummary('today' in usageResponse ? usageResponse : null)
     setComposeGateSummary('totalSignals' in composeGateResponse ? composeGateResponse : null)
     setPostgresqlBootstrapGateSummary(
@@ -1392,6 +1543,18 @@ export default function PaacManagementPage() {
     setAgentEvalGateSummary('totalCases' in agentEvalGateResponse ? agentEvalGateResponse : null)
     setCapacityHarnessSummary('totalRecords' in capacityHarnessResponse ? capacityHarnessResponse : null)
     setChaosSuiteSummary('totalSignals' in chaosSuiteResponse ? chaosSuiteResponse : null)
+    setStandardAcceptanceSuiteSummary(
+      'scenarioCount' in standardAcceptanceSuiteResponse ? standardAcceptanceSuiteResponse : null,
+    )
+    setAgentLifecycleSummary('subjects' in agentLifecycleResponse ? agentLifecycleResponse : null)
+    setTeamTemplates('templates' in teamTemplatesResponse ? teamTemplatesResponse.templates : [])
+    const loadedTeamTemplates = 'templates' in teamTemplatesResponse ? teamTemplatesResponse.templates : []
+    if (loadedTeamTemplates.length > 0) {
+      setTeamTemplateId((current) => current || loadedTeamTemplates[0].id)
+      setTeamTemplateName((current) => current || loadedTeamTemplates[0].name)
+      setTeamTemplateOwnerId((current) => current || loadedTeamTemplates[0].ownerId)
+      setTeamTemplateDescription((current) => current || loadedTeamTemplates[0].description)
+    }
     const first = 'projects' in projectsResponse ? projectsResponse.projects[0] : undefined
     if (first) {
       setActiveProjectId((current) => current || first.id)
@@ -1462,6 +1625,201 @@ export default function PaacManagementPage() {
     })
   }
 
+  function parseLifecycleBundle(text: string, label: string) {
+    const trimmed = text.trim()
+    if (!trimmed) return {}
+    const parsed = JSON.parse(trimmed) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(`${label} must be a JSON object`)
+    }
+    return parsed as Record<string, unknown>
+  }
+
+  function loadLifecycleSubjectIntoForm(subject: AgentLifecycleSubjectRow) {
+    setLifecycleSubjectId(subject.id)
+    setLifecycleSubjectType(subject.subjectType)
+    setLifecycleSubjectName(subject.name)
+    setLifecycleSubjectDescription(subject.description)
+    setLifecycleOwnerId(subject.ownerId)
+    setLifecycleParentId(subject.parentId ?? '')
+    setLifecycleStatus(subject.status)
+    setLifecycleStateTransferBundle(JSON.stringify(subject.stateTransferBundle ?? {}, null, 2))
+    setLifecycleActorId(subject.ownerId)
+    setLifecycleNextStatus(subject.status === 'draft' ? 'active' : 'retired')
+    setLifecycleReplacementName(`${subject.name} replacement`)
+    setLifecycleReplacementOwnerId(subject.ownerId)
+    setLifecycleReplacementReason(`replace ${subject.id}`)
+    setLifecycleReplacementActivate(true)
+    setLifecycleReplacementBundle(JSON.stringify(subject.stateTransferBundle ?? {}, null, 2))
+  }
+
+  async function createLifecycleSubject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await withBusy('agent-lifecycle-create', async () => {
+      const response = await fetch('/api/paac/agent-lifecycle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subjectType: lifecycleSubjectType,
+          name: lifecycleSubjectName.trim(),
+          description: lifecycleSubjectDescription.trim() || undefined,
+          ownerId: lifecycleOwnerId.trim(),
+          parentId: lifecycleParentId.trim() || null,
+          status: lifecycleStatus,
+          stateTransferBundle: parseLifecycleBundle(lifecycleStateTransferBundle, 'Create bundle'),
+        }),
+      })
+      const payload = (await response.json().catch(() => ({}))) as { subject?: AgentLifecycleSubjectRow; error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      if (payload.subject) loadLifecycleSubjectIntoForm(payload.subject)
+      await loadSnapshot()
+      setNotice(`Lifecycle subject created: ${payload.subject?.name ?? lifecycleSubjectName.trim()}`)
+    })
+  }
+
+  async function transitionLifecycleSubject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await withBusy('agent-lifecycle-transition', async () => {
+      const response = await fetch('/api/paac/agent-lifecycle', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subjectId: lifecycleSubjectId.trim(),
+          nextStatus: lifecycleNextStatus,
+          actorId: lifecycleActorId.trim(),
+          reason: lifecycleTransitionReason.trim() || undefined,
+          stateTransferBundle: parseLifecycleBundle(lifecycleTransitionBundle, 'Transition bundle'),
+        }),
+      })
+      const payload = (await response.json().catch(() => ({}))) as { subject?: AgentLifecycleSubjectRow; error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      if (payload.subject) loadLifecycleSubjectIntoForm(payload.subject)
+      await loadSnapshot()
+      setNotice(`Lifecycle subject transitioned: ${payload.subject?.name ?? lifecycleSubjectId.trim()}`)
+    })
+  }
+
+  async function replaceLifecycleSubject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await withBusy('agent-lifecycle-replace', async () => {
+      const response = await fetch('/api/paac/agent-lifecycle/replace', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subjectId: lifecycleSubjectId.trim(),
+          replacementName: lifecycleReplacementName.trim(),
+          actorId: lifecycleActorId.trim(),
+          reason: lifecycleReplacementReason.trim() || undefined,
+          replacementOwnerId: lifecycleReplacementOwnerId.trim() || undefined,
+          activateReplacement: lifecycleReplacementActivate,
+          stateTransferBundle: parseLifecycleBundle(lifecycleReplacementBundle, 'Replacement bundle'),
+        }),
+      })
+      const payload = (await response.json().catch(() => ({}))) as {
+        replacement?: { source: AgentLifecycleSubjectRow; replacement: AgentLifecycleSubjectRow }
+        error?: string
+      }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      if (payload.replacement?.replacement) loadLifecycleSubjectIntoForm(payload.replacement.replacement)
+      await loadSnapshot()
+      setNotice(`Lifecycle replacement created: ${payload.replacement?.replacement.name ?? lifecycleReplacementName.trim()}`)
+    })
+  }
+
+  async function quickTransitionLifecycleSubject(
+    subject: AgentLifecycleSubjectRow,
+    nextStatus: AgentLifecycleStatus,
+    reason: string,
+    stateTransferBundle: Record<string, unknown>,
+  ) {
+    await withBusy(`agent-lifecycle-${subject.id}-${nextStatus}`, async () => {
+      const response = await fetch('/api/paac/agent-lifecycle', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subjectId: subject.id,
+          nextStatus,
+          actorId: subject.ownerId,
+          reason,
+          stateTransferBundle,
+        }),
+      })
+      const payload = (await response.json().catch(() => ({}))) as { subject?: AgentLifecycleSubjectRow; error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      if (payload.subject) loadLifecycleSubjectIntoForm(payload.subject)
+      await loadSnapshot()
+      setNotice(`${subject.name}: ${reason}`)
+    })
+  }
+
+  async function rollbackLifecycleSubject(subject: AgentLifecycleSubjectRow) {
+    if (!subject.parentId) {
+      setError('Selected subject has no parent to roll back to')
+      return
+    }
+    await withBusy(`agent-lifecycle-${subject.id}-rollback`, async () => {
+      const response = await fetch('/api/paac/agent-lifecycle/replace', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subjectId: subject.id,
+          replacementName: `${subject.name} rollback`,
+          actorId: subject.ownerId,
+          reason: `rollback to parent ${subject.parentId}`,
+          replacementOwnerId: subject.ownerId,
+          activateReplacement: true,
+          stateTransferBundle: {
+            kind: 'rollback',
+            sourceSubjectId: subject.id,
+            targetParentId: subject.parentId,
+            releaseChannel: 'rollback',
+          },
+        }),
+      })
+      const payload = (await response.json().catch(() => ({}))) as {
+        replacement?: { source: AgentLifecycleSubjectRow; replacement: AgentLifecycleSubjectRow }
+        error?: string
+      }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      if (payload.replacement?.replacement) loadLifecycleSubjectIntoForm(payload.replacement.replacement)
+      await loadSnapshot()
+      setNotice(`Rolled back ${subject.name}`)
+    })
+  }
+
+  async function instantiateTeamTemplate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await withBusy('team-template-instantiate', async () => {
+      const response = await fetch('/api/paac/team-templates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          templateId: teamTemplateId,
+          teamName: teamTemplateName.trim(),
+          ownerId: teamTemplateOwnerId.trim(),
+          description: teamTemplateDescription.trim() || undefined,
+          parentId: teamTemplateParentId.trim() || null,
+        }),
+      })
+      const payload = (await response.json().catch(() => ({}))) as {
+        template?: TeamTemplateSummary
+        subject?: AgentLifecycleSubjectRow
+        error?: string
+      }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      if (payload.subject) loadLifecycleSubjectIntoForm(payload.subject)
+      await loadSnapshot()
+      setNotice(`Team template instantiated: ${payload.template?.name ?? teamTemplateName.trim()}`)
+    })
+  }
+
+  function applyTeamTemplate(template: TeamTemplateSummary) {
+    setTeamTemplateId(template.id)
+    setTeamTemplateName(template.name)
+    setTeamTemplateOwnerId(template.ownerId)
+    setTeamTemplateDescription(template.description)
+  }
+
   async function withBusy(key: string, action: () => Promise<void>) {
     setBusy(key)
     setError(null)
@@ -1476,41 +1834,46 @@ export default function PaacManagementPage() {
   }
 
   return (
-    <main className="h-screen overflow-y-auto bg-background">
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6">
-        <section className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-start lg:justify-between">
+    <OpsFrame>
+    <main className="h-screen overflow-y-auto bg-transparent">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8">
+        <section data-ops-reveal className="surface-panel-strong grid gap-4 rounded-[28px] p-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
           <div className="space-y-3">
-            <div className="text-xs font-medium uppercase tracking-[0.22em] text-primary">PAAC Control Surface</div>
+            <div className="inline-flex items-center gap-2 rounded-full border bg-background/80 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.24em] text-primary">
+              PAAC control surface
+            </div>
             <div className="space-y-2">
-              <h1 className="max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h1 className="max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">
                 PAAC 推进首页
               </h1>
-              <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+              <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
                 把差异总账、验收、交付和冻结收敛到一张统一的操作页，沿着同一套管理界面继续推进。
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href="/management" className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
+              <Link href="/management" className="rounded-full border bg-background/80 px-3.5 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
                 <span className="inline-flex items-center gap-2">
                   <ArrowLeft className="size-3.5" />
                   Back to management
                 </span>
               </Link>
-              <Link href="/docs/paac-progress-home.md" className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
+              <Link href="/docs/paac-progress-home.md" className="rounded-full border bg-background/80 px-3.5 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
                 Open progress home
               </Link>
-              <Link href="/docs/paac-gap-registry.md" className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
+              <Link href="/docs/paac-gap-registry.md" className="rounded-full border bg-background/80 px-3.5 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
                 Gap registry
               </Link>
             </div>
           </div>
 
-          <div className="grid gap-2 rounded-lg border bg-background p-3 sm:grid-cols-2 lg:min-w-[22rem]">
-            <StatRow label="Projects" value={projects.length} />
-            <StatRow label="Runtime providers" value={providers.length} />
-            <StatRow label="Acceptance runs" value={acceptanceRun ? 1 : 0} />
-            <StatRow label="Dossier runs" value={dossierRun ? 1 : 0} />
-            <div className="sm:col-span-2 rounded-lg border bg-card px-3 py-2.5">
+          <div className="surface-panel rounded-[24px] p-4">
+            <div className="grid gap-2 sm:grid-cols-2">
+              <StatRow label="Projects" value={projects.length} />
+              <StatRow label="Runtime providers" value={providers.length} />
+              <StatRow label="Acceptance runs" value={acceptanceRun ? 1 : 0} />
+              <StatRow label="Dossier runs" value={dossierRun ? 1 : 0} />
+            </div>
+            <div className="mt-3 rounded-2xl border bg-background/80 px-4 py-3 sm:col-span-2">
               <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Current project</div>
               <div className="mt-2 text-sm font-medium">{activeProject ? activeProject.name : 'No project selected'}</div>
               <div className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -1524,8 +1887,21 @@ export default function PaacManagementPage() {
         {notice ? <Banner tone="info">{notice}</Banner> : null}
 
         {loading ? (
-          <div className="flex h-40 items-center justify-center rounded-2xl border bg-card">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
+          <div className="surface-panel rounded-[28px] p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Loading PAAC views</div>
+                <div className="mt-1 text-sm font-medium">Preparing baseline actions, evidence, and usage traces</div>
+              </div>
+              <Loader2 className="size-5 animate-spin text-muted-foreground" />
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="h-20 animate-pulse rounded-2xl border bg-background/80" />
+              <div className="h-20 animate-pulse rounded-2xl border bg-background/80" />
+              <div className="h-20 animate-pulse rounded-2xl border bg-background/80" />
+              <div className="h-20 animate-pulse rounded-2xl border bg-background/80" />
+            </div>
+            <div className="mt-4 h-72 animate-pulse rounded-[24px] border bg-background/80" />
           </div>
         ) : null}
 
@@ -3190,6 +3566,606 @@ export default function PaacManagementPage() {
           </Panel>
 
           <Panel
+            icon={<Boxes className="size-4 text-muted-foreground" />}
+            title="Standard acceptance suite"
+            description="Validate fixed multi-agent scenarios with explicit cost ceilings, recovery requirements, and hard gates."
+          >
+            <div className="grid gap-3 rounded-2xl border bg-background p-4">
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Kpi label="Scenarios" value={standardAcceptanceSuiteSummary?.scenarioCount ?? 0} />
+                <Kpi label="Multi-agent" value={standardAcceptanceSuiteSummary?.multiAgentScenarioCount ?? 0} />
+                <Kpi label="Max cost" value={Math.round((standardAcceptanceSuiteSummary?.maxScenarioCostMicros ?? 0) / 1_000_000)} />
+              </div>
+              <div className="grid gap-2">
+                {standardAcceptanceSuiteSummary?.checks.length ? (
+                  standardAcceptanceSuiteSummary.checks.map((check) => <GateCheckRow key={check.id} check={check} />)
+                ) : (
+                  <EmptyState>暂无标准验收摘要。</EmptyState>
+                )}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {standardAcceptanceSuiteSummary?.scenarios.length ? (
+                  standardAcceptanceSuiteSummary.scenarios.map((scenario) => (
+                    <div key={scenario.id} className="rounded-xl border bg-card p-3">
+                      <div className="text-sm font-medium">{scenario.title}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">{scenario.description}</div>
+                      <div className="mt-2 text-[11px] text-muted-foreground">
+                        agents: {scenario.agentCount} · budget: {scenario.maxCostMicros.toLocaleString()} micros
+                      </div>
+                      <div className="mt-1 text-[11px] text-muted-foreground">{scenario.recoveryRequirement}</div>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyState>暂无标准验收场景。</EmptyState>
+                )}
+              </div>
+              <div className="rounded-xl border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+                标准验收场景集把固定多 Agent 协作、预算上限和恢复要求收口成一条独立基线，便于复跑和对照。
+              </div>
+            </div>
+          </Panel>
+
+          <Panel
+            icon={<Activity className="size-4 text-muted-foreground" />}
+            title="Agent Studio"
+            description="Create lifecycle subjects, transition them through release states, and replace drained instances with state transfer evidence."
+          >
+            <div className="grid gap-3 rounded-2xl border bg-background p-4">
+              <div className="grid gap-2 sm:grid-cols-4">
+                <Kpi label="Subjects" value={agentLifecycleSummary?.totals.subjects ?? 0} />
+                <Kpi label="Events" value={agentLifecycleSummary?.totals.events ?? 0} />
+                <Kpi label="Active" value={agentLifecycleSummary?.totals.byStatus.active ?? 0} />
+                <Kpi label="Draining" value={agentLifecycleSummary?.totals.byStatus.draining ?? 0} />
+              </div>
+
+              <div className="grid gap-3 xl:grid-cols-[1fr_1fr]">
+                <form onSubmit={(event) => void createLifecycleSubject(event)} className="grid gap-2 rounded-xl border bg-card p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-medium">Create subject</div>
+                      <div className="text-xs text-muted-foreground">Definition / version / instance / team 统一进同一生命周期账本。</div>
+                    </div>
+                    <div className="rounded-full border px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                      {lifecycleSubjectType}
+                    </div>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="grid gap-1 text-xs font-medium">
+                      Subject type
+                      <select
+                        value={lifecycleSubjectType}
+                        onChange={(event) => setLifecycleSubjectType(event.currentTarget.value as LifecycleSubjectTypeOption)}
+                        className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+                      >
+                        <option value="definition">definition</option>
+                        <option value="version">version</option>
+                        <option value="instance">instance</option>
+                        <option value="team">team</option>
+                      </select>
+                    </label>
+                    <label className="grid gap-1 text-xs font-medium">
+                      Status
+                      <select
+                        value={lifecycleStatus}
+                        onChange={(event) => setLifecycleStatus(event.currentTarget.value as AgentLifecycleStatus)}
+                        className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+                      >
+                        <option value="draft">draft</option>
+                        <option value="active">active</option>
+                        <option value="draining">draining</option>
+                        <option value="terminated">terminated</option>
+                        <option value="retired">retired</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="grid gap-1 text-xs font-medium">
+                    Name
+                    <input
+                      value={lifecycleSubjectName}
+                      onChange={(event) => setLifecycleSubjectName(event.currentTarget.value)}
+                      className="h-9 rounded-md border bg-background px-3 text-sm"
+                      placeholder="Core Agent v1"
+                      required
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium">
+                    Owner ID
+                    <input
+                      value={lifecycleOwnerId}
+                      onChange={(event) => setLifecycleOwnerId(event.currentTarget.value)}
+                      className="h-9 rounded-md border bg-background px-3 text-sm"
+                      placeholder="owner-1"
+                      required
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium">
+                    Parent ID
+                    <input
+                      value={lifecycleParentId}
+                      onChange={(event) => setLifecycleParentId(event.currentTarget.value)}
+                      className="h-9 rounded-md border bg-background px-3 text-sm"
+                      placeholder="alc_root or prior subject"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium">
+                    Description
+                    <textarea
+                      value={lifecycleSubjectDescription}
+                      onChange={(event) => setLifecycleSubjectDescription(event.currentTarget.value)}
+                      className="min-h-20 rounded-md border bg-background px-3 py-2 text-sm"
+                      placeholder="Release definition / runnable version / instance handoff notes"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium">
+                    State transfer bundle JSON
+                    <textarea
+                      value={lifecycleStateTransferBundle}
+                      onChange={(event) => setLifecycleStateTransferBundle(event.currentTarget.value)}
+                      className="min-h-24 rounded-md border bg-background px-3 py-2 font-mono text-xs"
+                      placeholder='{"release":"v1.0.0"}'
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" size="sm" variant="default" disabled={busy === 'agent-lifecycle-create'}>
+                      {busy === 'agent-lifecycle-create' ? <Loader2 className="size-3.5 animate-spin" /> : <Boxes className="size-3.5" />}
+                      Create subject
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setLifecycleSubjectType('definition')
+                        setLifecycleSubjectName('')
+                        setLifecycleSubjectDescription('')
+                        setLifecycleOwnerId('')
+                        setLifecycleParentId('')
+                        setLifecycleStatus('draft')
+                        setLifecycleStateTransferBundle('{}')
+                      }}
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </form>
+
+                <div className="grid gap-2 rounded-xl border bg-card p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-medium">Operate subject</div>
+                      <div className="text-xs text-muted-foreground">Transition 或 replace 之前，先从右侧列表选中一个 subject 填入表单。</div>
+                    </div>
+                    <div className="rounded-full border px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                      selected {lifecycleSubjectId ? lifecycleSubjectId : 'none'}
+                    </div>
+                  </div>
+                  <form onSubmit={(event) => void transitionLifecycleSubject(event)} className="grid gap-2 rounded-xl border bg-background p-3">
+                    <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Transition</div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="grid gap-1 text-xs font-medium">
+                        Subject ID
+                        <input
+                          value={lifecycleSubjectId}
+                          onChange={(event) => setLifecycleSubjectId(event.currentTarget.value)}
+                          className="h-9 rounded-md border bg-background px-3 text-sm"
+                          placeholder="alc_..."
+                          required
+                        />
+                      </label>
+                      <label className="grid gap-1 text-xs font-medium">
+                        Actor ID
+                        <input
+                          value={lifecycleActorId}
+                          onChange={(event) => setLifecycleActorId(event.currentTarget.value)}
+                          className="h-9 rounded-md border bg-background px-3 text-sm"
+                          placeholder="owner-1"
+                          required
+                        />
+                      </label>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="grid gap-1 text-xs font-medium">
+                        Next status
+                        <select
+                          value={lifecycleNextStatus}
+                          onChange={(event) => setLifecycleNextStatus(event.currentTarget.value as AgentLifecycleStatus)}
+                          className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+                        >
+                          <option value="draft">draft</option>
+                          <option value="active">active</option>
+                          <option value="draining">draining</option>
+                          <option value="terminated">terminated</option>
+                          <option value="retired">retired</option>
+                        </select>
+                      </label>
+                      <label className="grid gap-1 text-xs font-medium">
+                        Reason
+                        <input
+                          value={lifecycleTransitionReason}
+                          onChange={(event) => setLifecycleTransitionReason(event.currentTarget.value)}
+                          className="h-9 rounded-md border bg-background px-3 text-sm"
+                          placeholder="drain before replacement"
+                        />
+                      </label>
+                    </div>
+                    <label className="grid gap-1 text-xs font-medium">
+                      Transition bundle JSON
+                      <textarea
+                        value={lifecycleTransitionBundle}
+                        onChange={(event) => setLifecycleTransitionBundle(event.currentTarget.value)}
+                        className="min-h-20 rounded-md border bg-background px-3 py-2 font-mono text-xs"
+                        placeholder='{"cursor":12}'
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" size="sm" disabled={busy === 'agent-lifecycle-transition'}>
+                        {busy === 'agent-lifecycle-transition' ? <Loader2 className="size-3.5 animate-spin" /> : <Activity className="size-3.5" />}
+                        Transition
+                      </Button>
+                    </div>
+                  </form>
+
+                  <form onSubmit={(event) => void replaceLifecycleSubject(event)} className="grid gap-2 rounded-xl border bg-background p-3">
+                    <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Replace</div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="grid gap-1 text-xs font-medium">
+                        Subject ID
+                        <input
+                          value={lifecycleSubjectId}
+                          onChange={(event) => setLifecycleSubjectId(event.currentTarget.value)}
+                          className="h-9 rounded-md border bg-background px-3 text-sm"
+                          placeholder="alc_..."
+                          required
+                        />
+                      </label>
+                      <label className="grid gap-1 text-xs font-medium">
+                        Replacement owner
+                        <input
+                          value={lifecycleReplacementOwnerId}
+                          onChange={(event) => setLifecycleReplacementOwnerId(event.currentTarget.value)}
+                          className="h-9 rounded-md border bg-background px-3 text-sm"
+                          placeholder="owner-1"
+                        />
+                      </label>
+                    </div>
+                    <label className="grid gap-1 text-xs font-medium">
+                      Replacement name
+                      <input
+                        value={lifecycleReplacementName}
+                        onChange={(event) => setLifecycleReplacementName(event.currentTarget.value)}
+                        className="h-9 rounded-md border bg-background px-3 text-sm"
+                        placeholder="Core Agent v2"
+                        required
+                      />
+                    </label>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="grid gap-1 text-xs font-medium">
+                        Actor ID
+                        <input
+                          value={lifecycleActorId}
+                          onChange={(event) => setLifecycleActorId(event.currentTarget.value)}
+                          className="h-9 rounded-md border bg-background px-3 text-sm"
+                          placeholder="owner-1"
+                          required
+                        />
+                      </label>
+                      <label className="grid gap-1 text-xs font-medium">
+                        Activate replacement
+                        <input
+                          type="checkbox"
+                          checked={lifecycleReplacementActivate}
+                          onChange={(event) => setLifecycleReplacementActivate(event.currentTarget.checked)}
+                          className="size-4 rounded border bg-background"
+                        />
+                      </label>
+                    </div>
+                    <label className="grid gap-1 text-xs font-medium">
+                      Reason
+                      <input
+                        value={lifecycleReplacementReason}
+                        onChange={(event) => setLifecycleReplacementReason(event.currentTarget.value)}
+                        className="h-9 rounded-md border bg-background px-3 text-sm"
+                        placeholder="replace drained instance"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs font-medium">
+                      Replacement bundle JSON
+                      <textarea
+                        value={lifecycleReplacementBundle}
+                        onChange={(event) => setLifecycleReplacementBundle(event.currentTarget.value)}
+                        className="min-h-20 rounded-md border bg-background px-3 py-2 font-mono text-xs"
+                        placeholder='{"cursor":18,"handover":"complete"}'
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" size="sm" disabled={busy === 'agent-lifecycle-replace'}>
+                        {busy === 'agent-lifecycle-replace' ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />}
+                        Replace subject
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <div className="grid gap-3 xl:grid-cols-2">
+                <div className="rounded-xl border bg-card p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Recent subjects</div>
+                      <div className="mt-1 text-xs text-muted-foreground">The latest subjects stay clickable so the operator can load them into the action forms.</div>
+                    </div>
+                    <div className="rounded-full border px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                      {agentLifecycleSummary?.totals.byType.definition ?? 0} defs
+                    </div>
+                  </div>
+                  <div className="mt-2 grid gap-2">
+                    {recentLifecycleSubjects.length ? (
+                      recentLifecycleSubjects.map((subject) => (
+                        <div key={subject.id} className="rounded-xl border bg-background p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium">{subject.name}</div>
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                {subject.subjectType} · {subject.status} · v{subject.currentVersion}
+                              </div>
+                            </div>
+                            <Button type="button" size="sm" variant="outline" onClick={() => loadLifecycleSubjectIntoForm(subject)}>
+                              Load
+                            </Button>
+                          </div>
+                          <div className="mt-2 text-xs leading-5 text-muted-foreground">
+                            owner: {subject.ownerId}
+                            {subject.parentId ? ` · parent: ${subject.parentId}` : ''}
+                          </div>
+                          <div className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                            {subject.description || 'No description'}
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy === `agent-lifecycle-${subject.id}-active`}
+                              onClick={() =>
+                                void quickTransitionLifecycleSubject(
+                                  subject,
+                                  'active',
+                                  'publish to active',
+                                  { releaseChannel: 'stable', releaseAction: 'publish' },
+                                )
+                              }
+                            >
+                              Publish
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy === `agent-lifecycle-${subject.id}-active`}
+                              onClick={() =>
+                                void quickTransitionLifecycleSubject(
+                                  subject,
+                                  'active',
+                                  'send canary release',
+                                  { releaseChannel: 'canary', releaseAction: 'canary' },
+                                )
+                              }
+                            >
+                              Canary
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy === `agent-lifecycle-${subject.id}-retired`}
+                              onClick={() =>
+                                void quickTransitionLifecycleSubject(
+                                  subject,
+                                  'retired',
+                                  'deprecate subject',
+                                  { releaseAction: 'deprecate' },
+                                )
+                              }
+                            >
+                              Deprecate
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={!subject.parentId}
+                              onClick={() => void rollbackLifecycleSubject(subject)}
+                            >
+                              Rollback
+                            </Button>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <EmptyState>暂无生命周期 subject。</EmptyState>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border bg-card p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Recent events</div>
+                      <div className="mt-1 text-xs text-muted-foreground">Each creation / transition / replacement writes an append-only event record.</div>
+                    </div>
+                    <div className="rounded-full border px-2 py-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                      {agentLifecycleSummary?.totals.byStatus.terminated ?? 0} terminated
+                    </div>
+                  </div>
+                  <div className="mt-2 grid gap-2">
+                    {recentLifecycleEvents.length ? (
+                      recentLifecycleEvents.map((event) => (
+                        <div key={event.id} className="rounded-xl border bg-background p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium">{event.eventType}</div>
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                {event.subjectType} · {event.fromStatus ?? 'none'} → {event.toStatus}
+                              </div>
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {new Date(event.createdAt).toLocaleString('zh-CN')}
+                            </div>
+                          </div>
+                          <div className="mt-2 text-xs leading-5 text-muted-foreground">
+                            actor: {event.actorId}
+                            {event.reason ? ` · ${event.reason}` : ''}
+                          </div>
+                          <div className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                            subject: {event.subjectId}
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <EmptyState>暂无生命周期事件。</EmptyState>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-xl border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+                Agent Studio 以生命周期 subject 为主轴：definition 管策略，version 管发布，instance 管运行，team 管协作边界；replace 记录接班和退场证据。
+              </div>
+            </div>
+          </Panel>
+
+          <Panel
+            icon={<Boxes className="size-4 text-muted-foreground" />}
+            title="Team Template / Golden Path"
+            description="Pick a verified template and instantiate a team lifecycle subject with an explicit outcome contract."
+          >
+            <div className="grid gap-3 rounded-2xl border bg-background p-4">
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Kpi label="Templates" value={teamTemplates.length} />
+                <Kpi label="Selected" value={teamTemplateId ? 1 : 0} />
+                <Kpi label="Members" value={teamTemplates.find((template) => template.id === teamTemplateId)?.recommendedAgentIds.length ?? 0} />
+              </div>
+              <form onSubmit={(event) => void instantiateTeamTemplate(event)} className="grid gap-2 rounded-xl border bg-card p-3">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="grid gap-1 text-xs font-medium">
+                    Template
+                    <select
+                      value={teamTemplateId}
+                      onChange={(event) => {
+                        const template = teamTemplates.find((item) => item.id === event.currentTarget.value)
+                        if (template) applyTeamTemplate(template)
+                      }}
+                      className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+                    >
+                      {teamTemplates.map((template) => (
+                        <option key={template.id} value={template.id}>
+                          {template.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium">
+                    Team name
+                    <input
+                      value={teamTemplateName}
+                      onChange={(event) => setTeamTemplateName(event.currentTarget.value)}
+                      className="h-9 rounded-md border bg-background px-3 text-sm"
+                      required
+                    />
+                  </label>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="grid gap-1 text-xs font-medium">
+                    Owner ID
+                    <input
+                      value={teamTemplateOwnerId}
+                      onChange={(event) => setTeamTemplateOwnerId(event.currentTarget.value)}
+                      className="h-9 rounded-md border bg-background px-3 text-sm"
+                      required
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium">
+                    Parent ID
+                    <input
+                      value={teamTemplateParentId}
+                      onChange={(event) => setTeamTemplateParentId(event.currentTarget.value)}
+                      className="h-9 rounded-md border bg-background px-3 text-sm"
+                      placeholder="optional parent"
+                    />
+                  </label>
+                </div>
+                <label className="grid gap-1 text-xs font-medium">
+                  Description
+                  <textarea
+                    value={teamTemplateDescription}
+                    onChange={(event) => setTeamTemplateDescription(event.currentTarget.value)}
+                    className="min-h-20 rounded-md border bg-background px-3 py-2 text-sm"
+                    required
+                  />
+                </label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl border bg-background p-3">
+                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Workflow stages</div>
+                    <div className="mt-2 text-xs leading-5 text-muted-foreground">
+                      {teamTemplates.find((template) => template.id === teamTemplateId)?.workflowStages.join(' → ') ?? 'n/a'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border bg-background p-3">
+                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Outcome contract</div>
+                    <div className="mt-2 text-xs leading-5 text-muted-foreground">
+                      {teamTemplates.find((template) => template.id === teamTemplateId)?.outcomeContract ?? 'n/a'}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl border bg-background p-3">
+                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Readiness requirement</div>
+                    <div className="mt-2 text-xs leading-5 text-muted-foreground">
+                      {teamTemplates.find((template) => template.id === teamTemplateId)?.readinessRequirement ?? 'n/a'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border bg-background p-3">
+                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Recommended agents</div>
+                    <div className="mt-2 text-xs leading-5 text-muted-foreground">
+                      {teamTemplates.find((template) => template.id === teamTemplateId)?.recommendedAgentIds.join(', ') ?? 'n/a'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" size="sm" disabled={busy === 'team-template-instantiate'}>
+                    {busy === 'team-template-instantiate' ? <Loader2 className="size-3.5 animate-spin" /> : <Boxes className="size-3.5" />}
+                    Instantiate team
+                  </Button>
+                </div>
+              </form>
+              <div className="grid gap-2">
+                {teamTemplates.length ? (
+                  teamTemplates.map((template) => (
+                    <div key={template.id} className="rounded-xl border bg-card p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">{template.name}</div>
+                          <div className="mt-1 text-xs text-muted-foreground">{template.description}</div>
+                        </div>
+                        <Button type="button" size="sm" variant="outline" onClick={() => applyTeamTemplate(template)}>
+                          Select
+                        </Button>
+                      </div>
+                      <div className="mt-2 text-[11px] text-muted-foreground">
+                        stages: {template.workflowStages.join(' → ')}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyState>暂无团队模板。</EmptyState>
+                )}
+              </div>
+              <div className="rounded-xl border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+                Golden Path 不是单个 Agent，而是一个可实例化的团队模板；实例化后会写入 `team` 生命周期 subject，并保留模板和成员证据。
+              </div>
+            </div>
+          </Panel>
+
+          <Panel
             icon={<FolderKanban className="size-4 text-muted-foreground" />}
             title="Project selector"
             description="Choose the PAAC project this control page will operate on."
@@ -3740,6 +4716,51 @@ export default function PaacManagementPage() {
                 </div>
               </div>
               <div className="rounded-xl border bg-background p-3">
+                <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Global admission</div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <StatBlock
+                    label="Scheduler"
+                    value={globalAdmissionSummary?.summary.schedulerState === 'skewed' ? 0 : globalAdmissionSummary?.summary.schedulerState === 'saturated' ? 1 : globalAdmissionSummary?.summary.schedulerState === 'balanced' ? 2 : 3}
+                    sublabel={globalAdmissionSummary?.summary.schedulerState ?? 'summary unavailable'}
+                  />
+                  <StatBlock
+                    label="Active projects"
+                    value={globalAdmissionSummary?.summary.activeProjects ?? 0}
+                    sublabel={`${globalAdmissionSummary?.summary.queued ?? 0} queued / ${globalAdmissionSummary?.summary.admitted ?? 0} admitted`}
+                  />
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <StatBlock
+                    label="Fairness skew"
+                    value={globalAdmissionSummary?.summary.fairnessSkew ?? 0}
+                    sublabel={`min ${globalAdmissionSummary?.summary.minActivePerProject ?? 0} / max ${globalAdmissionSummary?.summary.maxActivePerProject ?? 0}`}
+                  />
+                  <StatBlock
+                    label="Requests"
+                    value={globalAdmissionSummary?.summary.total ?? 0}
+                    sublabel={`${globalAdmissionSummary?.summary.released ?? 0} released / ${globalAdmissionSummary?.summary.denied ?? 0} denied`}
+                  />
+                </div>
+                <div className="mt-3 rounded-lg border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+                  {globalAdmissionSummary?.summary.schedulerState
+                    ? `${globalAdmissionSummary.summary.schedulerState}: ${globalAdmissionSummary.summary.fairnessSkew} skew`
+                    : 'Global admission summary unavailable'}
+                </div>
+                <div className="mt-3 grid gap-2">
+                  {globalAdmissionSummary?.requests.slice(0, 4).length ? (
+                    globalAdmissionSummary.requests.slice(0, 4).map((request) => (
+                      <div key={request.id} className="rounded-lg border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+                        <div className="font-medium text-foreground">{request.scopeType}:{request.scopeKey}</div>
+                        <div className="mt-1">{request.status} · {request.priority} · {request.resourceClass}</div>
+                        <div className="mt-1">project {request.projectId} · requester {request.requesterId}</div>
+                      </div>
+                    ))
+                  ) : (
+                    <EmptyState>暂无全局调度请求。</EmptyState>
+                  )}
+                </div>
+              </div>
+              <div className="rounded-xl border bg-background p-3">
                 <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Final BOM</div>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   <StatBlock
@@ -3759,6 +4780,63 @@ export default function PaacManagementPage() {
                     className="inline-flex w-full items-center justify-center rounded-lg border bg-background px-3 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
                   >
                     Open benchmark JSON
+                  </Link>
+                </div>
+              </div>
+              <div className="rounded-xl border bg-background p-3">
+                <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Long-horizon ops</div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <StatBlock
+                    label="Ready to stop"
+                    value={longHorizonOpsSummary?.readyToStop ? 1 : 0}
+                    sublabel={longHorizonOpsSummary?.readyToStop ? 'stop gate satisfied' : 'cleanup needed'}
+                  />
+                  <StatBlock
+                    label="Cleanup targets"
+                    value={longHorizonOpsSummary?.cleanupTargets.length ?? 0}
+                    sublabel={longHorizonOpsSummary?.stopState ?? 'summary unavailable'}
+                  />
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <StatBlock
+                    label="Active runs"
+                    value={longHorizonOpsSummary?.activeRuns ?? 0}
+                    sublabel={`${longHorizonOpsSummary?.activeWorkflows ?? 0} workflows`}
+                  />
+                  <StatBlock
+                    label="Blockers"
+                    value={longHorizonOpsSummary?.blockers.length ?? 0}
+                    sublabel={`${longHorizonOpsSummary?.pendingHandoffs ?? 0} handoffs / ${longHorizonOpsSummary?.recoverableSideEffects ?? 0} side effects`}
+                  />
+                </div>
+                <div className="mt-3 rounded-lg border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+                  {longHorizonOpsSummary?.stopState
+                    ? `${longHorizonOpsSummary.stopState}: ${longHorizonOpsSummary.blockers[0] ?? 'no blockers'}`
+                    : 'Long-horizon ops summary unavailable'}
+                </div>
+                <div className="mt-3 grid gap-2">
+                  {longHorizonOpsSummary?.blockers.length ? (
+                    longHorizonOpsSummary.blockers.map((blocker) => (
+                      <div key={blocker} className="rounded-lg border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+                        {blocker}
+                      </div>
+                    ))
+                  ) : (
+                    <EmptyState>暂无 long-horizon blockers。</EmptyState>
+                  )}
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <Link
+                    href="/api/paac/long-horizon-ops"
+                    className="inline-flex items-center justify-center rounded-lg border bg-background px-3 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                  >
+                    Open stop summary
+                  </Link>
+                  <Link
+                    href="/docs/runbooks/paac-long-horizon-ops.md"
+                    className="inline-flex items-center justify-center rounded-lg border bg-background px-3 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                  >
+                    Open stop runbook
                   </Link>
                 </div>
               </div>
@@ -3782,6 +4860,7 @@ export default function PaacManagementPage() {
               <TinyLink label="Audit trace cost" path="docs/paac-audit-trace-cost.md" />
               <TinyLink label="Local compose" path="docs/paac-compose-gate.md" />
               <TinyLink label="Boundary lock" path="docs/paac-boundary-lock.md" />
+              <TinyLink label="Component exit docs" path="docs/paac-component-exit-docs.md" />
               <TinyLink label="Support pack" path="docs/paac-support-pack.md" />
               <TinyLink label="Freeze baseline" path="docs/paac-freeze-baseline.md" />
               <TinyLink label="Security suite" path="docs/paac-security-test-suite.md" />
@@ -3874,16 +4953,17 @@ export default function PaacManagementPage() {
         </section>
       </div>
     </main>
+    </OpsFrame>
   )
 }
 
 function Panel({ icon, title, description, children }: { icon: React.ReactNode; title: string; description: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
-      <div className="flex items-start gap-2">
-        <div className="mt-0.5">{icon}</div>
+    <section data-ops-surface className="space-y-3 rounded-2xl border bg-card/90 p-4 shadow-[0_1px_0_rgba(255,255,255,0.35)_inset] backdrop-blur">
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 rounded-xl border bg-background/80 p-2 text-muted-foreground shadow-sm">{icon}</div>
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
         </div>
       </div>
@@ -3897,32 +4977,32 @@ function Banner({ tone, children }: { tone: 'error' | 'info'; children: React.Re
     tone === 'error'
       ? 'border-destructive/30 bg-destructive/5 text-destructive'
       : 'border-primary/30 bg-primary/5 text-foreground'
-  return <div className={`rounded-md border px-3 py-2 text-sm ${classes}`}>{children}</div>
+  return <div className={`surface-panel rounded-2xl px-4 py-3 text-sm ${classes}`}>{children}</div>
 }
 
 function StatRow({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border bg-card px-3 py-2.5">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="text-lg font-semibold tabular-nums">{value}</div>
+    <div className="surface-panel-soft flex items-center justify-between rounded-2xl px-3 py-2.5">
+      <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</div>
+      <div className="text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
     </div>
   )
 }
 
 function Kpi({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border bg-card px-3 py-2.5">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
+    <div className="surface-panel-soft rounded-2xl px-3 py-2.5">
+      <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
     </div>
   )
 }
 
 function StatBlock({ label, value, sublabel }: { label: string; value: number; sublabel: string }) {
   return (
-    <div className="rounded-xl border bg-card px-3 py-2.5">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
+    <div className="surface-panel-soft rounded-2xl px-3 py-2.5">
+      <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
       <div className="mt-1 text-[11px] text-muted-foreground">{sublabel}</div>
     </div>
   )
@@ -3930,7 +5010,7 @@ function StatBlock({ label, value, sublabel }: { label: string; value: number; s
 
 function TraceRow({ label, value, meta }: { label: string; value: string; meta: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-2xl border bg-background/80 px-3 py-2.5 text-sm shadow-sm">
       <div className="min-w-0">
         <div className="truncate font-medium">{label}</div>
         <div className="text-xs text-muted-foreground">{meta}</div>
@@ -3941,7 +5021,7 @@ function TraceRow({ label, value, meta }: { label: string; value: string; meta: 
 }
 
 function EmptyState({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-lg border border-dashed px-3 py-3 text-xs text-muted-foreground">{children}</div>
+  return <div className="rounded-2xl border border-dashed px-3 py-3 text-xs text-muted-foreground">{children}</div>
 }
 
 function ToolSliceRow({
@@ -3956,13 +5036,13 @@ function ToolSliceRow({
   badge: string
 }) {
   return (
-    <div className="rounded-lg border bg-background px-3 py-2">
+    <div className="rounded-2xl border bg-background/80 px-3 py-2.5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="truncate text-sm font-medium">{title}</div>
           <div className="text-xs text-muted-foreground">{meta}</div>
         </div>
-        <span className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+        <span className="shrink-0 rounded-full border bg-background px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
           {badge}
         </span>
       </div>
