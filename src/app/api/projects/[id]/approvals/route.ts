@@ -37,7 +37,16 @@ export async function POST(req: Request, ctx: RouteContext) {
     if (err instanceof PaacApprovalServiceError) {
       return NextResponse.json(
         { error: err.code },
-        { status: err.code === 'PAAC_APPROVAL_PROJECT_NOT_FOUND' ? 404 : 400 },
+        {
+          status:
+            err.code === 'PAAC_APPROVAL_PROJECT_NOT_FOUND'
+              ? 404
+              : err.code === 'PAAC_APPROVAL_VERSION_CONFLICT'
+                ? 409
+                : err.code === 'PAAC_APPROVAL_INVALID_INPUT'
+                  ? 400
+                  : 500,
+        },
       )
     }
     console.error('[projects/approvals] failed to create approval', err)

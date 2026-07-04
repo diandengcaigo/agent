@@ -641,7 +641,7 @@ function ManagementPageContent() {
 
   function validateProfileConfig() {
     const active = data.profiles.find((profile) => profile.isActive)
-    setNotice(active ? `Active profile OK: ${active.name}` : 'No active profile configured')
+    setNotice(active ? `Active profile selected: ${active.name}` : 'No active profile selected')
   }
 
   return (
@@ -942,7 +942,7 @@ function ManagementPageContent() {
                   </Button>
                   <Button type="button" variant="outline" size="sm" onClick={validateProfileConfig}>
                     <CheckCircle2 className="size-3.5" />
-                    Validate profile config
+                    Check active profile
                   </Button>
                 </div>
               </form>
@@ -956,7 +956,11 @@ function ManagementPageContent() {
               />
             </Panel>
 
-            <Panel icon={<Bell className="size-4 text-muted-foreground" />} title="Notifications" description="Delivery channels with signature and test-send entrypoints.">
+            <Panel
+              icon={<Bell className="size-4 text-muted-foreground" />}
+              title="Notifications"
+              description="Delivery channels with signature and test-send entrypoints. Email delivery uses SMTP_* env vars."
+            >
               <form onSubmit={(event) => void handleCreateNotificationChannel(event)} className="grid gap-2 rounded-md border bg-background p-3">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Name" value={forms.channelName} onChange={(value) => updateForm('channelName', value)} placeholder="team-webhook" required />

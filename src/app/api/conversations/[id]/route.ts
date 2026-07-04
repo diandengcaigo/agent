@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import {
   addAgentsToConversation,
+  ConversationServiceError,
   deleteConversation,
   renameConversation,
   setConversationApprovalMode,
@@ -21,7 +22,11 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 404 })
+    const status =
+      err instanceof ConversationServiceError && err.code === 'CONVERSATION_NOT_FOUND'
+        ? 404
+        : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }
 
@@ -77,6 +82,14 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ conversation })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    const status =
+      err instanceof ConversationServiceError && err.code === 'CONVERSATION_NOT_FOUND'
+        ? 404
+        : err instanceof ConversationServiceError && err.code === 'ACTIVE_AGENT_RUNS'
+          ? 409
+          : err instanceof ConversationServiceError
+            ? 500
+            : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

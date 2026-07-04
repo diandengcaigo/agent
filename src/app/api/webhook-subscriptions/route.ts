@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
-import { createSubscription } from '@/server/webhook-service'
+import { WebhookServiceError, createSubscription } from '@/server/webhook-service'
 
 export async function GET() {
   try {
@@ -45,6 +45,14 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[webhook-subscriptions] POST error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    if (err instanceof WebhookServiceError) {
+      if (
+        err.code === 'WEBHOOK_SUBSCRIPTION_NAME_TAKEN' ||
+        err.code === 'WEBHOOK_SUBSCRIPTION_PATH_TAKEN'
+      ) {
+        return NextResponse.json({ error: message }, { status: 409 })
+      }
+    }
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

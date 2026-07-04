@@ -10,6 +10,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params
   try {
     const body = await req.json()
+    const current = await db.query.notificationChannels.findFirst({
+      where: eq(schema.notificationChannels.id, id),
+    })
+    if (!current) {
+      return NextResponse.json({ error: `Notification channel not found: ${id}` }, { status: 404 })
+    }
     await db.update(schema.notificationChannels).set({
       name: body.name,
       config: body.config,

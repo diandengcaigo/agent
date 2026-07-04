@@ -62,6 +62,36 @@ export interface CreateConversationArgs {
   boundPath?: string
 }
 
+export class CreateConversationError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'AGENTS_REQUIRED'
+      | 'INVALID_SINGLE_AGENT_COUNT'
+      | 'INVALID_GROUP_AGENT_COUNT'
+      | 'AGENTS_NOT_FOUND'
+      | 'BOUND_PATH_WINDOWS_ABSOLUTE_REQUIRED'
+      | 'BOUND_PATH_NOT_ABSOLUTE'
+      | 'BOUND_PATH_NOT_FOUND'
+      | 'BOUND_PATH_NOT_DIRECTORY'
+      | 'BOUND_PATH_NOT_READABLE_WRITABLE'
+      | 'BOUND_PATH_NOT_ALLOWED',
+  ) {
+    super(message)
+    this.name = 'CreateConversationError'
+  }
+}
+
+export class RegenerateConversationError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'CONVERSATION_NOT_FOUND' | 'NO_USER_MESSAGE_TO_REGENERATE',
+  ) {
+    super(message)
+    this.name = 'RegenerateConversationError'
+  }
+}
+
 // ─── 读取单个会话 ────────────────────────────────────────────
 export async function getConversationById(
   conversationId: string,
@@ -74,13 +104,19 @@ export async function getConversationById(
 
 export async function createConversation(args: CreateConversationArgs): Promise<ConversationWithMeta> {
   if (args.agentIds.length === 0) {
-    throw new Error('At least one agent is required')
+    throw new CreateConversationError('At least one agent is required', 'AGENTS_REQUIRED')
   }
   if (args.mode === 'single' && args.agentIds.length !== 1) {
-    throw new Error('Single conversation requires exactly one agent')
+    throw new CreateConversationError(
+      'Single conversation requires exactly one agent',
+      'INVALID_SINGLE_AGENT_COUNT',
+    )
   }
   if (args.mode === 'group' && args.agentIds.length < 2) {
-    throw new Error('Group conversation requires at least two agents')
+    throw new CreateConversationError(
+      'Group conversation requires at least two agents',
+      'INVALID_GROUP_AGENT_COUNT',
+    )
   }
 
   // 校验 agent 都存在
@@ -90,7 +126,7 @@ export async function createConversation(args: CreateConversationArgs): Promise<
   if (agents.length !== args.agentIds.length) {
     const found = new Set(agents.map((a) => a.id))
     const missing = args.agentIds.filter((id) => !found.has(id))
-    throw new Error(`Agents not found: ${missing.join(', ')}`)
+    throw new CreateConversationError(`Agents not found: ${missing.join(', ')}`, 'AGENTS_NOT_FOUND')
   }
 
   // 解析 boundPath（如果提供）
@@ -100,28 +136,37 @@ export async function createConversation(args: CreateConversationArgs): Promise<
     const raw = args.boundPath.trim()
     // Windows 上必须显式给盘符或 UNC；否则 `/tmp` 会被 path.resolve 当成 `C:\tmp`，不符用户意图
     if (IS_WINDOWS && !/^([A-Za-z]:[\\/]|\\\\)/.test(raw)) {
-      throw new Error(
+      throw new CreateConversationError(
         `boundPath must start with a drive letter (e.g. D:\\projects\\foo) on Windows: ${raw}`,
+        'BOUND_PATH_WINDOWS_ABSOLUTE_REQUIRED',
       )
     }
     const candidate = path.resolve(raw)
     if (!path.isAbsolute(candidate)) {
-      throw new Error('boundPath must be absolute')
+      throw new CreateConversationError('boundPath must be absolute', 'BOUND_PATH_NOT_ABSOLUTE')
     }
     let stat
     try {
       stat = statSync(candidate)
     } catch {
-      throw new Error(`Path does not exist: ${candidate}`)
+      throw new CreateConversationError(`Path does not exist: ${candidate}`, 'BOUND_PATH_NOT_FOUND')
     }
-    if (!stat.isDirectory()) throw new Error(`Not a directory: ${candidate}`)
+    if (!stat.isDirectory()) {
+      throw new CreateConversationError(`Not a directory: ${candidate}`, 'BOUND_PATH_NOT_DIRECTORY')
+    }
     try {
       accessSync(candidate, constants.R_OK | constants.W_OK)
     } catch {
-      throw new Error(`Not readable/writable: ${candidate}`)
+      throw new CreateConversationError(
+        `Not readable/writable: ${candidate}`,
+        'BOUND_PATH_NOT_READABLE_WRITABLE',
+      )
     }
     if (!isPathSafe(candidate)) {
-      throw new Error(`Path is not allowed (system / sensitive directory): ${candidate}`)
+      throw new CreateConversationError(
+        `Path is not allowed (system / sensitive directory): ${candidate}`,
+        'BOUND_PATH_NOT_ALLOWED',
+      )
     }
     workspaceMode = 'local'
     resolvedBoundPath = candidate
@@ -238,7 +283,9 @@ export async function togglePinConversation(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) {
+    throw new ConversationServiceError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
+  }
 
   const nextPinnedAt = conv.pinnedAt ? null : Date.now()
   await db
@@ -257,7 +304,9 @@ export async function toggleArchiveConversation(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) {
+    throw new ConversationServiceError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
+  }
 
   const nextArchived = !conv.archived
   await db
@@ -289,7 +338,7 @@ export async function deleteConversation(conversationId: string): Promise<void> 
     .returning({ id: schema.conversations.id })
 
   if (deleted.length === 0) {
-    throw new Error(`Conversation not found: ${conversationId}`)
+    throw new ConversationServiceError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
   }
 
   // 物理删 workspace 目录（不影响 DB 事务，容错）
@@ -320,7 +369,9 @@ export async function clearConversationHistory(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) {
+    throw new ConversationServiceError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
+  }
 
   const activeRuns = await db.query.agentRuns.findMany({
     where: and(
@@ -329,7 +380,10 @@ export async function clearConversationHistory(
     ),
   })
   if (activeRuns.length > 0) {
-    throw new Error('Cannot clear conversation history while agent runs are active')
+    throw new ConversationServiceError(
+      'Cannot clear conversation history while agent runs are active',
+      'ACTIVE_AGENT_RUNS',
+    )
   }
 
   const messagesToDelete = await db.query.messages.findMany({
@@ -385,7 +439,9 @@ export async function renameConversation(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) {
+    throw new ConversationServiceError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
+  }
 
   const trimmed = title.trim()
   if (!trimmed) throw new Error('Title cannot be empty')
@@ -408,7 +464,9 @@ export async function setConversationApprovalMode(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) {
+    throw new ConversationServiceError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
+  }
 
   const now = Date.now()
   await db
@@ -433,7 +491,9 @@ export async function toggleBookmarkedMessage(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) {
+    throw new ConversationServiceError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
+  }
 
   // 校验 message 属于该会话
   const msg = await db.query.messages.findFirst({
@@ -442,7 +502,7 @@ export async function toggleBookmarkedMessage(
       eq(schema.messages.conversationId, conversationId),
     ),
   })
-  if (!msg) throw new Error(`Message not found in conversation: ${messageId}`)
+  if (!msg) throw new ConversationServiceError(`Message not found: ${messageId}`, 'MESSAGE_NOT_FOUND')
 
   const current = conv.bookmarkedMessageIds ?? []
   const isBookmarked = current.includes(messageId)
@@ -472,7 +532,9 @@ export async function togglePinnedMessage(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) {
+    throw new ConversationServiceError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
+  }
 
   const msg = await db.query.messages.findFirst({
     where: and(
@@ -480,12 +542,12 @@ export async function togglePinnedMessage(
       eq(schema.messages.conversationId, conversationId),
     ),
   })
-  if (!msg) throw new Error(`Message not found in conversation: ${messageId}`)
+  if (!msg) throw new ConversationServiceError(`Message not found: ${messageId}`, 'MESSAGE_NOT_FOUND')
 
   const current = conv.pinnedMessageIds ?? []
   const isPinned = current.includes(messageId)
   if (!isPinned && current.length >= PIN_LIMIT_PER_CONVERSATION) {
-    throw new Error('PIN_LIMIT_EXCEEDED')
+    throw new ConversationServiceError('Pin limit exceeded', 'PIN_LIMIT_EXCEEDED')
   }
   const next = isPinned ? current.filter((id) => id !== messageId) : [...current, messageId]
 
@@ -558,7 +620,7 @@ export async function sendMessage(args: SendMessageArgs): Promise<SendMessageRes
     where: eq(schema.conversations.id, args.conversationId),
   })
   if (!conv) {
-    throw new Error(`Conversation not found: ${args.conversationId}`)
+    throw new ConversationServiceError(`Conversation not found: ${args.conversationId}`, 'CONVERSATION_NOT_FOUND')
   }
 
   const now = Date.now()
@@ -752,6 +814,23 @@ export interface WithdrawResult {
   deletedArtifactIds: string[]
 }
 
+export class ConversationServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'CONVERSATION_NOT_FOUND'
+      | 'MESSAGE_NOT_FOUND'
+      | 'MESSAGE_NOT_LATEST'
+      | 'MESSAGE_NOT_EDITABLE'
+      | 'MESSAGE_EMPTY'
+      | 'PIN_LIMIT_EXCEEDED'
+      | 'ACTIVE_AGENT_RUNS',
+  ) {
+    super(message)
+    this.name = 'ConversationServiceError'
+  }
+}
+
 /**
  * 撤回会话中**最后一条** user 消息，及其触发的所有下游 agent message + artifact。
  *
@@ -771,8 +850,10 @@ export async function withdrawLatestUserMessage(
       eq(schema.messages.conversationId, conversationId),
     ),
   })
-  if (!msg) throw new Error(`Message not found: ${messageId}`)
-  if (msg.role !== 'user') throw new Error('Only user messages can be withdrawn')
+  if (!msg) throw new ConversationServiceError(`Message not found: ${messageId}`, 'MESSAGE_NOT_FOUND')
+  if (msg.role !== 'user') {
+    throw new ConversationServiceError('Only user messages can be withdrawn', 'MESSAGE_NOT_EDITABLE')
+  }
 
   // 校验是会话最后一条 user message（防误操作 / 防过期请求）
   const latestUser = await db.query.messages.findFirst({
@@ -783,7 +864,7 @@ export async function withdrawLatestUserMessage(
     orderBy: [desc(schema.messages.createdAt)],
   })
   if (!latestUser || latestUser.id !== messageId) {
-    throw new Error('Only the latest user message can be withdrawn')
+    throw new ConversationServiceError('Only the latest user message can be withdrawn', 'MESSAGE_NOT_LATEST')
   }
 
   // 先收集 running run 调 abort（fire-and-forget）
@@ -879,7 +960,9 @@ export async function regenerateLatestResponse(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) {
+    throw new RegenerateConversationError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
+  }
 
   // 取最后一条 user message —— 我们要保留它，删它之后的所有
   const latestUser = await db.query.messages.findFirst({
@@ -889,7 +972,12 @@ export async function regenerateLatestResponse(
     ),
     orderBy: [desc(schema.messages.createdAt)],
   })
-  if (!latestUser) throw new Error('No user message to regenerate from')
+  if (!latestUser) {
+    throw new RegenerateConversationError(
+      'No user message to regenerate from',
+      'NO_USER_MESSAGE_TO_REGENERATE',
+    )
+  }
 
   // abort 任何还在跑的 run（不一定有）
   const runsToAbort = await db.query.agentRuns.findMany({
@@ -990,7 +1078,7 @@ export async function editAndResendLatestUserMessage(
   newContent: string,
 ): Promise<EditAndResendResult> {
   const trimmed = newContent.trim()
-  if (!trimmed) throw new Error('Content cannot be empty')
+  if (!trimmed) throw new ConversationServiceError('Content cannot be empty', 'MESSAGE_EMPTY')
 
   const original = await db.query.messages.findFirst({
     where: and(
@@ -998,8 +1086,10 @@ export async function editAndResendLatestUserMessage(
       eq(schema.messages.conversationId, conversationId),
     ),
   })
-  if (!original) throw new Error(`Message not found: ${messageId}`)
-  if (original.role !== 'user') throw new Error('Only user messages can be edited')
+  if (!original) throw new ConversationServiceError(`Message not found: ${messageId}`, 'MESSAGE_NOT_FOUND')
+  if (original.role !== 'user') {
+    throw new ConversationServiceError('Only user messages can be edited', 'MESSAGE_NOT_EDITABLE')
+  }
 
   // 从原 message 提取附件 id（image_attachment + file_attachment）
   const attachmentIds: string[] = []

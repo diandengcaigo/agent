@@ -34,7 +34,9 @@ export async function POST(req: Request, ctx: RouteContext) {
           ? 404
           : err.code === 'PAAC_APPROVAL_VERSION_CONFLICT'
             ? 409
-            : 400
+            : err.code === 'PAAC_APPROVAL_INVALID_INPUT'
+              ? 400
+              : 500
       return NextResponse.json({ error: err.code }, { status })
     }
     console.error('[project-approvals/resolve] failed to resolve approval', err)

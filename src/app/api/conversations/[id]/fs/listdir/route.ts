@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-import { getWorkspaceForConversation, listDirInWorkspace } from '@/server/fs-service'
+import { FsServiceError, getWorkspaceForConversation, listDirInWorkspace } from '@/server/fs-service'
+import { WorkspacePathError } from '@/server/workspace-utils'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -26,7 +27,12 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json(result)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    const status = msg.includes('outside') ? 403 : msg.includes('Not a') ? 400 : 500
+    const status =
+      err instanceof WorkspacePathError
+        ? 403
+        : err instanceof FsServiceError && err.code === 'NOT_A_DIRECTORY'
+          ? 400
+          : 500
     return NextResponse.json({ error: msg }, { status })
   }
 }

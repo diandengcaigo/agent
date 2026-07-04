@@ -8,6 +8,16 @@ import { eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProfileRow, ProfileInsert } from '@/db/schema'
 
+export class ProfileServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'PROFILE_NOT_FOUND',
+  ) {
+    super(message)
+    this.name = 'ProfileServiceError'
+  }
+}
+
 export async function listProfiles(): Promise<ProfileRow[]> {
   return db.query.profiles.findMany({ orderBy: (p, { desc }) => [desc(p.createdAt)] })
 }
@@ -42,7 +52,10 @@ export async function createProfile(input: Omit<ProfileInsert, 'id' | 'createdAt
 }
 
 export async function activateProfile(id: string): Promise<ProfileRow> {
+  const target = await db.query.profiles.findFirst({ where: eq(schema.profiles.id, id) })
+  if (!target) throw new ProfileServiceError(`Profile not found: ${id}`, 'PROFILE_NOT_FOUND')
+
   await db.update(schema.profiles).set({ isActive: false }).where(eq(schema.profiles.isActive, true)).catch(() => undefined)
   await db.update(schema.profiles).set({ isActive: true }).where(eq(schema.profiles.id, id))
-  return (await db.query.profiles.findFirst({ where: eq(schema.profiles.id, id) }))!
+  return (await db.query.profiles.findFirst({ where: eq(schema.profiles.id, id) })) ?? target
 }

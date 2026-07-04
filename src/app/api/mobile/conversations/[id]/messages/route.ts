@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { mobileJson, mobileOptions } from '@/server/mobile-cors'
 import { requireMobileAuth } from '@/server/mobile-auth'
 import { sendMobileMessage } from '@/server/mobile-service'
+import { ConversationServiceError } from '@/server/conversation-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -34,6 +35,12 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return mobileJson(req, result, { status: 202 })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return mobileJson(req, { error: message }, { status: 400 })
+    const status =
+      err instanceof ConversationServiceError && err.code === 'CONVERSATION_NOT_FOUND'
+        ? 404
+        : err instanceof ConversationServiceError
+          ? 500
+          : 500
+    return mobileJson(req, { error: message }, { status })
   }
 }

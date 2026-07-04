@@ -34,6 +34,19 @@ export interface CompactConversationResult {
   message: MessageRow
 }
 
+export class ContextCompactionError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'CONVERSATION_NOT_FOUND'
+      | 'NO_COMPACTABLE_HISTORY'
+      | 'NO_COMPACTABLE_TEXT',
+  ) {
+    super(message)
+    this.name = 'ContextCompactionError'
+  }
+}
+
 interface SummaryModelChoice {
   provider: ModelProvider | null
   modelId: string | null
@@ -83,7 +96,7 @@ export async function compactConversation(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conv) throw new ContextCompactionError(`Conversation not found: ${conversationId}`, 'CONVERSATION_NOT_FOUND')
 
   const latest = await getLatestContextSummary(conversationId)
   const messages = await loadCompactableMessages(conversationId, latest)
@@ -96,12 +109,12 @@ export async function compactConversation(
   )
 
   if (source.length === 0) {
-    throw new Error('No compactable history yet')
+    throw new ContextCompactionError('No compactable history yet', 'NO_COMPACTABLE_HISTORY')
   }
 
   const rendered = await renderMessagesForCompaction(source, conv.agentIds)
   if (!rendered.text.trim() || rendered.includedMessages.length === 0) {
-    throw new Error('No compactable text in selected history')
+    throw new ContextCompactionError('No compactable text in selected history', 'NO_COMPACTABLE_TEXT')
   }
 
   const coveredUntil = rendered.includedMessages[rendered.includedMessages.length - 1]

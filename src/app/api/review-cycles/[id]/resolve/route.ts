@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { resolveReview } from '@/server/review-service'
+import { ReviewServiceError, resolveReview } from '@/server/review-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -30,6 +30,14 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[review-cycles] resolve POST error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    if (err instanceof ReviewServiceError) {
+      if (err.code === 'REVIEW_CYCLE_NOT_FOUND') {
+        return NextResponse.json({ error: message }, { status: 404 })
+      }
+      if (err.code === 'REVIEW_CYCLE_RESOLVE_INVALID_STATUS') {
+        return NextResponse.json({ error: message }, { status: 409 })
+      }
+    }
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

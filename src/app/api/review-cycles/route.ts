@@ -3,7 +3,7 @@ import { desc } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
-import { createReviewCycle } from '@/server/review-service'
+import { ReviewServiceError, createReviewCycle } from '@/server/review-service'
 
 /** GET /api/review-cycles — List all review cycles, newest first */
 export async function GET() {
@@ -48,6 +48,11 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[review-cycles] POST error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    if (err instanceof ReviewServiceError) {
+      if (err.code === 'REVIEW_CONVERSATION_NOT_FOUND' || err.code === 'REVIEW_AGENT_NOT_FOUND') {
+        return NextResponse.json({ error: message }, { status: 404 })
+      }
+    }
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

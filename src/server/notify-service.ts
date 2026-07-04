@@ -2,12 +2,14 @@
  * Notification service — L3 Application Service for multi-channel notifications.
  *
  * Dispatches run completion/error/cron events to configured channels.
- * Channels: webhook (POST), email (SMTP stub), feishu (webhook), telegram (bot API).
+ * Channels: webhook (POST), email (SMTP), feishu (webhook), telegram (bot API).
  */
+import { createHmac } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { NotificationChannelRow } from '@/db/schema'
+import { sendSmtpMail } from '@/server/smtp-client'
 
 export type NotificationEventType = 'run.complete' | 'run.failed' | 'cron.triggered' | 'webhook.received'
 
@@ -22,6 +24,7 @@ interface NotificationEvent {
 interface NotificationChannelConfig {
   url?: string
   secret?: string
+  email?: string
   token?: string
   chat_id?: string
   enabledEvents?: NotificationEventType[]
@@ -57,8 +60,7 @@ export async function sendNotification(
       case 'telegram':
         return await sendTelegram(channel, event)
       case 'email':
-        console.log(`[notify] email channel not yet implemented for ${channel.name}`)
-        return false
+        return await sendEmail(channel, event)
       default:
         console.warn(`[notify] unknown channel type: ${channel.type}`)
         return false
@@ -89,20 +91,24 @@ async function sendWebhook(channel: NotificationChannelRow, event: NotificationE
   if (!url) return false
 
   const secret = config.secret
+  const payload = JSON.stringify({
+    type: event.type,
+    title: event.title,
+    body: event.body,
+    conversationId: event.conversationId,
+    runId: event.runId,
+    timestamp: Date.now(),
+  })
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (secret) headers['X-Hub-Signature-256'] = `sha256=${secret}`
+  if (secret) {
+    const signature = createHmac('sha256', secret).update(payload).digest('hex')
+    headers['X-Webhook-Signature'] = signature
+  }
 
   const res = await fetch(url, {
     method: 'POST',
     headers,
-    body: JSON.stringify({
-      type: event.type,
-      title: event.title,
-      body: event.body,
-      conversationId: event.conversationId,
-      runId: event.runId,
-      timestamp: Date.now(),
-    }),
+    body: payload,
     signal: AbortSignal.timeout(10_000),
   })
 
@@ -144,4 +150,91 @@ async function sendTelegram(channel: NotificationChannelRow, event: Notification
   })
 
   return res.ok
+}
+
+async function sendEmail(channel: NotificationChannelRow, event: NotificationEvent): Promise<boolean> {
+  const config = getChannelConfig(channel)
+  const recipient = config.email
+  if (!recipient) return false
+
+  const smtp = readSmtpEnv()
+  if (!smtp) {
+    console.warn('[notify] email channel skipped because SMTP is not configured')
+    return false
+  }
+
+  try {
+    await sendSmtpMail(
+      smtp,
+      {
+        from: smtp.from,
+        to: [recipient],
+        subject: `[AgentHub] ${event.title}`,
+        text: buildEmailText(channel.name, event),
+      },
+    )
+    return true
+  } catch (err) {
+    console.warn(`[notify] failed to send email via ${channel.name}`, err)
+    return false
+  }
+}
+
+function readSmtpEnv():
+  | {
+      host: string
+      port: number
+      secure: boolean
+      from: string
+      username?: string
+      password?: string
+      heloHost?: string
+      timeoutMs?: number
+    }
+  | null {
+  const host = process.env.SMTP_HOST?.trim() ?? ''
+  const from = process.env.SMTP_FROM?.trim() ?? ''
+  if (!host || !from) return null
+
+  const secure = parseBooleanEnv(process.env.SMTP_SECURE) ?? false
+  const portEnv = process.env.SMTP_PORT?.trim()
+  const port = portEnv ? Number.parseInt(portEnv, 10) : secure ? 465 : 587
+  if (!Number.isFinite(port) || port <= 0) return null
+
+  return {
+    host,
+    port,
+    secure,
+    from,
+    username: process.env.SMTP_USER?.trim() || undefined,
+    password: process.env.SMTP_PASS?.trim() || undefined,
+    heloHost: process.env.SMTP_HELO_HOST?.trim() || undefined,
+    timeoutMs: parseIntOrUndefined(process.env.SMTP_TIMEOUT_MS),
+  }
+}
+
+function buildEmailText(channelName: string, event: NotificationEvent): string {
+  const lines = [
+    `Channel: ${channelName}`,
+    `Event: ${event.type}`,
+    `Title: ${event.title}`,
+  ]
+  if (event.conversationId) lines.push(`Conversation: ${event.conversationId}`)
+  if (event.runId) lines.push(`Run: ${event.runId}`)
+  lines.push('', event.body)
+  return lines.join('\n')
+}
+
+function parseBooleanEnv(value: string | undefined): boolean | undefined {
+  if (!value) return undefined
+  const normalized = value.trim().toLowerCase()
+  if (['1', 'true', 'yes', 'on'].includes(normalized)) return true
+  if (['0', 'false', 'no', 'off'].includes(normalized)) return false
+  return undefined
+}
+
+function parseIntOrUndefined(value: string | undefined): number | undefined {
+  if (!value) return undefined
+  const parsed = Number.parseInt(value, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
 }

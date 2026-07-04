@@ -31,7 +31,9 @@ export async function POST(req: Request, ctx: RouteContext) {
           ? 404
           : err.code === 'PAAC_TASK_VERSION_CONFLICT'
             ? 409
-            : 400
+            : err.code === 'PAAC_TASK_INVALID_INPUT'
+              ? 400
+              : 500
       return NextResponse.json({ error: err.code }, { status })
     }
     console.error('[project-tasks/complete] failed to complete task', err)

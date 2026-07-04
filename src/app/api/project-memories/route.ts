@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[project-memories] POST error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
@@ -72,11 +72,17 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
-    await db.delete(schema.projectMemories).where(eq(schema.projectMemories.id, id))
+    const deleted = await db
+      .delete(schema.projectMemories)
+      .where(eq(schema.projectMemories.id, id))
+      .returning({ id: schema.projectMemories.id })
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: `Project memory not found: ${id}` }, { status: 404 })
+    }
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[project-memories] DELETE error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

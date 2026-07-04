@@ -47,6 +47,12 @@ function getErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+function isSqliteUniqueConstraintError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false
+  const code = (err as { code?: unknown }).code
+  return typeof code === 'string' && code.startsWith('SQLITE_CONSTRAINT')
+}
+
 type ImportEntity = 'agent' | 'skill' | 'memory' | 'conversation' | 'cron' | 'webhook' | 'artifact'
 
 async function deleteExisting(type: ImportEntity, id: string): Promise<void> {
@@ -225,7 +231,7 @@ export async function executeImport(
       result.imported.agents = (result.imported.agents ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (message.includes('UNIQUE constraint')) {
+      if (isSqliteUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'agent', itemId: agent.id, message })
@@ -254,7 +260,7 @@ export async function executeImport(
       result.imported.skills = (result.imported.skills ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (message.includes('UNIQUE constraint')) {
+      if (isSqliteUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'skill', itemId: skill.id, message })
@@ -286,7 +292,7 @@ export async function executeImport(
       result.imported.memories = (result.imported.memories ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (message.includes('UNIQUE constraint')) {
+      if (isSqliteUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'memory', itemId: memory.id, message })
@@ -330,7 +336,7 @@ export async function executeImport(
       }
     } catch (err) {
       const message = getErrorMessage(err)
-      if (message.includes('UNIQUE constraint')) {
+      if (isSqliteUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'conversation', itemId: conversation.id, message })
@@ -368,7 +374,7 @@ export async function executeImport(
       result.imported.cronJobs = (result.imported.cronJobs ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (message.includes('UNIQUE constraint')) {
+      if (isSqliteUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'cron', itemId: cronJob.id, message })
@@ -402,7 +408,7 @@ export async function executeImport(
       result.imported.webhooks = (result.imported.webhooks ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (message.includes('UNIQUE constraint')) {
+      if (isSqliteUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'webhook', itemId: webhook.id, message })
@@ -435,7 +441,7 @@ export async function executeImport(
       result.imported.artifacts = (result.imported.artifacts ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (message.includes('UNIQUE constraint')) {
+      if (isSqliteUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'artifact', itemId: artifact.id, message })

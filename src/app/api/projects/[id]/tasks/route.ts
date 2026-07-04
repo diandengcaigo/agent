@@ -39,7 +39,14 @@ export async function POST(req: Request, ctx: RouteContext) {
     if (err instanceof PaacTaskServiceError) {
       return NextResponse.json(
         { error: err.code },
-        { status: err.code === 'PAAC_TASK_PROJECT_NOT_FOUND' ? 404 : 400 },
+        {
+          status:
+            err.code === 'PAAC_TASK_PROJECT_NOT_FOUND'
+              ? 404
+              : err.code === 'PAAC_TASK_INVALID_INPUT'
+                ? 400
+                : 500,
+        },
       )
     }
     console.error('[projects/tasks] failed to create task', err)

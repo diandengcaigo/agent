@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
+import { McpServiceError } from '@/server/mcp-service'
 import { deleteMcpServer, updateMcpServer } from '@/server/mcp-service'
 
 interface RouteContext {
@@ -53,7 +54,19 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ server })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    const status =
+      err instanceof McpServiceError && err.code === 'MCP_SERVER_NOT_FOUND'
+        ? 404
+        : err instanceof McpServiceError && err.code === 'MCP_SERVER_EXISTS'
+          ? 409
+        : err instanceof McpServiceError && err.code === 'MCP_SERVER_RISK_ACK_REQUIRED'
+          ? 409
+          : err instanceof McpServiceError && err.code === 'MCP_SERVER_VALIDATION'
+            ? 400
+            : err instanceof McpServiceError
+              ? 500
+              : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }
 
@@ -65,6 +78,12 @@ export async function DELETE(_req: Request, ctx: RouteContext) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    const status =
+      err instanceof McpServiceError && err.code === 'MCP_SERVER_NOT_FOUND'
+        ? 404
+        : err instanceof McpServiceError
+          ? 500
+          : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

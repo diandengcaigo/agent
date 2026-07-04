@@ -23,6 +23,13 @@ export interface ArtifactWithMeta {
   createdAt: number
 }
 
+export class ArtifactServiceError extends Error {
+  constructor(message: string, public readonly code: 'ARTIFACT_NOT_FOUND') {
+    super(message)
+    this.name = 'ArtifactServiceError'
+  }
+}
+
 export async function listArtifacts(): Promise<ArtifactWithMeta[]> {
   const rows = await db.query.artifacts.findMany({
     orderBy: [desc(schema.artifacts.createdAt)],
@@ -55,7 +62,7 @@ export async function deleteArtifact(artifactId: string): Promise<void> {
     .returning({ id: schema.artifacts.id })
 
   if (deleted.length === 0) {
-    throw new Error(`Artifact not found: ${artifactId}`)
+    throw new ArtifactServiceError(`Artifact not found: ${artifactId}`, 'ARTIFACT_NOT_FOUND')
   }
 }
 

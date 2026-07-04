@@ -6,6 +6,7 @@ import {
   handleDeployCommand,
   listDeployCandidates,
 } from '@/server/deploy-command-service'
+import { getConversationById } from '@/server/conversation-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -17,17 +18,25 @@ const DeployBody = z.object({
 
 export async function GET(_req: NextRequest, ctx: RouteContext) {
   const { id } = await ctx.params
+  const conversation = await getConversationById(id)
+  if (!conversation) {
+    return NextResponse.json({ error: `Conversation not found: ${id}` }, { status: 404 })
+  }
   try {
     const candidates = await listDeployCandidates(id)
     return NextResponse.json({ candidates })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
 export async function POST(req: NextRequest, ctx: RouteContext) {
   const { id } = await ctx.params
+  const conversation = await getConversationById(id)
+  if (!conversation) {
+    return NextResponse.json({ error: `Conversation not found: ${id}` }, { status: 404 })
+  }
   const raw = await req.json().catch(() => ({}))
   const parsed = DeployBody.safeParse(raw)
   if (!parsed.success) {
@@ -44,6 +53,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

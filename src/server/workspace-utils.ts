@@ -5,6 +5,16 @@ import path from 'node:path'
 import type { WorkspaceRow } from '@/db/schema'
 import { IS_WINDOWS } from '@/server/platform'
 
+export class WorkspacePathError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'PATH_OUTSIDE_WORKSPACE' | 'PATH_OUTSIDE_ALLOWLIST',
+  ) {
+    super(message)
+    this.name = 'WorkspacePathError'
+  }
+}
+
 /**
  * workspace 模式相关 helper：
  *  - getEffectiveCwd：决定 bash / fs 工具的 cwd（local 模式用 boundPath，sandbox 用 rootPath）
@@ -47,7 +57,7 @@ export function resolveSafePath(workspace: WorkspaceRow, target: string): string
 export function assertPathWithinWorkspace(workspace: WorkspaceRow, target: string): string {
   const resolved = resolveSafePath(workspace, target)
   if (!resolved) {
-    throw new Error(`Path "${target}" is outside workspace`)
+    throw new WorkspacePathError(`Path "${target}" is outside workspace`, 'PATH_OUTSIDE_WORKSPACE')
   }
   return resolved
 }
@@ -74,14 +84,15 @@ export function assertPathWithinWorkspaceAllowlist(
   const hasConfiguredAllowlist = !!allowlist?.some((entry) => entry.trim())
   const safePath = resolveSafePath(workspace, target)
   if (!safePath) {
-    throw new Error(`Path "${target}" is outside workspace`)
+    throw new WorkspacePathError(`Path "${target}" is outside workspace`, 'PATH_OUTSIDE_WORKSPACE')
   }
   const resolved = resolveAllowedWorkspacePath(workspace, target, allowlist)
   if (!resolved) {
-    throw new Error(
+    throw new WorkspacePathError(
       hasConfiguredAllowlist
         ? `Path "${target}" is outside this agent workspace path allowlist`
         : `Path "${target}" is outside workspace`,
+      hasConfiguredAllowlist ? 'PATH_OUTSIDE_ALLOWLIST' : 'PATH_OUTSIDE_WORKSPACE',
     )
   }
   return resolved

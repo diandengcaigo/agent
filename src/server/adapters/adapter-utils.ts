@@ -40,13 +40,17 @@ export function buildCodexChildProcessEnv(): Record<string, string> {
 }
 
 export function isAbortLikeError(err: unknown, signal: AbortSignal): boolean {
-  return (
-    signal.aborted ||
-    (err instanceof Error &&
-      (err.name === 'AbortError' ||
-        err.message.includes('The operation was aborted') ||
-        err.message.includes('aborted')))
-  )
+  if (signal.aborted) return true
+  return isAbortLikeAbortError(err)
+}
+
+function isAbortLikeAbortError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false
+  if (err.name === 'AbortError') return true
+  const code = (err as { code?: unknown }).code
+  if (code === 'ABORT_ERR' || code === 'ERR_ABORTED') return true
+  const cause = (err as { cause?: unknown }).cause
+  return isAbortLikeAbortError(cause)
 }
 
 function getAgentHubDataDir(): string {

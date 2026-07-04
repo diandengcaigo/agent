@@ -24,6 +24,16 @@ import type {
 
 import packageJson from '../../package.json'
 
+export class MobileServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'MOBILE_CONVERSATION_NOT_FOUND' | 'MOBILE_ARTIFACT_NOT_FOUND',
+  ) {
+    super(message)
+    this.name = 'MobileServiceError'
+  }
+}
+
 export interface MobileConversationSummary {
   id: string
   title: string
@@ -191,7 +201,9 @@ export async function getMobileConversationDetail(
 ): Promise<MobileConversationDetail> {
   const conversations = await listConversations()
   const conversation = conversations.find((item) => item.id === conversationId)
-  if (!conversation) throw new Error(`Conversation not found: ${conversationId}`)
+  if (!conversation) {
+    throw new MobileServiceError(`Conversation not found: ${conversationId}`, 'MOBILE_CONVERSATION_NOT_FOUND')
+  }
 
   const [messages, runningRuns] = await Promise.all([
     listMessages(conversationId),
@@ -228,7 +240,9 @@ export async function getMobileArtifact(artifactId: string): Promise<MobileArtif
   const artifact = await db.query.artifacts.findFirst({
     where: eq(schema.artifacts.id, artifactId),
   })
-  if (!artifact) throw new Error(`Artifact not found: ${artifactId}`)
+  if (!artifact) {
+    throw new MobileServiceError(`Artifact not found: ${artifactId}`, 'MOBILE_ARTIFACT_NOT_FOUND')
+  }
 
   return {
     id: artifact.id,

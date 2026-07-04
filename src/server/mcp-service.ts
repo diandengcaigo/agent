@@ -12,6 +12,21 @@ import {
   isMcpCommandRiskAcknowledgementRequired,
 } from '@/shared/mcp-command-risk'
 
+export class McpServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'MCP_SERVER_EXISTS'
+      | 'MCP_SERVER_NOT_FOUND'
+      | 'MCP_SERVER_VALIDATION'
+      | 'MCP_SERVER_RISK_ACK_REQUIRED'
+      | 'MCP_SERVER_UPDATE_MISSING_ROW',
+  ) {
+    super(message)
+    this.name = 'McpServiceError'
+  }
+}
+
 export interface CreateMcpServerArgs {
   name: string
   transport: 'stdio' | 'sse'
@@ -37,7 +52,7 @@ export async function createMcpServer(args: CreateMcpServerArgs): Promise<McpSer
   const existing = await db.query.mcpServers.findFirst({
     where: eq(schema.mcpServers.name, args.name),
   })
-  if (existing) throw new Error(`MCP server "${args.name}" 已存在`)
+  if (existing) throw new McpServiceError(`MCP server "${args.name}" 已存在`, 'MCP_SERVER_EXISTS')
 
   const row: typeof schema.mcpServers.$inferInsert = {
     id: newMcpServerId(),
@@ -82,7 +97,7 @@ export interface UpdateMcpServerPatch {
 
 export async function updateMcpServer(id: string, patch: UpdateMcpServerPatch): Promise<McpServerRow> {
   const current = await db.query.mcpServers.findFirst({ where: eq(schema.mcpServers.id, id) })
-  if (!current) throw new Error(`MCP server not found: ${id}`)
+  if (!current) throw new McpServiceError(`MCP server not found: ${id}`, 'MCP_SERVER_NOT_FOUND')
 
   const next = {
     name: patch.name ?? current.name,
@@ -110,7 +125,7 @@ export async function updateMcpServer(id: string, patch: UpdateMcpServerPatch): 
     const dup = await db.query.mcpServers.findFirst({
       where: eq(schema.mcpServers.name, patch.name),
     })
-    if (dup && dup.id !== id) throw new Error(`MCP server "${patch.name}" 已存在`)
+    if (dup && dup.id !== id) throw new McpServiceError(`MCP server "${patch.name}" 已存在`, 'MCP_SERVER_EXISTS')
   }
 
   const updates: Record<string, unknown> = {}
@@ -134,13 +149,13 @@ export async function updateMcpServer(id: string, patch: UpdateMcpServerPatch): 
   await db.update(schema.mcpServers).set(updates).where(eq(schema.mcpServers.id, id))
 
   const updated = await db.query.mcpServers.findFirst({ where: eq(schema.mcpServers.id, id) })
-  if (!updated) throw new Error('Update succeeded but row missing afterwards')
+  if (!updated) throw new McpServiceError('Update succeeded but row missing afterwards', 'MCP_SERVER_UPDATE_MISSING_ROW')
   return updated as unknown as McpServerRow
 }
 
 export async function deleteMcpServer(id: string): Promise<void> {
   const row = await db.query.mcpServers.findFirst({ where: eq(schema.mcpServers.id, id) })
-  if (!row) throw new Error(`MCP server not found: ${id}`)
+  if (!row) throw new McpServiceError(`MCP server not found: ${id}`, 'MCP_SERVER_NOT_FOUND')
 
   await db.delete(schema.mcpServers).where(eq(schema.mcpServers.id, id))
   const agents = await db.query.agents.findMany()
@@ -191,55 +206,60 @@ export function validateMcpServerConfig(config: {
   trust?: 'always' | 'ask' | null
 }): void {
   if (!config.name || !/^[a-z0-9_]+$/.test(config.name)) {
-    throw new Error('名称只能包含小写英文字母、数字、下划线')
+    throw new McpServiceError('名称只能包含小写英文字母、数字、下划线', 'MCP_SERVER_VALIDATION')
   }
   if (config.name === 'agenthub') {
-    throw new Error('agenthub 是保留 MCP 命名空间')
+    throw new McpServiceError('agenthub 是保留 MCP 命名空间', 'MCP_SERVER_VALIDATION')
   }
   if (!config.transport) {
-    throw new Error('MCP server transport is required')
+    throw new McpServiceError('MCP server transport is required', 'MCP_SERVER_VALIDATION')
   }
   if (config.transport === 'stdio' && (!config.command || !config.command.trim())) {
-    throw new Error('stdio 模式必须填写 command')
+    throw new McpServiceError('stdio 模式必须填写 command', 'MCP_SERVER_VALIDATION')
   }
   if (config.transport === 'sse' && (!config.url || !config.url.trim())) {
-    throw new Error('SSE 模式必须填写 url')
+    throw new McpServiceError('SSE 模式必须填写 url', 'MCP_SERVER_VALIDATION')
   }
   if (config.authType && !['none', 'oauth_client_credentials', 'oauth_authorization_code'].includes(config.authType)) {
-    throw new Error('MCP server auth type must be none, oauth_client_credentials, or oauth_authorization_code')
+    throw new McpServiceError(
+      'MCP server auth type must be none, oauth_client_credentials, or oauth_authorization_code',
+      'MCP_SERVER_VALIDATION',
+    )
   }
   if (config.authType === 'oauth_client_credentials') {
     if (config.transport !== 'sse') {
-      throw new Error('OAuth is only supported for SSE MCP servers')
+      throw new McpServiceError('OAuth is only supported for SSE MCP servers', 'MCP_SERVER_VALIDATION')
     }
     if (!config.oauthClientId?.trim() || !config.oauthClientSecret?.trim()) {
-      throw new Error('OAuth client_credentials requires client id and client secret')
+      throw new McpServiceError('OAuth client_credentials requires client id and client secret', 'MCP_SERVER_VALIDATION')
     }
     if (config.headers && Object.keys(config.headers).length > 0) {
-      throw new Error('OAuth MCP servers cannot also define static headers')
+      throw new McpServiceError('OAuth MCP servers cannot also define static headers', 'MCP_SERVER_VALIDATION')
     }
   }
   if (config.authType === 'oauth_authorization_code') {
     if (config.transport !== 'sse') {
-      throw new Error('Browser OAuth is only supported for SSE MCP servers')
+      throw new McpServiceError('Browser OAuth is only supported for SSE MCP servers', 'MCP_SERVER_VALIDATION')
     }
     if (!config.oauthClientId?.trim()) {
-      throw new Error('OAuth authorization_code requires client id')
+      throw new McpServiceError('OAuth authorization_code requires client id', 'MCP_SERVER_VALIDATION')
     }
     if (config.headers && Object.keys(config.headers).length > 0) {
-      throw new Error('OAuth MCP servers cannot also define static headers')
+      throw new McpServiceError('OAuth MCP servers cannot also define static headers', 'MCP_SERVER_VALIDATION')
     }
     if (config.oauthRedirectUri?.trim()) {
       try {
         const url = new URL(config.oauthRedirectUri.trim())
-        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('invalid protocol')
+        if (!['http:', 'https:'].includes(url.protocol)) {
+          throw new McpServiceError('invalid protocol', 'MCP_SERVER_VALIDATION')
+        }
       } catch {
-        throw new Error('OAuth redirect URI must be a valid http(s) URL')
+        throw new McpServiceError('OAuth redirect URI must be a valid http(s) URL', 'MCP_SERVER_VALIDATION')
       }
     }
   }
   if (config.trust && !['always', 'ask'].includes(config.trust)) {
-    throw new Error('MCP server trust must be always or ask')
+    throw new McpServiceError('MCP server trust must be always or ask', 'MCP_SERVER_VALIDATION')
   }
 }
 
@@ -252,5 +272,8 @@ export function assertMcpServerCommandRiskAcknowledged(config: {
 }): void {
   const risk = assessMcpCommandRisk(config)
   if (!isMcpCommandRiskAcknowledgementRequired(risk) || config.riskAcknowledged) return
-  throw new Error(`MCP server command risk requires acknowledgement: ${risk.reasons.join('; ')}`)
+  throw new McpServiceError(
+    `MCP server command risk requires acknowledgement: ${risk.reasons.join('; ')}`,
+    'MCP_SERVER_RISK_ACK_REQUIRED',
+  )
 }

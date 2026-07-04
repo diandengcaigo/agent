@@ -28,7 +28,17 @@ export async function POST(req: Request, ctx: RouteContext) {
     return NextResponse.json({ task })
   } catch (err) {
     if (err instanceof PaacTaskServiceError) {
-      return NextResponse.json({ error: err.code }, { status: 400 })
+      return NextResponse.json(
+        { error: err.code },
+        {
+          status:
+            err.code === 'PAAC_TASK_PROJECT_NOT_FOUND'
+              ? 404
+              : err.code === 'PAAC_TASK_INVALID_INPUT'
+                ? 400
+                : 500,
+        },
+      )
     }
     console.error('[projects/tasks/claim] failed to claim task', err)
     return NextResponse.json({ error: 'Failed to claim project task' }, { status: 500 })

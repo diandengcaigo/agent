@@ -17,21 +17,43 @@ import { isPathWithin } from '@/server/workspace-utils'
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20MB
 
+export class AttachmentServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'ATTACHMENT_NOT_FOUND'
+      | 'ATTACHMENT_DELETE_FAILED'
+      | 'ATTACHMENT_EMPTY'
+      | 'ATTACHMENT_TOO_LARGE'
+      | 'ATTACHMENT_WORKSPACE_NOT_FOUND',
+  ) {
+    super(message)
+    this.name = 'AttachmentServiceError'
+  }
+}
+
 export interface UploadFileArgs {
   conversationId: string
   file: File
 }
 
 export async function uploadAttachment(args: UploadFileArgs): Promise<AttachmentRow> {
-  if (args.file.size === 0) throw new Error('Empty file')
+  if (args.file.size === 0) {
+    throw new AttachmentServiceError('Empty file', 'ATTACHMENT_EMPTY')
+  }
   if (args.file.size > MAX_FILE_SIZE) {
-    throw new Error(`File too large (max ${MAX_FILE_SIZE / 1024 / 1024}MB)`)
+    throw new AttachmentServiceError(`File too large (max ${MAX_FILE_SIZE / 1024 / 1024}MB)`, 'ATTACHMENT_TOO_LARGE')
   }
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(schema.workspaces.conversationId, args.conversationId),
   })
-  if (!workspace) throw new Error(`Workspace not found for conversation: ${args.conversationId}`)
+  if (!workspace) {
+    throw new AttachmentServiceError(
+      `Workspace not found for conversation: ${args.conversationId}`,
+      'ATTACHMENT_WORKSPACE_NOT_FOUND',
+    )
+  }
 
   const uploadDir = path.join(workspace.rootPath, 'uploads')
   mkdirSync(uploadDir, { recursive: true })
@@ -97,7 +119,7 @@ export async function getAttachmentAbsolutePath(attachmentId: string): Promise<s
 
 export async function deleteAttachment(attachmentId: string): Promise<void> {
   const row = await getAttachment(attachmentId)
-  if (!row) throw new Error(`Attachment not found: ${attachmentId}`)
+  if (!row) throw new AttachmentServiceError(`Attachment not found: ${attachmentId}`, 'ATTACHMENT_NOT_FOUND')
 
   const absPath = await getAttachmentAbsolutePath(attachmentId)
 
@@ -107,7 +129,7 @@ export async function deleteAttachment(attachmentId: string): Promise<void> {
     .returning({ id: schema.attachments.id })
 
   if (deleted.length === 0) {
-    throw new Error(`Failed to delete attachment: ${attachmentId}`)
+    throw new AttachmentServiceError(`Failed to delete attachment: ${attachmentId}`, 'ATTACHMENT_DELETE_FAILED')
   }
 
   if (absPath) {

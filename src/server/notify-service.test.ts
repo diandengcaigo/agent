@@ -1,6 +1,9 @@
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
+import { createServer } from 'node:net'
+import { createHmac } from 'node:crypto'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bootstrapDatabase } from '@/db/bootstrap'
@@ -120,14 +123,15 @@ describe('notify-service', () => {
 
         expect(result).toBe(true)
         expect(mockFetch).toHaveBeenCalledTimes(1)
-        expect(mockFetch).toHaveBeenCalledWith(
-          'https://hooks.example.com/notify',
+        const [url, options] = mockFetch.mock.calls[0]
+        expect(url).toBe('https://hooks.example.com/notify')
+        expect(options.method).toBe('POST')
+        expect(options.headers).toEqual(
           expect.objectContaining({
-            method: 'POST',
-            headers: expect.objectContaining({
-              'Content-Type': 'application/json',
-              'X-Hub-Signature-256': 'sha256=mysecret',
-            }),
+            'Content-Type': 'application/json',
+            'X-Webhook-Signature': createHmac('sha256', 'mysecret')
+              .update(options.body as string)
+              .digest('hex'),
           }),
         )
       })
@@ -288,20 +292,136 @@ describe('notify-service', () => {
     })
 
     describe('email channel', () => {
-      it('returns false for email (not yet implemented)', async () => {
-        seedChannel({
-          id: 'nc_email',
-          type: 'email',
-          config: { email: 'test@example.com' },
+      it('sends an email through SMTP', async () => {
+        const transcript: string[] = []
+        let authStage: 'none' | 'user' | 'pass' = 'none'
+        let inData = false
+        let collectedData = ''
+
+        const server = createServer((socket) => {
+          socket.write('220 localhost ESMTP ready\r\n')
+          let buffer = ''
+
+          socket.on('data', (chunk) => {
+            buffer += chunk.toString('utf8')
+            let newlineIndex = buffer.indexOf('\r\n')
+            while (newlineIndex >= 0) {
+              const line = buffer.slice(0, newlineIndex)
+              buffer = buffer.slice(newlineIndex + 2)
+              transcript.push(line)
+
+              if (inData) {
+                if (line === '.') {
+                  inData = false
+                  socket.write('250 queued\r\n')
+                } else {
+                  collectedData += `${line}\n`
+                }
+                newlineIndex = buffer.indexOf('\r\n')
+                continue
+              }
+
+              if (authStage === 'user') {
+                authStage = 'pass'
+                socket.write('334 UGFzc3dvcmQ6\r\n')
+                newlineIndex = buffer.indexOf('\r\n')
+                continue
+              }
+
+              if (authStage === 'pass') {
+                authStage = 'none'
+                socket.write('235 2.7.0 Authentication successful\r\n')
+                newlineIndex = buffer.indexOf('\r\n')
+                continue
+              }
+
+              if (line.startsWith('EHLO ')) {
+                socket.write('250-localhost\r\n250 AUTH LOGIN\r\n')
+              } else if (line === 'AUTH LOGIN') {
+                authStage = 'user'
+                socket.write('334 VXNlcm5hbWU6\r\n')
+              } else if (line.startsWith('MAIL FROM:')) {
+                socket.write('250 2.1.0 OK\r\n')
+              } else if (line.startsWith('RCPT TO:')) {
+                socket.write('250 2.1.5 OK\r\n')
+              } else if (line === 'DATA') {
+                inData = true
+                socket.write('354 End data with <CR><LF>.<CR><LF>\r\n')
+              } else if (line === 'QUIT') {
+                socket.write('221 Bye\r\n')
+                socket.end()
+              }
+
+              newlineIndex = buffer.indexOf('\r\n')
+            }
+          })
         })
 
-        const result = await sendNotification('nc_email', {
-          type: 'run.complete',
-          title: 'Test',
-          body: 'Test',
+        await new Promise<void>((resolve) => {
+          server.listen(0, '127.0.0.1', resolve)
         })
+        const address = server.address()
+        if (!address || typeof address === 'string') {
+          throw new Error('SMTP test server failed to bind')
+        }
 
-        expect(result).toBe(false)
+        const previousEnv = {
+          SMTP_HOST: process.env.SMTP_HOST,
+          SMTP_PORT: process.env.SMTP_PORT,
+          SMTP_SECURE: process.env.SMTP_SECURE,
+          SMTP_USER: process.env.SMTP_USER,
+          SMTP_PASS: process.env.SMTP_PASS,
+          SMTP_FROM: process.env.SMTP_FROM,
+          SMTP_HELO_HOST: process.env.SMTP_HELO_HOST,
+          SMTP_TIMEOUT_MS: process.env.SMTP_TIMEOUT_MS,
+        }
+
+        process.env.SMTP_HOST = '127.0.0.1'
+        process.env.SMTP_PORT = String(address.port)
+        process.env.SMTP_SECURE = 'false'
+        process.env.SMTP_USER = 'mailer'
+        process.env.SMTP_PASS = 'secret'
+        process.env.SMTP_FROM = 'AgentHub <no-reply@example.com>'
+        process.env.SMTP_HELO_HOST = 'agenthub.local'
+        process.env.SMTP_TIMEOUT_MS = '2000'
+
+        try {
+          seedChannel({
+            id: 'nc_email',
+            name: 'Email',
+            type: 'email',
+            config: { email: 'test@example.com' },
+          })
+
+          const result = await sendNotification('nc_email', {
+            type: 'run.complete',
+            title: 'Build Complete',
+            body: 'The build finished successfully.',
+            conversationId: 'conv_123',
+            runId: 'run_456',
+          })
+
+          expect(result).toBe(true)
+          expect(transcript).toContain('EHLO agenthub.local')
+          expect(transcript).toContain('AUTH LOGIN')
+          expect(transcript).toContain(Buffer.from('mailer', 'utf8').toString('base64'))
+          expect(transcript).toContain(Buffer.from('secret', 'utf8').toString('base64'))
+          expect(transcript).toContain('MAIL FROM:<no-reply@example.com>')
+          expect(transcript).toContain('RCPT TO:<test@example.com>')
+          expect(collectedData).toContain('Subject: [AgentHub] Build Complete')
+          expect(collectedData).toContain('Conversation: conv_123')
+          expect(collectedData).toContain('Run: run_456')
+        } finally {
+          server.close()
+          process.env.SMTP_HOST = previousEnv.SMTP_HOST
+          process.env.SMTP_PORT = previousEnv.SMTP_PORT
+          process.env.SMTP_SECURE = previousEnv.SMTP_SECURE
+          process.env.SMTP_USER = previousEnv.SMTP_USER
+          process.env.SMTP_PASS = previousEnv.SMTP_PASS
+          process.env.SMTP_FROM = previousEnv.SMTP_FROM
+          process.env.SMTP_HELO_HOST = previousEnv.SMTP_HELO_HOST
+          process.env.SMTP_TIMEOUT_MS = previousEnv.SMTP_TIMEOUT_MS
+        }
       })
     })
 

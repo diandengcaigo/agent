@@ -28,6 +28,9 @@ export async function POST(req: Request) {
     const project = await createProject(parsed.data)
     return NextResponse.json({ project }, { status: 201 })
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Failed to create project' }, { status: 400 })
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Failed to create project' },
+      { status: 500 },
+    )
   }
 }

@@ -34,6 +34,22 @@ export const MAX_WRITE_BYTES = 100 * 1024 // 100 KB
 export const SANDBOX_TOTAL_BYTES = 100 * 1024 * 1024 // 100 MB
 export const SANDBOX_TOTAL_FILES = 1000
 
+export class FsServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'NOT_A_FILE'
+      | 'FILE_TOO_LARGE'
+      | 'CONTENT_TOO_LARGE'
+      | 'WORKSPACE_QUOTA_EXCEEDED'
+      | 'WORKSPACE_FILE_COUNT_EXCEEDED'
+      | 'NOT_A_DIRECTORY',
+  ) {
+    super(message)
+    this.name = 'FsServiceError'
+  }
+}
+
 export async function getWorkspaceForConversation(
   conversationId: string,
 ): Promise<WorkspaceRow | null> {
@@ -81,9 +97,12 @@ export function readFileInWorkspace(
 ): ReadResult {
   const absPath = assertPathWithinWorkspaceAllowlist(workspace, target, workspacePathAllowlist)
   const stat = statSync(absPath)
-  if (!stat.isFile()) throw new Error(`Not a file: ${target}`)
+  if (!stat.isFile()) throw new FsServiceError(`Not a file: ${target}`, 'NOT_A_FILE')
   if (stat.size > MAX_READ_BYTES) {
-    throw new Error(`File too large (${(stat.size / 1024 / 1024).toFixed(2)} MB > 1 MB limit)`)
+    throw new FsServiceError(
+      `File too large (${(stat.size / 1024 / 1024).toFixed(2)} MB > 1 MB limit)`,
+      'FILE_TOO_LARGE',
+    )
   }
   const raw = readFileSync(absPath, 'utf8')
   const truncated = raw.length > MAX_READ_CHARS
@@ -116,19 +135,26 @@ export function writeFileInWorkspace(
 ): WriteResult {
   const bytes = Buffer.byteLength(content, 'utf8')
   if (bytes > MAX_WRITE_BYTES) {
-    throw new Error(`Content too large (${(bytes / 1024).toFixed(1)} KB > 100 KB limit)`)
+    throw new FsServiceError(
+      `Content too large (${(bytes / 1024).toFixed(1)} KB > 100 KB limit)`,
+      'CONTENT_TOO_LARGE',
+    )
   }
   const absPath = assertPathWithinWorkspaceAllowlist(workspace, target, workspacePathAllowlist)
 
   if (workspace.mode === 'sandbox') {
     const usage = scanWorkspaceUsage(workspace.rootPath)
     if (usage.bytes + bytes > SANDBOX_TOTAL_BYTES) {
-      throw new Error(
+      throw new FsServiceError(
         `Workspace quota exceeded (${(usage.bytes / 1024 / 1024).toFixed(1)} MB used + ${(bytes / 1024).toFixed(1)} KB > 100 MB cap)`,
+        'WORKSPACE_QUOTA_EXCEEDED',
       )
     }
     if (usage.files + 1 > SANDBOX_TOTAL_FILES) {
-      throw new Error(`Workspace file count exceeded (${usage.files} + 1 > 1000 cap)`)
+      throw new FsServiceError(
+        `Workspace file count exceeded (${usage.files} + 1 > 1000 cap)`,
+        'WORKSPACE_FILE_COUNT_EXCEEDED',
+      )
     }
   }
 
@@ -165,7 +191,7 @@ export function listDirInWorkspace(
       : assertPathWithinWorkspaceAllowlist(workspace, target, workspacePathAllowlist)
 
   const stat = statSync(absPath)
-  if (!stat.isDirectory()) throw new Error(`Not a directory: ${target || '(root)'}`)
+  if (!stat.isDirectory()) throw new FsServiceError(`Not a directory: ${target || '(root)'}`, 'NOT_A_DIRECTORY')
 
   const raw = readdirSync(absPath, { withFileTypes: true })
   const entries = raw

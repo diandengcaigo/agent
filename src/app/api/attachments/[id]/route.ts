@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 
 import { NextResponse } from 'next/server'
 
-import { deleteAttachment, getAttachment, getAttachmentAbsolutePath } from '@/server/attachment-service'
+import {
+  AttachmentServiceError,
+  deleteAttachment,
+  getAttachment,
+  getAttachmentAbsolutePath,
+} from '@/server/attachment-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -48,6 +53,7 @@ export async function DELETE(_req: Request, ctx: RouteContext) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 404 })
+    const status = err instanceof AttachmentServiceError && err.code === 'ATTACHMENT_NOT_FOUND' ? 404 : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

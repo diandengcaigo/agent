@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
-import { deleteArtifact } from '@/server/artifact-service'
+import { ArtifactServiceError, deleteArtifact } from '@/server/artifact-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -26,6 +26,7 @@ export async function DELETE(_req: Request, ctx: RouteContext) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 404 })
+    const status = err instanceof ArtifactServiceError && err.code === 'ARTIFACT_NOT_FOUND' ? 404 : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

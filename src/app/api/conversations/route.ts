@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { createConversation, listConversations } from '@/server/conversation-service'
+import {
+  CreateConversationError,
+  createConversation,
+  listConversations,
+} from '@/server/conversation-service'
 
 const CreateBody = z.object({
   title: z.string().optional(),
@@ -27,6 +31,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ conversation }, { status: 201 })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    const status =
+      err instanceof CreateConversationError && err.code === 'AGENTS_NOT_FOUND'
+        ? 404
+        : err instanceof CreateConversationError && err.code === 'BOUND_PATH_NOT_FOUND'
+          ? 404
+        : err instanceof CreateConversationError &&
+            (err.code === 'BOUND_PATH_NOT_ALLOWED' || err.code === 'BOUND_PATH_NOT_READABLE_WRITABLE')
+          ? 403
+            : err instanceof CreateConversationError
+              ? 400
+              : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

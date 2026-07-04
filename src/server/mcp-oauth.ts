@@ -16,6 +16,23 @@ import type { McpServerRow } from '@/db/schema'
 
 const DEFAULT_BROWSER_OAUTH_CALLBACK_PATH = '/api/mcp-servers/oauth/callback'
 
+export class McpOAuthError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'MCP_SERVER_NOT_FOUND'
+      | 'MCP_SERVER_NOT_BROWSER_OAUTH'
+      | 'MCP_SERVER_MISSING_CLIENT_ID'
+      | 'MCP_SERVER_MISSING_URL'
+      | 'MCP_SERVER_AUTHORIZATION_NOT_COMPLETE'
+      | 'MCP_SERVER_ROW_MISSING'
+      | 'MCP_SERVER_CODE_VERIFIER_MISSING',
+  ) {
+    super(message)
+    this.name = 'McpOAuthError'
+  }
+}
+
 export interface BrowserOAuthFlowStartResult {
   status: AuthResult
   authorizationUrl?: string
@@ -29,7 +46,7 @@ export function resolveBrowserOAuthRedirectUri(server: McpServerRow, origin: str
 
 export async function prepareBrowserOAuthState(serverId: string): Promise<string> {
   const current = await db.query.mcpServers.findFirst({ where: eq(schema.mcpServers.id, serverId) })
-  if (!current) throw new Error(`MCP server not found: ${serverId}`)
+  if (!current) throw new McpOAuthError(`MCP server not found: ${serverId}`, 'MCP_SERVER_NOT_FOUND')
   const state = current.oauthState?.trim() || crypto.randomUUID()
   await db
     .update(schema.mcpServers)
@@ -48,7 +65,7 @@ export async function startBrowserOAuthForServer(
   const server = await requireBrowserOAuthServer(serverId)
   const redirectUri = resolveBrowserOAuthRedirectUri(server, origin)
   if (!server.oauthClientId?.trim()) {
-    throw new Error('Browser OAuth requires an OAuth client id')
+    throw new McpOAuthError('Browser OAuth requires an OAuth client id', 'MCP_SERVER_MISSING_CLIENT_ID')
   }
 
   if (server.oauthRedirectUri?.trim() !== redirectUri) {
@@ -84,10 +101,10 @@ export async function finishBrowserOAuthForServer(
     authorizationCode,
   })
   if (result !== 'AUTHORIZED') {
-    throw new Error('Browser OAuth authorization did not complete')
+    throw new McpOAuthError('Browser OAuth authorization did not complete', 'MCP_SERVER_AUTHORIZATION_NOT_COMPLETE')
   }
   const updated = await db.query.mcpServers.findFirst({ where: eq(schema.mcpServers.id, serverId) })
-  if (!updated) throw new Error('Browser OAuth completed but server row missing')
+  if (!updated) throw new McpOAuthError('Browser OAuth completed but server row missing', 'MCP_SERVER_ROW_MISSING')
   return updated as unknown as McpServerRow
 }
 
@@ -186,12 +203,17 @@ export function createBrowserOAuthProvider(
 
 async function requireBrowserOAuthServer(serverId: string): Promise<McpServerRow> {
   const row = await loadServer(serverId)
-  if (!row) throw new Error(`MCP server not found: ${serverId}`)
-  if (row.transport !== 'sse') throw new Error('Browser OAuth is only supported for SSE MCP servers')
-  if (row.authType !== 'oauth_authorization_code') {
-    throw new Error('Browser OAuth is only enabled for oauth_authorization_code servers')
+  if (!row) throw new McpOAuthError(`MCP server not found: ${serverId}`, 'MCP_SERVER_NOT_FOUND')
+  if (row.transport !== 'sse') {
+    throw new McpOAuthError('Browser OAuth is only supported for SSE MCP servers', 'MCP_SERVER_NOT_BROWSER_OAUTH')
   }
-  if (!row.url?.trim()) throw new Error('SSE MCP server url is required')
+  if (row.authType !== 'oauth_authorization_code') {
+    throw new McpOAuthError(
+      'Browser OAuth is only enabled for oauth_authorization_code servers',
+      'MCP_SERVER_NOT_BROWSER_OAUTH',
+    )
+  }
+  if (!row.url?.trim()) throw new McpOAuthError('SSE MCP server url is required', 'MCP_SERVER_MISSING_URL')
   return row
 }
 

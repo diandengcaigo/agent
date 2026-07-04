@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[agent-skills] POST error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
@@ -106,7 +106,7 @@ export async function PATCH(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[agent-skills] PATCH error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
@@ -116,11 +116,17 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
 
   try {
-    await db.delete(schema.agentSkills).where(eq(schema.agentSkills.id, id))
+    const deleted = await db
+      .delete(schema.agentSkills)
+      .where(eq(schema.agentSkills.id, id))
+      .returning({ id: schema.agentSkills.id })
+    if (deleted.length === 0) {
+      return NextResponse.json({ error: `Agent skill not found: ${id}` }, { status: 404 })
+    }
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[agent-skills] DELETE error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 
+import { MobileServiceError } from '@/server/mobile-service'
 import { mobileJson, mobileOptions } from '@/server/mobile-cors'
 import { requireMobileAuth } from '@/server/mobile-auth'
 import { getMobileArtifact } from '@/server/mobile-service'
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
     return mobileJson(req, { artifact: await getMobileArtifact(id) })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return mobileJson(req, { error: message }, { status: 404 })
+    const status = err instanceof MobileServiceError && err.code === 'MOBILE_ARTIFACT_NOT_FOUND' ? 404 : 500
+    return mobileJson(req, { error: message }, { status })
   }
 }
