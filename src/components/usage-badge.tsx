@@ -1,7 +1,7 @@
 'use client'
 
 import { Archive, Coins } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { compactConversation } from '@/lib/api'
@@ -23,6 +23,14 @@ export function UsageBadge({ conversationId }: { conversationId: string }) {
   const conv = useAppStore((s) => s.conversations[conversationId])
   const upsertMessage = useAppStore((s) => s.upsertMessage)
   const [compacting, setCompacting] = useState(false)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   if (total.runCount === 0) return null
 
@@ -41,14 +49,18 @@ export function UsageBadge({ conversationId }: { conversationId: string }) {
 
   const handleCompact = async () => {
     if (compacting) return
-    setCompacting(true)
+    if (mountedRef.current) {
+      setCompacting(true)
+    }
     try {
       const result = await compactConversation(conversationId)
       upsertMessage(result.message)
     } catch (err) {
       console.error('[UsageBadge] compact failed', err)
     } finally {
-      setCompacting(false)
+      if (mountedRef.current) {
+        setCompacting(false)
+      }
     }
   }
 

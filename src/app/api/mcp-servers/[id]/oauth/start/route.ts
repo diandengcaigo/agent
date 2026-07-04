@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+import { statusForErrorMessage } from '@/server/api-error'
 import { startBrowserOAuthForServer } from '@/server/mcp-oauth'
 
 interface RouteContext {
@@ -15,6 +16,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ result })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

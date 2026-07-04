@@ -8,6 +8,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
+import { AppError } from '@/server/app-error'
 import type { WebhookSubscriptionRow, WebhookEventRow } from '@/db/schema'
 
 // ─── ID helpers ────────────────────────────────────────────────
@@ -21,6 +22,20 @@ function newWebhookEventId() {
 
 function newTriggerMessageId() {
   return `msg_${Math.random().toString(36).slice(2, 10)}`
+}
+
+export class WebhookServiceError extends AppError {}
+
+function conflict(message: string): never {
+  throw new WebhookServiceError(message, 'WEBHOOK_CONFLICT', 409)
+}
+
+function notFound(message: string): never {
+  throw new WebhookServiceError(message, 'WEBHOOK_NOT_FOUND', 404)
+}
+
+function invariant(message: string): never {
+  throw new WebhookServiceError(message, 'WEBHOOK_INVARIANT', 500)
 }
 
 // ─── Signature verification ───────────────────────────────────
@@ -68,12 +83,12 @@ export async function createSubscription(
   const existing = await db.query.webhookSubscriptions.findFirst({
     where: eq(schema.webhookSubscriptions.name, args.name),
   })
-  if (existing) throw new Error(`Webhook subscription name already taken: ${args.name}`)
+  if (existing) conflict(`Webhook subscription name already taken: ${args.name}`)
 
   const existingPath = await db.query.webhookSubscriptions.findFirst({
     where: eq(schema.webhookSubscriptions.path, args.path),
   })
-  if (existingPath) throw new Error(`Webhook path already taken: ${args.path}`)
+  if (existingPath) conflict(`Webhook path already taken: ${args.path}`)
 
   const id = newSubscriptionId()
   const now = Date.now()
@@ -102,7 +117,7 @@ export async function deleteSubscription(id: string): Promise<void> {
     .returning({ id: schema.webhookSubscriptions.id })
 
   if (deleted.length === 0) {
-    throw new Error(`Webhook subscription not found: ${id}`)
+    notFound(`Webhook subscription not found: ${id}`)
   }
 }
 
@@ -126,7 +141,7 @@ export async function handleWebhookEvent(
   const sub = await db.query.webhookSubscriptions.findFirst({
     where: eq(schema.webhookSubscriptions.id, subscriptionId),
   })
-  if (!sub) throw new Error(`Webhook subscription not found: ${subscriptionId}`)
+  if (!sub) notFound(`Webhook subscription not found: ${subscriptionId}`)
 
   // Create event record
   const eventId = newWebhookEventId()
@@ -151,7 +166,7 @@ export async function handleWebhookEvent(
   const event = await db.query.webhookEvents.findFirst({
     where: eq(schema.webhookEvents.id, eventId),
   })
-  if (!event) throw new Error('Event insert succeeded but row missing')
+  if (!event) invariant('Event insert succeeded but row missing')
   return event
 }
 

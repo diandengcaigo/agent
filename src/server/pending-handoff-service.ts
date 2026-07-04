@@ -64,6 +64,7 @@ export interface RejectPendingHandoffArgs {
 export class PendingHandoffNotFoundError extends Error {}
 export class PendingHandoffVersionConflictError extends Error {}
 export class ConversationMismatchError extends Error {}
+export class SourceDispatchTaskNotFoundError extends Error {}
 
 export function buildPendingHandoffDraft(input: {
   suggestedToAgentId: string | null
@@ -345,7 +346,7 @@ async function approveAndDispatchPendingHandoffWithDeps(
       .from(schema.dispatchTasks)
       .where(and(eq(schema.dispatchTasks.parentRunId, row.parentRunId), eq(schema.dispatchTasks.taskId, row.sourceTaskId)))
       .get()
-    if (!sourceTask) throw new Error(`Source dispatch task not found: ${row.sourceTaskId}`)
+    if (!sourceTask) throw new SourceDispatchTaskNotFoundError(`Source dispatch task not found: ${row.sourceTaskId}`)
 
     const originalRequest: AgentHandoffRequest = {
       ...row.originalRequest,
@@ -422,7 +423,7 @@ async function rejectPendingHandoffWithDeps(
       .from(schema.dispatchTasks)
       .where(and(eq(schema.dispatchTasks.parentRunId, row.parentRunId), eq(schema.dispatchTasks.taskId, row.sourceTaskId)))
       .get()
-    if (!sourceTask) throw new Error(`Source dispatch task not found: ${row.sourceTaskId}`)
+    if (!sourceTask) throw new SourceDispatchTaskNotFoundError(`Source dispatch task not found: ${row.sourceTaskId}`)
 
     const nextState: DispatchTaskState =
       args.rejectionResolution === 'resume_source'

@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, Copy } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { highlightToHtml, normalizeLang } from '@/lib/highlighter'
 import { cn } from '@/lib/utils'
@@ -18,8 +18,16 @@ interface CodeBlockProps {
 export function CodeBlock({ code, language, className }: CodeBlockProps) {
   const [html, setHtml] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const mountedRef = useRef(true)
   const displayLang = normalizeLang(language)
   const langLabel = displayLang === 'text' ? language || 'text' : displayLang
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -34,8 +42,13 @@ export function CodeBlock({ code, language, className }: CodeBlockProps) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code)
+      if (!mountedRef.current) return
       setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      setTimeout(() => {
+        if (mountedRef.current) {
+          setCopied(false)
+        }
+      }, 1500)
     } catch {
       // ignore
     }

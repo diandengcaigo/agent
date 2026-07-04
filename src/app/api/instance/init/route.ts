@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 
 const DATA_DIR =
@@ -8,7 +7,7 @@ const DATA_DIR =
   path.resolve(process.cwd(), '.agenthub-data')
 const DB_PATH = path.join(DATA_DIR, 'agenthub.db')
 
-export async function POST(_req: NextRequest) {
+export async function POST() {
   try {
     const exists = existsSync(DB_PATH)
     return NextResponse.json({

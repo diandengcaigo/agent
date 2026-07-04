@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[review-cycles] POST error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    const status = /Conversation not found/i.test(message) || /Agent not found/i.test(message) ? 404 : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

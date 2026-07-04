@@ -1,45 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-// ─── In-memory sliding-window rate limiter ───────────────────────────────────
-
-interface RateLimitEntry {
-  count: number
-  resetAt: number // timestamp when the window resets
-}
-
-const rateLimitMap = new Map<string, RateLimitEntry>()
-const WINDOW_MS = 60_000 // 1 minute
-const MAX_REQUESTS = 100
-
-/**
- * Returns `true` if the request is allowed, `false` if rate-limited.
- * Uses a per-IP sliding-window counter (resets on first request in each window).
- */
-function isAllowedByRateLimit(ip: string): boolean {
-  const now = Date.now()
-  const entry = rateLimitMap.get(ip)
-
-  if (!entry || now > entry.resetAt) {
-    // Fresh window – reset counter
-    rateLimitMap.set(ip, { count: 1, resetAt: now + WINDOW_MS })
-    return true
-  }
-
-  entry.count++
-  return entry.count <= MAX_REQUESTS
-}
-
-// Periodic cleanup of expired entries (every 60 s)
-if (typeof globalThis !== 'undefined') {
-  setInterval(() => {
-    const now = Date.now()
-    rateLimitMap.forEach((entry, key) => {
-      if (now > entry.resetAt) {
-        rateLimitMap.delete(key)
-      }
-    })
-  }, WINDOW_MS)
-}
+import { normalizeRateLimitBucket, consumeSharedRateLimit } from '@/server/rate-limit-service'
 
 // ─── Origin / Referer whitelist (mirrors mobile-cors.ts) ─────────────────────
 
@@ -84,21 +45,25 @@ function isAllowedReferer(referer: string): boolean {
   }
 }
 
-// ─── IP extraction ───────────────────────────────────────────────────────────
+// ─── Rate limit key ─────────────────────────────────────────────────────────
 
-function getClientIp(req: NextRequest): string {
+const TRUST_PROXY_HEADERS = process.env.AGENTHUB_TRUST_PROXY_HEADERS === 'true'
+
+function getRateLimitClientKey(req: NextRequest): string {
+  if (!TRUST_PROXY_HEADERS) return 'global'
+
   const forwarded = req.headers.get('x-forwarded-for')
   if (forwarded) {
-    return forwarded.split(',')[0].trim()
+    return forwarded.split(',')[0].trim() || 'global'
   }
   const realIp = req.headers.get('x-real-ip')
   if (realIp) return realIp
-  return '127.0.0.1'
+  return 'global'
 }
 
-// ─── Middleware ──────────────────────────────────────────────────────────────
+// ─── Proxy ──────────────────────────────────────────────────────────────────
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
   const method = req.method
 
@@ -110,8 +75,12 @@ export function middleware(req: NextRequest) {
   // ── Rate limiting ──────────────────────────────────────────────────────
   // Skip for SSE endpoints and CORS preflight requests
   if (isApiRoute && !isSse && !isOptions) {
-    const ip = getClientIp(req)
-    if (!isAllowedByRateLimit(ip)) {
+    const clientKey = getRateLimitClientKey(req)
+    const decision = consumeSharedRateLimit({
+      bucket: normalizeRateLimitBucket('api'),
+      clientKey,
+    })
+    if (!decision.allowed) {
       return NextResponse.json({ error: 'rate_limit_exceeded' }, { status: 429 })
     }
   }
@@ -139,7 +108,7 @@ export function middleware(req: NextRequest) {
   return NextResponse.next()
 }
 
-// ─── Matcher: only invoke middleware on API routes ─────────────────────────
+// ─── Matcher: only invoke proxy on API routes ───────────────────────────────
 
 export const config = {
   matcher: '/api/:path*',

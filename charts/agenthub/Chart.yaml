@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agenthub
+description: AgentHub Helm scaffold for future Kubernetes deployment
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

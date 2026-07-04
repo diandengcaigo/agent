@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
@@ -10,6 +12,13 @@ import {
   readIfExists,
   writeFileInWorkspace,
 } from '@/server/fs-service'
+import {
+  markSideEffectAborted,
+  markSideEffectApplied,
+  markSideEffectFailed,
+  markSideEffectRejected,
+  recordSideEffectIntent,
+} from '@/server/side-effect-ledger-service'
 import { pendingWrites } from '@/server/pending-writes'
 import { assertPathWithinWorkspaceAllowlist } from '@/server/workspace-utils'
 
@@ -65,7 +74,32 @@ export const fsWriteTool: ToolDef = {
 
     // Auto 模式：直接写
     if (mode === 'auto') {
+      const sideEffectIdempotencyKey = buildFileWriteIdempotencyKey(
+        ctx.runId,
+        parsed.data.path,
+        parsed.data.content,
+      )
+      let sideEffectId: string | null = null
       try {
+        const oldContent = readIfExists(workspace, parsed.data.path, allowlist)
+        const sideEffect = await recordSideEffectIntent({
+          conversationId: ctx.conversationId,
+          runId: ctx.runId,
+          agentId: ctx.agentId,
+          kind: 'file_write',
+          subject: parsed.data.path,
+          idempotencyKey: sideEffectIdempotencyKey,
+          compensationKind: oldContent !== null ? 'restore_file' : 'manual',
+          request: {
+            path: parsed.data.path,
+            absolutePath: undefined,
+            oldContent,
+            newContent: parsed.data.content,
+            bytes: Buffer.byteLength(parsed.data.content, 'utf8'),
+            mode: 'auto',
+          },
+        })
+        sideEffectId = sideEffect.id
         const result = writeFileInWorkspace(workspace, parsed.data.path, parsed.data.content, allowlist)
         recordFileWrite(ctx.runId, result.absolutePath, parsed.data.content)
         recordRunFileWrite(ctx.runId, {
@@ -74,16 +108,59 @@ export const fsWriteTool: ToolDef = {
           bytes: result.bytes,
           applied: 'auto',
         })
+        await markSideEffectApplied(sideEffect.id, {
+          result: {
+            absolutePath: result.absolutePath,
+            bytes: result.bytes,
+            applied: 'auto',
+          },
+        })
         return { ok: true, value: { ...result, applied: 'auto' as const } }
       } catch (err) {
+        try {
+          if (sideEffectId) {
+            await markSideEffectFailed(sideEffectId, err instanceof Error ? err.message : String(err))
+          }
+        } catch {
+          // ledger failure must not mask tool failure
+        }
         return { ok: false, error: err instanceof Error ? err.message : String(err) }
       }
     }
 
     // Review 模式：注册 pending 并等用户响应
     let absPath: string
+    const oldContent = readIfExists(workspace, parsed.data.path, allowlist)
     try {
       absPath = assertPathWithinWorkspaceAllowlist(workspace, parsed.data.path, allowlist)
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+
+    const sideEffectIdempotencyKey = buildFileWriteIdempotencyKey(
+      ctx.runId,
+      parsed.data.path,
+      parsed.data.content,
+    )
+    let sideEffect
+    try {
+      sideEffect = await recordSideEffectIntent({
+        conversationId: ctx.conversationId,
+        runId: ctx.runId,
+        agentId: ctx.agentId,
+        kind: 'file_write',
+        subject: parsed.data.path,
+        idempotencyKey: sideEffectIdempotencyKey,
+        compensationKind: oldContent !== null ? 'restore_file' : 'manual',
+        request: {
+          path: parsed.data.path,
+          absolutePath: absPath,
+          oldContent,
+          newContent: parsed.data.content,
+          bytes: Buffer.byteLength(parsed.data.content, 'utf8'),
+          mode: 'review',
+        },
+      })
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) }
     }
@@ -94,15 +171,17 @@ export const fsWriteTool: ToolDef = {
       runId: ctx.runId,
       path: parsed.data.path,
       absolutePath: absPath,
-      oldContent: readIfExists(workspace, parsed.data.path, allowlist),
+      oldContent,
       newContent: parsed.data.content,
       workspace,
     })
 
+    let aborted = false
     const decision = await new Promise<{ applied: boolean }>((resolve) => {
       pendingWrites.attachResolver(pending.id, resolve)
       // Run abort → pending 也取消
       const onAbort = () => {
+        aborted = true
         pendingWrites.cancel(pending.id)
         resolve({ applied: false })
       }
@@ -114,6 +193,15 @@ export const fsWriteTool: ToolDef = {
     })
 
     if (!decision.applied) {
+      try {
+        if (aborted) {
+          await markSideEffectAborted(sideEffect.id)
+        } else {
+          await markSideEffectRejected(sideEffect.id, 'User rejected the file change')
+        }
+      } catch {
+        // ledger failure must not block the user-visible rejection
+      }
       return { ok: false, error: 'User rejected the file change' }
     }
 
@@ -123,6 +211,13 @@ export const fsWriteTool: ToolDef = {
       absolutePath: absPath,
       bytes: Buffer.byteLength(parsed.data.content, 'utf8'),
       applied: 'review',
+    })
+    await markSideEffectApplied(sideEffect.id, {
+      result: {
+        absolutePath: absPath,
+        bytes: Buffer.byteLength(parsed.data.content, 'utf8'),
+        applied: 'review',
+      },
     })
 
     return {
@@ -135,4 +230,8 @@ export const fsWriteTool: ToolDef = {
       },
     }
   },
+}
+
+function buildFileWriteIdempotencyKey(runId: string, path: string, content: string): string {
+  return `fs_write:${runId}:${path}:${createHash('sha1').update(content).digest('hex')}`
 }

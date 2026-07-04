@@ -18,6 +18,11 @@ export async function POST(_req: NextRequest, ctx: RouteContext) {
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    const status = /Conversation not found/i.test(message)
+      ? 404
+      : /No user message to regenerate from|Only the latest user message can be withdrawn/i.test(message)
+        ? 400
+        : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

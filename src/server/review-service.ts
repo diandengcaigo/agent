@@ -7,6 +7,7 @@
 import { asc, desc, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
+import { AppError } from '@/server/app-error'
 import type { ReviewCycleRow } from '@/db/schema'
 import { newReviewCycleId } from '@/server/ids'
 import { matchSkillsForAgent, renderSkillsForPrompt } from '@/server/skill-service'
@@ -33,6 +34,24 @@ function newTriggerMessageId() {
   return `msg_${Math.random().toString(36).slice(2, 10)}`
 }
 
+export class ReviewServiceError extends AppError {}
+
+function invalidInput(message: string): never {
+  throw new ReviewServiceError(message, 'REVIEW_INVALID_INPUT', 400)
+}
+
+function notFound(message: string): never {
+  throw new ReviewServiceError(message, 'REVIEW_NOT_FOUND', 404)
+}
+
+function conflict(message: string): never {
+  throw new ReviewServiceError(message, 'REVIEW_CONFLICT', 409)
+}
+
+function invariant(message: string): never {
+  throw new ReviewServiceError(message, 'REVIEW_INVARIANT', 500)
+}
+
 // ─── CRUD ─────────────────────────────────────────────────────
 
 export interface CreateReviewCycleArgs {
@@ -51,13 +70,13 @@ export async function createReviewCycle(
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, args.conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${args.conversationId}`)
+  if (!conv) notFound(`Conversation not found: ${args.conversationId}`)
 
   // Verify reviewee agent exists
   const reviewee = await db.query.agents.findFirst({
     where: eq(schema.agents.id, args.revieweeAgentId),
   })
-  if (!reviewee) throw new Error(`Agent not found: ${args.revieweeAgentId}`)
+  if (!reviewee) notFound(`Agent not found: ${args.revieweeAgentId}`)
 
   const id = newReviewCycleId()
   const row = {
@@ -88,7 +107,7 @@ export async function assignReviewer(
   const cycle = await db.query.reviewCycles.findFirst({
     where: eq(schema.reviewCycles.id, cycleId),
   })
-  if (!cycle) throw new Error(`Review cycle not found: ${cycleId}`)
+  if (!cycle) notFound(`Review cycle not found: ${cycleId}`)
 
   const resolvedReviewerId = reviewerId ?? DEFAULT_REVIEWER_AGENT_ID
 
@@ -96,7 +115,7 @@ export async function assignReviewer(
   const reviewer = await db.query.agents.findFirst({
     where: eq(schema.agents.id, resolvedReviewerId),
   })
-  if (!reviewer) throw new Error(`Reviewer agent not found: ${resolvedReviewerId}`)
+  if (!reviewer) notFound(`Reviewer agent not found: ${resolvedReviewerId}`)
 
   await db
     .update(schema.reviewCycles)
@@ -106,7 +125,7 @@ export async function assignReviewer(
   const updated = await db.query.reviewCycles.findFirst({
     where: eq(schema.reviewCycles.id, cycleId),
   })
-  if (!updated) throw new Error('Assign succeeded but row missing')
+  if (!updated) invariant('Assign succeeded but row missing')
   return updated
 }
 
@@ -116,10 +135,10 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
   const cycle = await db.query.reviewCycles.findFirst({
     where: eq(schema.reviewCycles.id, cycleId),
   })
-  if (!cycle) throw new Error(`Review cycle not found: ${cycleId}`)
+  if (!cycle) notFound(`Review cycle not found: ${cycleId}`)
 
   if (cycle.status !== 'pending') {
-    throw new Error(`Review cycle is not pending (status: ${cycle.status})`)
+    conflict(`Review cycle is not pending (status: ${cycle.status})`)
   }
 
   // Auto-assign reviewer if not set
@@ -138,7 +157,7 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
     where: eq(schema.agents.id, reviewerAgentId),
   })
   if (!reviewer) {
-    throw new Error(`Reviewer agent not found: ${reviewerAgentId}`)
+    notFound(`Reviewer agent not found: ${reviewerAgentId}`)
   }
 
   // Mark as in_progress
@@ -238,7 +257,7 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
   const updated = await db.query.reviewCycles.findFirst({
     where: eq(schema.reviewCycles.id, cycleId),
   })
-  if (!updated) throw new Error('Execute succeeded but row missing')
+  if (!updated) invariant('Execute succeeded but row missing')
   return updated
 }
 
@@ -320,7 +339,7 @@ export async function getReviewCycle(id: string): Promise<ReviewCycleRow> {
   const cycle = await db.query.reviewCycles.findFirst({
     where: eq(schema.reviewCycles.id, id),
   })
-  if (!cycle) throw new Error(`Review cycle not found: ${id}`)
+  if (!cycle) notFound(`Review cycle not found: ${id}`)
   return cycle
 }
 
@@ -353,12 +372,10 @@ export async function resolveReview(
   const cycle = await db.query.reviewCycles.findFirst({
     where: eq(schema.reviewCycles.id, cycleId),
   })
-  if (!cycle) throw new Error(`Review cycle not found: ${cycleId}`)
+  if (!cycle) notFound(`Review cycle not found: ${cycleId}`)
 
   if (cycle.status !== 'completed') {
-    throw new Error(
-      `Review cycle must be completed to resolve (status: ${cycle.status})`,
-    )
+    conflict(`Review cycle must be completed to resolve (status: ${cycle.status})`)
   }
 
   // If it was completed and now rejected, change to rejected
@@ -372,6 +389,6 @@ export async function resolveReview(
   const updated = await db.query.reviewCycles.findFirst({
     where: eq(schema.reviewCycles.id, cycleId),
   })
-  if (!updated) throw new Error('Resolve succeeded but row missing')
+  if (!updated) invariant('Resolve succeeded but row missing')
   return updated
 }

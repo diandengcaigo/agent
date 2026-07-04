@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { clearConversationHistory, listMessages, sendMessage } from '@/server/conversation-service'
+import { AppError } from '@/server/app-error'
+import { clearConversationHistory, getConversationById, listMessages, sendMessage } from '@/server/conversation-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -20,9 +21,21 @@ const SendBody = z
   )
 
 export async function GET(_req: NextRequest, ctx: RouteContext) {
-  const { id } = await ctx.params
-  const messages = await listMessages(id)
-  return NextResponse.json({ messages })
+  try {
+    const { id } = await ctx.params
+    const conversation = await getConversationById(id)
+    if (!conversation) {
+      return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
+    }
+    const messages = await listMessages(id)
+    return NextResponse.json({ messages })
+  } catch (err) {
+    if (err instanceof AppError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
+    }
+    const message = err instanceof Error ? err.message : String(err)
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
 }
 
 export async function POST(req: NextRequest, ctx: RouteContext) {
@@ -43,8 +56,11 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     })
     return NextResponse.json(result, { status: 202 })
   } catch (err) {
+    if (err instanceof AppError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
+    }
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
@@ -54,12 +70,10 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext) {
     const result = await clearConversationHistory(id)
     return NextResponse.json(result)
   } catch (err) {
+    if (err instanceof AppError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
+    }
     const message = err instanceof Error ? err.message : String(err)
-    const status = message.startsWith('Conversation not found')
-      ? 404
-      : message.includes('agent runs are active')
-        ? 409
-        : 400
-    return NextResponse.json({ error: message }, { status })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

@@ -123,8 +123,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  select {
+    @apply rounded-xl border border-border/70 bg-background/85 px-3 py-2 text-sm shadow-sm outline-none transition backdrop-blur-sm;
+  }
+
+  input:not([type='checkbox']):not([type='radio']),
+  textarea {
+    @apply text-sm;
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-size: clamp(13px, 1.2vw + 8px, 15px);
     background:
       radial-gradient(circle at 18% 12%, color-mix(in oklch, var(--primary) 12%, transparent), transparent 30%),
       radial-gradient(circle at 86% 0%, color-mix(in oklch, var(--primary) 8%, transparent), transparent 24%),
@@ -235,6 +246,18 @@
       0 1px 0 rgba(255, 255, 255, 0.35) inset,
       0 24px 60px -36px rgba(15, 23, 42, 0.32);
     backdrop-filter: blur(14px);
+    transition:
+      transform 180ms ease-out,
+      box-shadow 180ms ease-out,
+      border-color 180ms ease-out,
+      background-color 180ms ease-out;
+  }
+
+  .surface-panel:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.36) inset,
+      0 30px 68px -40px rgba(15, 23, 42, 0.36);
   }
 
   .surface-panel-strong {
@@ -244,6 +267,18 @@
       0 1px 0 rgba(255, 255, 255, 0.42) inset,
       0 32px 80px -44px rgba(15, 23, 42, 0.38);
     backdrop-filter: blur(18px);
+    transition:
+      transform 180ms ease-out,
+      box-shadow 180ms ease-out,
+      border-color 180ms ease-out,
+      background-color 180ms ease-out;
+  }
+
+  .surface-panel-strong:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.44) inset,
+      0 36px 88px -48px rgba(15, 23, 42, 0.42);
   }
 
   .surface-panel-soft {
@@ -251,5 +286,33 @@
     background: color-mix(in oklch, var(--muted) 70%, transparent);
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.24) inset;
     backdrop-filter: blur(10px);
+    transition:
+      transform 180ms ease-out,
+      box-shadow 180ms ease-out,
+      border-color 180ms ease-out,
+      background-color 180ms ease-out;
+  }
+
+  .surface-panel-soft:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.26) inset,
+      0 18px 40px -30px rgba(15, 23, 42, 0.26);
+  }
+
+  .control-field {
+    @apply h-9 rounded-xl border border-border/70 bg-background/85 px-3 text-sm shadow-sm outline-none transition backdrop-blur-sm focus:border-primary/35 focus:bg-background focus:ring-2 focus:ring-primary/10;
+  }
+
+  .control-field-sm {
+    @apply h-9 rounded-xl border border-border/70 bg-background/85 px-2 text-sm shadow-sm outline-none transition backdrop-blur-sm focus:border-primary/35 focus:bg-background focus:ring-2 focus:ring-primary/10;
+  }
+
+  .control-area {
+    @apply min-h-20 rounded-xl border border-border/70 bg-background/85 px-3 py-2 text-sm shadow-sm outline-none transition backdrop-blur-sm focus:border-primary/35 focus:bg-background focus:ring-2 focus:ring-primary/10;
+  }
+
+  .control-area-mono {
+    @apply min-h-24 rounded-xl border border-border/70 bg-background/85 px-3 py-2 font-mono text-xs shadow-sm outline-none transition backdrop-blur-sm focus:border-primary/35 focus:bg-background focus:ring-2 focus:ring-primary/10;
   }
 }

@@ -1,0 +1,7 @@
+AgentHub Helm scaffold is installed.
+
+Service:
+  {{ include "agenthub.fullname" . }}
+
+Port:
+  {{ .Values.service.port }}

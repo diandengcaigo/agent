@@ -6,6 +6,7 @@ import { ChatPanel } from '@/components/chat-panel'
 import { FileExplorerPanel } from '@/components/file-explorer-panel'
 import { InstancePicker } from '@/components/instance-picker'
 import { MessageHighlightLayer } from '@/components/message-highlight-layer'
+import { MobileBottomNav } from '@/components/mobile-bottom-nav'
 import { SelectionPopover } from '@/components/selection-popover'
 import { Sidebar } from '@/components/sidebar'
 import { WorkspaceFrame } from '@/components/workspace-frame'
@@ -24,7 +25,7 @@ export default function Home() {
 
   return (
     <WorkspaceFrame>
-      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-[28px]">
+      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <Sidebar />
         <ChatPanel />
         <FileExplorerPanel />
@@ -32,6 +33,7 @@ export default function Home() {
         <SelectionPopover />
         <MessageHighlightLayer />
       </div>
+      <MobileBottomNav />
     </WorkspaceFrame>
   )
 }

@@ -51,7 +51,10 @@ describe('paac-event-service', () => {
 
     expect(first.id).toMatch(/^pevt_/)
     expect(second.eventOrdinal).toBeGreaterThan(first.eventOrdinal)
-    expect((await listProjectEvents(project.id)).map((event) => event.id)).toEqual([first.id, second.id])
+    const events = await listProjectEvents(project.id)
+    expect(events).toHaveLength(3)
+    expect(events[1]?.id).toBe(first.id)
+    expect(events[2]?.id).toBe(second.id)
   })
 
   it('returns the existing event for a repeated idempotency key', async () => {
@@ -73,6 +76,6 @@ describe('paac-event-service', () => {
     })
 
     expect(repeated.id).toBe(first.id)
-    expect(await listProjectEvents(project.id)).toHaveLength(1)
+    expect(await listProjectEvents(project.id)).toHaveLength(2)
   })
 })

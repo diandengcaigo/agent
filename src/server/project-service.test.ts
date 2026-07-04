@@ -23,6 +23,7 @@ import {
   transitionProject,
   updateProject,
 } from './project-service'
+import { listProjectEvents } from './paac-event-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -65,6 +66,14 @@ describe('project-service', () => {
       .prepare('SELECT project_id FROM conversations WHERE id = ?')
       .get('conv_test') as { project_id: string }
     expect(conversation.project_id).toBe(project.id)
+
+    const events = await listProjectEvents(project.id)
+    expect(events.map((event) => event.type)).toEqual(['project.created'])
+    expect(events[0]?.payload).toMatchObject({
+      name: 'Todo SaaS',
+      goal: 'Build a todo SaaS',
+      primaryConversationId: 'conv_test',
+    })
   })
 
   it('lists projects by recent update and reads by id', async () => {
@@ -94,6 +103,9 @@ describe('project-service', () => {
     await expect(
       updateProject(project.id, { expectedVersion: 1, goal: 'stale' }),
     ).rejects.toThrow('PROJECT_VERSION_CONFLICT')
+
+    const events = await listProjectEvents(project.id)
+    expect(events.map((event) => event.type)).toEqual(['project.created', 'project.updated'])
   })
 
   it('allows explicit legal transitions and rejects illegal transitions', async () => {
@@ -110,5 +122,8 @@ describe('project-service', () => {
     await expect(
       transitionProject(project.id, { expectedVersion: 2, status: 'COMPLETED' }),
     ).rejects.toThrow('PROJECT_INVALID_TRANSITION')
+
+    const events = await listProjectEvents(project.id)
+    expect(events.map((event) => event.type)).toEqual(['project.created', 'project.transitioned'])
   })
 })

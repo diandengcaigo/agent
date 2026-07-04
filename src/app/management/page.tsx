@@ -1,10 +1,11 @@
-'use client'
+﻿'use client'
 
 import {
   Bell,
   Boxes,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Download,
   FolderKanban,
@@ -12,19 +13,24 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   UserRoundCog,
   Wrench,
 } from 'lucide-react'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { FormEvent, Suspense, useEffect, useMemo, useState } from 'react'
+import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
 
 import InstancePanel from '@/components/instance-panel'
+import { ConsolePageShell } from '@/components/console-page-shell'
+import { PageLoadState } from '@/components/page-load-state'
 import { OpsFrame } from '@/components/ops-frame'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 import type {
   AgentSkillRow,
   CronJobRow,
@@ -57,6 +63,8 @@ import type {
   WebhookSubscriptionRow,
   WorldStateItemRow,
 } from '@/db/schema'
+
+gsap.registerPlugin(useGSAP)
 
 type CronJobsResponse = { jobs: CronJobRow[] } | { error: string }
 type ReviewCyclesResponse = { cycles: ReviewCycleRow[] } | { error: string }
@@ -943,6 +951,8 @@ export default function ManagementPage() {
   const [acceptanceRun, setAcceptanceRun] = useState<PaacEnterpriseAcceptanceRun | null>(null)
   const [deliveryDossierRun, setDeliveryDossierRun] = useState<PaacDeliveryDossierRun | null>(null)
   const [teamCharterCapabilityRows, setTeamCharterCapabilityRows] = useState<CapabilityRowDraft[]>([])
+  const heroRef = useRef<HTMLDivElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
 
   const activeProfiles = useMemo(() => data.profiles.filter((profile) => profile.isActive).length, [data.profiles])
   const enabledChannels = useMemo(
@@ -989,6 +999,62 @@ export default function ManagementPage() {
   const teamCharterReadiness = data.teamCharterReadiness
   const teamCharterReady = teamCharterReadiness?.status === 'READY'
   const teamCharterBlocked = Boolean(forms.activeProjectId.trim()) && !teamCharterReady
+
+  useGSAP(
+    () => {
+      const root = pageRef.current
+      const hero = heroRef.current
+      if (!root || !hero) return
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+      const cards = hero.querySelectorAll<HTMLElement>('[data-management-hero-card]')
+      const surfaces = Array.from(root.querySelectorAll<HTMLElement>('[data-management-surface]')).slice(0, 4)
+      const tl = gsap.timeline({ defaults: { ease: 'power2.out' } })
+
+      tl.fromTo(hero, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.42 })
+      tl.fromTo(
+        cards,
+        { opacity: 0, y: 12, scale: 0.985 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.34, stagger: 0.05 },
+        '<0.05',
+      )
+      if (surfaces.length > 0) {
+        tl.fromTo(
+          surfaces,
+          { opacity: 0, y: 14, scale: 0.992 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.36, stagger: 0.045 },
+          '<0.08',
+        )
+      }
+
+      gsap.to(cards, {
+        y: -4,
+        duration: 4.8,
+        ease: 'sine.inOut',
+        repeat: -1,
+        yoyo: true,
+        stagger: 0.08,
+        delay: 0.15,
+      })
+
+      if (surfaces.length > 0) {
+        gsap.to(surfaces, {
+          y: -2,
+          duration: 5.2,
+          ease: 'sine.inOut',
+          repeat: -1,
+          yoyo: true,
+          stagger: 0.11,
+          delay: 0.35,
+        })
+      }
+    },
+    {
+      scope: pageRef,
+      dependencies: [activeProfiles, enabledChannels, enabledCronJobs, openReviewCycles],
+      revertOnUpdate: true,
+    },
+  )
 
   async function loadManagementData(override?: { projectId?: string; search?: string; type?: string; activeProjectId?: string }) {
     setError(null)
@@ -1489,7 +1555,9 @@ export default function ManagementPage() {
       'error' in epistemicLedger ? `Epistemic ledger: ${epistemicLedger.error}` : null,
       'error' in evidencePlan ? `Evidence plan: ${evidencePlan.error}` : null,
       'error' in readiness ? `Readiness: ${readiness.error}` : null,
-      'error' in teamDomain ? `Team domain: ${teamDomain.error}` : null,
+      'error' in teamDomain && teamDomain.error !== 'Select a project to evaluate team domain'
+        ? `Team domain: ${teamDomain.error}`
+        : null,
       'error' in runtimeProviders ? `Runtime providers: ${runtimeProviders.error}` : null,
     ].filter(Boolean)
 
@@ -2394,69 +2462,59 @@ export default function ManagementPage() {
     <Suspense fallback={null}>
       <ManagementOAuthStatus setNotice={setNotice} setError={setError} />
       <OpsFrame>
-      <main className="h-screen overflow-y-auto bg-transparent">
-      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-4 sm:px-6 lg:px-8">
-        <section data-ops-reveal className="surface-panel-strong grid gap-5 rounded-[28px] p-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border bg-background/80 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.24em] text-primary">
-              Operations canvas
-            </div>
-            <div className="space-y-2">
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">AgentHub 2.0 Management</h1>
-              <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
-                Automation, profiles, notifications, reviews, memory, skills, and instances unified into one
-                control room with a calmer visual hierarchy.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link href="/" className="rounded-full border bg-background/80 px-3.5 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
-                Back to AgentHub
-              </Link>
-              <Link href="/management/paac" className="rounded-full border bg-background/80 px-3.5 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
-                PAAC control page
-              </Link>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              <div className="surface-panel-soft rounded-2xl px-4 py-3">
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Management tone</div>
-                <div className="mt-1 text-sm font-medium">Operational clarity</div>
-                <div className="mt-1 text-xs leading-5 text-muted-foreground">Less grid noise, more decision surfaces.</div>
+      <main ref={pageRef} className="h-screen overflow-y-auto bg-transparent">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-3 py-3 sm:gap-5 sm:px-6 lg:px-8 2xl:max-w-screen-2xl">
+        <div ref={heroRef} data-ops-reveal className="space-y-4">
+          <ConsolePageShell
+            eyebrow="Operations canvas"
+            title="AgentHub 2.0 Management"
+            description="Automation, profiles, notifications, reviews, memory, skills, and instances unified into one control room."
+            metrics={[
+              { label: 'Enabled automations', value: String(enabledCronJobs), detail: `${data.cronJobs.length} total jobs` },
+              { label: 'Active profiles', value: String(activeProfiles), detail: `${data.profiles.length} total profiles` },
+              { label: 'Enabled channels', value: String(enabledChannels), detail: `${data.notificationChannels.length} total channels` },
+              { label: 'Open reviews', value: String(openReviewCycles), detail: `${data.reviewCycles.length} total cycles` },
+            ]}
+            actions={[
+              { href: '/', label: 'Back to AgentHub' },
+              { href: '/console', label: 'Open console' },
+              { href: '/management/paac', label: 'PAAC control page' },
+            ]}
+            jumpLinks={[
+              { href: '#command-center', label: 'Command Center' },
+              { href: '#project-workspace', label: 'Project Workspace' },
+              { href: '#projects-surface', label: 'Projects' },
+              { href: '#activity-surface', label: 'Activity' },
+            ]}
+            chips={['Control-room clarity', 'Workspace-first decisions', 'Evidence-aware operations']}
+            note="Keep the management console compact, readable, and fast to scan. This pass aligns the operational shell with the refreshed workspace language from the main UI."
+          >
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div data-management-hero-card className="surface-panel-soft rounded-2xl px-4 py-3">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Project focus</div>
+                <div className="mt-1 text-sm font-medium">{activeProject ? activeProject.name : 'No active project'}</div>
+                <div className="mt-1 text-xs leading-5 text-muted-foreground">{projectScorecard ? projectScorecard.health.overall : 'No scorecard yet'}</div>
               </div>
-              <div className="surface-panel-soft rounded-2xl px-4 py-3">
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Live scope</div>
-                <div className="mt-1 text-sm font-medium">Projects + runtime</div>
-                <div className="mt-1 text-xs leading-5 text-muted-foreground">Keep baseline work and runtime controls together.</div>
+              <div data-management-hero-card className="surface-panel-soft rounded-2xl px-4 py-3">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Decision pace</div>
+                <div className="mt-1 text-sm font-medium">{openReviewCycles} open reviews</div>
+                <div className="mt-1 text-xs leading-5 text-muted-foreground">{pendingApprovals} approvals waiting</div>
               </div>
-              <div className="surface-panel-soft rounded-2xl px-4 py-3">
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">UX pass</div>
-                <div className="mt-1 text-sm font-medium">Editorial surfaces</div>
-                <div className="mt-1 text-xs leading-5 text-muted-foreground">Use depth and spacing instead of hard borders.</div>
-              </div>
-            </div>
-          </div>
-          <div className="surface-panel rounded-[24px] p-4">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Metric label="Enabled automations" value={enabledCronJobs} total={data.cronJobs.length} />
-              <Metric label="Active profiles" value={activeProfiles} total={data.profiles.length} />
-              <Metric label="Enabled channels" value={enabledChannels} total={data.notificationChannels.length} />
-              <Metric label="Open reviews" value={openReviewCycles} total={data.reviewCycles.length} />
-            </div>
-            <div className="mt-3 rounded-2xl border bg-background/80 px-4 py-3">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">System note</div>
-              <div className="mt-2 text-sm font-medium">Keep the management console compact, readable, and fast to scan.</div>
-              <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                This pass aligns the operational shell with the refreshed workspace language from the main UI.
+              <div data-management-hero-card className="surface-panel-soft rounded-2xl px-4 py-3">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Operational load</div>
+                <div className="mt-1 text-sm font-medium">{blockedTasks} blocked tasks</div>
+                <div className="mt-1 text-xs leading-5 text-muted-foreground">{enabledCronJobs} automations live</div>
               </div>
             </div>
-          </div>
-        </section>
+          </ConsolePageShell>
+        </div>
 
         {error ? <Banner tone="error">{error}</Banner> : null}
         {notice ? <Banner tone="info">{notice}</Banner> : null}
 
-        <section className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-          <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="Command Center" description="A single screen for project health, pending approvals, blocked work, and budget pressure.">
-            <div className="grid gap-3 rounded-md border bg-background p-3">
+        <section data-management-surface className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+          <Panel id="command-center" icon={<Boxes className="size-4 text-muted-foreground" />} title="Command Center" description="A single screen for project health, pending approvals, blocked work, and budget pressure.">
+            <div className="surface-panel-soft grid gap-3 rounded-[22px] p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="text-sm font-medium">{activeProject ? activeProject.name : 'No active project'}</div>
@@ -2464,7 +2522,7 @@ export default function ManagementPage() {
                     {activeProject ? activeProject.goal : 'Select a project to see its scorecard and latest operational state.'}
                   </div>
                 </div>
-                <div className={`rounded-full px-2 py-1 text-xs font-medium ${projectScorecard?.health.overall === 'READY' ? 'bg-emerald-500/10 text-emerald-700' : 'bg-amber-500/10 text-amber-700'}`}>
+                <div className={`rounded-full px-2 py-1 text-xs font-medium ${projectScorecard?.health.overall === 'READY' ? 'border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>
                   {projectScorecard ? projectScorecard.health.overall : 'UNKNOWN'}
                 </div>
               </div>
@@ -2476,21 +2534,21 @@ export default function ManagementPage() {
               </div>
               {projectScorecard ? (
                 <div className="grid gap-2 md:grid-cols-3">
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Health</div>
                     <div className="mt-1">Work intake: {projectScorecard.health.workIntake}</div>
                     <div className="mt-1">Staffing: {projectScorecard.health.staffing}</div>
                     <div className="mt-1">Team charter: {projectScorecard.health.teamCharter}</div>
                     <div className="mt-1">Decision ledger: {projectScorecard.health.decisionLedger}</div>
                   </div>
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Budget</div>
                     <div className="mt-1">Budget tokens: {projectScorecard.finance.budgetTokens ?? 'n/a'}</div>
                     <div className="mt-1">Budget cost: {projectScorecard.finance.budgetCostMicros ?? 'n/a'}</div>
                     <div className="mt-1">Token utilization: {projectScorecard.finance.tokenUtilizationPercent ?? 'n/a'}%</div>
                     <div className="mt-1">Cost utilization: {projectScorecard.finance.costUtilizationPercent ?? 'n/a'}%</div>
                   </div>
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Learning</div>
                     <div className="mt-1">Lessons: {projectScorecard.learning.lessons}</div>
                     <div className="mt-1">Conventions: {projectScorecard.learning.conventions}</div>
@@ -2499,37 +2557,37 @@ export default function ManagementPage() {
                   </div>
                 </div>
               ) : null}
-              <div className="rounded-md border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+              <div className="surface-panel-soft rounded-[18px] px-3 py-2 text-xs leading-5 text-muted-foreground shadow-sm">
                 Command Center 把 project scorecard、审批、任务和预算放在同一屏，方便先看健康再下钻到具体工作区。
               </div>
             </div>
           </Panel>
-          <Panel icon={<FolderKanban className="size-4 text-muted-foreground" />} title="Project Workspace" description="Pick the active project and start into work intake, approvals, tasks, and events.">
-            <div className="grid gap-3 rounded-md border bg-background p-3">
+          <Panel id="project-workspace" icon={<FolderKanban className="size-4 text-muted-foreground" />} title="Project Workspace" description="Pick the active project and start into work intake, approvals, tasks, and events.">
+            <div className="surface-panel-soft grid gap-3 rounded-[22px] p-4">
               <div className="text-sm font-medium">{activeProject ? activeProject.name : 'No project selected'}</div>
               <div className="text-xs text-muted-foreground">
                 {activeProject ? activeProject.goal : 'Select a project below to drive the workspace.'}
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
-                <div className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
+                <div className="surface-panel-soft rounded-[18px] px-3 py-2 text-xs text-muted-foreground shadow-sm">
                   <div className="font-medium text-foreground">Current project</div>
                   <div className="mt-1">{activeProject ? activeProject.status : 'n/a'}</div>
                 </div>
-                <div className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
+                <div className="surface-panel-soft rounded-[18px] px-3 py-2 text-xs text-muted-foreground shadow-sm">
                   <div className="font-medium text-foreground">Project version</div>
                   <div className="mt-1">{activeProject ? `v${activeProject.version}` : 'n/a'}</div>
                 </div>
               </div>
-              <div className="rounded-md border bg-card px-3 py-2 text-xs leading-5 text-muted-foreground">
+              <div className="surface-panel-soft rounded-[18px] px-3 py-2 text-xs leading-5 text-muted-foreground shadow-sm">
                 Workspace actions live below. The top-of-page Command Center is the decision surface; this area is the execution surface.
               </div>
             </div>
           </Panel>
         </section>
 
-        <section className="grid gap-4 xl:grid-cols-3">
+        <section id="activity-surface" className="grid gap-4 xl:grid-cols-3">
           <Panel icon={<ClipboardCheck className="size-4 text-muted-foreground" />} title="PAAC baseline control" description="Run acceptance, delivery dossier, and keep the baseline evidence close to the operator workflow.">
-            <div className="grid gap-2 rounded-md border bg-background p-3">
+            <div className="surface-panel-soft grid gap-2 rounded-[22px] p-4">
               <div className="text-sm font-medium">{activeProject ? activeProject.name : 'No project selected'}</div>
               <div className="text-xs text-muted-foreground">
                 {activeProject ? activeProject.goal : 'Select a project in Projects to run acceptance or delivery dossier.'}
@@ -2545,15 +2603,15 @@ export default function ManagementPage() {
                 </Button>
               </div>
               <div className="grid gap-2 sm:grid-cols-3">
-                <div className="rounded-md border px-3 py-2">
+                <div className="surface-panel-soft rounded-[18px] px-3 py-2 shadow-sm">
                   <div className="text-[11px] text-muted-foreground">Acceptance</div>
                   <div className="mt-1 text-sm font-medium">{acceptanceRun ? (acceptanceRun.passed ? 'Passed' : 'Blocked') : 'Not run'}</div>
                 </div>
-                <div className="rounded-md border px-3 py-2">
+                <div className="surface-panel-soft rounded-[18px] px-3 py-2 shadow-sm">
                   <div className="text-[11px] text-muted-foreground">Delivery dossier</div>
                   <div className="mt-1 text-sm font-medium">{deliveryDossierRun ? (deliveryDossierRun.passed ? 'Passed' : 'Blocked') : 'Not run'}</div>
                 </div>
-                <div className="rounded-md border px-3 py-2">
+                <div className="surface-panel-soft rounded-[18px] px-3 py-2 shadow-sm">
                   <div className="text-[11px] text-muted-foreground">Runtime providers</div>
                   <div className="mt-1 text-sm font-medium">{data.runtimeProviders.length}</div>
                 </div>
@@ -2561,14 +2619,14 @@ export default function ManagementPage() {
             </div>
           </Panel>
 
-          <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="PAAC evidence map" description="The progress home gives the operator a single place to start.">
+          <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="PAAC evidence map" description="The control console keeps the operator on a single starting point.">
             <ItemList
               empty="No evidence docs."
               items={[
-                { id: 'paac-progress-home', title: 'PAAC progress home', meta: 'docs', detail: 'Single entrypoint for PAAC-GAP-001..011' },
+                { id: 'paac-control-console', title: 'PAAC control console', meta: 'page', detail: 'Management / PAAC entrypoint' },
                 { id: 'paac-diff-ledger', title: 'PAAC diff ledger', meta: 'docs', detail: 'PAAC-115..166 task ledger' },
                 { id: 'paac-boundary-lock', title: 'PAAC boundary lock', meta: 'docs', detail: 'Scope, non-goals, and freeze rules' },
-                { id: 'paac-gap-registry', title: 'PAAC gap registry', meta: 'docs', detail: 'Current execution status of gaps' },
+                { id: 'paac-control-evidence', title: 'PAAC control evidence', meta: 'docs', detail: 'Evidence hub and operator notes' },
               ]}
             />
           </Panel>
@@ -2603,37 +2661,68 @@ export default function ManagementPage() {
         </section>
 
         {loading ? (
-          <div className="surface-panel rounded-[28px] p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Loading surfaces</div>
-                <div className="mt-1 text-sm font-medium">Preparing projects, approvals, and runtime views</div>
+          <PageLoadState
+            eyebrow="Loading surfaces"
+            title="Preparing projects, approvals, and runtime views"
+            description="Hydrating the management canvas so the first usable frame already looks like a finished product."
+            metrics={[
+              { label: 'Projects', value: 'Syncing', detail: 'Workspace and intake are loading.' },
+              { label: 'Approvals', value: 'Syncing', detail: 'Decision paths are being resolved.' },
+              { label: 'Runtime', value: 'Syncing', detail: 'Instances and bindings are warming up.' },
+              { label: 'Evidence', value: 'Syncing', detail: 'Dossiers and ledgers are indexing.' },
+            ]}
+          >
+            <div className="grid gap-3 xl:grid-cols-[1.05fr_0.95fr]">
+              <div className="rounded-[24px] border border-border/70 bg-background/80 p-4">
+                <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Workspace lanes
+                </div>
+                <div className="mt-4 space-y-3">
+                  <div className="h-4 w-3/4 rounded-full bg-gradient-to-r from-muted/40 via-muted/70 to-muted/40 animate-pulse" />
+                  <div className="h-4 w-2/3 rounded-full bg-gradient-to-r from-muted/40 via-muted/70 to-muted/40 animate-pulse [animation-delay:120ms]" />
+                  <div className="h-4 w-5/6 rounded-full bg-gradient-to-r from-muted/40 via-muted/70 to-muted/40 animate-pulse [animation-delay:240ms]" />
+                  <div className="grid gap-3 pt-2 sm:grid-cols-2">
+                    <div className="h-20 rounded-2xl border border-border/70 bg-background/70" />
+                    <div className="h-20 rounded-2xl border border-border/70 bg-background/70" />
+                  </div>
+                </div>
               </div>
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
+              <div className="rounded-[24px] border border-border/70 bg-background/80 p-4">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Decision surface</div>
+                <div className="mt-4 space-y-3">
+                  <div className="h-24 rounded-2xl border border-border/70 bg-background/70" />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="h-16 rounded-2xl border border-border/70 bg-background/70" />
+                    <div className="h-16 rounded-2xl border border-border/70 bg-background/70" />
+                  </div>
+                  <div className="h-10 rounded-2xl border border-border/70 bg-background/70" />
+                </div>
+              </div>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-4">
-              <div className="h-20 animate-pulse rounded-2xl border bg-background/80" />
-              <div className="h-20 animate-pulse rounded-2xl border bg-background/80" />
-              <div className="h-20 animate-pulse rounded-2xl border bg-background/80" />
-              <div className="h-20 animate-pulse rounded-2xl border bg-background/80" />
-            </div>
-            <div className="mt-4 grid gap-3 xl:grid-cols-2">
-              <div className="h-72 animate-pulse rounded-[24px] border bg-background/80" />
-              <div className="h-72 animate-pulse rounded-[24px] border bg-background/80" />
-            </div>
-          </div>
+          </PageLoadState>
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
-            <Panel icon={<FolderKanban className="size-4 text-muted-foreground" />} title="Projects" description="Create PAAC projects, manage task leases, approvals, and event history.">
-              <form onSubmit={(event) => void handleCreateProject(event)} className="grid gap-2 rounded-md border bg-background p-3">
+          <Panel id="projects-surface" icon={<FolderKanban className="size-4 text-muted-foreground" />} title="Projects" description="Create PAAC projects, manage task leases, approvals, and event history.">
+              <form onSubmit={(event) => void handleCreateProject(event)} className="surface-panel-soft grid gap-2 rounded-[22px] p-4">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Project name" value={forms.projectName} onChange={(value) => updateForm('projectName', value)} required />
                   <TextField label="Project goal" value={forms.projectGoal} onChange={(value) => updateForm('projectGoal', value)} required />
                 </div>
-                <Button type="submit" size="sm" className="w-fit" disabled={busy === 'project-create'}>
-                  {busy === 'project-create' ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-                  Create project
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" size="sm" className="w-fit" disabled={busy === 'project-create'}>
+                    {busy === 'project-create' ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                    Create project
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" className="w-fit" onClick={() => window.location.assign('/projects/new')}>
+                    <Sparkles className="size-3.5" />
+                    Open wizard
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" className="w-fit" onClick={() => window.location.assign('/projects')}>
+                    <FolderKanban className="size-3.5" />
+                    Open index
+                  </Button>
+                </div>
               </form>
               <ItemList
                 empty="No PAAC projects recorded."
@@ -2646,7 +2735,7 @@ export default function ManagementPage() {
                   onAction: () => void selectProject(project.id),
                 }))}
               />
-              <div className="rounded-md border bg-background p-3">
+              <div className="surface-panel-soft rounded-[22px] p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-medium">Team charter</div>
@@ -2670,11 +2759,11 @@ export default function ManagementPage() {
                       <div>Optional capabilities: {teamCharterReadiness.coverageSummary.optional}</div>
                       <div>Unassigned capabilities: {teamCharterReadiness.coverageSummary.unassigned}</div>
                     </div>
-                    <div className="rounded-md border bg-amber-500/5 px-3 py-2 text-xs text-foreground">
+                    <div className="surface-panel-soft rounded-[18px] border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-foreground shadow-sm">
                       <div className="font-medium">Launch next step</div>
                       <div className="mt-1 text-muted-foreground">{teamCharterReadiness.nextStep}</div>
                     </div>
-                    <div className="rounded-md border bg-background px-3 py-2">
+                    <div className="surface-panel-soft rounded-[18px] px-3 py-2 shadow-sm">
                       <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Blockers</div>
                       {teamCharterReadiness.blockers.length > 0 ? (
                         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
@@ -2689,7 +2778,7 @@ export default function ManagementPage() {
                   </div>
                 ) : null}
                 {data.teamDomainSummary ? (
-                  <div className="mt-3 rounded-md border bg-slate-50/60 p-3">
+                    <div className="mt-3 surface-panel-soft rounded-[18px] p-3 shadow-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Team domain</div>
@@ -2704,11 +2793,11 @@ export default function ManagementPage() {
                       <div>Exit criteria: {data.teamDomainSummary.teamCharter?.exitCriteria.length ?? 0}</div>
                       <div>Coverage rows: {data.teamDomainSummary.capabilityCoverage.length}</div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-background px-3 py-2 text-xs text-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] px-3 py-2 text-xs text-foreground shadow-sm">
                       <div className="font-medium">Launch next step</div>
                       <div className="mt-1 text-muted-foreground">{data.teamDomainSummary.nextStep}</div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-background px-3 py-2">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] px-3 py-2 shadow-sm">
                       <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Startup strategy</div>
                       {data.teamDomainSummary.startupStrategy.length > 0 ? (
                         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
@@ -2723,7 +2812,7 @@ export default function ManagementPage() {
                     {data.teamDomainSummary.gates.length > 0 ? (
                       <div className="mt-2 grid gap-2 md:grid-cols-3">
                         {data.teamDomainSummary.gates.map((gate) => (
-                          <div key={gate.key} className="rounded-md border bg-background px-3 py-2 text-xs">
+                          <div key={gate.key} className="surface-panel-soft rounded-[18px] px-3 py-2 text-xs shadow-sm">
                             <div className="flex items-center justify-between gap-2">
                               <div className="font-medium">{gate.title}</div>
                               <div className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${gate.status === 'READY' ? 'bg-emerald-500/10 text-emerald-700' : 'bg-amber-500/10 text-amber-700'}`}>
@@ -2746,7 +2835,7 @@ export default function ManagementPage() {
                   <TextAreaField label="Outcome contract" value={forms.teamCharterOutcomeContract} onChange={(value) => updateForm('teamCharterOutcomeContract', value)} required />
                   <TextAreaField label="Authority summary" value={forms.teamCharterAuthoritySummary} onChange={(value) => updateForm('teamCharterAuthoritySummary', value)} required />
                   <TextAreaField label="Exit criteria (one per line)" value={forms.teamCharterExitCriteria} onChange={(value) => updateForm('teamCharterExitCriteria', value)} />
-                  <div className="rounded-md border bg-background p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Capability coverage</div>
@@ -2759,7 +2848,7 @@ export default function ManagementPage() {
                     </div>
                     <div className="mt-3 space-y-2">
                       {teamCharterCapabilityRows.map((row, index) => (
-                        <div key={`${row.capability || 'cap'}-${index}`} className="grid gap-2 rounded-md border bg-card p-3 md:grid-cols-[1.6fr_0.7fr_1fr_1fr_auto]">
+                        <div key={`${row.capability || 'cap'}-${index}`} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm md:grid-cols-[1.6fr_0.7fr_1fr_1fr_auto]">
                           <TextField
                             label="Capability"
                             value={row.capability}
@@ -2772,7 +2861,7 @@ export default function ManagementPage() {
                             <select
                               value={row.required ? 'yes' : 'no'}
                               onChange={(event) => updateTeamCharterCapabilityRow(index, 'required', event.currentTarget.value === 'yes')}
-                              className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+                              className="control-field-sm"
                             >
                               <option value="yes">yes</option>
                               <option value="no">no</option>
@@ -2811,7 +2900,7 @@ export default function ManagementPage() {
                   </div>
                 </form>
               </div>
-              <div className="rounded-md border bg-background p-3">
+              <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-medium">Decision ledger</div>
@@ -2842,7 +2931,7 @@ export default function ManagementPage() {
                   <div className="grid gap-2 md:grid-cols-3">
                     <label className="grid gap-1 text-xs font-medium">
                       Category
-                      <select value={forms.decisionLedgerCategory} onChange={(event) => updateForm('decisionLedgerCategory', event.currentTarget.value as ManagementForms['decisionLedgerCategory'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                      <select value={forms.decisionLedgerCategory} onChange={(event) => updateForm('decisionLedgerCategory', event.currentTarget.value as ManagementForms['decisionLedgerCategory'])} className="control-field">
                         <option value="release">release</option>
                         <option value="scope">scope</option>
                         <option value="staffing">staffing</option>
@@ -2854,7 +2943,7 @@ export default function ManagementPage() {
                     </label>
                     <label className="grid gap-1 text-xs font-medium">
                       Risk
-                      <select value={forms.decisionLedgerRiskLevel} onChange={(event) => updateForm('decisionLedgerRiskLevel', event.currentTarget.value as ManagementForms['decisionLedgerRiskLevel'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                      <select value={forms.decisionLedgerRiskLevel} onChange={(event) => updateForm('decisionLedgerRiskLevel', event.currentTarget.value as ManagementForms['decisionLedgerRiskLevel'])} className="control-field">
                         <option value="low">low</option>
                         <option value="medium">medium</option>
                         <option value="high">high</option>
@@ -2862,7 +2951,7 @@ export default function ManagementPage() {
                     </label>
                     <label className="grid gap-1 text-xs font-medium">
                       Status
-                      <select value={forms.decisionLedgerDecisionStatus} onChange={(event) => updateForm('decisionLedgerDecisionStatus', event.currentTarget.value as ManagementForms['decisionLedgerDecisionStatus'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                      <select value={forms.decisionLedgerDecisionStatus} onChange={(event) => updateForm('decisionLedgerDecisionStatus', event.currentTarget.value as ManagementForms['decisionLedgerDecisionStatus'])} className="control-field">
                         <option value="PROPOSED">PROPOSED</option>
                         <option value="APPROVED">APPROVED</option>
                         <option value="DELEGATED">DELEGATED</option>
@@ -2907,7 +2996,7 @@ export default function ManagementPage() {
                   }))}
                 />
               </div>
-              <div className="rounded-md border bg-background p-3">
+              <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-medium">Work intake</div>
@@ -2936,11 +3025,11 @@ export default function ManagementPage() {
                       <div>Source mix: idea {workIntakeReadiness.sourceTypeSummary.idea}, user {workIntakeReadiness.sourceTypeSummary.user}, issue {workIntakeReadiness.sourceTypeSummary.issue}, ops {workIntakeReadiness.sourceTypeSummary.ops}, approval {workIntakeReadiness.sourceTypeSummary.approval}</div>
                       <div>Status mix: NEW {workIntakeReadiness.statusSummary.NEW}, ACCEPTED {workIntakeReadiness.statusSummary.ACCEPTED}, DEFERRED {workIntakeReadiness.statusSummary.DEFERRED}, CONVERTED {workIntakeReadiness.statusSummary.CONVERTED}</div>
                     </div>
-                    <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Next step</div>
                       <div className="mt-1">{workIntakeReadiness.nextStep}</div>
                     </div>
-                    <div className="rounded-md border bg-card p-3">
+                    <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                       <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Blockers</div>
                       {workIntakeReadiness.blockers.length > 0 ? (
                         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
@@ -2963,7 +3052,7 @@ export default function ManagementPage() {
                   <div className="grid gap-2 md:grid-cols-3">
                     <label className="grid gap-1 text-xs font-medium">
                       Source
-                      <select value={forms.workIntakeSourceType} onChange={(event) => updateForm('workIntakeSourceType', event.currentTarget.value as ManagementForms['workIntakeSourceType'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                      <select value={forms.workIntakeSourceType} onChange={(event) => updateForm('workIntakeSourceType', event.currentTarget.value as ManagementForms['workIntakeSourceType'])} className="control-field">
                         <option value="idea">idea</option>
                         <option value="user">user</option>
                         <option value="issue">issue</option>
@@ -2973,7 +3062,7 @@ export default function ManagementPage() {
                     </label>
                     <label className="grid gap-1 text-xs font-medium">
                       Priority
-                      <select value={forms.workIntakePriority} onChange={(event) => updateForm('workIntakePriority', event.currentTarget.value as ManagementForms['workIntakePriority'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                      <select value={forms.workIntakePriority} onChange={(event) => updateForm('workIntakePriority', event.currentTarget.value as ManagementForms['workIntakePriority'])} className="control-field">
                         <option value="P0">P0</option>
                         <option value="P1">P1</option>
                         <option value="P2">P2</option>
@@ -2982,7 +3071,7 @@ export default function ManagementPage() {
                     </label>
                     <label className="grid gap-1 text-xs font-medium">
                       Cadence
-                      <select value={forms.workIntakeCadence} onChange={(event) => updateForm('workIntakeCadence', event.currentTarget.value as ManagementForms['workIntakeCadence'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                      <select value={forms.workIntakeCadence} onChange={(event) => updateForm('workIntakeCadence', event.currentTarget.value as ManagementForms['workIntakeCadence'])} className="control-field">
                         <option value="ad-hoc">ad-hoc</option>
                         <option value="daily">daily</option>
                         <option value="weekly">weekly</option>
@@ -2999,7 +3088,7 @@ export default function ManagementPage() {
                   </div>
                 </form>
                 {workIntakeBlocked ? (
-                  <div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800">
+                  <div className="mt-2 rounded-[16px] border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800 shadow-sm">
                     Work intake gate is blocking downstream execution until readiness becomes READY.
                   </div>
                 ) : null}
@@ -3033,7 +3122,7 @@ export default function ManagementPage() {
                   }))} 
                 />
               </div>
-              <div className="rounded-md border bg-background p-3">
+              <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-medium">Staffing / Handover</div>
@@ -3064,11 +3153,11 @@ export default function ManagementPage() {
                       <div>Average capacity: {staffingReadiness.capacitySummary.averageCapacityPercent}%</div>
                       <div>Dependencies linked: {staffingReadiness.dependencySummary.linkedAssignments}</div>
                     </div>
-                    <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Next step</div>
                       <div className="mt-1">{staffingReadiness.nextStep}</div>
                     </div>
-                    <div className="rounded-md border bg-card p-3">
+                    <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                       <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Blockers</div>
                       {staffingReadiness.blockers.length > 0 ? (
                         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
@@ -3092,7 +3181,7 @@ export default function ManagementPage() {
                     <TextField label="Capacity %" value={forms.staffingCapacityPercent} onChange={(value) => updateForm('staffingCapacityPercent', value)} placeholder="100" />
                     <label className="grid gap-1 text-xs font-medium">
                       Status
-                      <select value={forms.staffingStatus} onChange={(event) => updateForm('staffingStatus', event.currentTarget.value as ManagementForms['staffingStatus'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                      <select value={forms.staffingStatus} onChange={(event) => updateForm('staffingStatus', event.currentTarget.value as ManagementForms['staffingStatus'])} className="control-field">
                         <option value="OPEN">OPEN</option>
                         <option value="STAFFED">STAFFED</option>
                         <option value="HANDED_OFF">HANDED_OFF</option>
@@ -3112,7 +3201,7 @@ export default function ManagementPage() {
                   </div>
                 </form>
                 {staffingBlocked ? (
-                  <div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800">
+                  <div className="mt-2 rounded-[16px] border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800 shadow-sm">
                     Staffing gate is blocking downstream execution until readiness becomes READY.
                   </div>
                 ) : null}
@@ -3151,7 +3240,7 @@ export default function ManagementPage() {
                   }))}
                 />
               </div>
-              <div className="rounded-md border bg-background p-3">
+              <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-medium">Performance / Health / Finance / Learning</div>
@@ -3177,7 +3266,7 @@ export default function ManagementPage() {
                       <div>Spent tokens: {projectScorecard.finance.spentTokens}</div>
                       <div>Learning items: {projectScorecard.learning.memories}</div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Summary</div>
                       <div className="mt-1">{projectScorecard.summary.nextStep}</div>
                       {projectScorecard.summary.blockers.length > 0 ? (
@@ -3189,7 +3278,7 @@ export default function ManagementPage() {
                       ) : null}
                     </div>
                     <div className="mt-2 grid gap-2 md:grid-cols-2">
-                      <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                      <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                         <div className="font-medium text-foreground">Health</div>
                         <div className="mt-1">Work intake: {projectScorecard.health.workIntake}</div>
                         <div className="mt-1">Staffing: {projectScorecard.health.staffing}</div>
@@ -3197,7 +3286,7 @@ export default function ManagementPage() {
                         <div className="mt-1">Decision ledger: {projectScorecard.health.decisionLedger}</div>
                         <div className="mt-1">Overall blockers: {projectScorecard.health.blockers.length}</div>
                       </div>
-                      <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                      <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                         <div className="font-medium text-foreground">Finance</div>
                         <div className="mt-1">Budget tokens: {projectScorecard.finance.budgetTokens ?? 'n/a'}</div>
                         <div className="mt-1">Budget cost: {projectScorecard.finance.budgetCostMicros ?? 'n/a'}</div>
@@ -3208,7 +3297,7 @@ export default function ManagementPage() {
                         <div className="mt-1">Stop loss: {projectScorecard.finance.stopLossTriggered ? 'triggered' : 'clear'}</div>
                       </div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Task mix</div>
                       <div className="mt-1">Ready: {projectScorecard.performance.statusSummary.READY}</div>
                       <div className="mt-1">Running: {projectScorecard.performance.statusSummary.RUNNING}</div>
@@ -3216,7 +3305,7 @@ export default function ManagementPage() {
                       <div className="mt-1">Completed: {projectScorecard.performance.statusSummary.COMPLETED}</div>
                       <div className="mt-1">Cancelled: {projectScorecard.performance.statusSummary.CANCELLED}</div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Learning loop</div>
                       <div className="mt-1">Lessons: {projectScorecard.learning.lessons}</div>
                       <div className="mt-1">Conventions: {projectScorecard.learning.conventions}</div>
@@ -3225,7 +3314,7 @@ export default function ManagementPage() {
                         Latest retro: {projectScorecard.learning.latestRetroAt ? formatTime(projectScorecard.learning.latestRetroAt) : 'n/a'}
                       </div>
                       {projectScorecard.learning.recentLessons.length > 0 ? (
-                        <div className="mt-2 rounded-md border bg-background p-2">
+                        <div className="mt-2 surface-panel-soft rounded-[18px] p-2.5 shadow-sm">
                           <div className="font-medium text-foreground">Recent lessons</div>
                           <ul className="mt-1 list-disc space-y-1 pl-4">
                             {projectScorecard.learning.recentLessons.map((lesson, index) => (
@@ -3241,7 +3330,7 @@ export default function ManagementPage() {
                   </>
                 ) : null}
               </div>
-              <div className="rounded-md border bg-background p-3">
+              <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-medium">Authority boundary</div>
@@ -3267,7 +3356,7 @@ export default function ManagementPage() {
                     </div>
                     <div className="mt-2 grid gap-2 md:grid-cols-3">
                       {authoritySummary.policy.map((rule) => (
-                        <div key={rule.tier} className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                        <div key={rule.tier} className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                           <div className="font-medium text-foreground">Tier {rule.tier} · {rule.role}</div>
                           <div className="mt-1">{rule.scope}</div>
                           <div className="mt-1">{rule.exceptionRule}</div>
@@ -3276,12 +3365,12 @@ export default function ManagementPage() {
                     </div>
                     <div className="mt-2 flex flex-wrap gap-2 text-xs">
                       {authoritySummary.authorityTiers.map((tier) => (
-                        <span key={tier.tier} className="rounded-full border px-2 py-1 text-muted-foreground">
+                        <span key={tier.tier} className="surface-panel-soft rounded-full border border-border/70 px-2.5 py-1 text-muted-foreground shadow-sm">
                           Tier {tier.tier}: {tier.owners.join(', ')}
                         </span>
                       ))}
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Team charter authority</div>
                       <div className="mt-1">{authoritySummary.teamCharter?.authoritySummary ?? 'No team charter authority summary yet.'}</div>
                     </div>
@@ -3294,11 +3383,11 @@ export default function ManagementPage() {
                         detail: `${exception.reason} · ${exception.resolution}`,
                       }))}
                     />
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Escalation policy</div>
                       <div className="mt-2 grid gap-2 md:grid-cols-3">
                         {authoritySummary.policy.map((level) => (
-                          <div key={level.tier} className="rounded-md border bg-background p-2">
+                          <div key={level.tier} className="surface-panel-soft rounded-[18px] p-2.5 shadow-sm">
                             <div className="font-medium text-foreground">Tier {level.tier} · {level.role}</div>
                             <div className="mt-1">{level.scope}</div>
                             <div className="mt-1">{level.exceptionRule}</div>
@@ -3325,7 +3414,7 @@ export default function ManagementPage() {
                   }))}
                 />
               </div>
-              <div className="rounded-md border bg-background p-3">
+              <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-medium">Leadership gate</div>
@@ -3349,11 +3438,11 @@ export default function ManagementPage() {
                       <div>Evidence gaps: {leadershipSummary.decisionLedger.missingEvidenceEntries}</div>
                       <div>Authority exceptions: {leadershipSummary.authority.exceptions.length}</div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Next step</div>
                       <div className="mt-1">{leadershipSummary.nextStep}</div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3">
+                    <div className="mt-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                       <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Blockers</div>
                       {leadershipSummary.blockers.length > 0 ? (
                         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
@@ -3368,7 +3457,7 @@ export default function ManagementPage() {
                   </>
                 ) : null}
               </div>
-              <div className="rounded-md border bg-background p-3">
+              <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-medium">Context broker</div>
@@ -3393,13 +3482,13 @@ export default function ManagementPage() {
                       <div>Merge candidates: {contextBrokerSummary.snapshot?.mergeCandidateCount ?? 0}</div>
                     </div>
                     <div className="mt-2 grid gap-2 md:grid-cols-2">
-                      <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                      <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                         <div className="font-medium text-foreground">Snapshot</div>
                         <div className="mt-1">Conversation: {contextBrokerSummary.snapshot?.conversationTitle ?? 'n/a'}</div>
                         <div className="mt-1">Status: {contextBrokerSummary.snapshot?.status ?? 'n/a'}</div>
                         <div className="mt-1">Pinned messages: {contextBrokerSummary.snapshot?.pinnedMessageIds.length ?? 0}</div>
                       </div>
-                      <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                      <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                         <div className="font-medium text-foreground">Merge preview</div>
                         <div className="mt-1">Candidate count: {contextBrokerSummary.mergePreview?.candidateCount ?? 0}</div>
                         <div className="mt-1">
@@ -3408,7 +3497,7 @@ export default function ManagementPage() {
                         </div>
                       </div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Compaction plan</div>
                       <div className="mt-1">Action: {contextBrokerSummary.compactionPlan?.action ?? 'n/a'}</div>
                       <div className="mt-1">Reason: {contextBrokerSummary.compactionPlan?.reason ?? 'n/a'}</div>
@@ -3417,7 +3506,7 @@ export default function ManagementPage() {
                         Strategy: {contextBrokerSummary.compactionPlan ? `${contextBrokerSummary.compactionPlan.mergeStrategy.mode} · batch ${contextBrokerSummary.compactionPlan.mergeStrategy.batchSize} · parallel ${contextBrokerSummary.compactionPlan.mergeStrategy.parallelBatches}` : 'n/a'}
                       </div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Latest summary</div>
                       <div className="mt-1 whitespace-pre-wrap">
                         {contextBrokerSummary.snapshot?.latestSummary?.summary
@@ -3426,11 +3515,11 @@ export default function ManagementPage() {
                         {contextBrokerSummary.snapshot?.latestSummary?.summary && contextBrokerSummary.snapshot.latestSummary.summary.length > 240 ? '…' : ''}
                       </div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                    <div className="mt-2 surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                       <div className="font-medium text-foreground">Next step</div>
                       <div className="mt-1">{contextBrokerSummary.nextStep}</div>
                     </div>
-                    <div className="mt-2 rounded-md border bg-background p-3">
+                    <div className="mt-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                       <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Blockers</div>
                       {contextBrokerSummary.blockers.length > 0 ? (
                         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
@@ -3446,14 +3535,14 @@ export default function ManagementPage() {
                 ) : null}
               </div>
               <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="Goal ledger" description="Inspect the goal graph, drift state, and rewrite history for the active project.">
-                <div className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="grid gap-2 md:grid-cols-4">
                     <Metric label="Goals" value={goalGraph?.summary.totalGoals ?? 0} total={goalGraph?.summary.totalGoals ?? 0} />
                     <Metric label="Active" value={goalGraph?.summary.activeGoals ?? 0} total={goalGraph?.summary.totalGoals ?? 0} />
                     <Metric label="Open drifts" value={goalGraph?.summary.openDrifts ?? 0} total={goalGraph?.summary.totalGoals ?? 0} />
                     <Metric label="Resolved" value={goalGraph?.summary.resolvedDrifts ?? 0} total={goalGraph?.summary.totalGoals ?? 0} />
                   </div>
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Summary</div>
                     <div className="mt-1">State: {goalGraph?.summary.driftState ?? 'n/a'}</div>
                     <div className="mt-1">Blocked goals: {goalGraph?.summary.blockedGoals ?? 0}</div>
@@ -3468,7 +3557,7 @@ export default function ManagementPage() {
                       <div className="mt-2 text-emerald-700">No goal drift blockers.</div>
                     )}
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Goal graph</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No goals recorded for this project.' : 'Select a project to load goal graph.'}
@@ -3487,7 +3576,7 @@ export default function ManagementPage() {
                       })) ?? []}
                     />
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Drift events</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No goal drift events yet.' : 'Select a project to load drift events.'}
@@ -3508,14 +3597,14 @@ export default function ManagementPage() {
                 </div>
               </Panel>
               <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="Canonical world state" description="Inspect desired, observed, and drifted project state for reconciliation.">
-                <div className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="grid gap-2 md:grid-cols-4">
                     <Metric label="Total" value={worldState?.summary.total ?? 0} total={worldState?.summary.total ?? 0} />
                     <Metric label="Desired" value={worldState?.summary.desired ?? 0} total={worldState?.summary.total ?? 0} />
                     <Metric label="Observed" value={worldState?.summary.observed ?? 0} total={worldState?.summary.total ?? 0} />
                     <Metric label="Drifted" value={worldState?.summary.drifted ?? 0} total={worldState?.summary.total ?? 0} />
                   </div>
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Reconciliation</div>
                     <div className="mt-1">State: {worldState?.summary.reconciliationState ?? 'n/a'}</div>
                     <div className="mt-1">Desired items: {worldState?.summary.desired ?? 0}</div>
@@ -3526,7 +3615,7 @@ export default function ManagementPage() {
                       <div className="mt-2 text-emerald-700">No world state drift detected.</div>
                     )}
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">World items</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No world state items recorded.' : 'Select a project to load world state.'}
@@ -3547,19 +3636,19 @@ export default function ManagementPage() {
                 </div>
               </Panel>
               <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="Workflow ownership" description="Inspect leader election, epoch fencing, and split-brain risk for the active project.">
-                <div className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="grid gap-2 md:grid-cols-4">
                     <Metric label="Leaders" value={workflowOwnership?.summary.leaders ?? 0} total={workflowOwnership?.summary.total ?? 0} />
                     <Metric label="Contended" value={workflowOwnership?.summary.contended ?? 0} total={workflowOwnership?.summary.total ?? 0} />
                     <Metric label="Expired" value={workflowOwnership?.summary.expired ?? 0} total={workflowOwnership?.summary.total ?? 0} />
                     <Metric label="Takeovers" value={workflowOwnership?.summary.takeoverCount ?? 0} total={workflowOwnership?.summary.total ?? 0} />
                   </div>
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Election state</div>
                     <div className="mt-1">State: {workflowOwnership?.summary.electionState ?? 'n/a'}</div>
                     <div className="mt-1">Risk scopes: {workflowOwnership?.summary.riskScopes.join(', ') || 'none'}</div>
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Ownerships</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No workflow ownerships recorded.' : 'Select a project to load workflow ownership.'}
@@ -3578,7 +3667,7 @@ export default function ManagementPage() {
                       })) ?? []}
                     />
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Ownership events</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No ownership events yet.' : 'Select a project to load ownership events.'}
@@ -3599,19 +3688,19 @@ export default function ManagementPage() {
                 </div>
               </Panel>
               <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="Service catalog" description="Inspect cross-team service contracts, bindings, and compatibility windows for the active project.">
-                <div className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="grid gap-2 md:grid-cols-4">
                     <Metric label="Services" value={serviceCatalog?.totalServices ?? 0} total={serviceCatalog?.totalServices ?? 0} />
                     <Metric label="Bindings" value={serviceCatalog?.totalBindings ?? 0} total={serviceCatalog?.totalBindings ?? 0} />
                     <Metric label="Blocked" value={serviceCatalog?.blockedBindings ?? 0} total={serviceCatalog?.totalBindings ?? 0} />
                     <Metric label="Deprecated" value={serviceCatalog?.deprecatedServices ?? 0} total={serviceCatalog?.totalServices ?? 0} />
                   </div>
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Readiness</div>
                     <div className="mt-1">State: {serviceCatalog?.status ?? 'n/a'}</div>
                     <div className="mt-1">Reason: {serviceCatalog?.reason ?? 'n/a'}</div>
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Services</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No service contracts defined.' : 'Select a project to load service catalog.'}
@@ -3630,7 +3719,7 @@ export default function ManagementPage() {
                       })) ?? []}
                     />
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Bindings</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No service bindings defined.' : 'Select a project to load service bindings.'}
@@ -3652,14 +3741,14 @@ export default function ManagementPage() {
                 </div>
               </Panel>
               <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="Epistemic ledger" description="Track facts, assumptions, unknowns, and calibration drift for the active project.">
-                <div className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="grid gap-2 md:grid-cols-4">
                     <Metric label="Entries" value={epistemicLedger?.summary.total ?? 0} total={epistemicLedger?.summary.total ?? 0} />
                     <Metric label="Unknowns" value={epistemicLedger?.summary.unknownRegistryCount ?? 0} total={epistemicLedger?.summary.total ?? 0} />
                     <Metric label="Calibrated" value={epistemicLedger?.summary.calibrated ?? 0} total={epistemicLedger?.summary.total ?? 0} />
                     <Metric label="Health" value={epistemicLedger?.summary.epistemicHealth === 'red' ? 0 : epistemicLedger?.summary.epistemicHealth === 'amber' ? 1 : 2} total={2} />
                   </div>
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Summary</div>
                     <div className="mt-1">Health: {epistemicLedger?.summary.epistemicHealth ?? 'n/a'}</div>
                     <div className="mt-1">Mean calibration delta: {epistemicLedger?.summary.meanCalibrationDelta ?? 'n/a'}</div>
@@ -3668,7 +3757,7 @@ export default function ManagementPage() {
                       Fact / assumption / unknown / hypothesis: {epistemicLedger?.summary.facts ?? 0} / {epistemicLedger?.summary.assumptions ?? 0} / {epistemicLedger?.summary.unknowns ?? 0} / {epistemicLedger?.summary.hypotheses ?? 0}
                     </div>
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Entries</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No epistemic entries recorded.' : 'Select a project to load epistemic entries.'}
@@ -3686,7 +3775,7 @@ export default function ManagementPage() {
                       })) ?? []}
                     />
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Calibration events</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No calibration events yet.' : 'Select a project to load calibration events.'}
@@ -3707,14 +3796,14 @@ export default function ManagementPage() {
                 </div>
               </Panel>
               <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="Evidence planner" description="Turn uncertainty, drift, and unknowns into prioritized evidence-acquisition work.">
-                <div className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="grid gap-2 md:grid-cols-4">
                     <Metric label="Actions" value={evidencePlan?.summary.totalActions ?? 0} total={evidencePlan?.summary.totalActions ?? 0} />
                     <Metric label="High" value={evidencePlan?.summary.highPriority ?? 0} total={evidencePlan?.summary.totalActions ?? 0} />
                     <Metric label="Expected IG" value={Math.round((evidencePlan?.summary.expectedInformationGain ?? 0) * 100)} total={100} />
                     <Metric label="State" value={evidencePlan?.summary.plannerState === 'critical' ? 0 : evidencePlan?.summary.plannerState === 'active' ? 1 : 2} total={2} />
                   </div>
-                  <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                  <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                     <div className="font-medium text-foreground">Summary</div>
                     <div className="mt-1">State: {evidencePlan?.summary.plannerState ?? 'n/a'}</div>
                     <div className="mt-1">Focus areas: {evidencePlan?.summary.focusAreas.join(', ') || 'none'}</div>
@@ -3722,7 +3811,7 @@ export default function ManagementPage() {
                       Priority mix: H {evidencePlan?.summary.highPriority ?? 0} / M {evidencePlan?.summary.mediumPriority ?? 0} / L {evidencePlan?.summary.lowPriority ?? 0}
                     </div>
                   </div>
-                  <div className="rounded-md border bg-card p-3">
+                  <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                     <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">Actions</div>
                     <ItemList
                       empty={forms.activeProjectId ? 'No evidence actions generated.' : 'Select a project to load evidence actions.'}
@@ -3742,7 +3831,7 @@ export default function ManagementPage() {
                   </div>
                 </div>
               </Panel>
-              <form onSubmit={(event) => void handleCreateProjectTask(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleCreateProjectTask(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 md:grid-cols-3">
                   <TextField label="Task title" value={forms.taskTitle} onChange={(value) => updateForm('taskTitle', value)} required />
                   <TextField label="Depends on task IDs" value={forms.taskDependsOn} onChange={(value) => updateForm('taskDependsOn', value)} />
@@ -3767,13 +3856,13 @@ export default function ManagementPage() {
                   </Button>
                 </div>
                 {teamCharterBlocked || decisionLedgerBlocked ? (
-                  <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800">
+                  <div className="rounded-[16px] border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800 shadow-sm">
                     {(teamCharterBlocked ? 'Team charter gate' : 'Decision ledger gate')} is blocking execution until readiness becomes READY.
                   </div>
                 ) : null}
               </form>
               {acceptanceRun ? (
-                <div className="rounded-md border bg-background p-3">
+                <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-sm font-medium">
@@ -3802,7 +3891,7 @@ export default function ManagementPage() {
                 </div>
               ) : null}
               {deliveryDossierRun ? (
-                <div className="rounded-md border bg-background p-3">
+                <div className="surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-sm font-medium">
@@ -3841,11 +3930,11 @@ export default function ManagementPage() {
                   onAction: task.status === 'COMPLETED' ? undefined : () => void completeProjectTask(task),
                 }))}
               />
-              <form onSubmit={(event) => void handleCreateProjectApproval(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleCreateProjectApproval(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 md:grid-cols-[140px_1fr]">
                   <label className="grid gap-1 text-xs font-medium">
                     Risk
-                    <select value={forms.approvalRiskLevel} onChange={(event) => updateForm('approvalRiskLevel', event.currentTarget.value as ManagementForms['approvalRiskLevel'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                    <select value={forms.approvalRiskLevel} onChange={(event) => updateForm('approvalRiskLevel', event.currentTarget.value as ManagementForms['approvalRiskLevel'])} className="control-field">
                       <option value="low">low</option>
                       <option value="medium">medium</option>
                       <option value="high">high</option>
@@ -3896,7 +3985,7 @@ export default function ManagementPage() {
                   />
                 </label>
               </div>
-              <form onSubmit={(event) => void handleSaveSkill(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleSaveSkill(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Skill name" value={forms.skillName} onChange={(value) => updateForm('skillName', value)} required />
                   <TextField label="Bind agent ID" value={forms.skillAgentId} onChange={(value) => updateForm('skillAgentId', value)} placeholder="global if empty" />
@@ -3935,13 +4024,13 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<Search className="size-4 text-muted-foreground" />} title="Project memory" description="Search scoped memories and archive stale entries.">
-              <form onSubmit={(event) => void handleMemorySearch(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleMemorySearch(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 md:grid-cols-3">
                   <TextField label="Project filter" value={forms.memoryProjectId} onChange={(value) => updateForm('memoryProjectId', value)} />
                   <TextField label="Memory search" value={forms.memorySearch} onChange={(value) => updateForm('memorySearch', value)} />
                   <label className="grid gap-1 text-xs font-medium">
                     Type
-                    <select value={forms.memoryType} onChange={(event) => updateForm('memoryType', event.currentTarget.value)} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                    <select value={forms.memoryType} onChange={(event) => updateForm('memoryType', event.currentTarget.value)} className="control-field">
                       <option value="">all</option>
                       <option value="fact">fact (事实)</option>
                       <option value="decision">decision (决策)</option>
@@ -3970,21 +4059,21 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<CheckCircle2 className="size-4 text-muted-foreground" />} title="Memory governance" description="Track active, revoked, and expired memories with explicit invalidation metadata.">
-              <div className="grid gap-2 rounded-md border bg-background p-3">
+              <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 sm:grid-cols-4">
                   <Metric label="Total" value={data.projectMemoryGovernanceSummary?.total ?? 0} total={data.projectMemoryGovernanceItems.length} />
                   <Metric label="Active" value={data.projectMemoryGovernanceSummary?.active ?? 0} total={data.projectMemoryGovernanceItems.length} />
                   <Metric label="Revoked" value={data.projectMemoryGovernanceSummary?.revoked ?? 0} total={data.projectMemoryGovernanceItems.length} />
                   <Metric label="Expired" value={data.projectMemoryGovernanceSummary?.expired ?? 0} total={data.projectMemoryGovernanceItems.length} />
                 </div>
-                <form onSubmit={(event) => void handleSaveMemoryGovernance(event)} className="grid gap-2 rounded-md border bg-card p-3">
+                <form onSubmit={(event) => void handleSaveMemoryGovernance(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="grid gap-2 md:grid-cols-2">
                     <label className="grid gap-1 text-xs font-medium">
                       Memory
                       <select
                         value={forms.memoryGovernanceMemoryId}
                         onChange={(event) => updateForm('memoryGovernanceMemoryId', event.currentTarget.value)}
-                        className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+                        className="control-field"
                         required
                       >
                         <option value="">Select a memory</option>
@@ -4000,7 +4089,7 @@ export default function ManagementPage() {
                       <select
                         value={forms.memoryGovernanceStatus}
                         onChange={(event) => updateForm('memoryGovernanceStatus', event.currentTarget.value as ManagementForms['memoryGovernanceStatus'])}
-                        className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
+                        className="control-field"
                       >
                         <option value="ACTIVE">ACTIVE</option>
                         <option value="REVOKED">REVOKED</option>
@@ -4041,14 +4130,14 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<FolderKanban className="size-4 text-muted-foreground" />} title="Durable workflow" description="Inspect workflow leases, heartbeat freshness, and stale recovery for the active project's primary conversation.">
-              <div className="grid gap-2 rounded-md border bg-background p-3">
+              <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 sm:grid-cols-4">
                   <Metric label="Workflows" value={data.durableWorkflows.length} total={data.durableWorkflows.length} />
                   <Metric label="Running" value={data.durableWorkflows.filter((workflow) => workflow.status === 'running').length} total={data.durableWorkflows.length} />
                   <Metric label="Recovered" value={data.durableWorkflows.filter((workflow) => workflow.status === 'recovered').length} total={data.durableWorkflows.length} />
                   <Metric label="Failed" value={data.durableWorkflows.filter((workflow) => workflow.status === 'failed').length} total={data.durableWorkflows.length} />
                 </div>
-                <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                   <div className="font-medium text-foreground">Conversation</div>
                   <div className="mt-1">
                     {activeProject?.primaryConversationId
@@ -4091,14 +4180,14 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="Workflow migration / hot swap" description="Prepare and apply state transfer bundles for the active project's primary conversation.">
-              <div className="grid gap-2 rounded-md border bg-background p-3">
+              <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 sm:grid-cols-4">
                   <Metric label="Migrations" value={data.workflowMigrations.length} total={data.workflowMigrations.length} />
                   <Metric label="Prepared" value={data.workflowMigrations.filter((migration) => migration.status === 'prepared').length} total={data.workflowMigrations.length} />
                   <Metric label="Applied" value={data.workflowMigrations.filter((migration) => migration.status === 'applied').length} total={data.workflowMigrations.length} />
                   <Metric label="Rolled back" value={data.workflowMigrations.filter((migration) => migration.status === 'rolled_back').length} total={data.workflowMigrations.length} />
                 </div>
-                <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                   <div className="font-medium text-foreground">Conversation</div>
                   <div className="mt-1">
                     {activeProject?.primaryConversationId
@@ -4106,7 +4195,7 @@ export default function ManagementPage() {
                       : 'Select a project with a primary conversation to inspect workflow migrations.'}
                   </div>
                 </div>
-                <form onSubmit={(event) => void handlePrepareWorkflowMigration(event)} className="grid gap-2 rounded-md border bg-card p-3">
+                <form onSubmit={(event) => void handlePrepareWorkflowMigration(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                   <div className="grid gap-2 md:grid-cols-2">
                     <TextField
                       label="Source run ID"
@@ -4165,14 +4254,14 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<ClipboardCheck className="size-4 text-muted-foreground" />} title="Side effects / compensation" description="Inspect effect ledger entries and compensate recoverable writes from the active project's primary conversation.">
-              <div className="grid gap-2 rounded-md border bg-background p-3">
+              <div className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 sm:grid-cols-4">
                   <Metric label="Total" value={data.sideEffects.length} total={data.sideEffects.length} />
                   <Metric label="Pending" value={data.sideEffects.filter((effect) => effect.state === 'pending').length} total={data.sideEffects.length} />
                   <Metric label="Compensated" value={data.sideEffects.filter((effect) => effect.state === 'compensated').length} total={data.sideEffects.length} />
                   <Metric label="Recoverable" value={data.sideEffects.filter((effect) => effect.compensationState === 'ready').length} total={data.sideEffects.length} />
                 </div>
-                <div className="rounded-md border bg-card p-3 text-xs text-muted-foreground">
+                <div className="surface-panel-soft rounded-[18px] p-3 text-xs text-muted-foreground shadow-sm">
                   <div className="font-medium text-foreground">Conversation</div>
                   <div className="mt-1">
                     {activeProject?.primaryConversationId
@@ -4207,7 +4296,7 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<CalendarClock className="size-4 text-muted-foreground" />} title="Automation" description="Scheduled runs, failure status, and retry entrypoints.">
-              <form onSubmit={(event) => void handleCreateCronJob(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleCreateCronJob(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Name" value={forms.cronName} onChange={(value) => updateForm('cronName', value)} placeholder="daily-review" required />
                   <TextField label="Schedule" value={forms.cronSchedule} onChange={(value) => updateForm('cronSchedule', value)} placeholder="1 day" required />
@@ -4232,7 +4321,7 @@ export default function ManagementPage() {
                   onAction: () => void runAction(`/api/cron-jobs/${job.id}/run`, 'Retry cron'),
                 }))}
               />
-              <form onSubmit={(event) => void handleCreateWebhook(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleCreateWebhook(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Webhook name" value={forms.webhookName} onChange={(value) => updateForm('webhookName', value)} placeholder="github-pr-opened" required />
                   <TextField label="Path" value={forms.webhookPath} onChange={(value) => updateForm('webhookPath', value)} placeholder="github-pr-opened" required />
@@ -4258,7 +4347,7 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<ClipboardCheck className="size-4 text-muted-foreground" />} title="Review cycles" description="Create reviews, inspect details, and resolve completed cycles.">
-              <form onSubmit={(event) => void handleCreateReview(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleCreateReview(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Reviewee agent ID" value={forms.reviewAgentId} onChange={(value) => updateForm('reviewAgentId', value)} required />
                   <TextField label="Review conversation ID" value={forms.reviewConversationId} onChange={(value) => updateForm('reviewConversationId', value)} required />
@@ -4297,7 +4386,7 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<UserRoundCog className="size-4 text-muted-foreground" />} title="Profiles" description="Named operating configurations and validation status.">
-              <form onSubmit={(event) => void handleCreateProfile(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleCreateProfile(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <TextField label="Name" value={forms.profileName} onChange={(value) => updateForm('profileName', value)} placeholder="Operator" required />
                 <TextField label="Description" value={forms.profileDescription} onChange={(value) => updateForm('profileDescription', value)} />
                 <div className="flex flex-wrap gap-2">
@@ -4322,12 +4411,12 @@ export default function ManagementPage() {
             </Panel>
 
             <Panel icon={<Bell className="size-4 text-muted-foreground" />} title="Notifications" description="Delivery channels with signature and test-send entrypoints.">
-              <form onSubmit={(event) => void handleCreateNotificationChannel(event)} className="grid gap-2 rounded-md border bg-background p-3">
+              <form onSubmit={(event) => void handleCreateNotificationChannel(event)} className="grid gap-2 surface-panel-soft rounded-[22px] p-4 shadow-sm">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Name" value={forms.channelName} onChange={(value) => updateForm('channelName', value)} placeholder="team-webhook" required />
                   <label className="grid gap-1 text-xs font-medium">
                     Type
-                    <select value={forms.channelType} onChange={(event) => updateForm('channelType', event.currentTarget.value as NotificationChannelSummary['type'])} className="h-9 rounded-md border bg-background px-2 text-sm font-normal">
+                    <select value={forms.channelType} onChange={(event) => updateForm('channelType', event.currentTarget.value as NotificationChannelSummary['type'])} className="control-field">
                       <option value="webhook">webhook</option>
                       <option value="email">email</option>
                       <option value="feishu">feishu</option>
@@ -4392,17 +4481,47 @@ function ManagementOAuthStatus({
   return null
 }
 
-function Panel({ icon, title, description, children }: { icon: React.ReactNode; title: string; description: string; children: React.ReactNode }) {
+function Panel({
+  id,
+  icon,
+  title,
+  description,
+  children,
+}: {
+  id?: string
+  icon: React.ReactNode
+  title: string
+  description: string
+  children: React.ReactNode
+}) {
+  const [collapsed, setCollapsed] = useState(false)
   return (
-    <section data-ops-surface className="space-y-3 rounded-2xl border bg-card/90 p-4 shadow-[0_1px_0_rgba(255,255,255,0.35)_inset] backdrop-blur">
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-xl border bg-background/80 p-2 text-muted-foreground shadow-sm">{icon}</div>
-        <div>
+    <section
+      id={id}
+      data-management-surface
+      data-ops-surface
+      className="surface-panel-soft relative overflow-hidden rounded-[28px] p-4 shadow-sm transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md"
+    >
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent" />
+      <button type="button" onClick={() => setCollapsed((v) => !v)} className="flex w-full items-start gap-3 text-left">
+        <div className="surface-panel-soft mt-0.5 rounded-2xl p-2.5 text-muted-foreground shadow-sm">
+          {icon}
+        </div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
         </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="surface-panel inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">
+            <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.65)]" />
+            Ready
+          </div>
+          <ChevronDown className={cn('size-4 text-muted-foreground transition-transform duration-200', collapsed && '-rotate-90')} />
+        </div>
+      </button>
+      <div className={cn('mt-4 space-y-3 overflow-hidden transition-all duration-200', collapsed ? 'max-h-0 mt-0 opacity-0' : 'max-h-[9999px] opacity-100')}>
+        {children}
       </div>
-      {children}
     </section>
   )
 }
@@ -4412,12 +4531,19 @@ function Banner({ tone, children }: { tone: 'error' | 'info'; children: React.Re
     tone === 'error'
       ? 'border-destructive/30 bg-destructive/5 text-destructive'
       : 'border-primary/30 bg-primary/5 text-foreground'
-  return <div className={`surface-panel rounded-2xl px-4 py-3 text-sm ${classes}`}>{children}</div>
+  return (
+    <div className={`surface-panel rounded-[22px] px-4 py-3 text-sm ${classes}`}>
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 size-2.5 rounded-full bg-current/70" />
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </div>
+  )
 }
 
 function Metric({ label, value, total }: { label: string; value: number; total: number }) {
   return (
-    <div className="surface-panel-soft rounded-2xl px-3 py-2.5">
+    <div className="surface-panel-soft rounded-[20px] px-3 py-2.5 shadow-sm">
       <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</div>
       <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
         {value}
@@ -4449,19 +4575,25 @@ function ItemList({
   }>
 }) {
   if (items.length === 0) {
-    return <div className="rounded-2xl border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">{empty}</div>
+    return (
+      <div className="surface-panel-soft rounded-[20px] border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
+        {empty}
+      </div>
+    )
   }
 
   return (
     <div className="space-y-2">
       {items.map((item) => (
-        <div key={item.id} className="rounded-2xl border bg-background/80 px-3 py-2.5 shadow-sm">
+        <div key={item.id} className="surface-panel-soft rounded-[20px] px-3 py-2.5 shadow-sm">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="truncate text-sm font-medium">{item.title}</div>
               {item.detail ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{item.detail}</div> : null}
             </div>
-            <span className="shrink-0 rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">{item.meta}</span>
+            <span className="shrink-0 rounded-full border border-border/70 bg-background/70 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+              {item.meta}
+            </span>
           </div>
           <div className="mt-2 flex items-center justify-between gap-2">
             <code className="min-w-0 truncate text-[10px] text-muted-foreground">{item.id}</code>
@@ -4513,7 +4645,7 @@ function TextField({
         onChange={(event) => onChange(event.currentTarget.value)}
         placeholder={placeholder}
         required={required}
-        className="rounded-xl text-sm font-normal shadow-sm"
+        className="control-field font-normal"
       />
     </label>
   )
@@ -4537,7 +4669,7 @@ function TextAreaField({
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         required={required}
-        className="min-h-20 rounded-xl border bg-background/80 px-3 py-2 text-sm font-normal outline-none transition focus:border-foreground/30 focus:bg-background shadow-sm"
+        className="control-area font-normal"
       />
     </label>
   )

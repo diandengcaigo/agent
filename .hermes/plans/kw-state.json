@@ -1,15 +1,10 @@
 {
-  "phase": "completed",
+  "phase": "implement",
   "scale": 8,
   "method": "lean",
-  "quality": "enterprise",
-  "project": "bitdance-agenthub",
-  "engine_version": "v3.3.0",
-  "engine_source": "E:/liaotianjilu/xwechat_files/wxid_lhhubk6rk8522_8854/msg/file/2026-06/开物引擎-v3.3.0-full.tar.gz",
-  "current_section": "audit-report-versioned",
-  "audit_type": "full",
-  "started_at": "2026-06-27T17:40:00",
-  "completed_at": "2026-06-27T17:50:00",
-  "output": "docs/audit/2026-06-27-kaiwu-v3.3-full-audit.md",
-  "score": 88
+  "project": "开物引擎-v3.12.0升级",
+  "engine_version": "v3.12.0",
+  "engine_source": "E:/liaotianjilu/xwechat_files/wxid_lhhubk6rk8522_8854/msg/file/2026-06/开物引擎-v3.12.0-full.tar.gz",
+  "current_section": "engine-sync",
+  "started_at": "2026-06-29T22:39:35.7510634+08:00"
 }

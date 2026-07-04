@@ -4,6 +4,8 @@ import { db, schema } from '@/db/client'
 import type { ProjectEventRow } from '@/db/schema'
 import { newProjectEventId } from '@/server/ids'
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
 export interface AppendProjectEventInput {
   projectId: string
   taskId?: string | null
@@ -22,20 +24,31 @@ export async function listProjectEvents(projectId: string): Promise<ProjectEvent
 }
 
 export async function appendProjectEvent(input: AppendProjectEventInput): Promise<ProjectEventRow> {
+  return db.transaction((tx) => appendProjectEventInTransaction(tx, input))
+}
+
+export function appendProjectEventInTransaction(
+  tx: Transaction,
+  input: AppendProjectEventInput,
+): ProjectEventRow {
   const type = normalizeRequired(input.type, 'type')
   const existing = input.idempotencyKey
-    ? await db.query.projectEvents.findFirst({
-        where: and(
-          eq(schema.projectEvents.projectId, input.projectId),
-          eq(schema.projectEvents.idempotencyKey, input.idempotencyKey),
-        ),
-      })
+    ? tx
+        .select()
+        .from(schema.projectEvents)
+        .where(
+          and(
+            eq(schema.projectEvents.projectId, input.projectId),
+            eq(schema.projectEvents.idempotencyKey, input.idempotencyKey),
+          ),
+        )
+        .get()
     : undefined
   if (existing) return existing
 
   const id = newProjectEventId()
   const now = Date.now()
-  await db.insert(schema.projectEvents).values({
+  tx.insert(schema.projectEvents).values({
     id,
     projectId: input.projectId,
     taskId: input.taskId ?? null,
@@ -45,9 +58,13 @@ export async function appendProjectEvent(input: AppendProjectEventInput): Promis
     idempotencyKey: input.idempotencyKey ?? null,
     payload: input.payload,
     createdAt: now,
-  })
+  }).run()
 
-  const inserted = await db.query.projectEvents.findFirst({ where: eq(schema.projectEvents.id, id) })
+  const inserted = tx
+    .select()
+    .from(schema.projectEvents)
+    .where(eq(schema.projectEvents.id, id))
+    .get()
   if (!inserted) throw new Error(`Project event not found after insert: ${id}`)
   return inserted
 }

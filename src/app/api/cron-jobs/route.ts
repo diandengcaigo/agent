@@ -3,6 +3,7 @@ import { desc } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
+import { statusForErrorMessage } from '@/server/api-error'
 import { createCronJob } from '@/server/cron-service'
 
 /** GET /api/cron-jobs — List all cron jobs, newest first */
@@ -54,6 +55,6 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[cron-jobs] POST error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

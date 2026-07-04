@@ -30,6 +30,12 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[review-cycles] resolve POST error:', message)
-    return NextResponse.json({ error: message }, { status: 400 })
+    const status =
+      /Review cycle not found/i.test(message)
+        ? 404
+        : /must be completed/i.test(message)
+          ? 400
+          : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

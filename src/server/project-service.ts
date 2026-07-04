@@ -3,6 +3,7 @@ import { desc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProjectRow } from '@/db/schema'
 import { newProjectId } from '@/server/ids'
+import { appendProjectEventInTransaction } from './paac-event-service'
 
 export type ProjectStatus = ProjectRow['status']
 
@@ -75,9 +76,11 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
 
   db.transaction((tx) => {
     if (input.primaryConversationId) {
-      const conversation = tx.query.conversations.findFirst({
-        where: eq(schema.conversations.id, input.primaryConversationId),
-      })
+      const conversation = tx
+        .select()
+        .from(schema.conversations)
+        .where(eq(schema.conversations.id, input.primaryConversationId))
+        .get()
       if (!conversation) {
         throw new ProjectServiceError('PROJECT_INVALID_INPUT: primary conversation not found', 'PROJECT_INVALID_INPUT')
       }
@@ -110,6 +113,21 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
         .where(eq(schema.conversations.id, input.primaryConversationId))
         .run()
     }
+
+    appendProjectEventInTransaction(tx, {
+      projectId: id,
+      type: 'project.created',
+      actorType: 'system',
+      payload: {
+        name,
+        goal,
+        autonomyLevel,
+        budgetTokens,
+        budgetCostMicros,
+        primaryConversationId: input.primaryConversationId ?? null,
+      },
+      idempotencyKey: `project.created:${id}`,
+    })
   })
 
   return requireProject(id)
@@ -139,9 +157,11 @@ export async function updateProject(id: string, input: UpdateProjectInput): Prom
 
   db.transaction((tx) => {
     if (input.primaryConversationId) {
-      const conversation = tx.query.conversations.findFirst({
-        where: eq(schema.conversations.id, input.primaryConversationId),
-      })
+      const conversation = tx
+        .select()
+        .from(schema.conversations)
+        .where(eq(schema.conversations.id, input.primaryConversationId))
+        .get()
       if (!conversation) {
         throw new ProjectServiceError('PROJECT_INVALID_INPUT: primary conversation not found', 'PROJECT_INVALID_INPUT')
       }
@@ -154,6 +174,24 @@ export async function updateProject(id: string, input: UpdateProjectInput): Prom
         .where(eq(schema.conversations.id, input.primaryConversationId))
         .run()
     }
+
+    appendProjectEventInTransaction(tx, {
+      projectId: id,
+      type: 'project.updated',
+      actorType: 'system',
+      payload: {
+        expectedVersion: input.expectedVersion,
+        patch: {
+          ...(input.name !== undefined ? { name: patch.name } : {}),
+          ...(input.goal !== undefined ? { goal: patch.goal } : {}),
+          ...(input.autonomyLevel !== undefined ? { autonomyLevel: patch.autonomyLevel } : {}),
+          ...(input.budgetTokens !== undefined ? { budgetTokens: patch.budgetTokens } : {}),
+          ...(input.budgetCostMicros !== undefined ? { budgetCostMicros: patch.budgetCostMicros } : {}),
+          ...(input.primaryConversationId !== undefined ? { primaryConversationId: patch.primaryConversationId } : {}),
+        },
+      },
+      idempotencyKey: `project.updated:${id}:${current.version}`,
+    })
   })
 
   return requireProject(id)
@@ -170,15 +208,31 @@ export async function transitionProject(id: string, input: TransitionProjectInpu
   }
 
   const now = Date.now()
-  await db
-    .update(schema.projects)
-    .set({
-      status: input.status,
-      statusReason: input.reason ?? null,
-      version: current.version + 1,
-      updatedAt: now,
+  await db.transaction((tx) => {
+    tx
+      .update(schema.projects)
+      .set({
+        status: input.status,
+        statusReason: input.reason ?? null,
+        version: current.version + 1,
+        updatedAt: now,
+      })
+      .where(eq(schema.projects.id, id))
+      .run()
+
+    appendProjectEventInTransaction(tx, {
+      projectId: id,
+      type: 'project.transitioned',
+      actorType: 'system',
+      payload: {
+        fromStatus: current.status,
+        toStatus: input.status,
+        reason: input.reason ?? null,
+        expectedVersion: input.expectedVersion,
+      },
+      idempotencyKey: `project.transitioned:${id}:${current.version}:${input.status}`,
     })
-    .where(eq(schema.projects.id, id))
+  })
 
   return requireProject(id)
 }

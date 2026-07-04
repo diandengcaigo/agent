@@ -711,6 +711,78 @@ export function shouldReplan(views: ReplanTaskView[], conflicts: ReplanConflictV
   return views.some((v) => v.status !== 'complete') || conflicts.length > 0
 }
 
+export interface DispatchPlanPatch {
+  upserts?: DispatchPlanItem[]
+  removeTaskIds?: string[]
+}
+
+export interface DispatchPlanImpactNode {
+  taskId: string
+  dependsOn: string[]
+  dependents: string[]
+}
+
+export function applyDispatchPlanPatch(
+  plan: DispatchPlanItem[],
+  patch: DispatchPlanPatch,
+): DispatchPlanItem[] {
+  const removeIds = new Set(patch.removeTaskIds ?? [])
+  const upsertById = new Map((patch.upserts ?? []).map((item) => [item.id, item]))
+  const next: DispatchPlanItem[] = []
+
+  for (const task of plan) {
+    if (removeIds.has(task.id)) continue
+    const replacement = upsertById.get(task.id)
+    if (replacement) {
+      next.push(replacement)
+      upsertById.delete(task.id)
+    } else {
+      next.push(task)
+    }
+  }
+
+  for (const replacement of upsertById.values()) {
+    next.push(replacement)
+  }
+
+  return next
+}
+
+export function buildDispatchPlanImpactGraph(plan: DispatchPlanItem[]): DispatchPlanImpactNode[] {
+  const dependentsById = new Map<string, string[]>()
+  for (const task of plan) dependentsById.set(task.id, [])
+
+  for (const task of plan) {
+    for (const depId of task.dependsOn ?? []) {
+      const dependents = dependentsById.get(depId)
+      if (!dependents) continue
+      dependents.push(task.id)
+    }
+  }
+
+  return plan.map((task) => ({
+    taskId: task.id,
+    dependsOn: [...(task.dependsOn ?? [])],
+    dependents: [...(dependentsById.get(task.id) ?? [])],
+  }))
+}
+
+export function validatePatchedDispatchPlan(
+  basePlan: DispatchPlanItem[],
+  patch: DispatchPlanPatch,
+  availableAgents: readonly { id: string }[],
+  orchestratorAgentId: string,
+  resolvedExternalTasks: readonly DispatchPlanItem[] = [],
+): { plan: DispatchPlanItem[]; impactGraph: DispatchPlanImpactNode[] } {
+  const patched = applyDispatchPlanPatch(basePlan, patch)
+  const compiled = compileDispatchPlan(patched)
+  validateDispatchPlan(compiled.plan, availableAgents, orchestratorAgentId, resolvedExternalTasks)
+  return {
+    plan: compiled.plan,
+    impactGraph: buildDispatchPlanImpactGraph(compiled.plan),
+  }
+}
+
 /**
  * 构造补救轮 plan 的上下文：把上一轮结果（已完成 / 失败 / 冲突）拼成 XML + 补救指示，
  * 作为补救轮 plan 阶段的 user prompt 前缀，引导 Orchestrator 决定补救 plan。

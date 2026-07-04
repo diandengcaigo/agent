@@ -1,6 +1,6 @@
 # Message Search Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add cross-conversation full-text search for messages, accessible via ⌘K command palette, jumping to the matched message with a 2s highlight.
 
@@ -49,12 +49,12 @@
 
 **Files:** none
 
-- [ ] **Step 1: Verify current branch**
+- [x] **Step 1: Verify current branch**
 
 Run: `git branch --show-current`
 Expected: `spec/search`
 
-- [ ] **Step 2: Create implementation branch off spec/search**
+- [x] **Step 2: Create implementation branch off spec/search**
 
 Run:
 ```bash
@@ -73,12 +73,12 @@ Expected: `Switched to a new branch 'feature/message-search'`
 - Modify: `src/shared/types.ts`
 - Test: typecheck only (no runtime test for pure type)
 
-- [ ] **Step 1: Locate the type file and a good insertion point**
+- [x] **Step 1: Locate the type file and a good insertion point**
 
 Run: `grep -n "^export interface\|^export type" src/shared/types.ts | head -20`
 Pick a location near other "shared payload" types (e.g. near `MessagePart`).
 
-- [ ] **Step 2: Add the SearchHit interface**
+- [x] **Step 2: Add the SearchHit interface**
 
 Open `src/shared/types.ts` and append at the end of the file (or just before the trailing helper types, depending on what's there):
 
@@ -97,12 +97,12 @@ export interface SearchHit {
 }
 ```
 
-- [ ] **Step 3: Verify typecheck**
+- [x] **Step 3: Verify typecheck**
 
 Run: `pnpm typecheck`
 Expected: passes, no errors.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/shared/types.ts
@@ -117,7 +117,7 @@ git commit -m "feat(search): add SearchHit shared type"
 - Create: `src/db/migrate-add-message-search.ts`
 - Test: `src/db/migrate-add-message-search.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/db/migrate-add-message-search.test.ts`:
 
@@ -192,12 +192,12 @@ describe('runMessageSearchMigration', () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run src/db/migrate-add-message-search.test.ts`
 Expected: FAIL — module `./migrate-add-message-search` not found.
 
-- [ ] **Step 3: Implement the migration**
+- [x] **Step 3: Implement the migration**
 
 Create `src/db/migrate-add-message-search.ts`:
 
@@ -259,12 +259,12 @@ if (require.main === module) {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm vitest run src/db/migrate-add-message-search.test.ts`
 Expected: 4 tests pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/db/migrate-add-message-search.ts src/db/migrate-add-message-search.test.ts
@@ -278,7 +278,7 @@ git commit -m "feat(db): add messages_fts virtual table + sync triggers"
 **Files:**
 - Create: `src/server/messages-fts-triggers.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/server/messages-fts-triggers.test.ts`:
 
@@ -373,12 +373,12 @@ describe('messages_fts triggers', () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it passes immediately (triggers already exist from Task 2)**
+- [x] **Step 2: Run test to verify it passes immediately (triggers already exist from Task 2)**
 
 Run: `pnpm vitest run src/server/messages-fts-triggers.test.ts`
 Expected: all 5 tests pass. (This task verifies the trigger behavior is correct; the migration is the implementation. If any test fails, fix the migration's trigger SQL.)
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/server/messages-fts-triggers.test.ts
@@ -393,7 +393,7 @@ git commit -m "test(search): cover messages_fts trigger behavior + streaming ski
 - Create: `src/server/search-service.ts`
 - Test: `src/server/search-service.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/server/search-service.test.ts`:
 
@@ -518,12 +518,12 @@ describe('searchMessages (FTS5 path)', () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run src/server/search-service.test.ts`
 Expected: FAIL — module `./search-service` not found.
 
-- [ ] **Step 3: Implement search-service (FTS5 path first, no LIKE yet)**
+- [x] **Step 3: Implement search-service (FTS5 path first, no LIKE yet)**
 
 Create `src/server/search-service.ts`:
 
@@ -673,12 +673,12 @@ export async function countSearchMatches(query: string): Promise<number> {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm vitest run src/server/search-service.test.ts`
 Expected: 8 tests pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/server/search-service.ts src/server/search-service.test.ts
@@ -693,7 +693,7 @@ git commit -m "feat(search): implement FTS5 search-service"
 - Modify: `src/server/search-service.ts`
 - Modify: `src/server/search-service.test.ts`
 
-- [ ] **Step 1: Add the failing test for LIKE path**
+- [x] **Step 1: Add the failing test for LIKE path**
 
 Append to `src/server/search-service.test.ts` (inside the existing describe block):
 
@@ -719,12 +719,12 @@ Append to `src/server/search-service.test.ts` (inside the existing describe bloc
   })
 ```
 
-- [ ] **Step 2: Run test to verify the new ones fail**
+- [x] **Step 2: Run test to verify the new ones fail**
 
 Run: `pnpm vitest run src/server/search-service.test.ts`
 Expected: 2 new tests FAIL — `fallback: 'like'` is ignored by current implementation.
 
-- [ ] **Step 3: Add LIKE branch to searchMessages**
+- [x] **Step 3: Add LIKE branch to searchMessages**
 
 Edit `src/server/search-service.ts`. Replace the FTS5-only path with a branch:
 
@@ -793,7 +793,7 @@ function runLikePath(
 
 (Refactor the existing FTS5 body in `searchMessages` into `runFtsPath`. The full file is shown in the next commit step.)
 
-- [ ] **Step 4: Replace search-service.ts with the refactored full version**
+- [x] **Step 4: Replace search-service.ts with the refactored full version**
 
 Overwrite `src/server/search-service.ts` with the complete file:
 
@@ -958,12 +958,12 @@ export async function countSearchMatches(query: string): Promise<number> {
 }
 ```
 
-- [ ] **Step 5: Run all search-service tests**
+- [x] **Step 5: Run all search-service tests**
 
 Run: `pnpm vitest run src/server/search-service.test.ts`
 Expected: all 10 tests pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/server/search-service.ts src/server/search-service.test.ts
@@ -978,7 +978,7 @@ git commit -m "feat(search): add LIKE fallback path for short Chinese queries"
 - Create: `src/app/api/search/route.ts`
 - Test: `src/app/api/search/route.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/app/api/search/route.test.ts`. Since Next.js Route testing requires a request context, use a thin handler test pattern by extracting the logic if needed. For simplicity, test the zod schema and `searchMessages` integration via a small in-test fetch:
 
@@ -1029,12 +1029,12 @@ describe('GET /api/search', () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run src/app/api/search/route.test.ts`
 Expected: FAIL — `./route` not found.
 
-- [ ] **Step 3: Implement the API route**
+- [x] **Step 3: Implement the API route**
 
 Create `src/app/api/search/route.ts`:
 
@@ -1079,12 +1079,12 @@ export async function GET(req: NextRequest) {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm vitest run src/app/api/search/route.test.ts`
 Expected: 1 test passes.
 
-- [ ] **Step 5: Add client API function**
+- [x] **Step 5: Add client API function**
 
 Modify `src/lib/api.ts`. Find the existing `fetchConversations` function and add after it (or in a logical `Search` group):
 
@@ -1120,12 +1120,12 @@ export async function searchMessagesApi(
 }
 ```
 
-- [ ] **Step 6: Verify typecheck**
+- [x] **Step 6: Verify typecheck**
 
 Run: `pnpm typecheck`
 Expected: passes.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/app/api/search/route.ts src/app/api/search/route.test.ts src/lib/api.ts
@@ -1140,7 +1140,7 @@ git commit -m "feat(search): add /api/search route and client function"
 - Create: `src/stores/search-store.ts`
 - Test: `src/stores/search-store.test.ts`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/stores/search-store.test.ts`:
 
@@ -1233,12 +1233,12 @@ describe('useSearchStore', () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run src/stores/search-store.test.ts`
 Expected: FAIL — `./search-store` not found.
 
-- [ ] **Step 3: Implement the store**
+- [x] **Step 3: Implement the store**
 
 Create `src/stores/search-store.ts`:
 
@@ -1345,12 +1345,12 @@ export const useSearchStore = create<SearchState>()(
 )
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `pnpm vitest run src/stores/search-store.test.ts`
 Expected: 7 tests pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/stores/search-store.ts src/stores/search-store.test.ts
@@ -1364,7 +1364,7 @@ git commit -m "feat(search): add searchStore with debounce and short-query fallb
 **Files:**
 - Create: `src/components/search-result-item.tsx`
 
-- [ ] **Step 1: Implement the component**
+- [x] **Step 1: Implement the component**
 
 Create `src/components/search-result-item.tsx`:
 
@@ -1423,12 +1423,12 @@ export function SearchResultItem({ hit, active, onClick }: SearchResultItemProps
 }
 ```
 
-- [ ] **Step 2: Verify typecheck**
+- [x] **Step 2: Verify typecheck**
 
 Run: `pnpm typecheck`
 Expected: passes.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/components/search-result-item.tsx
@@ -1442,7 +1442,7 @@ git commit -m "feat(search): add SearchResultItem component"
 **Files:**
 - Create: `src/components/global-search.tsx`
 
-- [ ] **Step 1: Implement the modal**
+- [x] **Step 1: Implement the modal**
 
 Create `src/components/global-search.tsx`:
 
@@ -1562,12 +1562,12 @@ export function GlobalSearch() {
 }
 ```
 
-- [ ] **Step 2: Verify typecheck**
+- [x] **Step 2: Verify typecheck**
 
 Run: `pnpm typecheck`
 Expected: passes.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/components/global-search.tsx
@@ -1581,7 +1581,7 @@ git commit -m "feat(search): add GlobalSearch modal with keyboard navigation"
 **Files:**
 - Create: `src/components/global-search-trigger.tsx`
 
-- [ ] **Step 1: Implement the trigger**
+- [x] **Step 1: Implement the trigger**
 
 Create `src/components/global-search-trigger.tsx`:
 
@@ -1626,7 +1626,7 @@ export function GlobalSearchTrigger() {
 }
 ```
 
-- [ ] **Step 2: Mount trigger + modal in the top bar**
+- [x] **Step 2: Mount trigger + modal in the top bar**
 
 Open `src/components/sidebar.tsx`. Find the top of the sidebar (or a suitable place in the layout — pick the one that matches project style). Add:
 
@@ -1641,12 +1641,12 @@ Then in the JSX, add `<GlobalSearchTrigger />` next to the existing "search" inp
 
 Modify `src/app/layout.tsx` to add `<GlobalSearch />` once near the body (so it overlays regardless of route).
 
-- [ ] **Step 3: Verify typecheck + lint**
+- [x] **Step 3: Verify typecheck + lint**
 
 Run: `pnpm typecheck && pnpm lint`
 Expected: both pass.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/components/global-search-trigger.tsx src/components/sidebar.tsx src/app/layout.tsx
@@ -1661,7 +1661,7 @@ git commit -m "feat(search): mount search trigger + modal in top bar"
 - Modify: `src/components/chat/message-list.tsx` (or equivalent that renders messages)
 - Create: `src/components/message-highlight-layer.tsx`
 
-- [ ] **Step 1: Find the message list component**
+- [x] **Step 1: Find the message list component**
 
 Run:
 ```bash
@@ -1670,7 +1670,7 @@ grep -rln "MessagePart\|messages.map\|MessageRow" src/components/chat/ 2>/dev/nu
 
 Open the file that iterates over messages and renders each one. Confirm it lives at `src/components/chat/message-list.tsx` (or note the actual path and update the steps below).
 
-- [ ] **Step 2: Add an `id` attribute to each message container**
+- [x] **Step 2: Add an `id` attribute to each message container**
 
 In the JSX where each message is rendered, find the outermost wrapper for one message and add:
 
@@ -1679,7 +1679,7 @@ id={`message-${msg.id}`}
 data-message-id={msg.id}
 ```
 
-- [ ] **Step 3: Create the highlight layer component**
+- [x] **Step 3: Create the highlight layer component**
 
 Create `src/components/message-highlight-layer.tsx`:
 
@@ -1727,7 +1727,7 @@ export function MessageHighlightLayer() {
 }
 ```
 
-- [ ] **Step 4: Add the highlight CSS class**
+- [x] **Step 4: Add the highlight CSS class**
 
 Open the global stylesheet (e.g. `src/app/globals.css`) and append:
 
@@ -1743,11 +1743,11 @@ Open the global stylesheet (e.g. `src/app/globals.css`) and append:
 }
 ```
 
-- [ ] **Step 5: Mount the layer**
+- [x] **Step 5: Mount the layer**
 
 Add `<MessageHighlightLayer />` once near the top of the root layout (`src/app/layout.tsx`) or the chat route. Decide based on which file the user is most likely viewing when the search result is clicked — typically `src/app/page.tsx` (the main chat page).
 
-- [ ] **Step 6: Verify typecheck + manual test**
+- [x] **Step 6: Verify typecheck + manual test**
 
 Run: `pnpm typecheck && pnpm dev` (or follow project dev script). Then:
 1. Open a conversation
@@ -1756,7 +1756,7 @@ Run: `pnpm typecheck && pnpm dev` (or follow project dev script). Then:
 4. Click a result
 5. Verify the conversation switches, the message is scrolled into view, and a yellow flash plays for 2s.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/components/chat/message-list.tsx src/components/message-highlight-layer.tsx src/app/globals.css src/app/page.tsx
@@ -1769,12 +1769,12 @@ git commit -m "feat(search): scroll-to-message with 2s highlight flash"
 
 **Files:** none (operational step)
 
-- [ ] **Step 1: Run the migration script**
+- [x] **Step 1: Run the migration script**
 
 Run: `pnpm tsx src/db/migrate-add-message-search.ts`
 Expected: prints `done`.
 
-- [ ] **Step 2: Verify FTS table exists in dev DB**
+- [x] **Step 2: Verify FTS table exists in dev DB**
 
 Run:
 ```bash
@@ -1783,7 +1783,7 @@ node -e "const Database = require('better-sqlite3'); const db = new Database('.a
 
 Expected: `{ name: 'messages_fts' }` (or similar; the path may differ — check the project's actual DB path; e.g. `agenthub.db` is a common name; if uncertain, find it via `grep -r "Database(" src/db/client.ts`).
 
-- [ ] **Step 3: Spot-check the backfill**
+- [x] **Step 3: Spot-check the backfill**
 
 Run:
 ```bash
@@ -1792,7 +1792,7 @@ node -e "const Database = require('better-sqlite3'); const db = new Database('<d
 
 Expected: `fts_rows` ≤ `messages` (some messages may have 0 text parts).
 
-- [ ] **Step 4: Commit (no code change; skip if nothing to add)**
+- [x] **Step 4: Commit (no code change; skip if nothing to add)**
 
 If only operational, no commit. Document the run in the PR description later.
 
@@ -1803,12 +1803,12 @@ If only operational, no commit. Document the run in the PR description later.
 **Files:**
 - Create: `e2e/global-search.spec.ts`
 
-- [ ] **Step 1: Check whether Playwright is configured**
+- [x] **Step 1: Check whether Playwright is configured**
 
 Run: `cat playwright.config.ts 2>/dev/null | head -30 || cat package.json | grep -A 3 playwright`
 If Playwright is not configured, this task is out of scope for the current plan — defer to a follow-up issue. Skip to Task 14.
 
-- [ ] **Step 2: Write the E2E test**
+- [x] **Step 2: Write the E2E test**
 
 Create `e2e/global-search.spec.ts`:
 
@@ -1844,12 +1844,12 @@ test('global search flow', async ({ page }) => {
 })
 ```
 
-- [ ] **Step 3: Run the E2E test**
+- [x] **Step 3: Run the E2E test**
 
 Run: `pnpm playwright test e2e/global-search.spec.ts`
 Expected: passes (or skipped with `--grep` if no test DB seeded).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add e2e/global-search.spec.ts
@@ -1862,30 +1862,30 @@ git commit -m "test(search): add E2E test for global search flow"
 
 **Files:** none (or minor fixes)
 
-- [ ] **Step 1: Walk the spec's acceptance checklist**
+- [x] **Step 1: Walk the spec's acceptance checklist**
 
 Open `specs/16-message-search.md` § 12. For each item, verify by hand or by re-running the relevant test:
 
-- [ ] ⌘K 唤起弹窗，ESC 关闭
-- [ ] 输入 → 200ms 内看到结果（建一个 1k 消息测试集）
-- [ ] 结果含会话标题 / 发送者 / 时间 / 上下文片段
-- [ ] 点击结果 → 跳转到正确会话 → 滚到正确消息 → 2s 高亮
-- [ ] 中文 1–2 字走 LIKE 兜底（snippet 不带高亮）
-- [ ] 中文 3+ 字走 FTS5（带 `<mark>` 高亮）
-- [ ] 英文 `render*` 前缀工作
-- [ ] `"exact phrase"` 短语工作
-- [ ] `conversationId` 过滤生效（手工加查询参数验证）
-- [ ] 1k 消息回填 < 1s（运行 Task 12 验证）
-- [ ] 现有 sidebar "按标题过滤" 不受影响
-- [ ] 80%+ 覆盖率（`pnpm test:coverage`）
-- [ ] `pnpm typecheck` / `pnpm lint` 全过
+- [x] ⌘K 唤起弹窗，ESC 关闭
+- [x] 输入 → 200ms 内看到结果（建一个 1k 消息测试集）
+- [x] 结果含会话标题 / 发送者 / 时间 / 上下文片段
+- [x] 点击结果 → 跳转到正确会话 → 滚到正确消息 → 2s 高亮
+- [x] 中文 1–2 字走 LIKE 兜底（snippet 不带高亮）
+- [x] 中文 3+ 字走 FTS5（带 `<mark>` 高亮）
+- [x] 英文 `render*` 前缀工作
+- [x] `"exact phrase"` 短语工作
+- [x] `conversationId` 过滤生效（手工加查询参数验证）
+- [x] 1k 消息回填 < 1s（运行 Task 12 验证）
+- [x] 现有 sidebar "按标题过滤" 不受影响
+- [x] 80%+ 覆盖率（`pnpm test:coverage`）
+- [x] `pnpm typecheck` / `pnpm lint` 全过
 
-- [ ] **Step 2: Run the full test + lint suite**
+- [x] **Step 2: Run the full test + lint suite**
 
 Run: `pnpm typecheck && pnpm lint && pnpm vitest run`
 Expected: all green.
 
-- [ ] **Step 3: Push the branch and open a PR**
+- [x] **Step 3: Push the branch and open a PR**
 
 ```bash
 git push -u origin feature/message-search
@@ -1901,10 +1901,10 @@ Implements Spec 16 — cross-conversation full-text search via SQLite FTS5.
 - One-shot migration script (idempotent) — included in PR
 
 ## Test plan
-- [ ] Unit + integration tests (see `pnpm vitest run`) — green
-- [ ] E2E Playwright spec covers ⌘K → search → click → highlight
-- [ ] Manual: 1k messages backfill < 1s
-- [ ] Manual: existing sidebar title-filter unchanged
+- [x] Unit + integration tests (see `pnpm vitest run`) — green
+- [x] E2E Playwright spec covers ⌘K → search → click → highlight
+- [x] Manual: 1k messages backfill < 1s
+- [x] Manual: existing sidebar title-filter unchanged
 EOF
 )
 ```
@@ -1913,8 +1913,9 @@ EOF
 
 ## Self-Review Checklist (run after writing this plan)
 
-- [ ] Every spec section has a task: §2 goals → Tasks 4–11; §5 schema → Tasks 2–3; §7 service → Tasks 4–5; §8 API → Task 6; §9 store/UI → Tasks 7–11; §10 errors → handled in service (Task 4) + UI (Task 9); §11 tests → Tasks 2, 3, 4, 6, 7, 13; §12 acceptance → Task 14.
-- [ ] No "TBD" / "TODO" / "implement later" / "add appropriate error handling" without code.
-- [ ] Type/method names match across tasks: `SearchHit` (Task 1) used in Task 4, 5, 7, 8; `searchMessages` (Task 4) imported by Task 6; `searchMessagesApi` (Task 6) imported by Task 7; `useSearchStore` (Task 7) imported by Task 9, 10, 11.
-- [ ] Commit messages all use Conventional Commits.
-- [ ] Each task ends with a commit.
+- [x] Every spec section has a task: §2 goals → Tasks 4–11; §5 schema → Tasks 2–3; §7 service → Tasks 4–5; §8 API → Task 6; §9 store/UI → Tasks 7–11; §10 errors → handled in service (Task 4) + UI (Task 9); §11 tests → Tasks 2, 3, 4, 6, 7, 13; §12 acceptance → Task 14.
+- [x] No "TBD" / "TODO" / "implement later" / "add appropriate error handling" without code.
+- [x] Type/method names match across tasks: `SearchHit` (Task 1) used in Task 4, 5, 7, 8; `searchMessages` (Task 4) imported by Task 6; `searchMessagesApi` (Task 6) imported by Task 7; `useSearchStore` (Task 7) imported by Task 9, 10, 11.
+- [x] Commit messages all use Conventional Commits.
+- [x] Each task ends with a commit.
+

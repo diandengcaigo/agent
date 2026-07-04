@@ -7,6 +7,7 @@
 import { and, eq, lte } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
+import { AppError } from '@/server/app-error'
 import type { CronJobRow } from '@/db/schema'
 // ─── ID helpers ────────────────────────────────────────────────
 function newCronJobId() {
@@ -18,6 +19,20 @@ let _schedulerInterval: ReturnType<typeof setInterval> | null = null
 
 // ─── Schedule parsing (simple cron-ish) ───────────────────────
 const SCHEDULE_RE = /^(\d+)\s*(min|hour|day|week|month|s|m|h|d|w)$/i
+
+export class CronServiceError extends AppError {}
+
+function invalidInput(message: string): never {
+  throw new CronServiceError(message, 'CRON_JOB_INVALID_INPUT', 400)
+}
+
+function notFound(message: string): never {
+  throw new CronServiceError(message, 'CRON_JOB_NOT_FOUND', 404)
+}
+
+function invariant(message: string): never {
+  throw new CronServiceError(message, 'CRON_JOB_INVARIANT', 500)
+}
 
 /**
  * Parse a human-readable schedule string into the next run timestamp.
@@ -73,7 +88,7 @@ export async function createCronJob(args: CreateCronJobArgs): Promise<CronJobRow
   const now = Date.now()
   const nextRunAt = parseSchedule(args.schedule)
   if (nextRunAt <= 0) {
-    throw new Error(`Invalid schedule: ${args.schedule}`)
+    invalidInput(`Invalid schedule: ${args.schedule}`)
   }
 
   const row = {
@@ -113,7 +128,7 @@ export async function updateCronJob(
   const job = await db.query.cronJobs.findFirst({
     where: eq(schema.cronJobs.id, id),
   })
-  if (!job) throw new Error(`Cron job not found: ${id}`)
+  if (!job) notFound(`Cron job not found: ${id}`)
 
   const now = Date.now()
   const updates: Record<string, unknown> = { updatedAt: now }
@@ -121,7 +136,7 @@ export async function updateCronJob(
   if (patch.name !== undefined) updates.name = patch.name
   if (patch.schedule !== undefined) {
     const next = parseSchedule(patch.schedule)
-    if (next <= 0) throw new Error(`Invalid schedule: ${patch.schedule}`)
+    if (next <= 0) invalidInput(`Invalid schedule: ${patch.schedule}`)
     updates.schedule = patch.schedule
     updates.nextRunAt = next
   }
@@ -136,7 +151,7 @@ export async function updateCronJob(
   const updated = await db.query.cronJobs.findFirst({
     where: eq(schema.cronJobs.id, id),
   })
-  if (!updated) throw new Error('Update succeeded but row missing afterwards')
+  if (!updated) invariant('Update succeeded but row missing afterwards')
   return updated
 }
 
@@ -147,7 +162,7 @@ export async function deleteCronJob(id: string): Promise<void> {
     .returning({ id: schema.cronJobs.id })
 
   if (deleted.length === 0) {
-    throw new Error(`Cron job not found: ${id}`)
+    notFound(`Cron job not found: ${id}`)
   }
 }
 
@@ -165,19 +180,19 @@ export async function triggerCronJob(id: string): Promise<{ runId: string }> {
   const job = await db.query.cronJobs.findFirst({
     where: eq(schema.cronJobs.id, id),
   })
-  if (!job) throw new Error(`Cron job not found: ${id}`)
+  if (!job) notFound(`Cron job not found: ${id}`)
 
   // Verify conversation exists
   const conv = await db.query.conversations.findFirst({
     where: eq(schema.conversations.id, job.conversationId),
   })
-  if (!conv) throw new Error(`Conversation not found: ${job.conversationId}`)
+  if (!conv) notFound(`Conversation not found: ${job.conversationId}`)
 
   // Verify agent exists
   const agent = await db.query.agents.findFirst({
     where: eq(schema.agents.id, job.agentId),
   })
-  if (!agent) throw new Error(`Agent not found: ${job.agentId}`)
+  if (!agent) notFound(`Agent not found: ${job.agentId}`)
 
   // Create a user-trigger message
   const now = Date.now()

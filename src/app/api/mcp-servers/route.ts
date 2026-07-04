@@ -5,6 +5,7 @@ import {
   createMcpServer,
   listMcpServers,
 } from '@/server/mcp-service'
+import { statusForErrorMessage } from '@/server/api-error'
 
 /** GET /api/mcp-servers —— 返回所有 MCP server */
 export async function GET() {
@@ -79,6 +80,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ server }, { status: 201 })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }
