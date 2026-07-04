@@ -37,18 +37,27 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 }
 
 function projectErrorResponse(err: unknown) {
-  if (err instanceof ProjectServiceError) {
+  const code = getProjectErrorCode(err)
+  if (code) {
     const status =
-      err.code === 'PROJECT_NOT_FOUND'
+      code === 'PROJECT_NOT_FOUND'
         ? 404
-        : err.code === 'PROJECT_VERSION_CONFLICT'
+        : code === 'PROJECT_VERSION_CONFLICT'
           ? 409
-          : err.code === 'PROJECT_INVALID_INPUT'
+          : code === 'PROJECT_INVALID_INPUT'
             ? 400
-            : err.code === 'PROJECT_INVALID_TRANSITION'
+            : code === 'PROJECT_INVALID_TRANSITION'
               ? 409
               : 500
-    return NextResponse.json({ error: err.message, code: err.code }, { status })
+    return NextResponse.json({ error: getProjectErrorMessage(err), code }, { status })
   }
   return NextResponse.json({ error: 'Failed to update project' }, { status: 500 })
+}
+
+function getProjectErrorCode(err: unknown): string | null {
+  return err instanceof ProjectServiceError ? err.code : null
+}
+
+function getProjectErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
 }

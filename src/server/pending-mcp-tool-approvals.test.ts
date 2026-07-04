@@ -20,7 +20,7 @@ describe('pending MCP tool approvals', () => {
     })
 
     expect(pendingMcpToolApprovals.isApproved(conversationId, 'docs', 'lookup')).toBe(false)
-    expect(pendingMcpToolApprovals.approve(pending.id)).toBe(true)
+    expect(() => pendingMcpToolApprovals.approve(pending.id)).not.toThrow()
     await expect(decision).resolves.toEqual({ approved: true })
     expect(pendingMcpToolApprovals.isApproved(conversationId, 'docs', 'lookup')).toBe(true)
   })
@@ -37,7 +37,7 @@ describe('pending MCP tool approvals', () => {
       args: { title: 'Nope' },
     })
 
-    expect(pendingMcpToolApprovals.reject(pending.id)).toBe(true)
+    expect(() => pendingMcpToolApprovals.reject(pending.id)).not.toThrow()
     expect(pendingMcpToolApprovals.isApproved(conversationId, 'github', 'write_issue')).toBe(false)
   })
 
@@ -56,7 +56,7 @@ describe('pending MCP tool approvals', () => {
     const pending = pendingMcpToolApprovals.listByConversation(conversationId)
 
     expect(pending).toHaveLength(1)
-    expect(pendingMcpToolApprovals.approve(pending[0].id)).toBe(true)
+    expect(() => pendingMcpToolApprovals.approve(pending[0].id)).not.toThrow()
     await expect(first).resolves.toBe(true)
     await expect(
       pendingMcpToolApprovals.waitForApproval({

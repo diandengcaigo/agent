@@ -31,13 +31,21 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[review-cycles] resolve POST error:', message)
     if (err instanceof ReviewServiceError) {
-      if (err.code === 'REVIEW_CYCLE_NOT_FOUND') {
-        return NextResponse.json({ error: message }, { status: 404 })
-      }
-      if (err.code === 'REVIEW_CYCLE_RESOLVE_INVALID_STATUS') {
-        return NextResponse.json({ error: message }, { status: 409 })
-      }
+      return NextResponse.json({ error: message }, { status: getReviewCycleResolveStatus(err.code) })
     }
     return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
+
+function getReviewCycleResolveStatus(
+  code: ReviewServiceError['code'],
+): 404 | 409 | 500 {
+  switch (code) {
+    case 'REVIEW_CYCLE_NOT_FOUND':
+      return 404
+    case 'REVIEW_CYCLE_RESOLVE_INVALID_STATUS':
+      return 409
+    default:
+      return 500
   }
 }

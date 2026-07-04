@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
-import { createArtifactVersion } from '@/server/artifact-service'
+import { ArtifactVersionError, createArtifactVersion } from '@/server/artifact-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -76,9 +76,19 @@ export async function POST(req: Request, ctx: RouteContext) {
     return NextResponse.json({ error: `Invalid body: ${parsed.error.message}` }, { status: 400 })
   }
 
-  const result = await createArtifactVersion(id, parsed.data.content, parsed.data.title)
-  if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status })
+  try {
+    const artifact = await createArtifactVersion(id, parsed.data.content, parsed.data.title)
+    return NextResponse.json({ artifact })
+  } catch (err) {
+    if (err instanceof ArtifactVersionError) {
+      const status =
+        err.code === 'ARTIFACT_PARENT_NOT_FOUND'
+          ? 404
+          : err.code === 'ARTIFACT_INVALID_CONTENT'
+            ? 400
+            : 500
+      return NextResponse.json({ error: err.message, code: err.code }, { status })
+    }
+    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 })
   }
-  return NextResponse.json({ artifact: result.artifact })
 }

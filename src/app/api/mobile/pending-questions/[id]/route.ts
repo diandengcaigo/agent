@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { mobileJson, mobileOptions } from '@/server/mobile-cors'
 import { requireMobileAuth } from '@/server/mobile-auth'
-import { pendingQuestions } from '@/server/pending-questions'
+import { PendingQuestionError, pendingQuestions } from '@/server/pending-questions'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -36,13 +36,12 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   const { id } = await ctx.params
-  const existing = pendingQuestions.get(id)
-  if (!existing) {
-    return mobileJson(req, { error: 'Pending question not found' }, { status: 404 })
-  }
-
-  const ok = pendingQuestions.answer(id, parsed.data.answers)
-  if (!ok) {
+  try {
+    pendingQuestions.answer(id, parsed.data.answers)
+  } catch (error) {
+    if (error instanceof PendingQuestionError && error.code === 'PENDING_QUESTION_NOT_FOUND') {
+      return mobileJson(req, { error: 'Pending question not found' }, { status: 404 })
+    }
     return mobileJson(req, { error: 'Failed to record answer' }, { status: 500 })
   }
 

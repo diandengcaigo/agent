@@ -15,11 +15,20 @@ export interface SearchOptions {
   db?: Database.Database
 }
 
+export class SearchServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'SEARCH_INVALID_QUERY',
+  ) {
+    super(message)
+    this.name = 'SearchServiceError'
+  }
+}
+
 export interface SearchResult {
   hits: SearchHit[]
   total: number
   tookMs: number
-  error?: 'INVALID_QUERY'
 }
 
 type HitRow = {
@@ -41,7 +50,7 @@ function rowToHit(row: HitRow): SearchHit {
 /**
  * Conditional FTS5 quoting:
  * - ends with `*` → pass through (FTS5 prefix matching)
- * - contains `(` → pass through (let FTS5 raise a syntax error we surface as INVALID_QUERY)
+ * - contains `(` → pass through (let FTS5 raise a syntax error we surface as SEARCH_INVALID_QUERY)
  * - contains `-` → wrap in double quotes (otherwise FTS5 reads it as a column-restricted query)
  * - else → pass through
  */
@@ -105,8 +114,8 @@ function runFtsPath(
       limit, offset,
     ) as HitRow[]
   } catch (err) {
-       if (err instanceof Error && (/(?:fts5|SQLITE_ERROR)/.test(err.message))) {
-      return { hits: [], total: 0, tookMs: 0, error: 'INVALID_QUERY' }
+    if (err instanceof Error && /(?:fts5|SQLITE_ERROR)/.test(err.message)) {
+      throw new SearchServiceError('Invalid search syntax', 'SEARCH_INVALID_QUERY')
     }
     throw err
   }

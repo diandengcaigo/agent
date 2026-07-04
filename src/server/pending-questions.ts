@@ -17,6 +17,16 @@ interface PendingEntry {
   resolver: ((answers: Record<string, AskUserAnswer> | null) => void) | null
 }
 
+export class PendingQuestionError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'PENDING_QUESTION_NOT_FOUND',
+  ) {
+    super(message)
+    this.name = 'PendingQuestionError'
+  }
+}
+
 class PendingQuestionsStore {
   private map = new Map<string, PendingEntry>()
 
@@ -67,9 +77,11 @@ class PendingQuestionsStore {
   }
 
   /** 用户提交答案：resolve + finalize（发 SSE 让前端关 dialog） */
-  answer(id: string, answers: Record<string, AskUserAnswer>): boolean {
+  answer(id: string, answers: Record<string, AskUserAnswer>): void {
     const entry = this.map.get(id)
-    if (!entry) return false
+    if (!entry) {
+      throw new PendingQuestionError('Pending question not found', 'PENDING_QUESTION_NOT_FOUND')
+    }
     entry.resolver?.(answers)
     this.map.delete(id)
     eventBus.publish({
@@ -79,7 +91,6 @@ class PendingQuestionsStore {
       pendingId: id,
       answered: true,
     })
-    return true
   }
 
   /** Run abort 路径：静默取消 (不发 SSE，store 跟随 run cleanup 移除) */

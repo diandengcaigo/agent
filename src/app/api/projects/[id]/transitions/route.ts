@@ -35,17 +35,28 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const project = await transitionProject(id, parsed.data)
     return NextResponse.json({ project })
   } catch (err) {
-    if (err instanceof ProjectServiceError) {
+    const code = getProjectErrorCode(err)
+    if (code) {
       const status =
-        err.code === 'PROJECT_NOT_FOUND'
+        code === 'PROJECT_NOT_FOUND'
           ? 404
-          : err.code === 'PROJECT_VERSION_CONFLICT'
+          : code === 'PROJECT_VERSION_CONFLICT'
             ? 409
-            : err.code === 'PROJECT_INVALID_INPUT'
+            : code === 'PROJECT_INVALID_INPUT'
               ? 400
-              : 500
-      return NextResponse.json({ error: err.message, code: err.code }, { status })
+              : code === 'PROJECT_INVALID_TRANSITION'
+                ? 409
+                : 500
+      return NextResponse.json({ error: getProjectErrorMessage(err), code }, { status })
     }
     return NextResponse.json({ error: 'Failed to transition project' }, { status: 500 })
   }
+}
+
+function getProjectErrorCode(err: unknown): string | null {
+  return err instanceof ProjectServiceError ? err.code : null
+}
+
+function getProjectErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
 }

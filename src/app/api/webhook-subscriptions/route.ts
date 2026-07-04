@@ -46,13 +46,20 @@ export async function POST(req: NextRequest) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[webhook-subscriptions] POST error:', message)
     if (err instanceof WebhookServiceError) {
-      if (
-        err.code === 'WEBHOOK_SUBSCRIPTION_NAME_TAKEN' ||
-        err.code === 'WEBHOOK_SUBSCRIPTION_PATH_TAKEN'
-      ) {
-        return NextResponse.json({ error: message }, { status: 409 })
-      }
+      return NextResponse.json({ error: message }, { status: getWebhookSubscriptionStatus(err.code) })
     }
     return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
+
+function getWebhookSubscriptionStatus(
+  code: WebhookServiceError['code'],
+): 409 | 500 {
+  switch (code) {
+    case 'WEBHOOK_SUBSCRIPTION_NAME_TAKEN':
+    case 'WEBHOOK_SUBSCRIPTION_PATH_TAKEN':
+      return 409
+    default:
+      return 500
   }
 }

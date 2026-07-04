@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { pendingWrites } from '@/server/pending-writes'
+import { PendingWriteError, pendingWrites } from '@/server/pending-writes'
 
 interface RouteContext {
   params: Promise<{ id: string; pwId: string }>
@@ -20,17 +20,16 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: 'Invalid body', issues: parsed.error.issues }, { status: 400 })
   }
 
-  const existing = pendingWrites.get(pwId)
-  if (!existing) {
-    return NextResponse.json({ error: 'Pending write not found' }, { status: 404 })
-  }
-
-  const ok =
-    parsed.data.action === 'approve'
-      ? pendingWrites.approve(pwId)
-      : pendingWrites.reject(pwId)
-
-  if (!ok) {
+  try {
+    if (parsed.data.action === 'approve') {
+      pendingWrites.approve(pwId)
+    } else {
+      pendingWrites.reject(pwId)
+    }
+  } catch (error) {
+    if (error instanceof PendingWriteError && error.code === 'PENDING_WRITE_NOT_FOUND') {
+      return NextResponse.json({ error: 'Pending write not found' }, { status: 404 })
+    }
     return NextResponse.json({ error: 'Failed to process pending write' }, { status: 500 })
   }
 

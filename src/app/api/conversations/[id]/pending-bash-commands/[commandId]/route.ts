@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { pendingBashCommands } from '@/server/pending-bash-commands'
+import { PendingBashCommandError, pendingBashCommands } from '@/server/pending-bash-commands'
 
 interface RouteContext {
   params: Promise<{ id: string; commandId: string }>
@@ -24,13 +24,17 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: 'Pending command not found' }, { status: 404 })
   }
 
-  const ok =
-    parsed.data.action === 'approve'
-      ? pendingBashCommands.approve(commandId)
-      : pendingBashCommands.reject(commandId)
-
-  if (!ok) {
-    return NextResponse.json({ error: 'Failed to process pending command' }, { status: 500 })
+  try {
+    if (parsed.data.action === 'approve') {
+      pendingBashCommands.approve(commandId)
+    } else {
+      pendingBashCommands.reject(commandId)
+    }
+  } catch (err) {
+    if (err instanceof PendingBashCommandError) {
+      return NextResponse.json({ error: err.message }, { status: 404 })
+    }
+    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 })
   }
 
   return NextResponse.json({ ok: true })

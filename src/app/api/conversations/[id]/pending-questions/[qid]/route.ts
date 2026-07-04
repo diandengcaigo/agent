@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { pendingQuestions } from '@/server/pending-questions'
+import { PendingQuestionError, pendingQuestions } from '@/server/pending-questions'
 
 interface RouteContext {
   params: Promise<{ id: string; qid: string }>
@@ -29,13 +29,12 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     )
   }
 
-  const existing = pendingQuestions.get(qid)
-  if (!existing) {
-    return NextResponse.json({ error: 'Pending question not found' }, { status: 404 })
-  }
-
-  const ok = pendingQuestions.answer(qid, parsed.data.answers)
-  if (!ok) {
+  try {
+    pendingQuestions.answer(qid, parsed.data.answers)
+  } catch (error) {
+    if (error instanceof PendingQuestionError && error.code === 'PENDING_QUESTION_NOT_FOUND') {
+      return NextResponse.json({ error: 'Pending question not found' }, { status: 404 })
+    }
     return NextResponse.json({ error: 'Failed to record answer' }, { status: 500 })
   }
   return NextResponse.json({ ok: true })

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { pendingMcpToolApprovals } from '@/server/pending-mcp-tool-approvals'
+import {
+  PendingMcpToolApprovalError,
+  pendingMcpToolApprovals,
+} from '@/server/pending-mcp-tool-approvals'
 
 interface RouteContext {
   params: Promise<{ id: string; approvalId: string }>
@@ -24,13 +27,17 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: 'Pending MCP tool approval not found' }, { status: 404 })
   }
 
-  const ok =
-    parsed.data.action === 'approve'
-      ? pendingMcpToolApprovals.approve(approvalId)
-      : pendingMcpToolApprovals.reject(approvalId)
-
-  if (!ok) {
-    return NextResponse.json({ error: 'Failed to process pending MCP tool approval' }, { status: 500 })
+  try {
+    if (parsed.data.action === 'approve') {
+      pendingMcpToolApprovals.approve(approvalId)
+    } else {
+      pendingMcpToolApprovals.reject(approvalId)
+    }
+  } catch (err) {
+    if (err instanceof PendingMcpToolApprovalError) {
+      return NextResponse.json({ error: err.message }, { status: 404 })
+    }
+    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 })
   }
 
   return NextResponse.json({ ok: true })

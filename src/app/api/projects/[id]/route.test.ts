@@ -62,4 +62,15 @@ describe('/api/projects/:id', () => {
     expect(response.status).toBe(409)
     expect((await response.json()).code).toBe('PROJECT_VERSION_CONFLICT')
   })
+
+  it('returns 400 for invalid project input', async () => {
+    service.updateProject.mockRejectedValue(
+      new service.ProjectServiceError('PROJECT_INVALID_INPUT', 'PROJECT_INVALID_INPUT'),
+    )
+
+    const response = await PATCH(jsonRequest({ expectedVersion: 1, name: 'Updated' }), ctx())
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).code).toBe('PROJECT_INVALID_INPUT')
+  })
 })

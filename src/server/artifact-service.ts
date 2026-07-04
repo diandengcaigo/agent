@@ -30,6 +30,16 @@ export class ArtifactServiceError extends Error {
   }
 }
 
+export class ArtifactVersionError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'ARTIFACT_PARENT_NOT_FOUND' | 'ARTIFACT_INVALID_CONTENT',
+  ) {
+    super(message)
+    this.name = 'ArtifactVersionError'
+  }
+}
+
 export async function listArtifacts(): Promise<ArtifactWithMeta[]> {
   const rows = await db.query.artifacts.findMany({
     orderBy: [desc(schema.artifacts.createdAt)],
@@ -66,10 +76,6 @@ export async function deleteArtifact(artifactId: string): Promise<void> {
   }
 }
 
-export type CreateArtifactVersionResult =
-  | { ok: true; artifact: ArtifactRow }
-  | { ok: false; error: string; status: 400 | 404 }
-
 /**
  * 基于已有产物创建新版本 —— 用户在产物面板编辑后「提交为新版本」走的确定性路径
  * (区别于 agent 经 write_artifact 的 LLM 驱动写入)。
@@ -82,21 +88,23 @@ export async function createArtifactVersion(
   parentArtifactId: string,
   rawContent: unknown,
   title?: string,
-): Promise<CreateArtifactVersionResult> {
+): Promise<ArtifactRow> {
   const parent = await db.query.artifacts.findFirst({
     where: eq(schema.artifacts.id, parentArtifactId),
   })
   if (!parent) {
-    return { ok: false, error: `Artifact not found: ${parentArtifactId}`, status: 404 }
+    throw new ArtifactVersionError(
+      `Artifact not found: ${parentArtifactId}`,
+      'ARTIFACT_PARENT_NOT_FOUND',
+    )
   }
 
   const content = buildArtifactContent(parent.type, rawContent)
   if (!content) {
-    return {
-      ok: false,
-      error: describeArtifactContentError(parent.type, rawContent) ?? `Invalid content for type ${parent.type}`,
-      status: 400,
-    }
+    throw new ArtifactVersionError(
+      describeArtifactContentError(parent.type, rawContent) ?? `Invalid content for type ${parent.type}`,
+      'ARTIFACT_INVALID_CONTENT',
+    )
   }
 
   const [artifact] = await db
@@ -114,5 +122,5 @@ export async function createArtifactVersion(
     })
     .returning()
 
-  return { ok: true, artifact }
+  return artifact
 }

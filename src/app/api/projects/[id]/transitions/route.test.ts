@@ -50,7 +50,7 @@ describe('/api/projects/:id/transitions', () => {
 
     const response = await POST(jsonRequest({ expectedVersion: 1, status: 'COMPLETED' }), ctx())
 
-    expect(response.status).toBe(400)
+    expect(response.status).toBe(409)
     expect((await response.json()).code).toBe('PROJECT_INVALID_TRANSITION')
   })
 })

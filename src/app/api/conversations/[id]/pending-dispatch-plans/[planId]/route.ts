@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
 import { reviseDispatchPlan } from '@/server/conversation-service'
-import { pendingDispatchPlans } from '@/server/pending-dispatch-plans'
+import {
+  PendingDispatchPlanError,
+  pendingDispatchPlans,
+} from '@/server/pending-dispatch-plans'
 
 interface RouteContext {
   params: Promise<{ id: string; planId: string }>
@@ -36,24 +39,39 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   if (parsed.data.action === 'reject') {
-    const ok = pendingDispatchPlans.reject(planId)
-    if (!ok) {
+    try {
+      pendingDispatchPlans.reject(planId)
+    } catch (err) {
+      if (err instanceof PendingDispatchPlanError && err.code === 'PENDING_DISPATCH_PLAN_NOT_FOUND') {
+        return NextResponse.json({ error: err.message }, { status: 404 })
+      }
       return NextResponse.json({ error: 'Failed to reject pending dispatch plan' }, { status: 500 })
     }
     return NextResponse.json({ ok: true })
   }
 
   if (parsed.data.action === 'revise') {
-    const result = await reviseDispatchPlan({ conversationId: id, planId, feedback: parsed.data.feedback })
-    if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 400 })
+    try {
+      await reviseDispatchPlan({ conversationId: id, planId, feedback: parsed.data.feedback })
+    } catch (err) {
+      if (err instanceof PendingDispatchPlanError && err.code === 'PENDING_DISPATCH_PLAN_NOT_FOUND') {
+        return NextResponse.json({ error: err.message }, { status: 404 })
+      }
+      return NextResponse.json({ error: 'Failed to revise pending dispatch plan' }, { status: 500 })
     }
     return NextResponse.json({ ok: true })
   }
 
-  const result = pendingDispatchPlans.approve(planId)
-  if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: 400 })
+  try {
+    pendingDispatchPlans.approve(planId)
+  } catch (err) {
+    if (err instanceof PendingDispatchPlanError && err.code === 'PENDING_DISPATCH_PLAN_NOT_FOUND') {
+      return NextResponse.json({ error: err.message }, { status: 404 })
+    }
+    if (err instanceof PendingDispatchPlanError && err.code === 'PENDING_DISPATCH_PLAN_INVALID') {
+      return NextResponse.json({ error: err.message }, { status: 409 })
+    }
+    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 })
   }
 
   return NextResponse.json({ ok: true })

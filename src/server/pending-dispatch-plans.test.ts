@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import type { DispatchPlanItem } from '@/shared/types'
 
 import { compileDispatchPlan, validateDispatchPlan } from './dispatch-plan'
-import { pendingDispatchPlans, type PlanReviewOutcome } from './pending-dispatch-plans'
+import {
+  PendingDispatchPlanError,
+  pendingDispatchPlans,
+  type PlanReviewOutcome,
+} from './pending-dispatch-plans'
 
 const agents = [{ id: 'ag_pm' }, { id: 'ag_frontend' }]
 
@@ -40,9 +44,7 @@ describe('pendingDispatchPlans', () => {
       resolved = outcome
     })
 
-    const result = pendingDispatchPlans.approve(pending.id)
-
-    expect(result).toEqual({ ok: true })
+    pendingDispatchPlans.approve(pending.id)
     expect(resolved?.kind).toBe('approve')
     if (resolved?.kind === 'approve') {
       // compileDispatchPlan derives dependsOn from inputs
@@ -64,12 +66,10 @@ describe('pendingDispatchPlans', () => {
       resolved = true
     })
 
-    const result = pendingDispatchPlans.approve(pending.id)
-
-    expect(result.ok).toBe(false)
+    expect(() => pendingDispatchPlans.approve(pending.id)).toThrow(PendingDispatchPlanError)
     expect(resolved).toBe(false)
     expect(pendingDispatchPlans.get(pending.id)).toBeDefined()
-    expect(pendingDispatchPlans.reject(pending.id)).toBe(true)
+    expect(() => pendingDispatchPlans.reject(pending.id)).not.toThrow()
   })
 
   it('resolves rejection and removes the pending plan', () => {
@@ -85,7 +85,7 @@ describe('pendingDispatchPlans', () => {
       resolved = outcome
     })
 
-    expect(pendingDispatchPlans.reject(pending.id)).toBe(true)
+    expect(() => pendingDispatchPlans.reject(pending.id)).not.toThrow()
     expect(resolved?.kind).toBe('reject')
     expect(pendingDispatchPlans.get(pending.id)).toBeUndefined()
   })
@@ -103,7 +103,7 @@ describe('pendingDispatchPlans', () => {
       resolved = outcome
     })
 
-    expect(pendingDispatchPlans.revise(pending.id, 't2 依赖 t1')).toBe(true)
+    expect(() => pendingDispatchPlans.revise(pending.id, 't2 依赖 t1')).not.toThrow()
     expect(resolved).toEqual({ kind: 'revise', feedback: 't2 依赖 t1' })
     expect(pendingDispatchPlans.get(pending.id)).toBeUndefined()
   })

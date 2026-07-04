@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { mobileJson, mobileOptions } from '@/server/mobile-cors'
 import { requireMobileAuth } from '@/server/mobile-auth'
-import { pendingWrites } from '@/server/pending-writes'
+import { PendingWriteError, pendingWrites } from '@/server/pending-writes'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -26,15 +26,16 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   }
 
   const { id } = await ctx.params
-  const existing = pendingWrites.get(id)
-  if (!existing) {
-    return mobileJson(req, { error: 'Pending write not found' }, { status: 404 })
-  }
-
-  const ok =
-    parsed.data.action === 'approve' ? pendingWrites.approve(id) : pendingWrites.reject(id)
-
-  if (!ok) {
+  try {
+    if (parsed.data.action === 'approve') {
+      pendingWrites.approve(id)
+    } else {
+      pendingWrites.reject(id)
+    }
+  } catch (error) {
+    if (error instanceof PendingWriteError && error.code === 'PENDING_WRITE_NOT_FOUND') {
+      return mobileJson(req, { error: 'Pending write not found' }, { status: 404 })
+    }
     return mobileJson(req, { error: 'Failed to process pending write' }, { status: 500 })
   }
 

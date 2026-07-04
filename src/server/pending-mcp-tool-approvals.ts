@@ -3,6 +3,16 @@ import type { PendingMcpToolApproval } from '@/shared/types'
 import { eventBus } from './event-bus'
 import { newPendingMcpToolApprovalId } from './ids'
 
+export class PendingMcpToolApprovalError extends Error {
+  constructor(
+    message: string,
+    public readonly code: 'PENDING_MCP_TOOL_APPROVAL_NOT_FOUND',
+  ) {
+    super(message)
+    this.name = 'PendingMcpToolApprovalError'
+  }
+}
+
 interface PendingEntry {
   approval: PendingMcpToolApproval
   resolver: ((decision: { approved: boolean }) => void) | null
@@ -88,16 +98,24 @@ class PendingMcpToolApprovalsStore {
     })
   }
 
-  approve(id: string): boolean {
-    if (!this.pending.has(id)) return false
+  approve(id: string): void {
+    if (!this.pending.has(id)) {
+      throw new PendingMcpToolApprovalError(
+        'Pending MCP tool approval not found',
+        'PENDING_MCP_TOOL_APPROVAL_NOT_FOUND',
+      )
+    }
     this.finalize(id, true)
-    return true
   }
 
-  reject(id: string): boolean {
-    if (!this.pending.has(id)) return false
+  reject(id: string): void {
+    if (!this.pending.has(id)) {
+      throw new PendingMcpToolApprovalError(
+        'Pending MCP tool approval not found',
+        'PENDING_MCP_TOOL_APPROVAL_NOT_FOUND',
+      )
+    }
     this.finalize(id, false)
-    return true
   }
 
   cancel(id: string): void {

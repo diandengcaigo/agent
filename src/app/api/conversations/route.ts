@@ -32,16 +32,22 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     const status =
-      err instanceof CreateConversationError && err.code === 'AGENTS_NOT_FOUND'
-        ? 404
-        : err instanceof CreateConversationError && err.code === 'BOUND_PATH_NOT_FOUND'
-          ? 404
-        : err instanceof CreateConversationError &&
-            (err.code === 'BOUND_PATH_NOT_ALLOWED' || err.code === 'BOUND_PATH_NOT_READABLE_WRITABLE')
-          ? 403
-            : err instanceof CreateConversationError
-              ? 400
-              : 500
+      err instanceof CreateConversationError ? getCreateConversationStatus(err.code) : 500
     return NextResponse.json({ error: message }, { status })
+  }
+}
+
+function getCreateConversationStatus(
+  code: CreateConversationError['code'],
+): 400 | 403 | 404 {
+  switch (code) {
+    case 'AGENTS_NOT_FOUND':
+    case 'BOUND_PATH_NOT_FOUND':
+      return 404
+    case 'BOUND_PATH_NOT_ALLOWED':
+    case 'BOUND_PATH_NOT_READABLE_WRITABLE':
+      return 403
+    default:
+      return 400
   }
 }

@@ -22,6 +22,18 @@ interface PendingEntry {
   skipWrite: boolean
 }
 
+export class PendingWriteError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'PENDING_WRITE_NOT_FOUND'
+      | 'PENDING_WRITE_APPLY_FAILED',
+  ) {
+    super(message)
+    this.name = 'PendingWriteError'
+  }
+}
+
 class PendingWritesStore {
   private map = new Map<string, PendingEntry>()
 
@@ -84,9 +96,11 @@ class PendingWritesStore {
       .sort((a, b) => a.createdAt - b.createdAt)
   }
 
-  approve(id: string): boolean {
+  approve(id: string): void {
     const entry = this.map.get(id)
-    if (!entry) return false
+    if (!entry) {
+      throw new PendingWriteError('Pending write not found', 'PENDING_WRITE_NOT_FOUND')
+    }
     if (!entry.skipWrite) {
       try {
         writeFileInWorkspace(entry.workspace, entry.write.path, entry.write.newContent)
@@ -94,17 +108,21 @@ class PendingWritesStore {
         // 写入失败仍视作「未应用」让 LLM 看到错误，但 dialog 也要关
         console.error('[pendingWrites] approve write failed', err)
         this.finalize(id, false)
-        return false
+        const reason = err instanceof Error ? err.message : String(err)
+        throw new PendingWriteError(
+          `Failed to apply pending write: ${reason}`,
+          'PENDING_WRITE_APPLY_FAILED',
+        )
       }
     }
     this.finalize(id, true)
-    return true
   }
 
-  reject(id: string): boolean {
-    if (!this.map.has(id)) return false
+  reject(id: string): void {
+    if (!this.map.has(id)) {
+      throw new PendingWriteError('Pending write not found', 'PENDING_WRITE_NOT_FOUND')
+    }
     this.finalize(id, false)
-    return true
   }
 
   /** Run abort 路径：不发 SSE（前端 store 自己会通过 fs_write.resolved 移除，但 abort 时整 run 被中止，前端无需特别清理 —— pending 在 store 里跟随 run cleanup 移除）。 */

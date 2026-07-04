@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3'
 
 import { runMessageSearchMigration } from '../db/migrate-add-message-search'
-import { searchMessages } from './search-service'
+import { SearchServiceError, searchMessages } from './search-service'
 
 function makeDb() {
   const db = new Database(':memory:')
@@ -108,10 +108,13 @@ describe('searchMessages (FTS5 path)', () => {
     expect(r.hits.length).toBe(2)
   })
 
-  it('returns error code for invalid FTS5 syntax', async () => {
-    const r = await searchMessages({ query: '(unclosed', db: db as Database.Database })
-    expect(r.hits).toEqual([])
-    expect(r.error).toBe('INVALID_QUERY')
+  it('throws a structured error for invalid FTS5 syntax', async () => {
+    await expect(searchMessages({ query: '(unclosed', db: db as Database.Database }))
+      .rejects.toMatchObject({
+        code: 'SEARCH_INVALID_QUERY',
+      })
+    await expect(searchMessages({ query: '(unclosed', db: db as Database.Database }))
+      .rejects.toBeInstanceOf(SearchServiceError)
   })
 
   it('LIKE fallback matches short Chinese query', async () => {

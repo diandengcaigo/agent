@@ -3,6 +3,13 @@ import type { PendingBashCommand } from '@/shared/types'
 import { eventBus } from './event-bus'
 import { newPendingBashCommandId } from './ids'
 
+export class PendingBashCommandError extends Error {
+  constructor(message: string, public readonly code: 'PENDING_BASH_COMMAND_NOT_FOUND') {
+    super(message)
+    this.name = 'PendingBashCommandError'
+  }
+}
+
 interface PendingEntry {
   command: PendingBashCommand
   resolver: ((decision: { approved: boolean }) => void) | null
@@ -55,16 +62,18 @@ class PendingBashCommandsStore {
       .sort((a, b) => a.createdAt - b.createdAt)
   }
 
-  approve(id: string): boolean {
-    if (!this.map.has(id)) return false
+  approve(id: string): void {
+    if (!this.map.has(id)) {
+      throw new PendingBashCommandError('Pending bash command not found', 'PENDING_BASH_COMMAND_NOT_FOUND')
+    }
     this.finalize(id, true)
-    return true
   }
 
-  reject(id: string): boolean {
-    if (!this.map.has(id)) return false
+  reject(id: string): void {
+    if (!this.map.has(id)) {
+      throw new PendingBashCommandError('Pending bash command not found', 'PENDING_BASH_COMMAND_NOT_FOUND')
+    }
     this.finalize(id, false)
-    return true
   }
 
   cancel(id: string): void {

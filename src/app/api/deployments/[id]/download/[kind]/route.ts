@@ -14,19 +14,17 @@ interface RouteContext {
 
 export async function GET(_req: Request, ctx: RouteContext) {
   const { id, kind } = await ctx.params
+  if (kind !== 'source' && kind !== 'container') {
+    return NextResponse.json({ error: 'Invalid download kind' }, { status: 400 })
+  }
+
   const download =
     kind === 'source'
       ? await buildDeploymentSourceZip(id)
-      : kind === 'container'
-        ? await buildDeploymentContainerZip(id)
-        : null
+      : await buildDeploymentContainerZip(id)
 
   if (!download) {
-    const status = kind === 'source' || kind === 'container' ? 404 : 400
-    return NextResponse.json(
-      { error: status === 404 ? 'Deployment not found' : 'Invalid download kind' },
-      { status },
-    )
+    return NextResponse.json({ error: 'Deployment not found' }, { status: 404 })
   }
 
   return new NextResponse(download.body, {

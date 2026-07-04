@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { searchMessages } from '@/server/search-service'
+import { SearchServiceError, searchMessages } from '@/server/search-service'
 
 const QuerySchema = z.object({
   q: z.string().min(1).max(200),
@@ -28,11 +28,13 @@ export async function GET(req: NextRequest) {
   }
 
   const { q, limit, offset, conversationId, role, fallback } = parsed.data
-  const result = await searchMessages({ query: q, limit, offset, conversationId, role, fallback })
-
-  if (result.error === 'INVALID_QUERY') {
-    return envelopeErr('INVALID_QUERY', 'Invalid search syntax', 400)
+  try {
+    const result = await searchMessages({ query: q, limit, offset, conversationId, role, fallback })
+    return envelopeOk({ hits: result.hits, total: result.total, tookMs: result.tookMs })
+  } catch (error) {
+    if (error instanceof SearchServiceError && error.code === 'SEARCH_INVALID_QUERY') {
+      return envelopeErr('INVALID_QUERY', 'Invalid search syntax', 400)
+    }
+    throw error
   }
-
-  return envelopeOk({ hits: result.hits, total: result.total, tookMs: result.tookMs })
 }

@@ -21,7 +21,7 @@ import {
   newMessageId,
   newWorkspaceId,
 } from './ids'
-import { pendingDispatchPlans } from './pending-dispatch-plans'
+import { pendingDispatchPlans, PendingDispatchPlanError } from './pending-dispatch-plans'
 import { IS_WINDOWS } from './platform'
 import { isPathSafe } from './workspace-utils'
 
@@ -738,10 +738,13 @@ export async function reviseDispatchPlan(args: {
   conversationId: string
   planId: string
   feedback: string
-}): Promise<{ ok: boolean; error?: string }> {
+}): Promise<void> {
   const pending = pendingDispatchPlans.get(args.planId)
   if (!pending || pending.conversationId !== args.conversationId) {
-    return { ok: false, error: 'Pending dispatch plan not found' }
+    throw new PendingDispatchPlanError(
+      'Pending dispatch plan not found',
+      'PENDING_DISPATCH_PLAN_NOT_FOUND',
+    )
   }
 
   const messageId = newMessageId()
@@ -780,8 +783,7 @@ export async function reviseDispatchPlan(args: {
     },
   })
 
-  const ok = pendingDispatchPlans.revise(args.planId, args.feedback)
-  return ok ? { ok: true } : { ok: false, error: 'Failed to revise pending dispatch plan' }
+  pendingDispatchPlans.revise(args.planId, args.feedback)
 }
 
 function decideResponders(

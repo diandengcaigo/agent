@@ -10,6 +10,15 @@ const service = vi.hoisted(() => ({
 }))
 
 const conversationErrors = vi.hoisted(() => ({
+  RegenerateConversationError: class RegenerateConversationError extends Error {
+    constructor(
+      message: string,
+      public readonly code: 'CONVERSATION_NOT_FOUND' | 'NO_USER_MESSAGE_TO_REGENERATE',
+    ) {
+      super(message)
+      this.name = 'RegenerateConversationError'
+    }
+  },
   ConversationServiceError: class ConversationServiceError extends Error {
     constructor(
       message: string,
@@ -41,7 +50,7 @@ describe('/api/mobile/conversations/:id/regenerate', () => {
   it('returns 404 when the conversation is missing', async () => {
     auth.requireMobileAuth.mockReturnValueOnce(null)
     service.regenerateMobileResponse.mockRejectedValueOnce(
-      new conversationErrors.ConversationServiceError('Conversation not found: conv_missing', 'CONVERSATION_NOT_FOUND'),
+      new conversationErrors.RegenerateConversationError('Conversation not found: conv_missing', 'CONVERSATION_NOT_FOUND'),
     )
 
     const response = await POST(request(), { params: Promise.resolve({ id: 'conv_missing' }) })
