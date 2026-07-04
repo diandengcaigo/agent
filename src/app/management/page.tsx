@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, Suspense, useEffect, useMemo, useState } from 'react'
 
 import InstancePanel from '@/components/instance-panel'
 import { Button } from '@/components/ui/button'
@@ -84,6 +84,10 @@ interface ManagementForms {
   channelName: string
   channelType: NotificationChannelSummary['type']
   channelUrl: string
+  channelSecret: string
+  channelEmail: string
+  channelTelegramToken: string
+  channelTelegramChatId: string
   skillId: string
   skillName: string
   skillDescription: string
@@ -124,6 +128,10 @@ const EMPTY_FORMS: ManagementForms = {
   channelName: '',
   channelType: 'webhook',
   channelUrl: '',
+  channelSecret: '',
+  channelEmail: '',
+  channelTelegramToken: '',
+  channelTelegramChatId: '',
   skillId: '',
   skillName: '',
   skillDescription: '',
@@ -148,6 +156,14 @@ const EMPTY_FORMS: ManagementForms = {
 }
 
 export default function ManagementPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading management surface...</div>}>
+      <ManagementPageContent />
+    </Suspense>
+  )
+}
+
+function ManagementPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [data, setData] = useState<ManagementData>({
@@ -355,13 +371,25 @@ export default function ManagementPage() {
   async function handleCreateNotificationChannel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     await withBusy('notification', async () => {
+      const config = buildNotificationChannelConfig(forms)
+      if (!config) {
+        throw new Error(`Missing required config for ${forms.channelType} channel`)
+      }
       await postJson('/api/notification-channels', {
         name: forms.channelName.trim(),
         type: forms.channelType,
-        config: forms.channelType === 'webhook' && forms.channelUrl.trim() ? { url: forms.channelUrl.trim() } : {},
+        config,
         enabled: true,
       })
-      setForms((current) => ({ ...current, channelName: '', channelUrl: '' }))
+      setForms((current) => ({
+        ...current,
+        channelName: '',
+        channelUrl: '',
+        channelSecret: '',
+        channelEmail: '',
+        channelTelegramToken: '',
+        channelTelegramChatId: '',
+      }))
       await loadManagementData()
     })
   }
@@ -942,7 +970,59 @@ export default function ManagementPage() {
                     </select>
                   </label>
                 </div>
-                <TextField label="Webhook URL" value={forms.channelUrl} onChange={(value) => updateForm('channelUrl', value)} placeholder="https://example.com/hook" />
+                {forms.channelType === 'webhook' && (
+                  <>
+                    <TextField
+                      label="Webhook URL"
+                      value={forms.channelUrl}
+                      onChange={(value) => updateForm('channelUrl', value)}
+                      placeholder="https://example.com/hook"
+                      required
+                    />
+                    <TextField
+                      label="Signing secret"
+                      value={forms.channelSecret}
+                      onChange={(value) => updateForm('channelSecret', value)}
+                      placeholder="optional secret"
+                    />
+                  </>
+                )}
+                {forms.channelType === 'feishu' && (
+                  <TextField
+                    label="Feishu webhook URL"
+                    value={forms.channelUrl}
+                    onChange={(value) => updateForm('channelUrl', value)}
+                    placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/xxx"
+                    required
+                  />
+                )}
+                {forms.channelType === 'email' && (
+                  <TextField
+                    label="Email address"
+                    value={forms.channelEmail}
+                    onChange={(value) => updateForm('channelEmail', value)}
+                    placeholder="team@example.com"
+                    required
+                  />
+                )}
+                {forms.channelType === 'telegram' && (
+                  <div className="grid gap-2 md:grid-cols-2">
+                    <TextField
+                      label="Bot token"
+                      value={forms.channelTelegramToken}
+                      onChange={(value) => updateForm('channelTelegramToken', value)}
+                      placeholder="123456:ABC..."
+                      required
+                    />
+                    <TextField
+                      label="Chat ID"
+                      value={forms.channelTelegramChatId}
+                      onChange={(value) => updateForm('channelTelegramChatId', value)}
+                      placeholder="-1001234567890"
+                      required
+                    />
+                  </div>
+                )}
                 <Button type="submit" size="sm" className="w-fit" disabled={busy === 'notification'}>
                   {busy === 'notification' ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
                   Create channel
@@ -1149,6 +1229,33 @@ function splitList(value: string): string[] {
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean)
+}
+
+function buildNotificationChannelConfig(forms: ManagementForms): Record<string, string> | null {
+  switch (forms.channelType) {
+    case 'webhook': {
+      const url = forms.channelUrl.trim()
+      if (!url) return null
+      const secret = forms.channelSecret.trim()
+      return secret ? { url, secret } : { url }
+    }
+    case 'feishu': {
+      const url = forms.channelUrl.trim()
+      if (!url) return null
+      return { url }
+    }
+    case 'email': {
+      const email = forms.channelEmail.trim()
+      if (!email) return null
+      return { email }
+    }
+    case 'telegram': {
+      const token = forms.channelTelegramToken.trim()
+      const chatId = forms.channelTelegramChatId.trim()
+      if (!token || !chatId) return null
+      return { token, chat_id: chatId }
+    }
+  }
 }
 
 function formatTime(value: number | null): string {

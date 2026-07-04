@@ -237,7 +237,18 @@ export const useAppStore = create<AppState>()(
         const msgIds = s.messageIdsByConv[id] ?? []
         for (const mid of msgIds) delete s.messages[mid]
         delete s.messageIdsByConv[id]
+        for (const runId of Object.keys(s.runsByConv[id] ?? {})) {
+          delete s.dispatchesByRunId[runId]
+        }
         delete s.runsByConv[id]
+        for (const artifactId of Object.keys(s.artifacts)) {
+          if (s.artifacts[artifactId]?.conversationId === id) {
+            delete s.artifacts[artifactId]
+            if (s.previewArtifactId === artifactId) s.previewArtifactId = null
+          }
+        }
+        delete s.openFilesByConv[id]
+        delete s.activeTabByConv[id]
         delete s.pendingWritesByConv[id]
         delete s.pendingBashCommandsByConv[id]
         delete s.pendingMcpToolApprovalsByConv[id]

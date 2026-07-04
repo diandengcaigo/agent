@@ -30,7 +30,8 @@ function isAllowedByRateLimit(ip: string): boolean {
 }
 
 // Periodic cleanup of expired entries (every 60 s)
-if (typeof globalThis !== 'undefined') {
+if (typeof globalThis !== 'undefined' && !(globalThis as typeof globalThis & { __agenthubProxyCleanup?: boolean }).__agenthubProxyCleanup) {
+  ;(globalThis as typeof globalThis & { __agenthubProxyCleanup?: boolean }).__agenthubProxyCleanup = true
   setInterval(() => {
     const now = Date.now()
     rateLimitMap.forEach((entry, key) => {
@@ -96,9 +97,9 @@ function getClientIp(req: NextRequest): string {
   return '127.0.0.1'
 }
 
-// ─── Middleware ──────────────────────────────────────────────────────────────
+// ─── Proxy ───────────────────────────────────────────────────────────────────
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
   const method = req.method
 
@@ -139,7 +140,7 @@ export function middleware(req: NextRequest) {
   return NextResponse.next()
 }
 
-// ─── Matcher: only invoke middleware on API routes ─────────────────────────
+// ─── Matcher: only invoke proxy on API routes ─────────────────────────
 
 export const config = {
   matcher: '/api/:path*',

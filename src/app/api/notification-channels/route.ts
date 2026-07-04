@@ -3,8 +3,46 @@
  * POST /api/notification-channels — create channel
  */
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
+
+const CreateBody = z.discriminatedUnion('type', [
+  z.object({
+    name: z.string().min(1),
+    type: z.literal('webhook'),
+    config: z.object({
+      url: z.string().min(1),
+      secret: z.string().min(1).optional(),
+    }),
+    enabled: z.boolean().optional(),
+  }),
+  z.object({
+    name: z.string().min(1),
+    type: z.literal('feishu'),
+    config: z.object({
+      url: z.string().min(1),
+    }),
+    enabled: z.boolean().optional(),
+  }),
+  z.object({
+    name: z.string().min(1),
+    type: z.literal('email'),
+    config: z.object({
+      email: z.string().email(),
+    }),
+    enabled: z.boolean().optional(),
+  }),
+  z.object({
+    name: z.string().min(1),
+    type: z.literal('telegram'),
+    config: z.object({
+      token: z.string().min(1),
+      chat_id: z.string().min(1),
+    }),
+    enabled: z.boolean().optional(),
+  }),
+])
 
 export async function GET() {
   try {
@@ -25,14 +63,18 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json()
+    const raw = await req.json().catch(() => null)
+    const parsed = CreateBody.safeParse(raw)
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid body', issues: parsed.error.issues }, { status: 400 })
+    }
     const id = `nc_${Math.random().toString(36).slice(2, 10)}`
     await db.insert(schema.notificationChannels).values({
       id,
-      name: body.name,
-      type: body.type,
-      config: body.config ?? {},
-      enabled: body.enabled ?? true,
+      name: parsed.data.name,
+      type: parsed.data.type,
+      config: parsed.data.config,
+      enabled: parsed.data.enabled ?? true,
       createdAt: Date.now(),
     })
     return NextResponse.json({ id }, { status: 201 })
