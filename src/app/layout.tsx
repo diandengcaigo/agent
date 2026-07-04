@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 import { GlobalSearch } from '@/components/global-search'
+import { TargetCursor } from '@/components/target-cursor'
 import { StreamProvider } from '@/components/stream-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 
@@ -21,11 +22,12 @@ export default function RootLayout({
       lang="zh-CN"
       className="h-full antialiased"
       suppressHydrationWarning
-    >
+      >
       <body className="h-screen overflow-hidden" suppressHydrationWarning>
         <ThemeProvider>
           <StreamProvider>{children}</StreamProvider>
         </ThemeProvider>
+        <TargetCursor />
         <GlobalSearch />
       </body>
     </html>
