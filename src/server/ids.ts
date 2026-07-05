@@ -31,3 +31,6 @@ export const newProjectCheckpointId = () => `pchk_${nano()}`
 export const newProjectRecoveryDecisionId = () => `prdv_${nano()}`
 export const newProjectReleaseManifestId = () => `prlm_${nano()}`
 export const newArtifactProvenanceId = () => `aprv_${nano()}`
+export const newWorkerNodeId = () => `worker_${nano()}`
+export const newWorkerLeaseId = () => `wl_${nano()}`
+export const newReviewResultId = () => `rr_${nano()}`

@@ -794,6 +794,75 @@ export const sessionRetros = sqliteTable(
   (t) => [index('idx_session_retros_project').on(t.projectId, t.createdAt)],
 )
 
+// ─── Worker / Workspace ──────────────────────────────────────
+export const workerNodes = sqliteTable('worker_nodes', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  kind: text('kind', {
+    enum: ['local', 'cloud_vm', 'team_machine', 'home_server'],
+  })
+    .$type<'local' | 'cloud_vm' | 'team_machine' | 'home_server'>()
+    .notNull()
+    .default('local'),
+  status: text('status', {
+    enum: ['online', 'busy', 'standby', 'offline', 'private'],
+  })
+    .$type<'online' | 'busy' | 'standby' | 'offline' | 'private'>()
+    .notNull()
+    .default('offline'),
+  endpoint: text('endpoint'),
+  cpuPercent: integer('cpu_percent'),
+  memoryUsedMb: integer('memory_used_mb'),
+  memoryTotalMb: integer('memory_total_mb'),
+  capabilities: text('capabilities').notNull().default('[]'),
+  currentTaskId: text('current_task_id'),
+  lastHeartbeatAt: integer('last_heartbeat_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export const workerLeases = sqliteTable('worker_leases', {
+  id: text('id').primaryKey(),
+  workerId: text('worker_id')
+    .notNull()
+    .references(() => workerNodes.id),
+  taskId: text('task_id').notNull(),
+  projectId: text('project_id').notNull(),
+  status: text('status', {
+    enum: ['active', 'released', 'expired', 'failed'],
+  })
+    .$type<'active' | 'released' | 'expired' | 'failed'>()
+    .notNull()
+    .default('active'),
+  acquiredAt: integer('acquired_at').notNull(),
+  expiresAt: integer('expires_at'),
+  releasedAt: integer('released_at'),
+  createdAt: integer('created_at').notNull(),
+})
+
+export const reviewResults = sqliteTable('review_results', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id').notNull(),
+  taskId: text('task_id').notNull(),
+  runId: text('run_id'),
+  workspaceId: text('workspace_id'),
+  branchName: text('branch_name'),
+  commitSha: text('commit_sha'),
+  changedFilesJson: text('changed_files_json').notNull().default('[]'),
+  diffSummary: text('diff_summary'),
+  testResultArtifactId: text('test_result_artifact_id'),
+  riskNotes: text('risk_notes'),
+  status: text('status', {
+    enum: ['pending', 'approved', 'rejected', 'retry_requested', 'merged'],
+  })
+    .$type<'pending' | 'approved' | 'rejected' | 'retry_requested' | 'merged'>()
+    .notNull()
+    .default('pending'),
+  createdAt: integer('created_at').notNull(),
+  decidedAt: integer('decided_at'),
+  decidedBy: text('decided_by'),
+})
+
 // ─── 类型导出（推断行类型）─────────────────────────────────
 export type AgentRow = typeof agents.$inferSelect
 export type AgentInsert = typeof agents.$inferInsert
@@ -872,6 +941,13 @@ export type ProjectMemoryInsert = typeof projectMemories.$inferInsert
 
 export type SessionRetroRow = typeof sessionRetros.$inferSelect
 export type SessionRetroInsert = typeof sessionRetros.$inferInsert
+
+export type WorkerNodeRow = typeof workerNodes.$inferSelect
+export type WorkerNodeInsert = typeof workerNodes.$inferInsert
+export type WorkerLeaseRow = typeof workerLeases.$inferSelect
+export type WorkerLeaseInsert = typeof workerLeases.$inferInsert
+export type ReviewResultRow = typeof reviewResults.$inferSelect
+export type ReviewResultInsert = typeof reviewResults.$inferInsert
 
 // ─── Cron Jobs ────────────────────────────────────────────────
 export const cronJobs = sqliteTable('cron_jobs', {

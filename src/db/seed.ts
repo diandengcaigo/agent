@@ -5,6 +5,9 @@
  * 这个脚本保留只是为了 dev 时手动重置或追加。
  *
  * 行为：只 seed 一次，重复运行跳过已存在的 Agent。
+ *
+ * TODO: When AssumptionManagerService graduates from in-memory to DB-backed
+ *       persistence, add seed logic for high-impact assumptions here.
  */
 import { eq } from 'drizzle-orm'
 
