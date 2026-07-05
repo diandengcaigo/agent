@@ -7,7 +7,7 @@ export interface ToolPolicy {
   reasons: string[]
 }
 
-const READ_ONLY_TOOLS = new Set(['fs_list', 'fs_read', 'read_artifact', 'read_attachment', 'ask_user'])
+const READ_ONLY_TOOLS = new Set(['fs_list', 'fs_read', 'read_artifact', 'read_attachment', 'ask_user', 'web_fetch'])
 const REPORT_TOOLS = new Set(['plan_tasks', 'report_task_status', 'report_task_result'])
 const ARTIFACT_WRITE_TOOLS = new Set(['write_artifact'])
 const WORKSPACE_WRITE_TOOLS = new Set(['fs_write'])

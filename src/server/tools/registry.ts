@@ -13,6 +13,7 @@ import { readAttachmentTool } from './read-attachment'
 import { reportTaskResultTool } from './report-task-result'
 import { reportTaskStatusTool } from './report-task-status'
 import type { ToolContext, ToolDef, ToolResult } from './types'
+import { webFetchTool } from './web-fetch'
 import { writeArtifactTool } from './write-artifact'
 
 /**
@@ -70,6 +71,7 @@ function buildRegistry(): ToolRegistry {
   reg.register(bashTool)
   reg.register(askUserTool)
   reg.register(etfLabTool)
+  reg.register(webFetchTool)
   reg.register(fdsSimTool)
   return reg
 }
