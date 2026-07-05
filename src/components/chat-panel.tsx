@@ -59,6 +59,7 @@ export function ChatPanel() {
   const conv = useActiveConversation()
   const agents = useAppStore((s) => s.agents)
   const streamConnected = useAppStore((s) => s.streamConnected)
+  const conversationCount = useAppStore((s) => Object.keys(s.conversations).length)
   const fileExplorerOpen = useAppStore((s) => s.fileExplorerOpen)
   const previewArtifactId = useAppStore((s) => s.previewArtifactId)
   const setFileExplorerOpen = useAppStore((s) => s.setFileExplorerOpen)
@@ -175,26 +176,63 @@ export function ChatPanel() {
 
   if (!conv) {
     return (
-      <main className="flex min-w-0 flex-1 items-center justify-center bg-background/50">
-        <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center">
-          <div className="flex size-16 items-center justify-center rounded-2xl bg-muted">
-            <MessagesSquare className="size-7 text-muted-foreground" />
+      <main className="flex min-w-0 flex-1 items-center justify-center bg-background/40 px-4">
+        <section className="surface-panel-strong w-full max-w-3xl rounded-[32px] p-6 md:p-8">
+          <div className="grid gap-6 md:grid-cols-[1.1fr_0.9fr] md:items-center">
+            <div className="space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full border bg-background/80 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.24em] text-primary">
+                Workspace entrance
+              </div>
+              <div className="flex size-16 items-center justify-center rounded-[1.4rem] border bg-background/80 shadow-sm">
+                <MessagesSquare className="size-7 text-muted-foreground" />
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">开始你的多 Agent 协作</h2>
+                <p className="max-w-xl text-sm leading-7 text-muted-foreground sm:text-[15px]">
+                  从左侧选择一个会话继续聊天，或点击「+ 新建对话」选择一个或多个 Agent 开始。
+                  这个工作台会自动把对话、文件、产物和审批放在同一条视觉脉络里。
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setMobileSidebarOpen(true)} className="md:hidden">
+                  打开会话列表
+                </Button>
+                <Badge variant="outline" className="rounded-full px-3 py-1 text-[11px]">
+                  {conversationCount} 个会话
+                </Badge>
+                <Badge variant="outline" className="rounded-full px-3 py-1 text-[11px]">
+                  {Object.keys(agents).length} 个 Agent
+                </Badge>
+                <Badge variant={streamConnected ? 'default' : 'outline'} className="rounded-full px-3 py-1 text-[11px]">
+                  {streamConnected ? '流已连接' : '流未连接'}
+                </Badge>
+              </div>
+            </div>
+            <div className="grid gap-3">
+              <div className="surface-panel rounded-3xl p-4">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">What happens here</div>
+                <div className="mt-3 grid gap-3">
+                  <div className="rounded-2xl border bg-background/80 px-4 py-3">
+                    <div className="text-sm font-medium">Conversation first</div>
+                    <div className="mt-1 text-xs leading-5 text-muted-foreground">聊天、审批、问答和调度都跟着会话上下文走。</div>
+                  </div>
+                  <div className="rounded-2xl border bg-background/80 px-4 py-3">
+                    <div className="text-sm font-medium">Artifact second</div>
+                    <div className="mt-1 text-xs leading-5 text-muted-foreground">文件树和产物预览独立，但始终与当前会话关联。</div>
+                  </div>
+                  <div className="rounded-2xl border bg-background/80 px-4 py-3">
+                    <div className="text-sm font-medium">Approvals last</div>
+                    <div className="mt-1 text-xs leading-5 text-muted-foreground">待审批命令和写入保持在可见、可控的边界内。</div>
+                  </div>
+                </div>
+              </div>
+              <div className="surface-panel-soft rounded-3xl px-4 py-3">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Next action</div>
+                <div className="mt-1 text-sm font-medium">在左侧点「+ 新建对话」或选择一个已有会话继续。</div>
+              </div>
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <h2 className="text-lg font-semibold">开始你的多 Agent 协作</h2>
-            <p className="text-sm leading-6 text-muted-foreground">
-              从左侧选择一个会话继续聊天，或点击「+ 新建对话」选择一个或多个 Agent 开始
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="md:hidden"
-            onClick={() => setMobileSidebarOpen(true)}
-          >
-            打开会话列表
-          </Button>
-        </div>
+        </section>
       </main>
     )
   }
@@ -251,7 +289,7 @@ export function ChatPanel() {
           <Button
             size="icon-sm"
             variant={artifactsOpen || previewArtifactId ? 'default' : 'ghost'}
-            onClick={() => setArtifactsOpen((open) => !open)}
+            onClick={() => setArtifactsOpen(true)}
             title="本会话产物库"
           >
             <Layers className="size-4" />
