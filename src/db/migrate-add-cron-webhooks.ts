@@ -25,22 +25,6 @@ function safeCreateTable(stmt: string, tableName: string) {
   }
 }
 
-function safeAlter(stmt: string, columnName: string) {
-  try {
-    db.run(sql.raw(stmt))
-    console.log(`✓ added column ${columnName}`)
-  } catch (err) {
-    if (
-      err instanceof Error &&
-      err.message.toLowerCase().includes('duplicate column')
-    ) {
-      console.log(`= column ${columnName} already exists, skip`)
-    } else {
-      throw err
-    }
-  }
-}
-
 // ─── cron_jobs ────────────────────────────────────────────────
 safeCreateTable(
   `CREATE TABLE IF NOT EXISTS cron_jobs (

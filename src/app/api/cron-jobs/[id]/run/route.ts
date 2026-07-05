@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
-import { CronServiceError, triggerCronJob } from '@/server/cron-service'
+import { statusForErrorMessage } from '@/server/api-error'
+import { triggerCronJob } from '@/server/cron-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -16,12 +17,6 @@ export async function POST(_req: Request, ctx: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[cron-jobs] run POST error:', message)
-    if (err instanceof CronServiceError && err.code === 'CRON_JOB_NOT_FOUND') {
-      return NextResponse.json({ error: message }, { status: 404 })
-    }
-    if (err instanceof CronServiceError && (err.code === 'CRON_CONVERSATION_NOT_FOUND' || err.code === 'CRON_AGENT_NOT_FOUND')) {
-      return NextResponse.json({ error: message }, { status: 409 })
-    }
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

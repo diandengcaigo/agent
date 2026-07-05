@@ -4,7 +4,9 @@ import type { DispatchPlanItem } from '@/shared/types'
 
 import {
   assertAcyclicDispatchPlan,
+  applyDispatchPlanPatch,
   buildReplanContext,
+  buildDispatchPlanImpactGraph,
   CODE_TASK_PROJECT_OUTPUT_DESCRIPTION,
   CODE_TASK_RUNNABLE_ACCEPTANCE_CRITERION,
   CODE_TASK_RUNNABLE_REQUIRED_EVIDENCE,
@@ -14,6 +16,7 @@ import {
   parseDispatchPlanToolArgs,
   shouldReplan,
   taskExpectsArtifact,
+  validatePatchedDispatchPlan,
   validateDispatchPlan,
 } from './dispatch-plan'
 
@@ -524,6 +527,47 @@ describe('shouldReplan', () => {
         [{ path: 'index.html', taskIds: ['t1', 't2'] }],
       ),
     ).toBe(true)
+  })
+})
+
+describe('dispatch plan patches and impact graph', () => {
+  it('applies task replacements and removals without losing ordering', () => {
+    const basePlan = [task('t1', 'ag_pm'), task('t2', 'ag_frontend', ['t1']), task('t3', 'ag_reviewer', ['t2'])]
+    const patched = applyDispatchPlanPatch(basePlan, {
+      removeTaskIds: ['t2'],
+      upserts: [task('t4', 'ag_designer', ['t1'])],
+    })
+
+    expect(patched.map((item) => item.id)).toEqual(['t1', 't3', 't4'])
+  })
+
+  it('builds dependents and upstream impact for each task', () => {
+    const graph = buildDispatchPlanImpactGraph([
+      task('t1', 'ag_pm'),
+      task('t2', 'ag_designer', ['t1']),
+      task('t3', 'ag_frontend', ['t2']),
+    ])
+
+    expect(graph).toEqual([
+      { taskId: 't1', dependsOn: [], dependents: ['t2'] },
+      { taskId: 't2', dependsOn: ['t1'], dependents: ['t3'] },
+      { taskId: 't3', dependsOn: ['t2'], dependents: [] },
+    ])
+  })
+
+  it('validates a patched plan and returns an impact graph', () => {
+    const result = validatePatchedDispatchPlan(
+      [task('t1', 'ag_pm'), task('t2', 'ag_frontend', ['t1'])],
+      { upserts: [task('t2', 'ag_frontend', ['t1'])] },
+      agents,
+      'ag_orchestrator',
+    )
+
+    expect(result.plan.map((item) => item.id)).toEqual(['t1', 't2'])
+    expect(result.impactGraph).toEqual([
+      { taskId: 't1', dependsOn: [], dependents: ['t2'] },
+      { taskId: 't2', dependsOn: ['t1'], dependents: [] },
+    ])
   })
 })
 

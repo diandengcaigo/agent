@@ -3,6 +3,7 @@ import { desc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProjectApprovalRow } from '@/db/schema'
 import { newProjectApprovalId } from '@/server/ids'
+import { appendProjectEventInTransaction } from './paac-event-service'
 
 export type ProjectApprovalStatus = ProjectApprovalRow['status']
 export type ProjectApprovalRiskLevel = ProjectApprovalRow['riskLevel']
@@ -82,6 +83,20 @@ export async function createProjectApproval(
         resolvedAt: null,
       })
       .run()
+
+    appendProjectEventInTransaction(tx, {
+      projectId: input.projectId,
+      taskId: input.taskId ?? null,
+      type: 'approval.requested',
+      actorType: 'system',
+      payload: {
+        approvalId: id,
+        taskId: input.taskId ?? null,
+        riskLevel: input.riskLevel,
+        request: input.request,
+      },
+      idempotencyKey: `approval.requested:${id}`,
+    })
   })
 
   return requireApproval(id)
@@ -91,26 +106,47 @@ export async function resolveProjectApproval(
   id: string,
   input: ResolveProjectApprovalInput,
 ): Promise<ProjectApprovalRow> {
-  const current = await requireApproval(id)
-  if (!Number.isInteger(input.expectedVersion) || input.expectedVersion !== current.version) {
-    throw new PaacApprovalServiceError('PAAC_APPROVAL_VERSION_CONFLICT', 'PAAC_APPROVAL_VERSION_CONFLICT')
-  }
-  if (current.status !== 'PENDING') {
-    throw new PaacApprovalServiceError('Approval is not pending', 'PAAC_APPROVAL_INVALID_INPUT')
-  }
   const resolvedBy = input.resolvedBy.trim()
   if (!resolvedBy) throw new PaacApprovalServiceError('resolvedBy is required', 'PAAC_APPROVAL_INVALID_INPUT')
 
-  await db
-    .update(schema.projectApprovals)
-    .set({
-      status: input.status,
-      resolvedBy,
-      decisionReason: input.decisionReason?.trim() || null,
-      version: current.version + 1,
-      resolvedAt: Date.now(),
+  await db.transaction((tx) => {
+    const current = tx.select().from(schema.projectApprovals).where(eq(schema.projectApprovals.id, id)).get()
+    if (!current) throw new PaacApprovalServiceError(`Approval not found: ${id}`, 'PAAC_APPROVAL_NOT_FOUND')
+    if (!Number.isInteger(input.expectedVersion) || input.expectedVersion !== current.version) {
+      throw new PaacApprovalServiceError('PAAC_APPROVAL_VERSION_CONFLICT', 'PAAC_APPROVAL_VERSION_CONFLICT')
+    }
+    if (current.status !== 'PENDING') {
+      throw new PaacApprovalServiceError('Approval is not pending', 'PAAC_APPROVAL_INVALID_INPUT')
+    }
+
+    const decisionReason = input.decisionReason?.trim() || null
+    const resolvedAt = Date.now()
+    tx
+      .update(schema.projectApprovals)
+      .set({
+        status: input.status,
+        resolvedBy,
+        decisionReason,
+        version: current.version + 1,
+        resolvedAt,
+      })
+      .where(eq(schema.projectApprovals.id, id))
+      .run()
+
+    appendProjectEventInTransaction(tx, {
+      projectId: current.projectId,
+      taskId: current.taskId ?? null,
+      type: 'approval.resolved',
+      actorType: 'system',
+      payload: {
+        approvalId: id,
+        status: input.status,
+        resolvedBy,
+        decisionReason,
+      },
+      idempotencyKey: `approval.resolved:${id}:${current.version}`,
     })
-    .where(eq(schema.projectApprovals.id, id))
+  })
 
   return requireApproval(id)
 }

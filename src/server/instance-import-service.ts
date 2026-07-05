@@ -1,5 +1,6 @@
 import { eq, inArray } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
+import { AppError } from '@/server/app-error'
 import { gunzipSync } from 'zlib'
 import { newId } from '@/server/ids'
 import type {
@@ -24,6 +25,8 @@ import { ARCHIVE_VERSION, MAX_ARCHIVE_SIZE } from '@/server/instance-export-serv
 export type ConflictStrategy = 'skip' | 'overwrite' | 'rename'
 export type ConflictEntityType = 'agent' | 'skill' | 'memory' | 'cron' | 'webhook' | 'conversation'
 
+export class InstanceImportServiceError extends AppError {}
+
 export interface PreviewItem {
   id: string; name: string
   status: 'new' | 'conflict'
@@ -47,10 +50,14 @@ function getErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-function isSqliteUniqueConstraintError(err: unknown): boolean {
-  if (!(err instanceof Error)) return false
-  const code = (err as { code?: unknown }).code
-  return typeof code === 'string' && code.startsWith('SQLITE_CONSTRAINT')
+function isUniqueConstraintError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    ((err as { code?: unknown }).code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+      (err as { code?: unknown }).code === 'SQLITE_CONSTRAINT')
+  )
 }
 
 type ImportEntity = 'agent' | 'skill' | 'memory' | 'conversation' | 'cron' | 'webhook' | 'artifact'
@@ -99,11 +106,15 @@ function renamedId(type: ImportEntity): string {
 export function unpackArchive(buffer: Buffer): InstancePackage {
   const data = gunzipSync(buffer)
   if (data.length > MAX_ARCHIVE_SIZE * 2) {
-    throw new Error('Archive too large after decompression')
+    throw new InstanceImportServiceError('Archive too large after decompression', 'INSTANCE_IMPORT_ARCHIVE_TOO_LARGE', 413)
   }
   const pkg = JSON.parse(data.toString('utf8')) as InstancePackage
   if (!pkg.manifest || pkg.manifest.version !== ARCHIVE_VERSION) {
-    throw new Error(`Unsupported archive version: ${pkg.manifest?.version ?? 'unknown'}`)
+    throw new InstanceImportServiceError(
+      `Unsupported archive version: ${pkg.manifest?.version ?? 'unknown'}`,
+      'INSTANCE_IMPORT_UNSUPPORTED_ARCHIVE_VERSION',
+      400,
+    )
   }
   return pkg
 }
@@ -231,7 +242,7 @@ export async function executeImport(
       result.imported.agents = (result.imported.agents ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (isSqliteUniqueConstraintError(err)) {
+      if (isUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'agent', itemId: agent.id, message })
@@ -260,7 +271,7 @@ export async function executeImport(
       result.imported.skills = (result.imported.skills ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (isSqliteUniqueConstraintError(err)) {
+      if (isUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'skill', itemId: skill.id, message })
@@ -292,7 +303,7 @@ export async function executeImport(
       result.imported.memories = (result.imported.memories ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (isSqliteUniqueConstraintError(err)) {
+      if (isUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'memory', itemId: memory.id, message })
@@ -336,7 +347,7 @@ export async function executeImport(
       }
     } catch (err) {
       const message = getErrorMessage(err)
-      if (isSqliteUniqueConstraintError(err)) {
+      if (isUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'conversation', itemId: conversation.id, message })
@@ -374,7 +385,7 @@ export async function executeImport(
       result.imported.cronJobs = (result.imported.cronJobs ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (isSqliteUniqueConstraintError(err)) {
+      if (isUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'cron', itemId: cronJob.id, message })
@@ -408,7 +419,7 @@ export async function executeImport(
       result.imported.webhooks = (result.imported.webhooks ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (isSqliteUniqueConstraintError(err)) {
+      if (isUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'webhook', itemId: webhook.id, message })
@@ -441,7 +452,7 @@ export async function executeImport(
       result.imported.artifacts = (result.imported.artifacts ?? 0) + 1
     } catch (err) {
       const message = getErrorMessage(err)
-      if (isSqliteUniqueConstraintError(err)) {
+      if (isUniqueConstraintError(err)) {
         result.skipped++
       } else {
         result.errors.push({ itemType: 'artifact', itemId: artifact.id, message })

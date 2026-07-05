@@ -2,6 +2,7 @@ import { desc } from 'drizzle-orm'
 import Link from 'next/link'
 
 import { describeTaskEventForAudit, groupTaskEventsByAgentForAudit, groupTaskEventsForAudit } from '@/components/task-event-audit'
+import { ConsolePageShell } from '@/components/console-page-shell'
 import { db, schema } from '@/db/client'
 import type { AgentRow, ConversationRow, DispatchTaskRow, TaskEventRow } from '@/db/schema'
 import type { TaskEvent } from '@/shared/types'
@@ -72,64 +73,64 @@ export default async function AuditPage({
   const agentOptions = buildAgentOptions(taskEvents, agentById)
 
   return (
-    <main className="h-screen overflow-y-auto bg-muted/20">
-      <div className="mx-auto flex max-w-[1600px] flex-col gap-5 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
-        <header className="sticky top-0 z-10 rounded-xl border bg-background/95 p-4 shadow-sm backdrop-blur sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-semibold tracking-normal">Task Event Audit</h1>
-                <span className="rounded-full border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                  latest {taskEvents.length} events
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Operator audit view grouped by conversation, agent, and task.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-end">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Metric label="Conversations" value={orderedConversations.length} />
-                <Metric label="Tasks" value={totalTasks} />
-                <Metric label="Agents" value={totalAgents} />
-                <Metric label="Events" value={filteredEvents.length} />
-              </div>
-              <Link
-                href="/"
-                className="inline-flex h-9 items-center justify-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground sm:shrink-0"
-              >
-                Back to AgentHub
-              </Link>
-            </div>
-          </div>
-          <div className="mt-3">
+    <main className="h-screen overflow-y-auto bg-[radial-gradient(circle_at_top_left,rgba(51,112,255,0.09),transparent_26%),radial-gradient(circle_at_top_right,rgba(15,23,42,0.06),transparent_24%),linear-gradient(180deg,rgba(248,250,252,0.9),rgba(241,245,249,0.88))]">
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-5 px-4 py-4 sm:px-6 lg:px-8 2xl:max-w-[1920px]">
+        <ConsolePageShell
+          eyebrow="Evidence console"
+          title="Task Event Audit"
+          description="Operator audit view grouped by conversation, agent, and task. 这里更像 evidence console，而不是通用日志页。"
+          metrics={[
+            { label: 'Conversations', value: String(orderedConversations.length), detail: 'grouped by conversation' },
+            { label: 'Tasks', value: String(totalTasks), detail: 'unique task footprint' },
+            { label: 'Agents', value: String(totalAgents), detail: 'active participants' },
+            { label: 'Events', value: String(filteredEvents.length), detail: 'latest event window' },
+          ]}
+          actions={[
+            { href: '/', label: 'Back to AgentHub' },
+            { href: '/management', label: 'Management' },
+            { href: '/management/paac', label: 'PAAC control' },
+            { href: '/docs/paac-gap-registry.md', label: 'Gap registry' },
+          ]}
+          jumpLinks={[
+            { href: '#audit-filters', label: 'Filters' },
+            { href: '#audit-timeline', label: 'Timeline' },
+            { href: '#audit-conversation-groups', label: 'Conversation groups' },
+          ]}
+          chips={['latest 500 events', 'grouped by conversation', 'evidence-first']}
+          note="Use filters to narrow by conversation, agent, task, or event type. The current route keeps the evidence trail visible while you scan."
+        >
+          <div id="audit-filters" className="surface-panel-strong rounded-[28px] p-4 shadow-sm">
             <AuditFilterForm
               filters={filters}
               conversationOptions={conversationOptions}
               agentOptions={agentOptions}
             />
+            <p className="mt-3 text-xs text-muted-foreground">
+              Showing {filteredEvents.length} matching events across {orderedConversations.length} conversation{orderedConversations.length === 1 ? '' : 's'}.
+            </p>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Showing {filteredEvents.length} matching events across {orderedConversations.length} conversation{orderedConversations.length === 1 ? '' : 's'}.
-          </p>
-        </header>
+        </ConsolePageShell>
 
-        {orderedConversations.length === 0 ? (
-          <section className="rounded-lg border bg-background px-4 py-10 text-center text-sm text-muted-foreground">
-            No task events match the current filters.
-          </section>
-        ) : (
-          orderedConversations.map(({ conversationId, conversation, events: conversationEvents }) => (
-            <ConversationAudit
-              key={conversationId}
-              conversationId={conversationId}
-              conversation={conversation}
-              events={conversationEvents}
-              agentById={agentById}
-              taskByRowId={taskByRowId}
-            />
-          ))
-        )}
+        <section id="audit-timeline" className="grid gap-4">
+          <div id="audit-conversation-groups" className="sr-only" aria-hidden="true" />
+          {orderedConversations.length === 0 ? (
+            <section className="surface-panel-strong rounded-[28px] px-5 py-12 text-center text-sm text-muted-foreground shadow-sm">
+              No task events match the current filters. Clear the filters or open the gap registry to widen the evidence set.
+            </section>
+          ) : (
+            orderedConversations.map(({ conversationId, conversation, events: conversationEvents }) => (
+              <ConversationAudit
+                key={conversationId}
+                id={`audit-group-${conversationId}`}
+                conversationId={conversationId}
+                conversation={conversation}
+                events={conversationEvents}
+                agentById={agentById}
+                taskByRowId={taskByRowId}
+              />
+            ))
+          )}
+        </section>
       </div>
     </main>
   )
@@ -145,10 +146,10 @@ function AuditFilterForm({
   agentOptions: Array<{ id: string; label: string }>
 }) {
   return (
-    <form method="get" className="grid gap-2 rounded-lg border bg-card/70 p-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.4fr)_minmax(160px,1fr)_minmax(160px,1fr)_minmax(150px,0.8fr)_auto]">
-      <label className="grid gap-1 text-xs font-medium">
+    <form method="get" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.4fr)_minmax(160px,1fr)_minmax(160px,1fr)_minmax(150px,0.8fr)_auto]">
+      <label className="grid gap-1 text-xs font-medium text-foreground/80">
         Conversation
-        <select name="conversationId" defaultValue={filters.conversationId} className="h-8 rounded-md border bg-background px-2 text-sm font-normal">
+        <select name="conversationId" defaultValue={filters.conversationId} className="control-field h-10 rounded-full px-3 text-sm font-normal shadow-sm">
           <option value="">All conversations</option>
           {conversationOptions.map((option) => (
             <option key={option.id} value={option.id}>
@@ -157,9 +158,9 @@ function AuditFilterForm({
           ))}
         </select>
       </label>
-      <label className="grid gap-1 text-xs font-medium">
+      <label className="grid gap-1 text-xs font-medium text-foreground/80">
         Agent
-        <select name="agentId" defaultValue={filters.agentId} className="h-8 rounded-md border bg-background px-2 text-sm font-normal">
+        <select name="agentId" defaultValue={filters.agentId} className="control-field h-10 rounded-full px-3 text-sm font-normal shadow-sm">
           <option value="">All agents</option>
           {agentOptions.map((option) => (
             <option key={option.id} value={option.id}>
@@ -168,9 +169,9 @@ function AuditFilterForm({
           ))}
         </select>
       </label>
-      <label className="grid gap-1 text-xs font-medium">
+      <label className="grid gap-1 text-xs font-medium text-foreground/80">
         Event type
-        <select name="eventType" defaultValue={filters.eventType} className="h-8 rounded-md border bg-background px-2 text-sm font-normal">
+        <select name="eventType" defaultValue={filters.eventType} className="control-field h-10 rounded-full px-3 text-sm font-normal shadow-sm">
           <option value="">All event types</option>
           {TASK_EVENT_TYPES.map((type) => (
             <option key={type} value={type}>
@@ -179,20 +180,20 @@ function AuditFilterForm({
           ))}
         </select>
       </label>
-      <label className="grid gap-1 text-xs font-medium">
+      <label className="grid gap-1 text-xs font-medium text-foreground/80">
         Task id
         <input
           name="taskId"
           defaultValue={filters.taskId}
           placeholder="task id or row id"
-          className="h-8 rounded-md border bg-background px-2 text-sm font-normal"
+          className="control-field h-10 rounded-full px-3 text-sm font-normal shadow-sm"
         />
       </label>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <button type="submit" className="h-8 rounded-md border bg-primary px-3 text-sm font-medium text-primary-foreground">
+      <div className="flex items-end gap-2">
+        <button type="submit" className="h-10 rounded-full border border-primary/30 bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:brightness-105">
           Apply
         </button>
-        <Link href="/audit" className="inline-flex h-8 items-center justify-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
+        <Link href="/audit" className="surface-panel-soft inline-flex h-10 items-center rounded-full px-4 text-sm text-muted-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-primary/5 hover:text-foreground">
           Clear
         </Link>
       </div>
@@ -201,12 +202,14 @@ function AuditFilterForm({
 }
 
 function ConversationAudit({
+  id,
   conversationId,
   conversation,
   events,
   agentById,
   taskByRowId,
 }: {
+  id: string
   conversationId: string
   conversation?: ConversationRow
   events: TaskEvent[]
@@ -218,8 +221,8 @@ function ConversationAudit({
   const latest = events[events.length - 1]
 
   return (
-    <details className="group overflow-hidden rounded-xl border bg-background shadow-sm">
-      <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 border-b bg-muted/30 px-4 py-3 outline-none transition hover:bg-muted/40 group-open:border-b">
+    <section id={id} className="surface-panel-strong overflow-hidden rounded-[32px] shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 bg-background/55 px-4 py-3 backdrop-blur">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="truncate text-base font-semibold">{conversation?.title ?? conversationId}</h2>
@@ -230,19 +233,20 @@ function ConversationAudit({
           <p className="mt-1 font-mono text-[11px] text-muted-foreground">{conversationId}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="rounded-full border bg-background px-2 py-1">latest #{latest.eventOrdinal}</span>
+          <span className="surface-panel-soft rounded-full px-2 py-1 shadow-sm">{events.length} events</span>
+          <span className="surface-panel-soft rounded-full px-2 py-1 shadow-sm">latest #{latest.eventOrdinal}</span>
           <span>{formatTime(latest.createdAt)}</span>
         </div>
       </summary>
 
-      <div className="grid gap-0 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="border-b bg-muted/10 p-3 lg:border-b-0 lg:border-r">
+      <div className="grid gap-0 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <aside className="border-b border-border/60 bg-muted/10 p-3 xl:border-b-0 xl:border-r">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-medium">Agents</h3>
             <span className="text-[11px] text-muted-foreground">{byAgent.length} active</span>
           </div>
           {byAgent.length === 0 ? (
-            <div className="rounded-md border px-3 py-3 text-xs text-muted-foreground">
+            <div className="surface-panel-soft rounded-[20px] px-3 py-3 text-xs text-muted-foreground shadow-sm">
               No agent-scoped events.
             </div>
           ) : (
@@ -250,7 +254,7 @@ function ConversationAudit({
               const agent = agentById.get(group.agentId)
               const audit = describeTaskEventForAudit(group.latestEvent)
               return (
-                <div key={group.agentId} className={`mb-2 rounded-md border bg-background px-3 py-2 text-xs ${toneBorderClass(audit.tone)}`}>
+                <div key={group.agentId} className={`mb-2 surface-panel-soft rounded-[22px] px-3 py-2.5 text-xs shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${toneBorderClass(audit.tone)}`}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-medium">{agent?.name ?? group.agentId}</span>
                     <ToneBadge tone={audit.tone} label={audit.title} />
@@ -264,7 +268,7 @@ function ConversationAudit({
           )}
         </aside>
 
-        <section className="space-y-3 p-3">
+        <section className="space-y-3 p-3.5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium">Task timeline</h3>
             <span className="text-[11px] text-muted-foreground">{byTask.length} tasks</span>
@@ -275,8 +279,8 @@ function ConversationAudit({
             const latestEvent = group.events[group.events.length - 1]
             const latestAudit = describeTaskEventForAudit(latestEvent)
             return (
-              <div key={group.dispatchTaskRowId} className={`overflow-hidden rounded-lg border bg-card ${toneBorderClass(latestAudit.tone)}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-3 py-2">
+              <div key={group.dispatchTaskRowId} className={`overflow-hidden surface-panel rounded-[28px] ${toneBorderClass(latestAudit.tone)}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/55 px-3 py-2.5 backdrop-blur">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="truncate text-sm font-medium">{group.taskId}</div>
@@ -288,7 +292,7 @@ function ConversationAudit({
                       <span>latest #{latestEvent.eventOrdinal}</span>
                     </div>
                   </div>
-                  <code className="max-w-[260px] truncate rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  <code className="max-w-[260px] truncate rounded-full border border-border/60 bg-background/85 px-2 py-0.5 text-[10px] text-muted-foreground shadow-sm">
                     {group.dispatchTaskRowId}
                   </code>
                 </div>
@@ -296,7 +300,7 @@ function ConversationAudit({
                   {group.events.map((event) => {
                     const audit = describeTaskEventForAudit(event)
                     return (
-                      <div key={event.id} className="grid gap-2 px-3 py-2 text-xs md:grid-cols-[150px_minmax(0,1fr)]">
+                      <div key={event.id} className="grid gap-2 px-3 py-2.5 text-xs md:grid-cols-[160px_minmax(0,1fr)]">
                         <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
                           <span className={`size-2 rounded-full ${toneDotClass(audit.tone)}`} />
                           <span>#{event.eventOrdinal} · {formatTime(event.createdAt)}</span>
@@ -305,13 +309,13 @@ function ConversationAudit({
                           <div className="flex flex-wrap items-center gap-2">
                             <div className="font-medium">{audit.title}</div>
                             {audit.metadata.slice(2, 4).map((item) => (
-                              <span key={`${event.id}-${item.label}`} className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              <span key={`${event.id}-${item.label}`} className="rounded-full border border-border/60 bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-sm">
                                 {item.label}: {item.value}
                               </span>
                             ))}
                           </div>
                           {audit.summary ? (
-                            <p className="mt-0.5 line-clamp-2 text-muted-foreground">{audit.summary}</p>
+                            <p className="mt-0.5 line-clamp-2 leading-5 text-muted-foreground">{audit.summary}</p>
                           ) : null}
                         </div>
                       </div>
@@ -324,15 +328,6 @@ function ConversationAudit({
         </section>
       </div>
     </details>
-  )
-}
-
-function Metric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="min-w-[84px] rounded-md border bg-card px-2.5 py-1.5">
-      <div className="text-[10px] text-muted-foreground">{label}</div>
-      <div className="text-lg font-semibold leading-tight tabular-nums">{value}</div>
-    </div>
   )
 }
 

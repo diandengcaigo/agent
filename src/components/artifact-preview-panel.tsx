@@ -4,6 +4,8 @@ import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock, Copy, Download, E
 import dynamic from 'next/dynamic'
 import { useTheme } from 'next-themes'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
 import ReactDiffViewer, { DiffMethod } from 'react-diff-viewer-continued'
 
 import { buildDiffStyles } from '@/components/diff-viewer-styles'
@@ -44,6 +46,7 @@ type SaveVersionFn = (rawContent: unknown, title?: string) => Promise<void>
  * web_app / document 支持面板内编辑并「提交为新版本」（POST /versions → createArtifactVersion）。
  */
 export function ArtifactPreviewPanel() {
+  const panelRef = useRef<HTMLElement>(null)
   const id = useAppStore((s) => s.previewArtifactId)
   const artifact = useAppStore((s) => (id ? s.artifacts[id] : null))
   const upsertArtifact = useAppStore((s) => s.upsertArtifact)
@@ -56,6 +59,51 @@ export function ArtifactPreviewPanel() {
   const [showCompare, setShowCompare] = useState(false)
   const [compareBaseId, setCompareBaseId] = useState<string | null>(null)
   const [compareTargetId, setCompareTargetId] = useState<string | null>(null)
+
+  useGSAP(
+    () => {
+      const root = panelRef.current
+      if (!root) return
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+      const header = root.querySelector<HTMLElement>('[data-preview-header]')
+      const body = root.querySelector<HTMLElement>('[data-preview-body]')
+      const chips = root.querySelectorAll<HTMLElement>('[data-preview-chip]')
+
+      const tl = gsap.timeline({ defaults: { ease: 'power2.out' } })
+      tl.fromTo(
+        root,
+        { opacity: 0, x: 18, scale: 0.985, filter: 'blur(8px)' },
+        { opacity: 1, x: 0, scale: 1, filter: 'blur(0px)', duration: 0.45 },
+        0,
+      )
+      if (header) {
+        tl.fromTo(
+          header,
+          { opacity: 0, y: -8 },
+          { opacity: 1, y: 0, duration: 0.35 },
+          0.08,
+        )
+      }
+      if (chips.length > 0) {
+        tl.fromTo(
+          chips,
+          { opacity: 0, y: 6 },
+          { opacity: 1, y: 0, duration: 0.28, stagger: 0.04 },
+          0.14,
+        )
+      }
+      if (body) {
+        tl.fromTo(
+          body,
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.4 },
+          0.16,
+        )
+      }
+    },
+    { scope: panelRef, dependencies: [id, showVersions, showCompare, artifact?.version], revertOnUpdate: true },
+  )
 
   // 切到新 artifact 时拉它的版本链
   useEffect(() => {
@@ -121,93 +169,147 @@ export function ArtifactPreviewPanel() {
   const hasMultiple = versionCount > 1
 
   return (
-    <aside className="flex w-1/2 min-w-[420px] shrink-0 flex-col border-l bg-card max-md:fixed max-md:inset-0 max-md:z-40 max-md:w-full max-md:min-w-0">
-      <header className="flex shrink-0 items-center justify-between border-b px-4 py-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <TypeIcon type={artifact.type} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium" title={artifact.title}>
-              {artifact.title}
+    <aside
+      ref={panelRef}
+      className="flex w-1/2 min-w-[420px] shrink-0 flex-col border-l border-border/70 bg-card/70 backdrop-blur-xl max-xl:fixed max-xl:inset-0 max-xl:z-50 max-xl:w-full max-xl:min-w-0"
+      data-motion-surface="artifact-preview"
+    >
+      <header
+        data-preview-header
+        className="flex shrink-0 flex-col gap-3 border-b border-border/70 bg-background/20 px-4 py-3"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-[18px] border border-border/70 bg-background/80 shadow-sm">
+              <TypeIcon type={artifact.type} />
             </div>
-            <div className="text-xs text-muted-foreground">
-              {artifact.type} · v{artifact.version}
-              {hasMultiple && ` / ${versionCount}`}
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium" title={artifact.title}>
+                {artifact.title}
+              </div>
+              <div className="truncate text-xs text-muted-foreground">
+                {artifact.type} · v{artifact.version}
+                {hasMultiple && ` / ${versionCount}`}
+              </div>
             </div>
           </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {hasMultiple && (
+              <>
+                <Button
+                  size="icon"
+                  variant={showCompare ? 'default' : 'ghost'}
+                  onClick={() => {
+                    if (showCompare) setShowCompare(false)
+                    else openCompare()
+                  }}
+                  title="对比版本"
+                  className="rounded-full"
+                >
+                  <GitCompare className="size-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant={showVersions ? 'default' : 'ghost'}
+                  onClick={() => setShowVersions((v) => !v)}
+                  title={`版本历史 (${versionCount} 个)`}
+                  className="rounded-full"
+                >
+                  <History className="size-4" />
+                </Button>
+              </>
+            )}
+            {artifact.type === 'web_app' && (
+              <>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => openPreviewInNewTab(artifact.id)}
+                  title="打开预览 URL"
+                  className="rounded-full"
+                >
+                  <ExternalLink className="size-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => copyPreviewUrl(artifact.id)}
+                  title="复制预览 URL"
+                  className="rounded-full"
+                >
+                  <Copy className="size-4" />
+                </Button>
+              </>
+            )}
+            <a
+              href={`/api/artifacts/${artifact.id}/export`}
+              download
+              title={`下载${
+                artifact.type === 'web_app' || artifact.type === 'project'
+                  ? ' .zip'
+                  : artifact.type === 'document'
+                    ? ' .md'
+                    : artifact.type === 'diagram'
+                      ? ' .mmd'
+                      : artifact.type === 'ppt'
+                        ? '可编辑 .pptx'
+                        : ''
+              }`}
+              className="inline-flex size-8 items-center justify-center rounded-full border border-border/60 bg-background/80 text-foreground/70 shadow-sm transition hover:bg-muted hover:text-foreground"
+            >
+              <Download className="size-4" />
+            </a>
+            <Button size="icon" variant="ghost" onClick={close} title="关闭预览" className="rounded-full">
+              <X className="size-4" />
+            </Button>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {hasMultiple && (
-            <>
-              <Button
-                size="icon"
-                variant={showCompare ? 'default' : 'ghost'}
-                onClick={() => {
-                  if (showCompare) setShowCompare(false)
-                  else openCompare()
-                }}
-                title="对比版本"
-              >
-                <GitCompare className="size-4" />
-              </Button>
-              <Button
-                size="icon"
-                variant={showVersions ? 'default' : 'ghost'}
-                onClick={() => setShowVersions((v) => !v)}
-                title={`版本历史 (${versionCount} 个)`}
-              >
-                <History className="size-4" />
-              </Button>
-            </>
-          )}
-          {artifact.type === 'web_app' && (
-            <>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => openPreviewInNewTab(artifact.id)}
-                title="打开预览 URL"
-              >
-                <ExternalLink className="size-4" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={() => copyPreviewUrl(artifact.id)}
-                title="复制预览 URL"
-              >
-                <Copy className="size-4" />
-              </Button>
-            </>
-          )}
-          <a
-            href={`/api/artifacts/${artifact.id}/export`}
-            download
-            title={`下载${
-              artifact.type === 'web_app' || artifact.type === 'project'
-                ? ' .zip'
-                : artifact.type === 'document'
-                  ? ' .md'
-                  : artifact.type === 'diagram'
-                    ? ' .mmd'
-                    : artifact.type === 'ppt'
-                      ? '可编辑 .pptx'
-                      : ''
-            }`}
-            className="inline-flex size-8 items-center justify-center rounded-lg text-foreground/70 transition hover:bg-muted hover:text-foreground"
+        <div className="flex flex-wrap gap-2 text-[10px]">
+          <span
+            data-preview-chip
+            className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 font-medium text-primary"
           >
-            <Download className="size-4" />
-          </a>
-          <Button size="icon" variant="ghost" onClick={close} title="关闭预览">
-            <X className="size-4" />
-          </Button>
+            <span className="size-1.5 rounded-full bg-primary" />
+            {artifact.type}
+          </span>
+          <span
+            data-preview-chip
+            className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/80 px-2.5 py-1 text-muted-foreground"
+          >
+            <Clock className="size-3" />
+            v{artifact.version}
+          </span>
+          <span
+            data-preview-chip
+            className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/80 px-2.5 py-1 text-muted-foreground"
+          >
+            {hasMultiple ? `${versionCount} 个版本` : '单版本'}
+          </span>
+          <span
+            data-preview-chip
+            className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/80 px-2.5 py-1 text-muted-foreground"
+          >
+            {artifact.type === 'web_app'
+              ? 'Live preview'
+              : artifact.type === 'document'
+                ? 'Document'
+                : artifact.type === 'diagram'
+                  ? 'Diagram'
+                  : artifact.type === 'ppt'
+                    ? 'Deck'
+                    : artifact.type === 'code_file'
+                      ? 'Code'
+                      : 'Workspace'}
+          </span>
         </div>
       </header>
 
       {/* 版本切换条：展开时显示所有版本，点击切换 */}
       {showVersions && versions && versions.length > 0 && (
-        <div className="shrink-0 border-b bg-muted/20 px-3 py-2">
-          <div className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
-            版本历史
+        <div data-preview-chip className="shrink-0 border-b border-border/70 bg-muted/20 px-3 py-2">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">版本历史</div>
+            {versionsLoading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
           </div>
           <div className="flex flex-wrap gap-1">
             {versions.map((v) => {
@@ -218,10 +320,10 @@ export function ArtifactPreviewPanel() {
                   type="button"
                   onClick={() => switchVersion(v.id)}
                   className={cn(
-                    'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] transition',
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition shadow-sm',
                     isCurrent
-                      ? 'border-primary bg-primary/10 text-foreground'
-                      : 'border-transparent hover:border-foreground/20 hover:bg-accent',
+                      ? 'border-primary/25 bg-primary/10 text-foreground'
+                      : 'border-border/70 bg-background/80 hover:border-foreground/20 hover:bg-accent',
                   )}
                   title={`v${v.version} · ${new Date(v.createdAt).toLocaleString('zh-CN')}`}
                 >
@@ -238,23 +340,22 @@ export function ArtifactPreviewPanel() {
               )
             })}
           </div>
-          {versionsLoading && (
-            <div className="mt-1 text-[10px] text-muted-foreground">加载中…</div>
-          )}
         </div>
       )}
 
-      {showCompare && versions && compareBaseId && compareTargetId ? (
-        <VersionCompareView
-          versions={versions}
-          baseId={compareBaseId}
-          targetId={compareTargetId}
-          onBaseChange={setCompareBaseId}
-          onTargetChange={setCompareTargetId}
-        />
-      ) : (
-        <ArtifactView artifact={artifact} onSaveVersion={handleSaveVersion} />
-      )}
+      <div data-preview-body className="min-h-0 flex-1">
+        {showCompare && versions && compareBaseId && compareTargetId ? (
+          <VersionCompareView
+            versions={versions}
+            baseId={compareBaseId}
+            targetId={compareTargetId}
+            onBaseChange={setCompareBaseId}
+            onTargetChange={setCompareTargetId}
+          />
+        ) : (
+          <ArtifactView artifact={artifact} onSaveVersion={handleSaveVersion} />
+        )}
+      </div>
     </aside>
   )
 }
@@ -616,7 +717,7 @@ function MermaidPreview({ content }: { content: Extract<ArtifactContent, { type:
       <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center">
         <AlertCircle className="size-6 text-red-500" />
         <div className="text-sm font-medium">Mermaid 渲染失败</div>
-        <pre className="max-w-full overflow-auto rounded-md bg-muted px-3 py-2 text-left font-mono text-xs text-muted-foreground">
+        <pre className="max-w-full overflow-auto rounded-[14px] bg-muted px-3 py-2 text-left font-mono text-xs text-muted-foreground shadow-sm">
           {error}
         </pre>
       </div>
@@ -627,7 +728,7 @@ function MermaidPreview({ content }: { content: Extract<ArtifactContent, { type:
 
   return (
     <div className="relative size-full bg-zinc-50 dark:bg-zinc-950">
-      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border bg-background/95 p-1 shadow-sm backdrop-blur">
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-[18px] border border-border/70 bg-background/95 p-1 shadow-sm backdrop-blur">
         <Button
           type="button"
           variant="ghost"
@@ -641,7 +742,7 @@ function MermaidPreview({ content }: { content: Extract<ArtifactContent, { type:
         </Button>
         <button
           type="button"
-          className="min-w-12 rounded px-1.5 py-1 text-center font-mono text-[11px] text-muted-foreground transition hover:bg-accent hover:text-foreground"
+          className="min-w-12 rounded-full border border-border/60 bg-background/80 px-1.5 py-1 text-center font-mono text-[11px] text-muted-foreground shadow-sm transition hover:bg-accent hover:text-foreground"
           onClick={() => setZoom(1.25)}
           title="重置缩放"
         >
@@ -665,7 +766,7 @@ function MermaidPreview({ content }: { content: Extract<ArtifactContent, { type:
           style={{ minWidth: `${diagramWidth + 96}px` }}
         >
           <div
-            className="overflow-auto rounded-md bg-white p-4 shadow-sm dark:bg-zinc-900 [&_svg]:h-auto [&_svg]:w-full [&_svg]:max-w-none"
+            className="overflow-auto rounded-[20px] bg-white p-4 shadow-sm dark:bg-zinc-900 [&_svg]:h-auto [&_svg]:w-full [&_svg]:max-w-none"
             style={{
               width: `${diagramWidth}px`,
               minWidth: `${diagramWidth}px`,
@@ -819,7 +920,7 @@ function SlideView({
       style={{ background: hx(t.background) }}
     >
       <div
-        className="aspect-video w-full max-w-3xl overflow-hidden rounded-lg shadow-md"
+        className="aspect-video w-full max-w-3xl overflow-hidden rounded-[22px] shadow-md"
         style={{
           border: `1px solid ${hx(t.divider)}`,
           fontFamily: `${t.fontBody}, system-ui, sans-serif`,
@@ -986,7 +1087,7 @@ function BulletsBlock({
         return (
           <li
             key={`${text}-${index}`}
-            className="flex min-w-0 items-start gap-2 rounded-md px-3 py-1.5 text-sm leading-relaxed"
+            className="flex min-w-0 items-start gap-2 rounded-[14px] px-3 py-1.5 text-sm leading-relaxed"
             style={{
               background: centered ? 'rgba(255,255,255,0.10)' : hx(theme.background),
               border: centered ? '1px solid rgba(255,255,255,0.16)' : `1px solid ${hx(theme.divider)}`,
@@ -1015,7 +1116,7 @@ function MetricBlock({
   const color = hx(toneColor(block.tone, theme))
   return (
     <div
-      className="min-w-0 rounded-lg border px-3 py-2"
+      className="min-w-0 rounded-[16px] border px-3 py-2"
       style={{ background: hx(theme.background), borderColor: hx(theme.divider) }}
     >
       <div className="line-clamp-1 text-[11px] font-medium uppercase tracking-wide" style={{ color: hx(theme.textMuted) }}>
@@ -1045,7 +1146,7 @@ function QuoteBlock({
   const hx = (c: string) => `#${c}`
   return (
     <blockquote
-      className="min-w-0 rounded-lg border-l-4 px-4 py-3"
+      className="min-w-0 rounded-[16px] border-l-4 px-4 py-3"
       style={{
         background: centered ? 'rgba(255,255,255,0.10)' : hx(theme.background),
         borderColor: centered ? '#FFFFFF' : hx(theme.primary),
@@ -1074,7 +1175,7 @@ function TimelineBlock({
   return (
     <div className="grid min-w-0 grid-cols-2 gap-2 overflow-hidden">
       {block.items.slice(0, 6).map((item, index) => (
-        <div key={`${item.label}-${index}`} className="min-w-0 rounded-md border px-3 py-2" style={{ background: hx(theme.background), borderColor: hx(theme.divider) }}>
+        <div key={`${item.label}-${index}`} className="min-w-0 rounded-[14px] border px-3 py-2" style={{ background: hx(theme.background), borderColor: hx(theme.divider) }}>
           <div className="line-clamp-1 text-[11px] font-semibold" style={{ color: hx(theme.primary) }}>{item.label}</div>
           {item.title && <div className="line-clamp-1 text-sm font-medium" style={{ color: hx(theme.textBody) }}>{item.title}</div>}
           {item.text && <div className="mt-0.5 line-clamp-2 break-words text-xs [overflow-wrap:anywhere]" style={{ color: hx(theme.textMuted) }}>{item.text}</div>}
@@ -1098,7 +1199,7 @@ function ColumnsBlock({
       style={{ gridTemplateColumns: `repeat(${Math.max(1, block.columns.length)}, minmax(0, 1fr))` }}
     >
       {block.columns.map((column, index) => (
-        <div key={index} className="min-w-0 rounded-lg border p-3" style={{ background: hx(theme.background), borderColor: hx(theme.divider) }}>
+        <div key={index} className="min-w-0 rounded-[16px] border p-3" style={{ background: hx(theme.background), borderColor: hx(theme.divider) }}>
           {column.title && <div className="mb-2 line-clamp-1 text-sm font-semibold" style={{ color: hx(theme.primary) }}>{column.title}</div>}
           <div className="space-y-1.5 overflow-hidden">
             {(column.blocks ?? []).slice(0, 4).map((child, childIndex) => (
@@ -1138,7 +1239,7 @@ function CalloutBlock({
   const color = hx(toneColor(block.tone, theme))
   return (
     <div
-      className="min-w-0 rounded-lg border px-3 py-2"
+      className="min-w-0 rounded-[16px] border px-3 py-2 shadow-sm"
       style={{
         background: centered ? 'rgba(255,255,255,0.10)' : hx(theme.background),
         borderColor: centered ? 'rgba(255,255,255,0.18)' : color,
@@ -1192,6 +1293,14 @@ function CodeFileView({
   const [size, setSize] = useState(content.sizeBytes)
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -1239,8 +1348,13 @@ function CodeFileView({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(draft)
+      if (!mountedRef.current) return
       setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
+      window.setTimeout(() => {
+        if (mountedRef.current) {
+          setCopied(false)
+        }
+      }, 1500)
     } catch {
       // 剪贴板不可用时静默忽略
     }
@@ -1404,8 +1518,8 @@ function ProjectView({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-72 shrink-0 flex-col border-r bg-muted/10">
-        <div className="shrink-0 border-b px-3 py-2">
+      <aside className="flex w-72 shrink-0 flex-col border-r border-border/70 bg-muted/20 backdrop-blur-xl">
+        <div className="shrink-0 border-b border-border/70 px-3 py-2">
           <div className="flex items-center gap-2 text-xs font-medium">
             <FolderGit2 className="size-4 text-muted-foreground" />
             <span>项目文件</span>

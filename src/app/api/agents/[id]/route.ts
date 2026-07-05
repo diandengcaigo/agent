@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { AgentServiceError, deleteCustomAgent, updateCustomAgent } from '@/server/agent-service'
+import { statusForErrorMessage } from '@/server/api-error'
+import { deleteCustomAgent, updateCustomAgent } from '@/server/agent-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -43,15 +44,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ agent })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    const status =
-      err instanceof AgentServiceError && err.code === 'AGENT_NOT_FOUND'
-        ? 404
-        : err instanceof AgentServiceError && err.code === 'AGENT_UPDATE_VALIDATION'
-          ? 400
-          : err instanceof AgentServiceError
-            ? 500
-            : 500
-    return NextResponse.json({ error: message }, { status })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }
 
@@ -62,14 +55,6 @@ export async function DELETE(_req: Request, ctx: RouteContext) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    const status =
-      err instanceof AgentServiceError && err.code === 'AGENT_NOT_FOUND'
-        ? 404
-        : err instanceof AgentServiceError && err.code === 'AGENT_BUILTIN_DELETE'
-          ? 403
-          : err instanceof AgentServiceError
-            ? 500
-            : 500
-    return NextResponse.json({ error: message }, { status })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

@@ -22,10 +22,7 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    const status =
-      err instanceof ConversationServiceError && err.code === 'CONVERSATION_NOT_FOUND'
-        ? 404
-        : 500
+    const status = /Conversation not found/i.test(message) ? 404 : 500
     return NextResponse.json({ error: message }, { status })
   }
 }
@@ -83,13 +80,21 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     const status =
-      err instanceof ConversationServiceError && err.code === 'CONVERSATION_NOT_FOUND'
-        ? 404
-        : err instanceof ConversationServiceError && err.code === 'ACTIVE_AGENT_RUNS'
-          ? 409
-          : err instanceof ConversationServiceError
-            ? 500
-            : 500
+      /not found/i.test(message) ||
+      /title cannot be empty/i.test(message) ||
+      /title too long/i.test(message) ||
+      /at least one agent is required/i.test(message) ||
+      /single conversation requires exactly one agent/i.test(message) ||
+      /group conversation requires at least two agents/i.test(message) ||
+      /agents not found/i.test(message) ||
+      /path does not exist/i.test(message) ||
+      /not a directory/i.test(message) ||
+      /not readable\/writable/i.test(message) ||
+      /path is not allowed/i.test(message) ||
+      /only user messages can be withdrawn/i.test(message) ||
+      /pin_limit_exceeded/i.test(message)
+        ? 400
+        : 500
     return NextResponse.json({ error: message }, { status })
   }
 }

@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button'
 import {
   approvePendingMcpToolApproval,
   fetchPendingMcpToolApprovals,
+  isStalePendingActionError,
   rejectPendingMcpToolApproval,
+  stalePendingActionMessage,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAppStore, usePendingMcpToolApprovals } from '@/stores/app-store'
@@ -37,7 +39,16 @@ export function PendingMcpToolApprovalsPanel({ conversationId }: { conversationI
   if (pending.length === 0) return null
 
   return (
-    <div className="shrink-0 space-y-2 border-t bg-sky-50/50 px-4 py-2.5 dark:bg-sky-950/10">
+    <section className="surface-panel-soft shrink-0 space-y-2 rounded-[26px] border border-border/70 px-3 py-3 shadow-sm">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <div>
+          <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">MCP approvals</div>
+          <div className="mt-1 text-sm font-medium">等待授权的外部工具调用</div>
+        </div>
+        <div className="rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-sky-700 dark:text-sky-300">
+          {pending.length} 条
+        </div>
+      </div>
       {pending.map((approval) => (
         <PendingMcpToolApprovalCard
           key={approval.id}
@@ -45,7 +56,7 @@ export function PendingMcpToolApprovalsPanel({ conversationId }: { conversationI
           pending={approval}
         />
       ))}
-    </div>
+    </section>
   )
 }
 
@@ -59,6 +70,7 @@ function PendingMcpToolApprovalCard({
   const agent = useAppStore((s) => s.agents[pending.agentId])
   const [busy, setBusy] = useState<null | 'approve' | 'reject'>(null)
   const [error, setError] = useState<string | null>(null)
+  const [stale, setStale] = useState(false)
   const argsPreview = useMemo(() => formatArgsPreview(pending.args), [pending.args])
 
   const handleApprove = useCallback(async () => {
@@ -67,7 +79,12 @@ function PendingMcpToolApprovalCard({
     try {
       await approvePendingMcpToolApproval(conversationId, pending.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (isStalePendingActionError(err)) {
+        setStale(true)
+        setError(stalePendingActionMessage('这个 MCP 授权'))
+      } else {
+        setError(err instanceof Error ? err.message : String(err))
+      }
       setBusy(null)
     }
   }, [conversationId, pending.id])
@@ -78,7 +95,12 @@ function PendingMcpToolApprovalCard({
     try {
       await rejectPendingMcpToolApproval(conversationId, pending.id)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (isStalePendingActionError(err)) {
+        setStale(true)
+        setError(stalePendingActionMessage('这个 MCP 授权'))
+      } else {
+        setError(err instanceof Error ? err.message : String(err))
+      }
       setBusy(null)
     }
   }, [conversationId, pending.id])
@@ -86,8 +108,8 @@ function PendingMcpToolApprovalCard({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 rounded-lg border border-sky-200 bg-card px-3 py-2 text-xs shadow-sm',
-        'dark:border-sky-900/50',
+        'flex items-center gap-3 rounded-[20px] border border-border/70 bg-background/90 px-3 py-3 text-xs shadow-sm backdrop-blur-sm transition',
+        'hover:border-border/90 hover:bg-background',
       )}
     >
       <div className="flex shrink-0 items-center gap-2">
@@ -96,16 +118,17 @@ function PendingMcpToolApprovalCard({
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="shrink-0 font-medium">{agent?.name ?? 'Agent'}</span>
-          <span className="shrink-0 text-muted-foreground">请求调用外部 MCP</span>
-          <code className="truncate font-mono text-[11px]">{pending.exportedToolName}</code>
+          <span className="inline-flex shrink-0 items-center rounded-full border border-border/70 bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            mcp
+          </span>
+          <code className="min-w-0 truncate font-mono text-[11px] text-foreground/90">{pending.exportedToolName}</code>
         </div>
-        <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
           <span className="shrink-0">{pending.serverName}</span>
-          <span>·</span>
           <span className="truncate font-mono">{argsPreview}</span>
-          {error && <span className="text-destructive">· {error}</span>}
+          {error && <span className={stale ? 'text-amber-700 dark:text-amber-300' : 'text-destructive'}>· {error}</span>}
         </div>
       </div>
 
@@ -114,8 +137,8 @@ function PendingMcpToolApprovalCard({
           size="sm"
           variant="ghost"
           onClick={handleReject}
-          disabled={!!busy}
-          className="h-7 px-2.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
+          disabled={!!busy || stale}
+          className="h-7 rounded-full px-2.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
           title="拒绝"
         >
           {busy === 'reject' ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
@@ -124,8 +147,8 @@ function PendingMcpToolApprovalCard({
         <Button
           size="sm"
           onClick={handleApprove}
-          disabled={!!busy}
-          className="h-7 bg-[#3370FF] px-2.5 text-white hover:bg-[#2860e5]"
+          disabled={!!busy || stale}
+          className="h-7 rounded-full bg-[#3370FF] px-2.5 text-white hover:bg-[#2860e5]"
           title="批准"
         >
           {busy === 'approve' ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}

@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+import { statusForErrorMessage } from '@/server/api-error'
 import { listProfiles, createProfile } from '@/server/profile-service'
 
 export async function GET() {
@@ -45,6 +46,6 @@ export async function POST(req: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to create profile'
     console.warn('[api/profiles] create failed', err)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

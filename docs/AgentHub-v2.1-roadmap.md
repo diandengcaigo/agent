@@ -22,6 +22,58 @@
 
 ---
 
+## PAAC 企业实施基线推进（2026-06-28）
+
+> 这条线是当前阶段的新增主线，来自两份 PAAC HTML 基线文档的差异分析。
+>
+> PAAC 控制台见：`src/app/management/paac/page.tsx`
+>
+> 对应的详细执行计划见：`docs/superpowers/plans/2026-06-28-paac-v6x-gap-plan.md`
+>
+> 对应的执行登记册见：`docs/paac-gap-registry.md`
+
+### 当前已完成
+
+- PAAC 项目、任务、事件、审批的服务层闭环已接入 AgentHub。
+- `/management` 已能操作 PAAC Projects 面板。
+- 任务/审批生命周期会自动写入 project events。
+- PAAC diff ledger 已补入 `docs/paac-diff-ledger.md`，boundary lock 已补入 `docs/paac-boundary-lock.md`。
+- 企业验收入口已落地为 `src/server/paac-enterprise-acceptance.ts` 和 `src/app/api/projects/[id]/enterprise-acceptance/route.ts`，管理面可直接运行 acceptance report。
+- delivery dossier 已落地为 `src/server/paac-delivery-dossier.ts` 和 `src/app/api/projects/[id]/delivery-dossier/route.ts`，管理面可直接运行交付支持包与冻结基线检查。
+- 责任域基线已补入 `docs/paac-raci.md` 与 `.github/CODEOWNERS`。
+- runtime provider catalog 已补入 `src/server/runtime-provider-catalog.ts`、`src/app/api/runtime/providers/route.ts`，并在管理面展示。
+- PAAC 备份/恢复统一入口已补入 `src/app/api/paac/backup/route.ts` 与 `src/app/api/paac/restore/*`。
+
+### 当前已完成的主任务
+
+| 序号 | 任务 | 目标 |
+|---|---|---|
+| 1 | PAAC 差异总账 | 把 `PAAC-115..166` 逐项拆成可追踪任务 |
+| 2 | 完成定义与边界锁定 | 明确当前阶段做什么、不做什么 |
+| 3 | RACI / CODEOWNERS / 责任域 | 为企业级改动建立审批边界 |
+| 4 | Enterprise Acceptance Automation | 先把验收变成可执行流程 |
+| 5 | 第一条 Enterprise Vertical Slice | ✅ 已落地 | `src/server/paac-delivery-dossier.ts` + `docs/paac-vertical-slice-01.md` |
+| 6 | 迁移 / 备份 / 恢复 / 升级验收 | ✅ 已落地 | `src/app/api/paac/backup/*` + `src/app/api/paac/restore/*` |
+| 7 | Customer Handover / Support Pack | ✅ 已落地 | `docs/paac-support-pack.md` + delivery dossier |
+| 8 | runtime/provider catalog | ✅ 已落地 | `src/server/runtime-provider-catalog.ts` + `/api/runtime/providers` |
+| 9 | 安全 / 隔离 / 可观测性 / 供应链 | ✅ 已落地 | `docs/paac-compliance-baseline.md` + `docs/paac-supply-chain.md` |
+| 10 | PAAC-157..166 runtime 扩展 PR | ✅ 已落地 | `docs/paac-runtime-extension-prs.md` |
+| 11 | V6.1 冻结与收口 | ✅ 已落地 | `docs/paac-freeze-baseline.md` |
+
+这组任务已经完成闭环，后续推进只保留正式变更入口和 runtime 扩展研究，不再把它们当成当前阻塞项。
+
+### 推荐推进顺序
+
+`gap-registry -> boundary-lock -> raci-baseline -> acceptance-runner -> vertical-slice-01 -> ops-pack -> provider-catalog -> freeze-baseline`
+
+### 这条线的原则
+
+- 不再继续扩写“大而全架构”，先做真实实现和证据。
+- 先做验收闭环，再做 runtime 扩展。
+- 交付与交接包必须和 runbook、备份恢复、证据包一起落地。
+
+---
+
 ## 路线 A：产品化（4 阶段）
 
 ### A1 · 数据目录可配置（L1 改动）
@@ -64,9 +116,11 @@
 
 | 文件 | 用途 |
 |------|------|
-| `Dockerfile` | `FROM node:22-alpine`，安装 better-sqlite3 编译依赖，`pnpm build && pnpm start` |
+| `Dockerfile` | `FROM node:22-alpine`，多阶段构建，最终运行镜像走 standalone 输出 |
 | `docker-compose.yml` | 映射 `./agenthub-data:/app/.agenthub-data` 持久化，暴露 3000，设 `AGENTHUB_DATA_DIR` |
-| `.dockerignore` | 排除 node_modules、.git、e2e、mobile |
+| `.dockerignore` | 排除 node_modules、.git、e2e、mobile，保留构建所需脚本 |
+
+**验证状态**：`docker compose config` 已通过；镜像构建需要本机 Docker daemon 复核。
 
 ---
 

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { ConversationServiceError, toggleBookmarkedMessage } from '@/server/conversation-service'
+import { statusForErrorMessage } from '@/server/api-error'
+import { toggleBookmarkedMessage } from '@/server/conversation-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -24,14 +25,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    const status =
-      err instanceof ConversationServiceError && err.code === 'MESSAGE_NOT_FOUND'
-        ? 404
-        : err instanceof ConversationServiceError && err.code === 'MESSAGE_NOT_EDITABLE'
-          ? 409
-          : err instanceof ConversationServiceError
-            ? 500
-            : 500
-    return NextResponse.json({ error: message }, { status })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

@@ -2,7 +2,7 @@
 
 import { Database, FolderOpen, Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,16 +17,28 @@ export function InstancePicker({ dataDir, isFirstRun }: Props) {
   const [state, setState] = useState<'idle' | 'creating' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [customDir, setCustomDir] = useState('')
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   async function handleInitialize() {
-    setState('creating')
-    setErrorMsg(null)
+    if (mountedRef.current) {
+      setState('creating')
+      setErrorMsg(null)
+    }
     try {
       const response = await fetch('/api/instance/init', { method: 'POST' })
       const payload = (await response.json().catch(() => ({}))) as { created?: boolean; existed?: boolean; error?: string }
       if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      if (!mountedRef.current) return
       router.refresh()
     } catch (err) {
+      if (!mountedRef.current) return
       setState('error')
       setErrorMsg(err instanceof Error ? err.message : String(err))
     }
@@ -35,75 +47,109 @@ export function InstancePicker({ dataDir, isFirstRun }: Props) {
   async function handleUseExisting() {
     const dir = customDir.trim()
     if (!dir) return
-    setErrorMsg(null)
+    if (mountedRef.current) {
+      setErrorMsg(null)
+    }
     try {
       document.cookie = `agenthub-data-dir=${encodeURIComponent(dir)}; path=/; max-age=${60 * 60 * 24 * 365}`
+      if (!mountedRef.current) return
       router.refresh()
     } catch (err) {
+      if (!mountedRef.current) return
       setState('error')
       setErrorMsg(err instanceof Error ? err.message : String(err))
     }
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <Database className="size-10 text-muted-foreground" />
-        <h1 className="text-2xl font-semibold tracking-normal">AgentHub Instance Setup</h1>
-        <p className="max-w-md text-sm text-muted-foreground">
-          {isFirstRun
-            ? 'Welcome! Initialize a new AgentHub instance to get started.'
-            : 'No instance found. Initialize a new one or point to an existing data directory.'}
-        </p>
-      </div>
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-6">
+      <section className="surface-panel-strong w-full max-w-5xl overflow-hidden rounded-[34px] p-5 md:p-6">
+        <div className="grid gap-5 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
+          <div className="space-y-5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-background/80 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.24em] text-primary shadow-sm">
+              Instance setup
+            </div>
+            <div className="space-y-3">
+              <div className="flex size-14 items-center justify-center rounded-[1.4rem] border border-border/70 bg-background/80 shadow-sm">
+                <Database className="size-6 text-muted-foreground" />
+              </div>
+              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">准备一个新的 AgentHub 实例</h1>
+              <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-[15px]">
+                {isFirstRun
+                  ? '初始化一个新实例，开始你的多 Agent 工作台。'
+                  : '未发现实例。你可以新建一个，或者绑定已有的数据目录继续使用。'}
+              </p>
+            </div>
 
-      {errorMsg ? (
-        <div className="w-full max-w-md rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-          {errorMsg}
-        </div>
-      ) : null}
-
-      <div className="flex w-full max-w-md flex-col gap-4">
-        <div className="rounded-md border bg-card p-4">
-          <div className="mb-2 flex items-center gap-2 text-sm">
-            <FolderOpen className="size-4 text-muted-foreground" />
-            <span className="text-muted-foreground">Data directory</span>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <div className="rounded-[22px] border border-border/70 bg-background/80 px-4 py-3 shadow-sm">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Safe default</div>
+                <div className="mt-1 text-sm font-medium">Start sandboxed</div>
+                <div className="mt-1 text-xs text-muted-foreground">默认不碰真实代码。</div>
+              </div>
+              <div className="rounded-[22px] border border-border/70 bg-background/80 px-4 py-3 shadow-sm">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Data path</div>
+                <div className="mt-1 text-sm font-medium">Local storage</div>
+                <div className="mt-1 text-xs text-muted-foreground">SQLite + workspace files。</div>
+              </div>
+              <div className="rounded-[22px] border border-border/70 bg-background/80 px-4 py-3 shadow-sm">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Next move</div>
+                <div className="mt-1 text-sm font-medium">Create or attach</div>
+                <div className="mt-1 text-xs text-muted-foreground">初始化或接入既有目录。</div>
+              </div>
+            </div>
           </div>
-          <code className="block rounded bg-muted px-2 py-1 text-xs break-all">{dataDir}</code>
-        </div>
 
-        <Button
-          onClick={handleInitialize}
-          disabled={state === 'creating'}
-          className="w-full"
-        >
-          {state === 'creating' ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Database className="size-4" />
-          )}
-          Initialize Instance
-        </Button>
+          <div className="space-y-4 rounded-[30px] border border-border/70 bg-background/80 p-4 shadow-sm">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Data directory</div>
+                <code className="mt-2 block break-all rounded-[20px] border border-border/70 bg-background/80 px-3 py-2 text-xs leading-5 shadow-sm">
+                  {dataDir}
+                </code>
+              </div>
+              <div className="rounded-[20px] border border-border/70 bg-background/80 px-3 py-2 text-right shadow-sm">
+                <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Status</div>
+                <div className="mt-1 text-sm font-medium">
+                  {state === 'creating' ? 'Creating' : state === 'error' ? 'Needs attention' : 'Ready'}
+                </div>
+              </div>
+            </div>
 
-        <div className="flex items-center gap-2">
-          <div className="h-px flex-1 bg-border" />
-          <span className="text-xs text-muted-foreground">or</span>
-          <div className="h-px flex-1 bg-border" />
-        </div>
+            {errorMsg ? (
+              <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                {errorMsg}
+              </div>
+            ) : null}
 
-        <div className="flex items-center gap-2">
-          <Input
-            value={customDir}
-            onChange={(e) => setCustomDir(e.currentTarget.value)}
-            placeholder="Enter existing data directory path"
-            className="flex-1 text-sm"
-          />
-          <Button variant="outline" onClick={handleUseExisting} disabled={!customDir.trim()}>
-            <FolderOpen className="size-4" />
-            Use Existing
-          </Button>
+            <div className="space-y-3">
+              <Button onClick={handleInitialize} disabled={state === 'creating'} className="w-full rounded-[20px] shadow-sm">
+                {state === 'creating' ? <Loader2 className="size-4 animate-spin" /> : <Database className="size-4" />}
+                Initialize Instance
+              </Button>
+
+              <div className="flex items-center gap-2">
+                <div className="h-px flex-1 bg-border" />
+                <span className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">or attach existing</span>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Input
+                  value={customDir}
+                  onChange={(e) => setCustomDir(e.currentTarget.value)}
+                  placeholder="Enter existing data directory path"
+                  className="flex-1 text-sm"
+                />
+                <Button variant="outline" onClick={handleUseExisting} disabled={!customDir.trim()} className="rounded-[20px] shadow-sm">
+                  <FolderOpen className="size-4" />
+                  Use Existing
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </main>
   )
 }

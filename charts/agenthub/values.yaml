@@ -1,0 +1,22 @@
+replicaCount: 1
+
+image:
+  repository: agenthub
+  tag: local
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 3000
+
+env:
+  AGENTHUB_DATA_DIR: /app/.agenthub-data
+  NODE_ENV: production
+
+resources: {}
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

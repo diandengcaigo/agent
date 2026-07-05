@@ -35,8 +35,9 @@ export function QuotedMessage({
   return (
     <div
       className={cn(
-        'flex items-start gap-2 rounded-md border border-l-[3px] border-l-primary/50 bg-muted/40 px-2 py-1.5 text-xs',
-        onClick && 'cursor-pointer transition hover:bg-muted/70 hover:border-l-primary/70',
+        'surface-panel-soft flex items-start gap-2 rounded-[22px] border border-primary/15 border-l-[4px] border-l-primary/55 bg-[linear-gradient(180deg,rgba(51,112,255,0.08),rgba(51,112,255,0.03))] px-3 py-2.5 text-xs shadow-sm transition-[transform,box-shadow,border-color,background-color] duration-200',
+        onClick &&
+          'cursor-pointer hover:-translate-y-0.5 hover:border-primary/25 hover:bg-[linear-gradient(180deg,rgba(51,112,255,0.12),rgba(51,112,255,0.06))] hover:shadow-md',
       )}
       onClick={onClick}
     >
@@ -47,8 +48,15 @@ export function QuotedMessage({
         <div className="mt-0.5 size-4 shrink-0 rounded-full bg-muted-foreground/20" />
       )}
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-medium text-muted-foreground">回复 {speakerName}</div>
-        <div className="truncate text-muted-foreground/80">{summary}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+            回复 {speakerName}
+          </div>
+          <span className="rounded-full border border-border/70 bg-background/85 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-sm">
+            引用
+          </span>
+        </div>
+        <div className="mt-0.5 line-clamp-2 text-muted-foreground/80 leading-5">{summary}</div>
       </div>
       {onDismiss && (
         <button
@@ -57,7 +65,7 @@ export function QuotedMessage({
             e.stopPropagation()
             onDismiss()
           }}
-          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="rounded-full p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
           title="取消引用"
         >
           <X className="size-3" />

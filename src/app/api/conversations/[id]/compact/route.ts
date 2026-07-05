@@ -13,15 +13,11 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    const status =
-      err instanceof ContextCompactionError && err.code === 'CONVERSATION_NOT_FOUND'
-        ? 404
-        : err instanceof ContextCompactionError &&
-            (err.code === 'NO_COMPACTABLE_HISTORY' || err.code === 'NO_COMPACTABLE_TEXT')
-          ? 409
-          : err instanceof ContextCompactionError
-            ? 500
-            : 500
+    const status = /Conversation not found/i.test(message)
+      ? 404
+      : /No compactable history yet|No compactable text in selected history/i.test(message)
+        ? 400
+        : 500
     return NextResponse.json({ error: message }, { status })
   }
 }

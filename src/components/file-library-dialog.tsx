@@ -46,6 +46,14 @@ export function FileLibraryDialog({
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const pending = usePendingAttachments(conversationId)
   const pendingIds = new Set(pending.map((a) => a.id))
@@ -66,11 +74,20 @@ export function FileLibraryDialog({
 
   useEffect(() => {
     if (!open) return
-    setLoading(true)
+    if (mountedRef.current) {
+      setLoading(true)
+    }
     fetchAttachments(conversationId)
-      .then(setAttachments)
+      .then((list) => {
+        if (!mountedRef.current) return
+        setAttachments(list)
+      })
       .catch((err) => console.error('[FileLibraryDialog] load', err))
-      .finally(() => setLoading(false))
+      .finally(() => {
+        if (mountedRef.current) {
+          setLoading(false)
+        }
+      })
   }, [open, conversationId])
 
   const images = attachments.filter((a) => a.kind === 'image')
@@ -78,16 +95,21 @@ export function FileLibraryDialog({
 
   const handleUpload = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
-    setUploadingCount((n) => n + fileList.length)
+    if (mountedRef.current) {
+      setUploadingCount((n) => n + fileList.length)
+    }
     await Promise.all(
       Array.from(fileList).map(async (f) => {
         try {
           const att = await uploadAttachmentAPI(conversationId, f)
+          if (!mountedRef.current) return
           setAttachments((prev) => [att, ...prev])
         } catch (err) {
           console.error('[FileLibraryDialog] upload', err)
         } finally {
-          setUploadingCount((n) => Math.max(0, n - 1))
+          if (mountedRef.current) {
+            setUploadingCount((n) => Math.max(0, n - 1))
+          }
         }
       }),
     )
@@ -95,15 +117,20 @@ export function FileLibraryDialog({
 
   const confirmDelete = async () => {
     if (!deleteTargetId) return
-    setDeleting(true)
+    if (mountedRef.current) {
+      setDeleting(true)
+    }
     try {
       await deleteAttachmentAPI(deleteTargetId)
+      if (!mountedRef.current) return
       setAttachments((prev) => prev.filter((a) => a.id !== deleteTargetId))
       setDeleteTargetId(null)
     } catch (err) {
       console.error('[FileLibraryDialog] delete', err)
     } finally {
-      setDeleting(false)
+      if (mountedRef.current) {
+        setDeleting(false)
+      }
     }
   }
 

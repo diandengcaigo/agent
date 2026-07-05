@@ -45,6 +45,7 @@ import { executeOrchestratorRun as executeOrchestratorRunImpl } from './agent-ru
 import { buildAdapterInput, consumeStream } from './agent-runner-runtime'
 export { normalizeRemediationPlanItem } from './agent-runner-execution'
 import type { ChildTaskContext, RunArgs, RunExecutionResult, RunResult } from './agent-runner-types'
+import { completeDurableWorkflowByRunId, createDurableWorkflow } from './durable-workflow-service'
 
 export type {
   AgentTargetResolution,
@@ -158,7 +159,7 @@ async function executeRun(runId: string, signal: AbortSignal, args: RunArgs): Pr
   }
 
   // 写 run 记录 + 发 run.start
-  await insertRun(runId, args, agent.id)
+  await insertRun(runId, args, agent)
   publish({
     type: 'run.start',
     conversationId: args.conversationId,
@@ -710,15 +711,21 @@ function emitPersistedHandoffResult(result: PersistedHandoffResult): void {
 
 
 // ─── DB / 事件辅助 ─────────────────────────────────────────
-async function insertRun(runId: string, args: RunArgs, agentId: string) {
+async function insertRun(runId: string, args: RunArgs, agent: AgentRow) {
   await db.insert(schema.agentRuns).values({
     id: runId,
     conversationId: args.conversationId,
-    agentId,
+    agentId: agent.id,
     triggerMessageId: args.triggerMessageId,
     status: 'running',
     parentRunId: args.parentRunId,
     startedAt: Date.now(),
+  })
+  await createDurableWorkflow(args.conversationId, {
+    runId,
+    workflowName: agent.isOrchestrator ? 'orchestrator' : 'agent',
+    leaseOwner: agent.id,
+    leaseMs: 5 * 60_000,
   })
 }
 
@@ -750,6 +757,7 @@ async function finalize(
     .update(schema.agentRuns)
     .set({ status, finishedAt, error: error ?? null })
     .where(eq(schema.agentRuns.id, runId))
+  await completeDurableWorkflowByRunId(runId, status, error ?? null)
 
   await db
     .update(schema.messages)

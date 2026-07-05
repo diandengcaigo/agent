@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { statusForErrorMessage } from '@/server/api-error'
 import { exportAgentConfig } from '@/server/agent-config-service'
 
 interface RouteContext {
@@ -13,6 +14,6 @@ export async function GET(_req: Request, ctx: RouteContext) {
     return NextResponse.json({ payload })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

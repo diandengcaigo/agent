@@ -1,16 +1,23 @@
 services:
   agenthub:
     build: .
+    image: agenthub:local
     ports:
       - '${PORT:-3000}:3000'
     volumes:
       - agenthub-data:/app/.agenthub-data
     environment:
       - AGENTHUB_DATA_DIR=/app/.agenthub-data
+      - NODE_ENV=production
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
     restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:3000/api/platform']
+      interval: 30s
+      timeout: 3s
+      retries: 5
 
 volumes:
   agenthub-data:

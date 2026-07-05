@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { eq } from 'drizzle-orm'
 
-import { db, schema } from '@/db/client'
+import { statusForErrorMessage } from '@/server/api-error'
 import { sendNotification } from '@/server/notify-service'
 
 interface RouteContext {
@@ -34,6 +34,6 @@ export async function POST(_req: Request, ctx: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[api/notification-channels/test] failed', message)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
+import { getConversationById } from '@/server/conversation-service'
 import {
   deploySelectedArtifact,
   handleDeployCommand,
@@ -20,7 +21,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
   const { id } = await ctx.params
   const conversation = await getConversationById(id)
   if (!conversation) {
-    return NextResponse.json({ error: `Conversation not found: ${id}` }, { status: 404 })
+    return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
   }
   try {
     const candidates = await listDeployCandidates(id)
@@ -53,6 +54,7 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 500 })
+    const status = /Conversation not found/i.test(message) || /Artifact not found/i.test(message) ? 404 : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

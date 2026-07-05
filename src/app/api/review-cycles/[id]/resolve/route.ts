@@ -30,22 +30,12 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[review-cycles] resolve POST error:', message)
-    if (err instanceof ReviewServiceError) {
-      return NextResponse.json({ error: message }, { status: getReviewCycleResolveStatus(err.code) })
-    }
-    return NextResponse.json({ error: message }, { status: 500 })
-  }
-}
-
-function getReviewCycleResolveStatus(
-  code: ReviewServiceError['code'],
-): 404 | 409 | 500 {
-  switch (code) {
-    case 'REVIEW_CYCLE_NOT_FOUND':
-      return 404
-    case 'REVIEW_CYCLE_RESOLVE_INVALID_STATUS':
-      return 409
-    default:
-      return 500
+    const status =
+      /Review cycle not found/i.test(message)
+        ? 404
+        : /must be completed/i.test(message)
+          ? 400
+          : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

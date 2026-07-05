@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { CronServiceError, deleteCronJob, updateCronJob } from '@/server/cron-service'
+import { statusForErrorMessage } from '@/server/api-error'
+import { deleteCronJob, updateCronJob } from '@/server/cron-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -37,13 +38,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[cron-jobs] PATCH error:', message)
-    if (err instanceof CronServiceError && err.code === 'CRON_INVALID_SCHEDULE') {
-      return NextResponse.json({ error: message }, { status: 400 })
-    }
-    if (err instanceof CronServiceError && err.code === 'CRON_JOB_NOT_FOUND') {
-      return NextResponse.json({ error: message }, { status: 404 })
-    }
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }
 
@@ -56,9 +51,6 @@ export async function DELETE(_req: Request, ctx: RouteContext) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[cron-jobs] DELETE error:', message)
-    if (err instanceof CronServiceError && err.code === 'CRON_JOB_NOT_FOUND') {
-      return NextResponse.json({ error: message }, { status: 404 })
-    }
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
   }
 }

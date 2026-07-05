@@ -4,6 +4,8 @@ import { db, schema } from '@/db/client'
 import type { ProjectEventOutboxRow, ProjectEventRow } from '@/db/schema'
 import { newProjectEventId, newProjectEventOutboxId } from '@/server/ids'
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
 export interface AppendProjectEventInput {
   projectId: string
   taskId?: string | null
@@ -75,70 +77,49 @@ export async function listProjectEventsAfter(
 }
 
 export async function appendProjectEvent(input: AppendProjectEventInput): Promise<ProjectEventRow> {
+  return db.transaction((tx) => appendProjectEventInTransaction(tx, input))
+}
+
+export function appendProjectEventInTransaction(
+  tx: Transaction,
+  input: AppendProjectEventInput,
+): ProjectEventRow {
   const type = normalizeRequired(input.type, 'type')
-  return db.transaction((tx) => {
-    const existing = input.idempotencyKey
-      ? tx
-          .select()
-          .from(schema.projectEvents)
-          .where(
-            and(
-              eq(schema.projectEvents.projectId, input.projectId),
-              eq(schema.projectEvents.idempotencyKey, input.idempotencyKey),
-            ),
-          )
-          .get()
-      : undefined
-    if (existing) return existing
+  const existing = input.idempotencyKey
+    ? tx
+        .select()
+        .from(schema.projectEvents)
+        .where(
+          and(
+            eq(schema.projectEvents.projectId, input.projectId),
+            eq(schema.projectEvents.idempotencyKey, input.idempotencyKey),
+          ),
+        )
+        .get()
+    : undefined
+  if (existing) return existing
 
-    const id = newProjectEventId()
-    const outboxId = newProjectEventOutboxId()
-    const now = Date.now()
-    tx.insert(schema.projectEvents).values({
-      id,
-      projectId: input.projectId,
-      taskId: input.taskId ?? null,
-      type,
-      actorType: input.actorType,
-      actorId: input.actorId ?? null,
-      idempotencyKey: input.idempotencyKey ?? null,
-      payload: input.payload,
-      createdAt: now,
-    }).run()
+  const id = newProjectEventId()
+  const now = Date.now()
+  tx.insert(schema.projectEvents).values({
+    id,
+    projectId: input.projectId,
+    taskId: input.taskId ?? null,
+    type,
+    actorType: input.actorType,
+    actorId: input.actorId ?? null,
+    idempotencyKey: input.idempotencyKey ?? null,
+    payload: input.payload,
+    createdAt: now,
+  }).run()
 
-    const inserted = tx.select().from(schema.projectEvents).where(eq(schema.projectEvents.id, id)).get()
-    if (!inserted) throw new Error(`Project event not found after insert: ${id}`)
-
-    try {
-      tx.insert(schema.projectEventOutbox).values({
-        id: outboxId,
-        projectId: input.projectId,
-        eventId: inserted.id,
-        eventOrdinal: inserted.eventOrdinal,
-        consumerKey: 'project_replay',
-        status: 'pending',
-        attempts: 0,
-        availableAt: now,
-        payload: {
-          projectId: inserted.projectId,
-          eventId: inserted.id,
-          eventOrdinal: inserted.eventOrdinal,
-          type: inserted.type,
-          actorType: inserted.actorType,
-          actorId: inserted.actorId,
-          payload: inserted.payload,
-        },
-        lastError: null,
-        createdAt: now,
-        dispatchedAt: null,
-        updatedAt: now,
-      }).run()
-    } catch (err) {
-      if (!isMissingOutboxTableError(err)) throw err
-    }
-
-    return inserted
-  })
+  const inserted = tx
+    .select()
+    .from(schema.projectEvents)
+    .where(eq(schema.projectEvents.id, id))
+    .get()
+  if (!inserted) throw new Error(`Project event not found after insert: ${id}`)
+  return inserted
 }
 
 function normalizeRequired(value: string, field: string): string {

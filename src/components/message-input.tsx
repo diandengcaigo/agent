@@ -757,6 +757,16 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
   }
 
   const approvalMode = conversation?.fsWriteApprovalMode ?? 'review'
+  const draftReady = content.trim().length > 0 || pending.length > 0 || uploading.length > 0 || !!replyMessage || !!pendingQuote
+  const routeReady = isGroup || !!replyMessage || !!pendingQuote || mentionedAgents.length > 0
+  const sendReady = !composerLocked && (draftReady || pending.length > 0 || uploading.length > 0)
+  const composerStateLabel = planReview
+    ? '计划修改模式'
+    : composerLocked
+      ? 'Agent 运行中'
+      : sendReady
+        ? 'Ready to send'
+        : 'Waiting for input'
   const toggleApprovalMode = async () => {
     if (modeBusy || !conversation) return
     const nextMode = approvalMode === 'review' ? 'auto' : 'review'
@@ -772,10 +782,83 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
   }
 
   return (
-    <div className="relative shrink-0 border-t bg-background p-3">
+    <div className="surface-panel-strong relative shrink-0 overflow-hidden rounded-[32px] px-3.5 py-3.5 md:px-4 md:py-4">
+      <div className="mx-auto w-full max-w-5xl">
+        <div className="mb-3 grid gap-2 sm:grid-cols-4">
+          {[
+            { label: 'Draft', detail: draftReady ? 'Draft ready' : 'Compose', active: draftReady },
+            { label: 'Route', detail: routeReady ? (isGroup ? '@ Mention' : 'Context linked') : 'Single chat', active: routeReady },
+            { label: 'Review', detail: approvalMode === 'review' ? 'Manual gate' : 'Auto write', active: approvalMode === 'review' },
+            { label: 'Send', detail: composerLocked ? 'Locked' : sendReady ? 'Ready' : 'Waiting', active: sendReady },
+          ].map((step, index) => (
+            <div
+              key={step.label}
+              className={cn(
+                'surface-panel-soft rounded-[18px] px-3 py-2 text-[10px] uppercase tracking-[0.18em] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md',
+                step.active
+                  ? 'border-primary/30 bg-primary/5 text-foreground'
+                  : 'text-muted-foreground',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span>{step.label}</span>
+                <span className="text-[9px] tracking-[0.12em] text-muted-foreground">{index + 1}/4</span>
+              </div>
+                <div className="mt-0.5 text-xs font-medium normal-case tracking-normal text-foreground">
+                  {step.detail}
+                </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mb-2.5 flex flex-wrap items-center gap-2 text-[10px]">
+          <span className="surface-panel-soft rounded-full px-2 py-0.5 font-medium uppercase tracking-[0.18em] text-muted-foreground shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+            Compose
+          </span>
+          <span
+            className={cn(
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium uppercase tracking-[0.18em] shadow-sm',
+              composerLocked
+                ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                : planReview
+                  ? 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+            )}
+          >
+            <span
+              className={cn(
+                'size-1.5 rounded-full',
+                composerLocked ? 'bg-amber-500' : planReview ? 'bg-blue-500' : 'bg-emerald-500',
+              )}
+            />
+            {composerStateLabel}
+          </span>
+          <span className="surface-panel-soft rounded-full px-2 py-0.5 text-muted-foreground shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+            Enter 发送
+          </span>
+          <span className="surface-panel-soft rounded-full px-2 py-0.5 text-muted-foreground shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+            Shift+Enter 换行
+          </span>
+          {isGroup && (
+            <span className="surface-panel-soft rounded-full px-2 py-0.5 text-muted-foreground shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+              @ 指定 Agent
+            </span>
+          )}
+          <span
+            className={cn(
+              'ml-auto rounded-full border px-2 py-0.5 font-medium shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md',
+              approvalMode === 'review'
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-[#FE3B25]/30 bg-[#FE3B25]/10 text-[#FE3B25]',
+            )}
+          >
+            {approvalMode === 'review' ? 'Review 写入' : 'Auto 写入'}
+          </span>
+        </div>
+
       {/* 引用预览 */}
       {replyMessage && (
-        <div className="mb-2">
+        <div className="mb-3">
           <QuotedMessage
             message={replyMessage}
             variant="compose"
@@ -786,7 +869,7 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
 
       {/* 选区改写引用块 */}
       {pendingQuote && (
-        <div className="mb-2 flex items-start gap-2 rounded-md border border-[#3370FF]/30 bg-[#3370FF]/5 px-2 py-1.5 text-xs">
+        <div className="mb-3 flex items-start gap-2 rounded-[20px] border border-[#3370FF]/20 bg-[#3370FF]/[0.06] px-3 py-2 text-xs shadow-sm">
           <Sparkles className="mt-0.5 size-3 shrink-0 text-[#3370FF]" />
           <div className="min-w-0 flex-1">
             <div className="font-medium text-[#3370FF]">
@@ -804,7 +887,7 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
           <button
             type="button"
             onClick={() => setPendingQuote(null)}
-            className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="shrink-0 rounded-full border border-border/60 bg-background/80 p-0.5 text-muted-foreground shadow-sm hover:bg-accent hover:text-foreground"
             title="取消引用"
           >
             <X className="size-3" />
@@ -814,7 +897,7 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
 
       {/* Attachments chips */}
       {(pending.length > 0 || uploading.length > 0) && (
-        <div className="mb-2 flex flex-wrap gap-2">
+        <div className="mb-3 flex flex-wrap gap-2">
           {pending.map((a) => (
             <AttachmentChip
               key={a.id}
@@ -837,12 +920,12 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
 
       {/* 已确认的 mention chips */}
       {mentionedAgents.length > 0 && (
-        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
           <span className="text-[10px] text-muted-foreground">@ 指定</span>
           {mentionedAgents.map((a) => (
             <span
               key={a.id}
-              className="inline-flex items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-1 pr-1.5 text-xs text-primary"
+              className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/10 py-0.5 pl-1 pr-1.5 text-xs text-primary shadow-sm"
             >
               <AgentAvatar agent={a} size="xs" />
               <span>{a.name}</span>
@@ -912,8 +995,8 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
 
       {/* @ Mention popup */}
       {trigger && filtered.length > 0 && (
-        <div className="absolute bottom-full left-3 right-3 mb-2 max-h-60 overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
-          <div className="px-2 py-1 text-[10px] text-muted-foreground">
+        <div className="absolute bottom-full left-3 right-3 mb-2 max-h-60 overflow-y-auto rounded-[20px] border border-border/70 bg-popover p-1 shadow-[0_20px_50px_rgba(15,23,42,0.18)] backdrop-blur-xl">
+          <div className="px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
             选择 Agent · ↑↓ 切换 · Enter 确认 · Esc 取消
           </div>
           {filtered.map((a, i) => (
@@ -927,8 +1010,8 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
               }}
               onMouseEnter={() => setHighlight(i)}
               className={cn(
-                'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition',
-                i === highlight && 'bg-accent',
+                'flex w-full items-center gap-2 rounded-[14px] px-2.5 py-2 text-left transition',
+                i === highlight && 'bg-accent shadow-sm',
               )}
             >
               <AgentAvatar agent={a} size="xs" />
@@ -941,7 +1024,7 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
         </div>
       )}
 
-      <div className="flex items-center gap-2">
+      <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <Textarea
           ref={textareaRef}
           data-testid="composer-input"
@@ -958,38 +1041,36 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
                   ? '输入消息，@ 指定 Agent，Enter 发送，Shift+Enter 换行'
                   : '输入消息，Enter 发送，Shift+Enter 换行'
           }
-          className="min-h-[44px] max-h-40 resize-none"
+          className="min-h-[52px] max-h-40 resize-none rounded-[24px] border-border/70 bg-background/90 px-3.5 py-3 shadow-sm transition duration-200 placeholder:text-muted-foreground/75 focus-visible:-translate-y-0.5 focus-visible:bg-background focus-visible:shadow-md"
           disabled={composerLocked}
         />
 
-        {/* 文件上传 */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            void handleFileSelect(e.target.files)
-            e.target.value = '' // 允许同名文件再次选择
-          }}
-        />
-        {/* 辅助按钮组（紧贴）—— 让 Paperclip + 审批模式视觉成一组，与右侧主操作按钮 send 区分 */}
-        <div className="flex items-center">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          {/* 文件上传 */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              void handleFileSelect(e.target.files)
+              e.target.value = '' // 允许同名文件再次选择
+            }}
+          />
           <Button
             type="button"
-            size="icon"
-            variant="ghost"
+            variant="outline"
             onClick={() => fileInputRef.current?.click()}
             disabled={isRunning}
             title="附件 / 图片"
+            className="h-11 rounded-[20px] border-border/70 bg-background/80 px-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
             <Paperclip className="size-4" />
+            <span className="ml-2">附件</span>
           </Button>
-          {/* fs_write 审批模式开关：绿色 = Review（默认安全），红色 = Auto（直写） */}
           <Button
             type="button"
-            size="icon"
-            variant="ghost"
+            variant="outline"
             onClick={() => void toggleApprovalMode()}
             disabled={modeBusy}
             title={
@@ -998,6 +1079,7 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
                 : '⚠ Auto 模式 · Agent 写入直接生效（点击切回 Review）'
             }
             className={cn(
+              'h-11 rounded-[20px] border-border/70 bg-background/80 px-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md',
               approvalMode === 'review'
                 ? 'text-emerald-600 hover:text-emerald-700 dark:text-emerald-400'
                 : 'text-[#FE3B25] hover:text-[#FE3B25] dark:text-[#FE3B25]',
@@ -1008,29 +1090,39 @@ export function MessageInput({ conversationId }: { conversationId: string }) {
             ) : (
               <Zap className="size-4" />
             )}
+            <span className="ml-2">{approvalMode === 'review' ? 'Review' : 'Auto'}</span>
           </Button>
+          {composerLocked ? (
+            <Button
+              onClick={() => void abortAll()}
+              disabled={aborting}
+              variant="destructive"
+              title="中止全部"
+              data-testid="composer-abort"
+              className="h-11 rounded-[20px] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:col-span-2 lg:col-span-1 xl:col-span-2"
+            >
+              <Square className="size-4 fill-current" />
+              <span className="ml-2">{aborting ? '中止中...' : '中止全部'}</span>
+            </Button>
+          ) : (
+            <Button
+              onClick={() => void submit()}
+              disabled={(!content.trim() && pending.length === 0) || sending}
+              title="发送 (Enter)"
+              data-testid="composer-send"
+              className="h-11 rounded-[20px] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:col-span-2 lg:col-span-1 xl:col-span-2"
+            >
+              <Send className="size-4" />
+              <span className="ml-2">{sending ? '发送中...' : '发送'}</span>
+            </Button>
+          )}
         </div>
-        {composerLocked ? (
-          <Button
-            onClick={() => void abortAll()}
-            disabled={aborting}
-            size="icon"
-            variant="destructive"
-            title="中止全部"
-            data-testid="composer-abort"
-          >
-            <Square className="size-4 fill-current" />
-          </Button>
-        ) : (
-          <Button
-            onClick={() => void submit()}
-            disabled={(!content.trim() && pending.length === 0) || sending}
-            size="icon"
-            title="发送 (Enter)"
-            data-testid="composer-send"
-          >
-            <Send className="size-4" />
-          </Button>
+      </div>
+
+        {pending.length > 0 && (
+          <div className="mt-3 rounded-[18px] border border-dashed border-border/70 bg-background/80 px-3 py-2 text-[10px] leading-5 text-muted-foreground shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+            已附加 {pending.length} 个文件，发送后会与消息一起进入会话上下文。
+          </div>
         )}
       </div>
     </div>
