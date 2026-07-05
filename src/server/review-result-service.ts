@@ -2,6 +2,7 @@ import { and, desc, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import { newReviewResultId } from '@/server/ids'
+import { recordAuditEvent } from '@/server/audit-service'
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -124,6 +125,21 @@ async function updateReviewStatus(
     })
     .where(eq(schema.reviewResults.id, id))
     .run()
+
+  // Fire-and-forget audit event
+  const auditAction = newStatus === 'approved' ? 'approved' : newStatus === 'rejected' ? 'rejected' : 'updated'
+  recordAuditEvent({
+    projectId: review.projectId,
+    entityType: 'review',
+    entityId: id,
+    action: auditAction,
+    actorId: decidedBy,
+    metadata: {
+      previousStatus: review.status,
+      newStatus,
+      taskId: review.taskId,
+    },
+  }).catch(() => {})
 
   return getReview(id)
 }

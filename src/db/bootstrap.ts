@@ -529,6 +529,22 @@ const DDL: string[] = [
     created_at INTEGER NOT NULL
   )`,
 
+  // ─── audit_events ─────────────────────────────
+  `CREATE TABLE IF NOT EXISTS audit_events (
+    id TEXT PRIMARY KEY,
+    project_id TEXT,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    actor_id TEXT,
+    metadata TEXT,
+    event_ordinal INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_events_project_ordinal ON audit_events(project_id, event_ordinal)`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_events_entity ON audit_events(entity_type, entity_id, event_ordinal)`,
+  `CREATE INDEX IF NOT EXISTS idx_audit_events_action ON audit_events(action, created_at)`,
+
   // ─── review_cycles ────────────────────────────
   `CREATE TABLE IF NOT EXISTS review_cycles (
     id TEXT PRIMARY KEY,

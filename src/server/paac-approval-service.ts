@@ -3,6 +3,7 @@ import { desc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProjectApprovalRow } from '@/db/schema'
 import { newProjectApprovalId } from '@/server/ids'
+import { recordAuditEvent } from '@/server/audit-service'
 
 export type ProjectApprovalStatus = ProjectApprovalRow['status']
 export type ProjectApprovalRiskLevel = ProjectApprovalRow['riskLevel']
@@ -84,6 +85,19 @@ export async function createProjectApproval(
       .run()
   })
 
+  // Fire-and-forget audit event
+  recordAuditEvent({
+    projectId: input.projectId,
+    entityType: 'approval',
+    entityId: id,
+    action: 'created',
+    actorId: null,
+    metadata: {
+      taskId: input.taskId ?? null,
+      riskLevel: input.riskLevel,
+    },
+  }).catch(() => {})
+
   return requireApproval(id)
 }
 
@@ -111,6 +125,21 @@ export async function resolveProjectApproval(
       resolvedAt: Date.now(),
     })
     .where(eq(schema.projectApprovals.id, id))
+
+  // Fire-and-forget audit event
+  const auditAction = input.status === 'APPROVED' ? 'approved' : input.status === 'REJECTED' ? 'rejected' : 'updated'
+  recordAuditEvent({
+    projectId: current.projectId,
+    entityType: 'approval',
+    entityId: id,
+    action: auditAction,
+    actorId: resolvedBy,
+    metadata: {
+      previousStatus: current.status,
+      newStatus: input.status,
+      decisionReason: input.decisionReason?.trim() || null,
+    },
+  }).catch(() => {})
 
   return requireApproval(id)
 }

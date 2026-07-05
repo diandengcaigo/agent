@@ -1003,6 +1003,27 @@ export const webhookEvents = sqliteTable('webhook_events', {
 })
 
 // ─── Review Cycles ─────────────────────────────────────────
+// ─── Audit Events ────────────────────────────────────────────
+export const auditEvents = sqliteTable(
+  'audit_events',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id'),
+    entityType: text('entity_type').notNull(), // 'project'|'task'|'run'|'approval'|'tool_invocation'|'review'
+    entityId: text('entity_id').notNull(),
+    action: text('action').notNull(), // 'created'|'updated'|'deleted'|'approved'|'rejected'|'completed'|'failed'
+    actorId: text('actor_id'),
+    metadata: text('metadata'), // JSON
+    eventOrdinal: integer('event_ordinal').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_audit_events_project_ordinal').on(t.projectId, t.eventOrdinal),
+    index('idx_audit_events_entity').on(t.entityType, t.entityId, t.eventOrdinal),
+    index('idx_audit_events_action').on(t.action, t.createdAt),
+  ],
+)
+
 export const reviewCycles = sqliteTable('review_cycles', {
   id: text('id').primaryKey(),
   conversationId: text('conversation_id')
@@ -1080,3 +1101,6 @@ export type WebhookEventInsert = typeof webhookEvents.$inferInsert
 
 export type ReviewCycleRow = typeof reviewCycles.$inferSelect
 export type ReviewCycleInsert = typeof reviewCycles.$inferInsert
+
+export type AuditEventRow = typeof auditEvents.$inferSelect
+export type AuditEventInsert = typeof auditEvents.$inferInsert

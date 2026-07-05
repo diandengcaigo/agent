@@ -18,6 +18,15 @@ import { getAttachmentAbsolutePath } from './attachment-service'
 
 import { clearRunToolEvidence, getRunToolEvidence, type RunToolEvidence } from './dispatch-run-evidence'
 
+import {
+  enqueueDispatch,
+  dequeueNext,
+  tryStartDraining,
+  finishDraining,
+  tryStartRecovery,
+  hasQueuedItems,
+} from './dispatch-queue-service'
+
 import { eventBus } from './event-bus'
 import { classifyHandoffRisk } from './handoff-risk'
 import { newArtifactId, newRunId } from './ids'
@@ -73,9 +82,6 @@ export type {
  */
 
 const activeRuns = new Map<string, AbortController>()
-const nativeDispatchQueue = new Set<string>()
-let nativeDispatchQueueDraining = false
-let nativeDispatchRecoveryStarted = false
 
 function emptyRunExecutionResult(): RunExecutionResult {
   return { artifactIds: [], outputMessageIds: [], outputArtifacts: {} }
@@ -327,27 +333,25 @@ async function maybeCreateProjectArtifact(args: {
 }
 
 export function enqueueNativeDispatchTask(dispatchTaskRowId: string): void {
-  nativeDispatchQueue.add(dispatchTaskRowId)
+  enqueueDispatch(dispatchTaskRowId)
   void drainNativeDispatchQueue()
 }
 
 export async function recoverQueuedNativeDispatchTasks(): Promise<void> {
-  if (nativeDispatchRecoveryStarted) return
-  nativeDispatchRecoveryStarted = true
+  if (!tryStartRecovery()) return
   const queued = await db.query.dispatchTasks.findMany({
     where: eq(schema.dispatchTasks.currentState, 'queued'),
   })
-  for (const task of queued) nativeDispatchQueue.add(task.id)
+  for (const task of queued) enqueueDispatch(task.id)
   void drainNativeDispatchQueue()
 }
 
 async function drainNativeDispatchQueue(): Promise<void> {
-  if (nativeDispatchQueueDraining) return
-  nativeDispatchQueueDraining = true
+  if (!tryStartDraining()) return
   try {
-    while (nativeDispatchQueue.size > 0) {
-      const [dispatchTaskRowId] = nativeDispatchQueue
-      nativeDispatchQueue.delete(dispatchTaskRowId)
+    while (hasQueuedItems()) {
+      const dispatchTaskRowId = dequeueNext()
+      if (!dispatchTaskRowId) continue
       try {
         await executeQueuedNativeDispatchTask(dispatchTaskRowId)
       } catch (error) {
@@ -355,8 +359,8 @@ async function drainNativeDispatchQueue(): Promise<void> {
       }
     }
   } finally {
-    nativeDispatchQueueDraining = false
-    if (nativeDispatchQueue.size > 0) void drainNativeDispatchQueue()
+    finishDraining()
+    if (hasQueuedItems()) void drainNativeDispatchQueue()
   }
 }
 
