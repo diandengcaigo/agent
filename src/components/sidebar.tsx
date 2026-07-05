@@ -147,7 +147,7 @@ export function Sidebar() {
       )}
       <aside
         className={cn(
-          'flex shrink-0 flex-col overflow-hidden border-r bg-card transition-[width,transform] duration-200',
+          'flex shrink-0 flex-col overflow-hidden border-r border-border/70 bg-card/70 backdrop-blur-xl transition-[width,transform] duration-200',
           collapsed ? 'w-14' : 'w-72',
           // 移动端：固定定位抽屉，默认 -translate-x-full 隐藏；打开时滑入
           'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-72',
@@ -157,7 +157,7 @@ export function Sidebar() {
       {/* Header */}
       <div
         className={cn(
-          'flex shrink-0 items-center border-b',
+          'flex shrink-0 items-center border-b border-border/70 bg-background/40',
           collapsed ? 'flex-col gap-1 px-1 py-2' : 'justify-between px-4 py-3',
         )}
       >
@@ -196,7 +196,7 @@ export function Sidebar() {
       {/* Tab 切换（两排垂直排列）*/}
       <div
         className={cn(
-          'shrink-0 border-b',
+          'shrink-0 border-b border-border/70 bg-background/20',
           collapsed ? 'flex flex-col items-center gap-1 px-1 py-2' : 'flex flex-col gap-1 px-3 py-2',
         )}
       >
