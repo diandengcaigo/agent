@@ -233,7 +233,7 @@ function ConversationAudit({
           <span className="rounded-full border bg-background px-2 py-1">latest #{latest.eventOrdinal}</span>
           <span>{formatTime(latest.createdAt)}</span>
         </div>
-      </div>
+        </summary>
 
       <div className="grid gap-0 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="border-b bg-muted/10 p-3 lg:border-b-0 lg:border-r">
@@ -323,7 +323,7 @@ function ConversationAudit({
           })}
         </section>
       </div>
-    </section>
+    </details>
   )
 }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
+import { getConversationById } from '@/server/conversation-service'
 import {
   deploySelectedArtifact,
   handleDeployCommand,
