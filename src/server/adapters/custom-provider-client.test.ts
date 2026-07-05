@@ -11,12 +11,14 @@ const ORIGINAL_ENV = {
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
   DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY,
   ARK_API_KEY: process.env.ARK_API_KEY,
+  ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
 }
 
 afterEach(() => {
   restoreEnv('OPENAI_API_KEY', ORIGINAL_ENV.OPENAI_API_KEY)
   restoreEnv('DEEPSEEK_API_KEY', ORIGINAL_ENV.DEEPSEEK_API_KEY)
   restoreEnv('ARK_API_KEY', ORIGINAL_ENV.ARK_API_KEY)
+  restoreEnv('ANTHROPIC_API_KEY', ORIGINAL_ENV.ANTHROPIC_API_KEY)
 })
 
 describe('resolveCustomProviderClientConfig', () => {
@@ -53,6 +55,15 @@ describe('resolveCustomProviderClientConfig', () => {
     process.env.OPENAI_API_KEY = 'env-openai-key'
 
     expect(resolveCustomProviderClientConfig('openai')).toEqual({ apiKey: 'env-openai-key' })
+  })
+
+  it('supports Anthropic API key fallback', () => {
+    process.env.ANTHROPIC_API_KEY = 'env-anthropic-key'
+
+    expect(resolveCustomProviderClientConfig('anthropic', null, '  https://api.anthropic.com  ')).toEqual({
+      apiKey: 'env-anthropic-key',
+      baseURL: 'https://api.anthropic.com',
+    })
   })
 })
 

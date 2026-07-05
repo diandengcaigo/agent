@@ -1,6 +1,10 @@
+/* eslint-disable @next/next/no-img-element */
 'use client'
 
+import { useEffect, useState } from 'react'
+
 import { cn } from '@/lib/utils'
+import { isImageAvatar } from '@/shared/agent-config'
 
 /**
  * AgentAvatar — 统一的 Agent 头像渲染。Monogram + 哈希配色（Linear/Notion 风格）。
@@ -9,7 +13,7 @@ import { cn } from '@/lib/utils'
  */
 
 interface AgentAvatarProps {
-  agent: { id: string; name: string }
+  agent: { id: string; name: string; avatar?: string | null }
   size?: 'xs' | 'sm' | 'md' | 'lg'
   className?: string
 }
@@ -66,17 +70,43 @@ export function getAgentColor(agentId: string): string {
 export function AgentAvatar({ agent, size = 'md', className }: AgentAvatarProps) {
   const color = getAgentColor(agent.id)
   const text = getMonogram(agent.name)
+  const avatar = agent.avatar?.trim() || ''
+  const [imageFailed, setImageFailed] = useState(false)
+
+  useEffect(() => {
+    setImageFailed(false)
+  }, [avatar])
+  const showImage = avatar.length > 0 && isImageAvatar(avatar) && !imageFailed
+  const showAvatarText = avatar.length > 0 && !showImage
 
   return (
     <div
       className={cn(
-        'flex shrink-0 select-none items-center justify-center rounded-full font-semibold text-white',
+        'flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold text-white',
         SIZE_CLASS[size],
         color,
         className,
       )}
     >
-      {text}
+      {showImage ? (
+        // Local data/file/blob URLs are intentional here; next/image does not fit this UI.
+        <img
+          src={avatar}
+          alt={agent.name}
+          className="h-full w-full object-cover"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <span
+          className={cn(
+            'flex h-full w-full items-center justify-center',
+            showAvatarText && avatar.length > 2 ? 'px-0.5 text-[10px] leading-none' : '',
+          )}
+          title={showAvatarText ? avatar : undefined}
+        >
+          {showAvatarText ? avatar : text}
+        </span>
+      )}
     </div>
   )
 }

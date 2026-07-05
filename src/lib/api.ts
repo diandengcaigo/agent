@@ -19,6 +19,7 @@ import type {
   PendingWrite,
 } from '@/shared/types'
 import type { AgentConfigDraft, AgentDraftRequest } from '@/shared/agent-builder-config'
+import type { AgentConfigPayload } from '@/shared/agent-config'
 
 export interface ArtifactListItem {
   id: string
@@ -49,7 +50,7 @@ export async function fetchAgents(): Promise<AgentRow[]> {
 
 export interface CreateAgentBody {
   name: string
-  avatar: string
+  avatar?: string
   description: string
   capabilities: string[]
   systemPrompt: string
@@ -66,6 +67,7 @@ export interface CreateAgentBody {
   apiKey?: string
   /** 自定义 API base URL。Claude/Codex 对 endpoint 协议兼容性要求不同；空走默认 */
   apiBaseUrl?: string
+  isOrchestrator?: boolean
 }
 
 export async function createAgent(body: CreateAgentBody): Promise<AgentRow> {
@@ -91,7 +93,7 @@ export async function createAgentDraft(body: AgentDraftRequest): Promise<AgentCo
 }
 
 export type UpdateAgentBody = Partial<
-  Omit<CreateAgentBody, 'avatar' | 'apiKey' | 'apiBaseUrl' | 'modelId'>
+  Omit<CreateAgentBody, 'apiKey' | 'apiBaseUrl' | 'modelId'>
 > & {
   // SDK adapter 可用 null 清空，表示走 SDK 默认模型；custom 仍必须有非空 modelId
   modelId?: string | null
@@ -114,6 +116,24 @@ export async function updateAgent(agentId: string, patch: UpdateAgentBody): Prom
 
 export async function deleteAgent(agentId: string): Promise<void> {
   await json<{ ok: true }>(fetch(`/api/agents/${agentId}`, { method: 'DELETE' }))
+}
+
+export async function exportAgentConfig(agentId: string): Promise<AgentConfigPayload> {
+  const { payload } = await json<{ payload: AgentConfigPayload }>(
+    fetch(`/api/agents/${agentId}/export`),
+  )
+  return payload
+}
+
+export async function importAgentConfig(payload: AgentConfigPayload): Promise<AgentRow> {
+  const { agent } = await json<{ agent: AgentRow }>(
+    fetch('/api/agents/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  )
+  return agent
 }
 
 // ─── Conversations ──────────────────────────────

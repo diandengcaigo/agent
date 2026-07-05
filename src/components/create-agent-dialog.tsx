@@ -1,9 +1,10 @@
 'use client'
 
 import { Cpu, MessageSquareText, Server, ShieldCheck, SlidersHorizontal, Sparkles, User, Wrench } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { AgentCreateWizard } from '@/components/agent-create-wizard'
+import { AgentAvatar } from '@/components/agent-avatar'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -51,6 +52,7 @@ import {
   parseWorkspacePathAllowlist,
 } from '@/shared/workspace-path-allowlist'
 import { useAppStore } from '@/stores/app-store'
+import { normalizeAgentAvatar } from '@/shared/agent-config'
 
 type AgentTab = 'basic' | 'model' | 'toolsPrompt'
 type CreateStep = 'choose' | 'wizard' | 'detail'
@@ -73,6 +75,8 @@ const SDK_PERMISSION_BOUNDARY_TOOLS = [
   'read_artifact',
   'read_attachment',
 ] as const
+const DEFAULT_AGENT_AVATAR = '🤖'
+const AVATAR_PICKER_OPTIONS = ['🤖', '🧠', '✨', '🔍', '🛠️', '📚', '🧪', '📈']
 
 /**
  * 创建 / 编辑 Agent 的对话框。
@@ -93,6 +97,7 @@ export function CreateAgentDialog({
   const isEdit = !!agent
 
   const [name, setName] = useState('')
+  const [avatar, setAvatar] = useState(DEFAULT_AGENT_AVATAR)
   const [description, setDescription] = useState('')
   const [capabilitiesText, setCapabilitiesText] = useState('')
   const [systemPrompt, setSystemPrompt] = useState('')
@@ -104,6 +109,7 @@ export function CreateAgentDialog({
   const [availableMcpServers, setAvailableMcpServers] = useState<McpServerRow[]>([])
   const [workspacePathAllowlistText, setWorkspacePathAllowlistText] = useState('')
   const [supportsVision, setSupportsVision] = useState(true)
+  const [isOrchestrator, setIsOrchestrator] = useState(false)
   const [apiKey, setApiKey] = useState('')
   const [apiBaseUrl, setApiBaseUrl] = useState('')
   const [showApiKey, setShowApiKey] = useState(false)
@@ -111,6 +117,7 @@ export function CreateAgentDialog({
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<AgentTab>('basic')
   const [createStep, setCreateStep] = useState<CreateStep>('choose')
+  const avatarFileInputRef = useRef<HTMLInputElement | null>(null)
 
   // 每次打开 / 切换 agent 时，重置表单到该 agent 的当前值（或创建态的默认）。
   useEffect(() => {
@@ -130,6 +137,7 @@ export function CreateAgentDialog({
             : 'custom'
       setAdapterKind(kind)
       setName(agent.name)
+      setAvatar(normalizeAgentAvatar(agent.avatar))
       setDescription(agent.description)
       setCapabilitiesText(agent.capabilities.join(', '))
       setSystemPrompt(agent.systemPrompt)
@@ -147,11 +155,13 @@ export function CreateAgentDialog({
       setMcpServerIds(new Set(agent.mcpServerIds ?? []))
       setWorkspacePathAllowlistText(formatWorkspacePathAllowlist(agent.workspacePathAllowlist))
       setSupportsVision(agent.supportsVision)
+      setIsOrchestrator(agent.isOrchestrator)
       setApiKey(agent.apiKey ?? '')
       setApiBaseUrl(agent.apiBaseUrl ?? '')
     } else {
       setAdapterKind('custom')
       setName('')
+      setAvatar(DEFAULT_AGENT_AVATAR)
       setDescription('')
       setCapabilitiesText('')
       setSystemPrompt(DEFAULT_CUSTOM_SYSTEM_PROMPT)
@@ -161,6 +171,7 @@ export function CreateAgentDialog({
       setMcpServerIds(new Set())
       setWorkspacePathAllowlistText('')
       setSupportsVision(true)
+      setIsOrchestrator(false)
       setApiKey('')
       setApiBaseUrl('')
       setCreateStep('choose')
@@ -208,6 +219,16 @@ export function CreateAgentDialog({
     })
   }
 
+  const applyAvatarFile = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      setError('仅支持上传图片作为头像')
+      return
+    }
+    const dataUrl = await readFileAsDataUrl(file)
+    setAvatar(dataUrl)
+    setError(null)
+  }
+
   const applyToolPreset = (tools: readonly ToolName[]) => {
     setToolNames(new Set(tools))
   }
@@ -220,6 +241,7 @@ export function CreateAgentDialog({
     const p = draft.modelProvider ?? 'deepseek'
     setAdapterKind(kind)
     setName(draft.name)
+    setAvatar(normalizeAgentAvatar(draft.avatar))
     setDescription(draft.description)
     setCapabilitiesText(draft.capabilities.join(', '))
     setSystemPrompt(draft.systemPrompt)
@@ -236,6 +258,7 @@ export function CreateAgentDialog({
     setMcpServerIds(new Set())
     setWorkspacePathAllowlistText('')
     setSupportsVision(draft.supportsVision)
+    setIsOrchestrator(false)
     setApiKey('')
     setApiBaseUrl('')
     setShowApiKey(false)
@@ -256,7 +279,7 @@ export function CreateAgentDialog({
       const isSdkAgent = draft.adapterName === 'claude-code' || draft.adapterName === 'codex'
       const body: CreateAgentBody = {
         name: draft.name.trim(),
-        avatar: draft.avatar,
+        avatar: normalizeAgentAvatar(draft.avatar),
         description: draft.description.trim(),
         capabilities: draft.capabilities,
         systemPrompt: draft.systemPrompt.trim(),
@@ -320,6 +343,7 @@ export function CreateAgentDialog({
       if (isEdit && agent) {
         const patch: UpdateAgentBody = {
           name: trimmed,
+          avatar,
           description: description.trim(),
           capabilities,
           systemPrompt: systemPrompt.trim(),
@@ -332,13 +356,14 @@ export function CreateAgentDialog({
           supportsVision,
           apiKey: trimmedApiKey || null,
           apiBaseUrl: trimmedApiBaseUrl || null,
+          isOrchestrator,
         }
         const updated = await updateAgent(agent.id, patch)
         upsertAgent(updated)
       } else {
         const body: CreateAgentBody = {
           name: trimmed,
-          avatar: '',
+          avatar,
           description: description.trim(),
           capabilities,
           systemPrompt: systemPrompt.trim(),
@@ -351,6 +376,7 @@ export function CreateAgentDialog({
           supportsVision,
           apiKey: trimmedApiKey || undefined,
           apiBaseUrl: trimmedApiBaseUrl || undefined,
+          isOrchestrator,
         }
         const created = await createAgent(body)
         upsertAgent(created)
@@ -452,6 +478,101 @@ export function CreateAgentDialog({
                     />
                     <div className="mt-1 text-[10px] text-muted-foreground">用逗号或空格分隔</div>
                   </div>
+                </div>
+
+                <div className="grid grid-cols-[80px_1fr] items-start gap-3">
+                  <Label>头像</Label>
+                  <div className="space-y-2">
+                    <div className="flex items-start gap-3">
+                      <AgentAvatar
+                        agent={{
+                          id: agent?.id ?? 'preview-agent',
+                          name: name.trim() || 'Agent',
+                          avatar,
+                        }}
+                        size="lg"
+                      />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <Input
+                          value={avatar}
+                          onChange={(e) => setAvatar(e.target.value)}
+                          placeholder="输入 emoji、图片 URL、data URL"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {AVATAR_PICKER_OPTIONS.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => setAvatar(option)}
+                              className={cn(
+                                'inline-flex min-w-8 items-center justify-center rounded-md border px-2 py-1 text-sm transition hover:border-foreground/30',
+                                avatar === option && 'border-primary bg-primary/5',
+                              )}
+                              title={option}
+                            >
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => avatarFileInputRef.current?.click()}
+                          >
+                            上传图片
+                          </Button>
+                          <input
+                            ref={avatarFileInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0]
+                              if (file) void applyAvatarFile(file)
+                              e.currentTarget.value = ''
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setAvatar(DEFAULT_AGENT_AVATAR)}
+                            className="text-[10px] text-muted-foreground underline-offset-4 hover:underline"
+                          >
+                            重置为默认
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">
+                      支持 emoji、图片链接或上传图片。留空会回退到默认头像。
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-[80px_1fr] items-start gap-3">
+                  <Label>Orchestrator</Label>
+                  <label
+                    className={cn(
+                      'flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 transition hover:border-foreground/30',
+                      isOrchestrator && 'border-primary bg-primary/5',
+                      !isEdit && 'cursor-not-allowed opacity-70',
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isOrchestrator}
+                      disabled={!isEdit}
+                      onChange={(e) => setIsOrchestrator(e.target.checked)}
+                      className="mt-0.5 accent-primary"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium">群聊 Orchestrator</div>
+                      <div className="mt-0.5 text-[10px] text-muted-foreground">
+                        只有群聊会话会路由给它；创建阶段不开放直接置为 Orchestrator，需先创建再切换或通过配置导入。
+                      </div>
+                    </div>
+                  </label>
                 </div>
               </TabsContent>
 
@@ -1043,6 +1164,21 @@ function permissionLabel(row: AgentPermissionMatrixRow): string {
     case 'user_input':
       return '向用户提问'
   }
+}
+
+async function readFileAsDataUrl(file: File): Promise<string> {
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result)
+        return
+      }
+      reject(new Error('Failed to read image file'))
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read image file'))
+    reader.readAsDataURL(file)
+  })
 }
 
 function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {

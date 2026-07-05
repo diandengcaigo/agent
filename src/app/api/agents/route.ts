@@ -11,7 +11,7 @@ export async function GET() {
 const CreateBody = z
   .object({
     name: z.string().min(1).max(64),
-    avatar: z.string().max(8).optional(),
+    avatar: z.string().max(2048).optional(),
     description: z.string().min(1).max(280),
     capabilities: z.array(z.string()).default([]),
     systemPrompt: z.string().min(1),
@@ -26,6 +26,7 @@ const CreateBody = z
     apiKey: z.string().nullable().optional(),
     apiBaseUrl: z.string().nullable().optional(),
     mcpServerIds: z.array(z.string()).default([]),
+    isOrchestrator: z.boolean().optional(),
   })
   .refine(
     (d) => d.adapterName !== 'custom' || (d.modelProvider && d.modelId),
@@ -42,7 +43,6 @@ export async function POST(req: NextRequest) {
   try {
     const agent = await createCustomAgent({
       ...parsed.data,
-      avatar: parsed.data.avatar ?? '',
     })
     return NextResponse.json({ agent }, { status: 201 })
   } catch (err) {

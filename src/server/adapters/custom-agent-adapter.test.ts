@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import OpenAI from 'openai'
 
 import type { McpServerRow } from '@/db/schema'
 import type { StreamEvent } from '@/shared/types'
@@ -50,7 +51,7 @@ describe('CustomAgentAdapter external MCP support', () => {
           },
         ]),
       )
-    const client = { chat: { completions: { create } } }
+    const client = { chat: { completions: { create } } } as unknown as OpenAI
     const adapter = new CustomAgentAdapter({
       buildClient: () => client,
       createExternalMcpSession,

@@ -128,6 +128,7 @@ export async function createConversation(args: CreateConversationArgs): Promise<
     const missing = args.agentIds.filter((id) => !found.has(id))
     throw new CreateConversationError(`Agents not found: ${missing.join(', ')}`, 'AGENTS_NOT_FOUND')
   }
+  ensureAtMostOneOrchestrator(agents)
 
   // 解析 boundPath（如果提供）
   let workspaceMode: 'sandbox' | 'local' = 'sandbox'
@@ -224,6 +225,15 @@ export async function createConversation(args: CreateConversationArgs): Promise<
     updatedAt: now,
     workspaceMode,
     workspaceBoundPath: resolvedBoundPath,
+  }
+}
+
+export function ensureAtMostOneOrchestrator(agents: { id: string; isOrchestrator: boolean }[]): void {
+  const orchestrators = agents.filter((agent) => agent.isOrchestrator)
+  if (orchestrators.length > 1) {
+    throw new Error(
+      `Conversation can include at most one Orchestrator agent: ${orchestrators.map((agent) => agent.id).join(', ')}`,
+    )
   }
 }
 
@@ -584,6 +594,15 @@ export async function addAgentsToConversation(args: AddAgentsArgs): Promise<Conv
   // 去重合并
   const merged = Array.from(new Set([...conv.agentIds, ...args.agentIds]))
   const newMode = merged.length >= 2 ? 'group' : 'single'
+  const mergedAgents = await db.query.agents.findMany({
+    where: (a, { inArray }) => inArray(a.id, merged),
+  })
+  if (mergedAgents.length !== merged.length) {
+    const foundSet = new Set(mergedAgents.map((agent) => agent.id))
+    const missing = merged.filter((id) => !foundSet.has(id))
+    throw new Error(`Agents not found after merge: ${missing.join(', ')}`)
+  }
+  ensureAtMostOneOrchestrator(mergedAgents)
 
   const now = Date.now()
   await db

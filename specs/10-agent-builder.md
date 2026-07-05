@@ -17,10 +17,7 @@
 - 能力：custom 走 toolNames（勾选）+ supportsVision；SDK adapter 使用各自内置工具集
 - 外部 MCP：从全局 `mcp_servers` 中显式勾选 `mcpServerIds`；默认不启用任何外部 MCP
 
-**自建不可成为 Orchestrator**：当前 service 把 `isOrchestrator` 写死为 `false`（`agent-service.ts:44`）。Orchestrator 只能通过 seed 数据预置（`src/db/seed.ts`）。UI 没有创建 Orchestrator 的入口。未来如要支持「自建 Orchestrator」，需要：
-1. CreateAgentDialog 加 `isOrchestrator` toggle
-2. service 加约束「装备了 plan_tasks 才能 isOrchestrator=true」
-3. 群聊新建对话时 enforce 「最多 1 个 Orchestrator」
+**自建 Orchestrator 已支持，但创建态默认不直接勾选**：`isOrchestrator` 现在可通过编辑 / 导入配置写入，群聊会话在 service 层限制最多 1 个 Orchestrator。创建新 Agent 的表单仍默认按普通 agent 流程走，避免用户在尚未配好 `plan_tasks` 前误建协调者。
 
 ---
 
@@ -42,9 +39,9 @@
 | `mcpServerIds` | string[] | — | `[]` | 外部 MCP server opt-in；server 在设置页登记，Agent 手动勾选 |
 | `workspacePathAllowlist` | string[] | — | `[]` | 空数组表示整个 effective workspace；非空时限制 Agent 文件工具和 SDK permission bridge |
 | `supportsVision` | boolean | — | `true` | 决定是否把图片 base64 注入 messages |
-| `avatar` | string | — | `'🤖'` | service 层默认（UI 当前不暴露） |
+| `avatar` | string | — | `'🤖'` | 支持 emoji / 图片 URL / 上传图片；创建态默认值仍为 `'🤖'` |
 | `isBuiltin` | boolean | — | `false` | service 写死，UI 不可改 |
-| `isOrchestrator` | boolean | — | `false` | service 写死，UI 不可改 |
+| `isOrchestrator` | boolean | — | `false` | 创建态不直接暴露，编辑 / 导入时可写入 |
 
 ---
 
@@ -58,7 +55,7 @@
 | `volcano-ark` | 火山方舟 (豆包) | `doubao-seed-2-0-lite-260428` | ✅ 已接（OpenAI-compat） |
 | `openai` | OpenAI | `gpt-4o` | ✅ 已接 |
 | `openai-compatible` | OpenAI-compatible | — | ✅ 已接；要求 per-agent `apiKey` + `apiBaseUrl` |
-| `anthropic` | Anthropic | `claude-opus-4-7` | ❌ buildClient 里 throw（TODO） |
+| `anthropic` | Anthropic | `claude-opus-4-7` | ✅ 已接；走 `@anthropic-ai/sdk` messages API |
 
 **OpenAI-compat 接入说明**：DeepSeek / 火山方舟都对外暴露 OpenAI-compatible Chat Completions API，所以共用 `openai` npm 包 + 改 `baseURL`。通义千问 compatible-mode、智谱、MiniMax、OpenRouter、SiliconFlow、Moonshot 等未内置 provider 应选择 `openai-compatible`，并填写该平台的 Chat Completions Base URL。详见 Spec 05 的「CustomAgentAdapter」一节。
 
@@ -66,7 +63,7 @@
 - `claude-code`：使用 `@anthropic-ai/claude-agent-sdk`，`toolNames=[]`，SDK 内置工具集；Review 模式通过 `canUseTool` 桥到 AgentHub 审批。
 - `codex`：使用 `@openai/codex-sdk`，`toolNames=[]`，SDK 内置本地命令 / 文件变更 / MCP / 计划事件；Review 模式以 read-only sandbox 运行，Auto 模式以 workspace-write sandbox 运行；自定义 Base URL 必须支持 Codex/Responses，DeepSeek 没有 `/responses`，不能走 Codex adapter。
 
-**用户选 Anthropic 会发生什么**：创建 / 编辑成功（DB 行写入），但发消息时 Adapter throw → run 失败 → 错误消息显示在对话里。UI 仍应在选 Anthropic 时给出明确风险提示，或者在正式支持前暂时下掉这个选项。
+**用户选 Anthropic 会发生什么**：创建 / 编辑成功（DB 行写入），发送消息时走 Anthropic Messages API，支持普通文本 / 图片输入以及 tool_use 循环。
 
 ---
 
@@ -188,7 +185,7 @@ CreateAgentDialog (open, agent=undefined)
 POST /api/agents { name, description, ..., modelProvider, modelId, apiKey?, apiBaseUrl?, mcpServerIds? }
        │
        ▼
-createCustomAgent: avatar='🤖' 默认，adapterName='custom'，isBuiltin=false, isOrchestrator=false
+createCustomAgent: avatar 默认回退 `'🤖'`，adapterName='custom'，isBuiltin=false，isOrchestrator 默认 false
        │
        ▼
 返回 AgentRow → upsertAgent(row) 入 store
@@ -237,6 +234,8 @@ updateCustomAgent: 部分更新；切到 SDK adapter 时 modelProvider=null、to
 | `POST` | `/api/agents` | 创建自建 agent |
 | `PATCH` | `/api/agents/[id]` | 更新（内置也可） |
 | `DELETE` | `/api/agents/[id]` | 删除（内置拒绝） |
+| `GET` | `/api/agents/[id]/export` | 导出单个 agent 的 JSON 配置 |
+| `POST` | `/api/agents/import` | 导入 agent JSON 配置，并做 schema 校验 |
 | `GET` | `/api/mcp-servers` | 列出全局外部 MCP server |
 | `POST` | `/api/mcp-servers` | 创建外部 MCP server |
 | `PATCH` | `/api/mcp-servers/[id]` | 更新 / 启停外部 MCP server |
@@ -258,19 +257,7 @@ zod 校验 body 在每个 route 文件内。
 
 ## 待补功能
 
-### 必须做
-
-- 暂无。当前 `specs/10-agent-builder.md` 对应的主流程已经闭口，剩余项都不是当前产品主线的硬阻塞。
-
-### 可选增强
-
-- **Avatar 选择器**：当前自建 agent 默认 `'🤖'`，用户不能改。UI 可加 emoji picker / 上传图
-- **导入 / 导出 agent 配置**：JSON 格式导出，分享配置；导入时校验
-
-### 未来能力
-
-- **自建 Orchestrator**：UI 不能创建带 `isOrchestrator=true` 的 agent；需要 `plan_tasks` 工具 + 群聊约束
-- **Anthropic 路径实装**：`buildClient` 目前仍会 throw，正式支持前需要接入 `@anthropic-ai/sdk` 的 messages API
+- 暂无。当前配置、导入 / 导出、头像编辑、Orchestrator 约束和 Anthropic 路径都已经落地。
 
 ## 已收口
 
