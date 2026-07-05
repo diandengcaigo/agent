@@ -4,7 +4,6 @@ import path from 'node:path'
 import JSZip from 'jszip'
 
 import { buildWebAppHtml } from '@/lib/artifact-preview'
-import { AppError } from '@/server/app-error'
 import type { ArtifactContent, DeployStatusRecord } from '@/shared/types'
 
 import { isPathWithin } from './workspace-utils'
@@ -16,20 +15,6 @@ const SOURCE_ROOT = `${PRIVATE_DIR}/source`
 const RUNTIME_ENTRY = 'index.html'
 const DEPLOYMENT_SUMMARY_INSTRUCTION =
   'User-facing summaries must not invent a hostname or public URL for this deployment. The previewPath is a local relative path for the current AgentHub instance; tell the user to use the deployment card buttons, or quote previewPath exactly.'
-
-export class DeploymentServiceError extends AppError {}
-
-function invalidInput(message: string): never {
-  throw new DeploymentServiceError(message, 'DEPLOYMENT_INVALID_INPUT', 400)
-}
-
-function notFound(message: string): never {
-  throw new DeploymentServiceError(message, 'DEPLOYMENT_NOT_FOUND', 404)
-}
-
-function conflict(message: string): never {
-  throw new DeploymentServiceError(message, 'DEPLOYMENT_CONFLICT', 409)
-}
 
 export interface DeploymentManifest {
   id: string
@@ -103,7 +88,7 @@ export function createLocalStaticDeployment(
   const deploymentsRoot = getDeploymentsRoot({ dataDir })
   const deploymentDir = getDeploymentDir(args.id, { dataDir })
   if (existsSync(deploymentDir)) {
-    conflict(`Deployment already exists: ${args.id}`)
+    throw new Error(`Deployment already exists: ${args.id}`)
   }
 
   const createdAt = args.createdAt ?? Date.now()
@@ -167,14 +152,14 @@ export function createWorkspaceStaticDeployment(
 
   const sourceStat = statSync(args.sourceDir, { throwIfNoEntry: false })
   if (!sourceStat?.isDirectory()) {
-    invalidInput(`Workspace deployment source is not a directory: ${args.workspacePath}`)
+    throw new Error(`Workspace deployment source is not a directory: ${args.workspacePath}`)
   }
 
   const dataDir = getAgentHubDataDir(args)
   const deploymentsRoot = getDeploymentsRoot({ dataDir })
   const deploymentDir = getDeploymentDir(args.id, { dataDir })
   if (existsSync(deploymentDir)) {
-    conflict(`Deployment already exists: ${args.id}`)
+    throw new Error(`Deployment already exists: ${args.id}`)
   }
 
   const createdAt = args.createdAt ?? Date.now()
@@ -250,13 +235,13 @@ export function publishDeploymentToStaticDirectory(
 ): StaticPublishResult {
   const manifest = readDeploymentManifest(deploymentId, options)
   if (!manifest) {
-    notFound(`Deployment not found: ${deploymentId}`)
+    throw new Error(`Deployment not found: ${deploymentId}`)
   }
 
   const publishRoot = normalizePublishRoot(target.publishDir)
   const publishDir = path.join(publishRoot, deploymentId)
   if (!isPathWithin(publishDir, publishRoot)) {
-    invalidInput(`Publish path escapes configured directory: ${publishDir}`)
+    throw new Error(`Publish path escapes configured directory: ${publishDir}`)
   }
 
   const deploymentDir = getDeploymentDir(deploymentId, options)
@@ -267,7 +252,7 @@ export function publishDeploymentToStaticDirectory(
     const source = safeJoinDeploymentPath(deploymentDir, file)
     const dest = path.join(publishDir, ...file.split('/'))
     if (!isPathWithin(dest, publishDir)) {
-      invalidInput(`Publish file path escapes deployment directory: ${file}`)
+      throw new Error(`Publish file path escapes deployment directory: ${file}`)
     }
     mkdirSync(path.dirname(dest), { recursive: true })
     writeFileSync(dest, readFileSync(source))
@@ -419,7 +404,7 @@ export function isDeploymentId(value: string): boolean {
 }
 
 function assertDeploymentId(value: string): void {
-  if (!isDeploymentId(value)) invalidInput(`Invalid deployment id: ${value}`)
+  if (!isDeploymentId(value)) throw new Error(`Invalid deployment id: ${value}`)
 }
 
 function getAgentHubDataDir(options: DeploymentOptions = {}): string {
@@ -444,25 +429,25 @@ function normalizeWebAppFiles(files: Record<string, string>): Map<string, string
   for (const [name, body] of Object.entries(files)) {
     const normalized = normalizeDeploymentFilePath(name)
     if (!normalized) {
-      invalidInput(`Unsafe web app file path: ${name}`)
+      throw new Error(`Unsafe web app file path: ${name}`)
     }
     if (out.has(normalized)) {
-      conflict(`Duplicate web app file path after normalization: ${name}`)
+      throw new Error(`Duplicate web app file path after normalization: ${name}`)
     }
     out.set(normalized, body)
   }
-  if (out.size === 0) invalidInput('Web app artifact has no deployable files')
+  if (out.size === 0) throw new Error('Web app artifact has no deployable files')
   return out
 }
 
 function resolveSourceEntry(entry: string, files: Map<string, string>): string {
   const normalizedEntry = normalizeDeploymentFilePath(entry)
-  if (!normalizedEntry) invalidInput(`Unsafe web app entry path: ${entry}`)
+  if (!normalizedEntry) throw new Error(`Unsafe web app entry path: ${entry}`)
   if (normalizedEntry && files.has(normalizedEntry)) return normalizedEntry
   if (files.has('index.html')) return 'index.html'
   const firstHtml = [...files.keys()].find((name) => name.toLowerCase().endsWith('.html'))
   if (firstHtml) return firstHtml
-  notFound(`Web app entry file not found: ${entry}`)
+  throw new Error(`Web app entry file not found: ${entry}`)
 }
 
 function writeTextFileWithin(root: string, relativePath: string, body: string): void {
@@ -480,12 +465,12 @@ function writeBinaryFileWithin(root: string, relativePath: string, body: Buffer)
 function safeJoinDeploymentPath(root: string, relativePath: string): string {
   const normalized = normalizeDeploymentFilePath(relativePath)
   if (!normalized && relativePath !== MANIFEST_PATH && !relativePath.startsWith(`${SOURCE_ROOT}/`)) {
-    invalidInput(`Invalid deployment file path: ${relativePath}`)
+    throw new Error(`Invalid deployment file path: ${relativePath}`)
   }
   const parts = relativePath.replace(/\\/g, '/').split('/')
   const absPath = path.resolve(root, ...parts)
   if (!isPathWithin(absPath, root)) {
-    invalidInput(`Deployment path escapes root: ${relativePath}`)
+    throw new Error(`Deployment path escapes root: ${relativePath}`)
   }
   return absPath
 }
@@ -534,10 +519,10 @@ function listWorkspaceStaticFiles(sourceDir: string, relativeDir = '', acc = { f
     acc.files += 1
     acc.bytes += size
     if (acc.files > WORKSPACE_DEPLOY_MAX_FILES) {
-      invalidInput(`Workspace deployment has too many files (>${WORKSPACE_DEPLOY_MAX_FILES})`)
+      throw new Error(`Workspace deployment has too many files (>${WORKSPACE_DEPLOY_MAX_FILES})`)
     }
     if (acc.bytes > WORKSPACE_DEPLOY_MAX_BYTES) {
-      invalidInput(`Workspace deployment is too large (>${Math.round(WORKSPACE_DEPLOY_MAX_BYTES / 1024 / 1024)}MB)`)
+      throw new Error(`Workspace deployment is too large (>${Math.round(WORKSPACE_DEPLOY_MAX_BYTES / 1024 / 1024)}MB)`)
     }
     out.push(normalized)
   }
@@ -547,12 +532,12 @@ function listWorkspaceStaticFiles(sourceDir: string, relativeDir = '', acc = { f
 function resolveWorkspaceEntry(entry: string | undefined, files: string[]): string {
   const raw = entry?.trim() || RUNTIME_ENTRY
   const normalized = normalizeDeploymentFilePath(raw)
-  if (!normalized) invalidInput(`Unsafe workspace deployment entry path: ${raw}`)
+  if (!normalized) throw new Error(`Unsafe workspace deployment entry path: ${raw}`)
   if (!files.includes(normalized)) {
-    notFound(`Workspace deployment entry not found: ${normalized}`)
+    throw new Error(`Workspace deployment entry not found: ${normalized}`)
   }
   if (!normalized.toLowerCase().endsWith('.html')) {
-    invalidInput(`Workspace deployment entry must be an HTML file: ${normalized}`)
+    throw new Error(`Workspace deployment entry must be an HTML file: ${normalized}`)
   }
   return normalized
 }
@@ -695,13 +680,13 @@ function downloadBaseName(manifest: DeploymentManifest): string {
 
 function normalizePublishRoot(publishDir: string): string {
   const trimmed = publishDir.trim()
-  if (!trimmed) invalidInput('Deployment publish directory is empty')
+  if (!trimmed) throw new Error('Deployment publish directory is empty')
   if (!path.isAbsolute(trimmed)) {
-    invalidInput('Deployment publish directory must be an absolute path')
+    throw new Error('Deployment publish directory must be an absolute path')
   }
   const resolved = path.resolve(trimmed)
   if (resolved === path.parse(resolved).root) {
-    invalidInput('Deployment publish directory must not be the filesystem root')
+    throw new Error('Deployment publish directory must not be the filesystem root')
   }
   return resolved
 }
@@ -712,10 +697,10 @@ function publicDeploymentUrl(baseUrl: string, deploymentId: string): string {
   try {
     url = new URL(baseUrl.trim())
   } catch {
-    invalidInput('Deployment public base URL must be a valid absolute URL')
+    throw new Error('Deployment public base URL must be a valid absolute URL')
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    invalidInput('Deployment public base URL must use http or https')
+    throw new Error('Deployment public base URL must use http or https')
   }
   const basePath = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`
   url.pathname = `${basePath}${encodeURIComponent(deploymentId)}/`

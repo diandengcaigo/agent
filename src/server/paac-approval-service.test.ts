@@ -22,7 +22,6 @@ import {
   listProjectApprovals,
   resolveProjectApproval,
 } from './paac-approval-service'
-import { listProjectEvents } from './paac-event-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -50,9 +49,6 @@ describe('paac-approval-service', () => {
     expect(approval.status).toBe('PENDING')
     expect(approval.version).toBe(1)
     expect(await listProjectApprovals(project.id)).toMatchObject([{ id: approval.id }])
-
-    const events = await listProjectEvents(project.id)
-    expect(events.map((event) => event.type)).toEqual(['project.created', 'approval.requested'])
   })
 
   it('approves or rejects only pending approvals with the expected version', async () => {
@@ -80,12 +76,5 @@ describe('paac-approval-service', () => {
         resolvedBy: 'user',
       }),
     ).rejects.toThrow('PAAC_APPROVAL_VERSION_CONFLICT')
-
-    const events = await listProjectEvents(project.id)
-    expect(events.map((event) => event.type)).toEqual([
-      'project.created',
-      'approval.requested',
-      'approval.resolved',
-    ])
   })
 })

@@ -13,7 +13,6 @@ import {
   createPendingHandoffService,
   ensurePendingHandoffCanResolve,
   PendingHandoffVersionConflictError,
-  SourceDispatchTaskNotFoundError,
 } from './pending-handoff-service'
 
 describe('pending-handoff-service', () => {
@@ -110,20 +109,6 @@ describe('pending-handoff-service', () => {
 
     expect(eventPublisher.publishPersistedHandoffResult).toHaveBeenCalledOnce()
     expect(scheduler.enqueueQueuedDispatchTask).toHaveBeenCalledWith(result.dispatchTaskRowId)
-  })
-
-  it('surfaces missing source dispatch tasks as a dedicated error', async () => {
-    const fixture = seedPendingHandoffFixture()
-    fixture.db.delete(schema.dispatchTasks).where(eq(schema.dispatchTasks.id, fixture.sourceDispatchTaskRowId)).run()
-    const service = createPendingHandoffService({
-      db: fixture.db,
-      eventPublisher: fakeEventPublisher(),
-      scheduler: fakeSchedulerQueue(),
-    })
-
-    await expect(service.approveAndDispatchPendingHandoff(fixture.approvalArgs)).rejects.toBeInstanceOf(
-      SourceDispatchTaskNotFoundError,
-    )
   })
 })
 

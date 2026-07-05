@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { AppError } from '@/server/app-error'
-import { editAndResendLatestUserMessage } from '@/server/conversation-service'
+import { ConversationServiceError, editAndResendLatestUserMessage } from '@/server/conversation-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -29,10 +28,15 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     )
     return NextResponse.json(result)
   } catch (err) {
-    if (err instanceof AppError) {
-      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
-    }
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: 500 })
+    const resolvedStatus =
+      err instanceof ConversationServiceError && err.code === 'MESSAGE_NOT_FOUND'
+        ? 404
+        : err instanceof ConversationServiceError && err.code === 'MESSAGE_NOT_EDITABLE'
+          ? 409
+          : err instanceof ConversationServiceError && err.code === 'MESSAGE_EMPTY'
+            ? 400
+            : 500
+    return NextResponse.json({ error: message }, { status: resolvedStatus })
   }
 }

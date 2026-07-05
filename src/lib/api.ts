@@ -42,15 +42,6 @@ async function json<T>(req: Promise<Response>): Promise<T> {
   return res.json() as Promise<T>
 }
 
-export function isStalePendingActionError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error)
-  return /HTTP\s+(404|409)\b/i.test(message) || /(?:not found|version mismatch|updated elsewhere|not pending)/i.test(message)
-}
-
-export function stalePendingActionMessage(subject: string): string {
-  return `${subject}已在别处处理，已请你刷新列表。`
-}
-
 // ─── Agents ─────────────────────────────────────
 export async function fetchAgents(): Promise<AgentRow[]> {
   const { agents } = await json<{ agents: AgentRow[] }>(fetch('/api/agents'))

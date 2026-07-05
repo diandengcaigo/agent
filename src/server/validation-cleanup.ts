@@ -75,15 +75,11 @@ export function runValidationCleanup(
 ): ValidationCleanupResult {
   const dataDir = resolveDataDir(options.dataDir)
   const dbPath = options.dbPath ?? path.join(dataDir, 'agenthub.db')
-  const dbExisted = existsSync(dbPath)
   const sqlite = new Database(dbPath, { fileMustExist: false })
   sqlite.pragma('foreign_keys = ON')
+  bootstrapDatabase(sqlite)
 
   try {
-    if (!dbExisted) {
-      bootstrapDatabase(sqlite)
-    }
-
     const plan = buildValidationCleanupPlan(sqlite, {
       ...options,
       dataDir,
@@ -361,3 +357,4 @@ function placeholders(count: number): string {
 function escapeLike(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')
 }
+

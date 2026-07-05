@@ -1,7 +1,7 @@
 'use client'
 
 import { FileText, FolderGit2, Image as ImageIcon, Layers, Loader2, Presentation, Search, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   Dialog,
@@ -38,7 +38,6 @@ export function ArtifactLibrary({
   const [pendingPreviewId, setPendingPreviewId] = useState<string | null>(null)
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const mountedRef = useRef(true)
 
   const upsertArtifact = useAppStore((s) => s.upsertArtifact)
   const openArtifactPreview = useAppStore((s) => s.openArtifactPreview)
@@ -48,27 +47,15 @@ export function ArtifactLibrary({
   const storeArtifacts = useAppStore((s) => s.artifacts)
   const conversations = useAppStore((s) => s.conversations)
 
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
   const refresh = async () => {
-    if (mountedRef.current) {
-      setLoading(true)
-    }
+    setLoading(true)
     try {
       const list = await fetchArtifacts()
-      if (!mountedRef.current) return
       setItems(list)
     } catch (err) {
       console.error('[ArtifactLibrary] load failed', err)
     } finally {
-      if (mountedRef.current) {
-        setLoading(false)
-      }
+      setLoading(false)
     }
   }
 
@@ -125,15 +112,12 @@ export function ArtifactLibrary({
     setPendingPreviewId(id)
     try {
       const full = await fetchArtifact(id)
-      if (!mountedRef.current) return
       upsertArtifact(full)
       openArtifactPreview(id)
     } catch (err) {
       console.error('[ArtifactLibrary] preview load failed', err)
     } finally {
-      if (mountedRef.current) {
-        setPendingPreviewId(null)
-      }
+      setPendingPreviewId(null)
     }
   }
 
@@ -141,21 +125,16 @@ export function ArtifactLibrary({
 
   const confirmDelete = async () => {
     if (!deleteTargetId) return
-    if (mountedRef.current) {
-      setDeleting(true)
-    }
+    setDeleting(true)
     try {
       await deleteArtifact(deleteTargetId)
-      if (!mountedRef.current) return
       removeArtifact(deleteTargetId)
       setItems((arr) => arr.filter((a) => a.id !== deleteTargetId))
       setDeleteTargetId(null)
     } catch (err) {
       console.error('[ArtifactLibrary] delete failed', err)
     } finally {
-      if (mountedRef.current) {
-        setDeleting(false)
-      }
+      setDeleting(false)
     }
   }
 

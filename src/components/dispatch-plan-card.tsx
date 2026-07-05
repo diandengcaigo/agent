@@ -8,12 +8,7 @@ import remarkGfm from 'remark-gfm'
 import { AgentAvatar } from '@/components/agent-avatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import {
-  approvePendingDispatchPlan,
-  isStalePendingActionError,
-  rejectPendingDispatchPlan,
-  stalePendingActionMessage,
-} from '@/lib/api'
+import { approvePendingDispatchPlan, rejectPendingDispatchPlan } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { DispatchState } from '@/stores/app-store'
 import { useAppStore } from '@/stores/app-store'
@@ -49,7 +44,6 @@ function DispatchPlanReviewCard({
 }) {
   const [busy, setBusy] = useState<null | 'approve' | 'reject'>(null)
   const [error, setError] = useState<string | null>(null)
-  const [stale, setStale] = useState(false)
 
   const handleApprove = async () => {
     if (busy) return
@@ -58,12 +52,7 @@ function DispatchPlanReviewCard({
     try {
       await approvePendingDispatchPlan(conversationId, pendingPlanId)
     } catch (err) {
-      if (isStalePendingActionError(err)) {
-        setStale(true)
-        setError(stalePendingActionMessage('这张计划'))
-      } else {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      setError(err instanceof Error ? err.message : String(err))
       setBusy(null)
     }
   }
@@ -75,12 +64,7 @@ function DispatchPlanReviewCard({
     try {
       await rejectPendingDispatchPlan(conversationId, pendingPlanId)
     } catch (err) {
-      if (isStalePendingActionError(err)) {
-        setStale(true)
-        setError(stalePendingActionMessage('这张计划'))
-      } else {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      setError(err instanceof Error ? err.message : String(err))
       setBusy(null)
     }
   }
@@ -97,7 +81,7 @@ function DispatchPlanReviewCard({
               size="sm"
               variant="ghost"
               onClick={() => void handleReject()}
-              disabled={!!busy || stale}
+              disabled={!!busy}
               className="h-7 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
             >
               {busy === 'reject' ? (
@@ -111,7 +95,7 @@ function DispatchPlanReviewCard({
               type="button"
               size="sm"
               onClick={() => void handleApprove()}
-              disabled={!!busy || stale}
+              disabled={!!busy}
               className="h-7 bg-[#3370FF] px-2 text-white hover:bg-[#2860e5]"
             >
               {busy === 'approve' ? (
@@ -125,7 +109,7 @@ function DispatchPlanReviewCard({
         </div>
 
         {error && (
-          <div className="rounded-[16px] border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive shadow-sm">
+          <div className="rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
             {error}
           </div>
         )}
@@ -161,9 +145,9 @@ function PlanTaskList({ dispatch }: { dispatch: DispatchState }) {
             key={task.id}
             style={{ animationDelay: `${idx * 60}ms` }}
             className={cn(
-              'flex items-start gap-2 rounded-[20px] border border-border/70 bg-background/82 px-3 py-2 text-xs shadow-sm',
+              'flex items-start gap-2 rounded-md border bg-card px-2 py-1.5 text-xs',
               'animate-in fade-in slide-in-from-left-2 fill-mode-both duration-300',
-              'transition-[transform,border-color,box-shadow,background-color] duration-300 hover:-translate-y-0.5 hover:shadow-md',
+              'transition-[border-color,box-shadow,background-color] duration-300',
               status === 'running' &&
                 'border-amber-300 bg-amber-50/40 ring-2 ring-amber-200/60 dark:bg-amber-950/20',
               status === 'complete' && 'border-emerald-200 dark:border-emerald-900/40',
@@ -188,11 +172,9 @@ function PlanTaskList({ dispatch }: { dispatch: DispatchState }) {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="font-medium">{agent?.name ?? task.agentId}</span>
-                <span className="rounded-full border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shadow-sm">
-                  {task.id}
-                </span>
+                <span className="font-mono text-[10px] text-muted-foreground">{task.id}</span>
                 {task.dependsOn && task.dependsOn.length > 0 && (
-                  <span className="rounded-full border border-border/60 bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-sm">
+                  <span className="text-[10px] text-muted-foreground">
                     → {task.dependsOn.join(', ')}
                   </span>
                 )}
@@ -202,17 +184,17 @@ function PlanTaskList({ dispatch }: { dispatch: DispatchState }) {
               {(inputRefs.length > 0 || outputRefs.length > 0 || criteriaCount > 0) && (
                 <div className="mt-1 flex flex-wrap gap-1 text-[10px] text-muted-foreground">
                   {inputRefs.length > 0 && (
-                    <span className="rounded-full border border-border/60 bg-background/85 px-2 py-0.5 shadow-sm">
+                    <span className="rounded border bg-muted/40 px-1 py-0.5">
                       in {inputRefs.join(', ')}
                     </span>
                   )}
                   {outputRefs.length > 0 && (
-                    <span className="rounded-full border border-border/60 bg-background/85 px-2 py-0.5 shadow-sm">
+                    <span className="rounded border bg-muted/40 px-1 py-0.5">
                       out {outputRefs.join(', ')}
                     </span>
                   )}
                   {criteriaCount > 0 && (
-                    <span className="rounded-full border border-border/60 bg-background/85 px-2 py-0.5 shadow-sm">
+                    <span className="rounded border bg-muted/40 px-1 py-0.5">
                       checks {criteriaCount}
                     </span>
                   )}
@@ -238,7 +220,7 @@ function PlanTaskMarkdown({ children }: { children: string }) {
           ),
           em: ({ children: node }) => <em className="italic">{node}</em>,
           code: ({ children: node }) => (
-            <code className="rounded-full border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] text-foreground/80 shadow-sm">
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground/80">
               {node}
             </code>
           ),
@@ -279,11 +261,11 @@ function DispatchPlanReadOnlyCard({ dispatch }: { dispatch: DispatchState }) {
   return (
     <Card
       className={cn(
-        'overflow-hidden rounded-[28px] border-primary/20 bg-[linear-gradient(180deg,rgba(51,112,255,0.08),rgba(255,255,255,0.85))] shadow-sm backdrop-blur-sm animate-in fade-in slide-in-from-top-2 duration-300 hover:-translate-y-0.5 hover:shadow-md dark:bg-[linear-gradient(180deg,rgba(51,112,255,0.14),rgba(15,23,42,0.86))]',
+        'overflow-hidden border-primary/20 bg-primary/5 animate-in fade-in slide-in-from-top-2 duration-300',
         rejected && 'border-zinc-300 bg-muted/40 dark:border-zinc-800',
       )}
     >
-      <div className="space-y-3 p-3.5">
+      <div className="space-y-3 p-3">
         <div className="flex items-center gap-2">
           {rejected ? (
             <Ban className="size-4 text-zinc-500" />
@@ -293,12 +275,12 @@ function DispatchPlanReadOnlyCard({ dispatch }: { dispatch: DispatchState }) {
           <div className="text-sm font-medium">
             {rejected ? '计划已取消' : '任务拆解'} · {total} 项
           </div>
-          <div className="ml-auto rounded-full border border-border/60 bg-background/80 px-2 py-0.5 text-xs text-muted-foreground shadow-sm">
+          <div className="ml-auto text-xs text-muted-foreground">
             {done} / {total}
           </div>
         </div>
 
-        <div className="h-1.5 overflow-hidden rounded-full bg-primary/10 shadow-inner">
+        <div className="h-1 overflow-hidden rounded-full bg-primary/10">
           <div
             className={cn(
               'h-full rounded-full transition-all duration-500 ease-out',

@@ -23,7 +23,6 @@ import {
   createProjectTask,
   listProjectTasks,
 } from './paac-task-service'
-import { listProjectEvents } from './paac-event-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -57,9 +56,6 @@ describe('paac-task-service', () => {
 
     const rows = await listProjectTasks(project.id)
     expect(rows.map((task) => task.id)).toEqual([design.id, implement.id])
-
-    const events = await listProjectEvents(project.id)
-    expect(events.map((event) => event.type)).toEqual(['project.created', 'task.created', 'task.created'])
   })
 
   it('claims only ready tasks with a lease and rejects a second active claim', async () => {
@@ -82,9 +78,6 @@ describe('paac-task-service', () => {
     expect(firstClaim?.leaseOwner).toBe('worker-a')
     expect(firstClaim?.leaseExpiresAt).toBeGreaterThan(Date.now())
     expect(secondClaim).toBeNull()
-
-    const events = await listProjectEvents(project.id)
-    expect(events.map((event) => event.type)).toEqual(['project.created', 'task.created', 'task.claimed'])
   })
 
   it('completes a dependency and unlocks downstream tasks when all dependencies are done', async () => {
@@ -104,15 +97,5 @@ describe('paac-task-service', () => {
     await completeProjectTask(second.id, { expectedVersion: 1 })
     expect((await listProjectTasks(project.id)).find((task) => task.id === downstream.id)?.status)
       .toBe('READY')
-
-    const events = await listProjectEvents(project.id)
-    expect(events.map((event) => event.type)).toEqual([
-      'project.created',
-      'task.created',
-      'task.created',
-      'task.created',
-      'task.completed',
-      'task.completed',
-    ])
   })
 })

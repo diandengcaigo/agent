@@ -157,18 +157,15 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
   return (
     <div
       id={`message-${message.id}`}
-      data-message-item="true"
       data-role={message.role}
       data-status={message.status}
       className={cn(
-        'group relative flex items-start gap-3 rounded-[32px] border border-border/50 bg-background/72 p-1.5 shadow-[0_16px_50px_rgba(15,23,42,0.04)] backdrop-blur-sm transition-[transform,box-shadow,border-color,background-color] duration-200 animate-in fade-in slide-in-from-bottom-1',
-        'hover:-translate-y-0.5 hover:border-border/70 hover:bg-background/85 hover:shadow-[0_18px_60px_rgba(15,23,42,0.08)]',
+        'group flex items-start gap-3 rounded-lg animate-in fade-in slide-in-from-bottom-1',
         isUser && 'flex-row-reverse',
-        isUser && 'border-primary/15 bg-[linear-gradient(180deg,rgba(51,112,255,0.05),rgba(255,255,255,0.75))] dark:bg-[linear-gradient(180deg,rgba(51,112,255,0.12),rgba(15,23,42,0.78))]',
       )}
     >
       {isUser ? (
-        <Avatar className="size-9 shrink-0 bg-primary text-primary-foreground shadow-sm">
+        <Avatar className="size-8 shrink-0 bg-primary text-primary-foreground">
           <AvatarFallback className="bg-primary text-sm text-primary-foreground">
             我
           </AvatarFallback>
@@ -178,69 +175,39 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
           agent={agent}
           size="md"
           avatarClassName={cn(
-            'transition-all shadow-sm',
+            'transition-all',
             message.status === 'streaming' && 'ring-2 ring-primary ring-offset-1',
           )}
         />
       ) : (
-        <Avatar className="size-9 shrink-0 shadow-sm">
+        <Avatar className="size-8 shrink-0">
           <AvatarFallback className="text-sm">
             {message.role === 'system' ? '系' : '?'}
           </AvatarFallback>
         </Avatar>
       )}
 
-      <div className={cn('flex max-w-[80%] min-w-0 flex-1 flex-col gap-2', isUser && 'items-end')}>
-        <div
-          className={cn(
-            'flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground',
-            isUser && 'justify-end',
-          )}
-        >
-          <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/85 px-2 py-0.5 font-medium text-foreground/80 shadow-sm">
-            {name}
-          </span>
-          <span className="rounded-full border border-border/70 bg-background/85 px-2 py-0.5 shadow-sm">
-            {formatTime(message.createdAt)}
-          </span>
-          {isLatestUser && (
-            <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-primary shadow-sm">
-              最新
-            </span>
-          )}
-          {isLatestAgent && (
-            <span className="rounded-full border border-emerald-200 bg-emerald-500/10 px-2 py-0.5 text-emerald-700 shadow-sm dark:border-emerald-900/40 dark:text-emerald-300">
-              最新回答
-            </span>
-          )}
+      <div className={cn('flex max-w-[80%] min-w-0 flex-1 flex-col gap-1', isUser && 'items-end')}>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="font-medium">{name}</span>
+          <span>{formatTime(message.createdAt)}</span>
           {isBookmarked && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-amber-700 shadow-sm dark:text-amber-300"
-              title="已收藏（导航书签）"
-            >
+            <span className="text-amber-500" title="已收藏（导航书签）">
               <Star className="size-3 fill-amber-400" />
-              书签
             </span>
           )}
           {isPinned && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-primary shadow-sm"
-              title="已 pin（注入 LLM 长期上下文）"
-            >
+            <span className="text-primary" title="已 pin（注入 LLM 长期上下文）">
               <Pin className="size-3 fill-primary" />
-              Pin
             </span>
           )}
           {message.status === 'streaming' && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-amber-700 shadow-sm dark:text-amber-300">
-              <Loader2 className="size-3 animate-spin" />
-              流式
-            </span>
+            <Loader2 className="size-3 animate-spin text-muted-foreground/70" />
           )}
           {/* Agent 消息的 token 用量小标，hover 看拆分 */}
           {!isUser && message.usage && (
             <span
-              className="cursor-help rounded-full border border-border/70 bg-background/80 px-2 py-0.5 font-mono text-[10px] text-muted-foreground/70 shadow-sm"
+              className="cursor-help font-mono text-[10px] text-muted-foreground/60"
               title={`新 Input: ${message.usage.inputTokens.toLocaleString()}\nOutput: ${message.usage.outputTokens.toLocaleString()}${message.usage.cacheReadTokens > 0 ? `\nCache 命中: ${message.usage.cacheReadTokens.toLocaleString()}` : ''}`}
             >
               {formatTokenShort(
@@ -257,10 +224,8 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
           data-selection-target="message"
           data-selection-label={isUser ? '我的消息' : `${name} 的消息`}
           className={cn(
-            'surface-panel-soft min-w-0 rounded-[30px] px-4 py-3 shadow-sm transition-[transform,box-shadow,border-color,background-color] duration-200',
-            isUser &&
-              'border-primary/20 bg-[linear-gradient(180deg,rgba(51,112,255,0.11),rgba(51,112,255,0.04))] dark:bg-[linear-gradient(180deg,rgba(51,112,255,0.16),rgba(15,23,42,0.82))]',
-            !isUser && 'border-border/70 bg-background/95',
+            'min-w-0 rounded-lg border bg-card px-3 py-2',
+            isUser && 'bg-primary/5 border-primary/20',
             message.status === 'error' && 'border-red-300 bg-red-50/40 dark:border-red-900/50 dark:bg-red-950/20',
             message.status === 'aborted' && 'border-zinc-300 bg-zinc-50/60 dark:border-zinc-700 dark:bg-zinc-900/40',
             editing && 'w-full max-w-xl',
@@ -280,7 +245,7 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
             <>
               {/* 被引用消息预览，点击跳转到原消息 */}
               {parentMessage && (
-                <div className="mb-3">
+                <div className="mb-2">
                   <QuotedMessage
                     message={parentMessage}
                     variant="preview"
@@ -291,12 +256,12 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
 
               {/* @ 提及指示 */}
               {mentionedAgents.length > 0 && (
-                <div className="mb-3 flex flex-wrap items-center gap-1 border-b border-border/50 pb-2">
+                <div className="mb-2 flex flex-wrap items-center gap-1 border-b border-border/50 pb-2">
                   <AtSign className="size-3 text-muted-foreground" />
                   {mentionedAgents.map((a) => (
                     <span
                       key={a.id}
-                      className="inline-flex items-center gap-1 rounded-full border border-primary/15 bg-primary/10 py-0.5 pl-1 pr-1.5 text-[10px] text-primary shadow-sm"
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 py-0.5 pl-1 pr-1.5 text-[10px] text-primary"
                     >
                       <AgentAvatar agent={a} size="xs" />
                       <span>{a.name}</span>
@@ -305,9 +270,7 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <PartList parts={message.parts} conversationId={message.conversationId} />
-              </div>
+              <PartList parts={message.parts} conversationId={message.conversationId} />
               {dispatch && (
                 <div className="mt-3">
                   <DispatchPlanCard conversationId={message.conversationId} dispatch={dispatch} />
@@ -323,14 +286,14 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
         {!editing && (
           <div
             className={cn(
-              'invisible flex gap-1.5 rounded-full border border-border/70 bg-background/90 px-2 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur-sm transition-all duration-200 group-hover:visible group-hover:translate-y-0.5',
+              'flex gap-2 text-xs text-muted-foreground invisible group-hover:visible',
               isUser && 'justify-end',
             )}
           >
             <button
               type="button"
               onClick={() => setReplyTarget(message.conversationId, message.id)}
-              className="rounded-full p-1 transition hover:bg-accent hover:text-foreground"
+              className="transition hover:text-foreground"
               title="引用回复"
             >
               <CornerUpLeft className="size-3.5" />
@@ -340,7 +303,7 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
               onClick={() => void handleTogglePin()}
               disabled={busy || (!isPinned && pinnedCount >= PIN_LIMIT_PER_CONVERSATION)}
               className={cn(
-                'rounded-full p-1 transition hover:bg-accent disabled:opacity-30',
+                'transition disabled:opacity-30',
                 isPinned ? 'text-primary hover:text-primary/80' : 'hover:text-foreground',
               )}
               title={
@@ -359,7 +322,7 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
                   type="button"
                   onClick={() => setEditing(true)}
                   disabled={busy}
-                  className="rounded-full p-1 transition hover:bg-accent hover:text-foreground disabled:opacity-30"
+                  className="transition hover:text-foreground disabled:opacity-30"
                   title="编辑文字并重发（@ 和附件保持不变）"
                 >
                   <Pencil className="size-3.5" />
@@ -368,7 +331,7 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
                   type="button"
                   onClick={() => setConfirmWithdraw(true)}
                   disabled={busy}
-                  className="rounded-full p-1 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-30 dark:hover:bg-red-950/30"
+                  className="transition hover:text-red-600 disabled:opacity-30"
                   title="撤回此消息及之后的回复"
                 >
                   <Trash2 className="size-3.5" />
@@ -380,7 +343,7 @@ function MessageItemImpl({ message }: { message: MessageRow }) {
                 type="button"
                 onClick={() => void handleRegenerate()}
                 disabled={busy}
-                className="rounded-full p-1 transition hover:bg-accent hover:text-foreground disabled:opacity-30"
+                className="transition hover:text-foreground disabled:opacity-30"
                 title="重新生成（删除当前回答，重新让 agent 回答最后一条提问）"
               >
                 <RotateCcw className={cn('size-3.5', busy && 'animate-spin')} />

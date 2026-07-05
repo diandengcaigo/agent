@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-import { getConversationById } from '@/server/conversation-service'
-import { listAttachments, uploadAttachment } from '@/server/attachment-service'
+import { AttachmentServiceError, listAttachments, uploadAttachment } from '@/server/attachment-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -9,10 +8,6 @@ interface RouteContext {
 
 export async function GET(_req: NextRequest, ctx: RouteContext) {
   const { id } = await ctx.params
-  const conversation = await getConversationById(id)
-  if (!conversation) {
-    return NextResponse.json({ error: 'Conversation not found' }, { status: 404 })
-  }
   const attachments = await listAttachments(id)
   return NextResponse.json({ attachments })
 }
@@ -35,11 +30,16 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ attachment }, { status: 201 })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    const status = /Workspace not found/i.test(message)
-      ? 404
-      : /Empty file|File too large|Path traversal detected/i.test(message)
-        ? 400
-        : 500
+    const status =
+      err instanceof AttachmentServiceError && err.code === 'ATTACHMENT_WORKSPACE_NOT_FOUND'
+        ? 404
+      : err instanceof AttachmentServiceError && err.code === 'ATTACHMENT_TOO_LARGE'
+          ? 413
+          : err instanceof AttachmentServiceError && err.code === 'ATTACHMENT_EMPTY'
+            ? 400
+            : err instanceof AttachmentServiceError
+              ? 500
+              : 500
     return NextResponse.json({ error: message }, { status })
   }
 }

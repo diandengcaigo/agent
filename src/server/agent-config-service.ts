@@ -1,38 +1,19 @@
 import { eq, inArray } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
-import { AppError } from '@/server/app-error'
 import type { AgentRow } from '@/db/schema'
 import { normalizeAgentAvatar, type AgentConfigPayload, AgentConfigPayloadSchema, toConfigPayload } from '@/shared/agent-config'
 
 import { createCustomAgent } from './agent-service'
 import { resolveAgentMcpServers } from './mcp-service'
 
-export class AgentConfigServiceError extends AppError {}
-
-function notFound(message: string): never {
-  throw new AgentConfigServiceError(message, 'AGENT_CONFIG_NOT_FOUND', 404)
-}
-
-function invalidInput(message: string): never {
-  throw new AgentConfigServiceError(message, 'AGENT_CONFIG_INVALID_INPUT', 400)
-}
-
-function conflict(message: string): never {
-  throw new AgentConfigServiceError(message, 'AGENT_CONFIG_CONFLICT', 409)
-}
-
-function invariant(message: string): never {
-  throw new AgentConfigServiceError(message, 'AGENT_CONFIG_INVARIANT', 500)
-}
-
 export async function exportAgentConfig(agentId: string): Promise<AgentConfigPayload> {
   const agent = await db.query.agents.findFirst({
     where: eq(schema.agents.id, agentId),
   })
-  if (!agent) notFound(`Agent not found: ${agentId}`)
+  if (!agent) throw new Error(`Agent not found: ${agentId}`)
   if (agent.adapterName !== 'custom' && agent.adapterName !== 'claude-code' && agent.adapterName !== 'codex') {
-    conflict(`Agent "${agent.name}" cannot be exported as a standalone config`)
+    throw new Error(`Agent "${agent.name}" cannot be exported as a standalone config`)
   }
 
   return toConfigPayload({
@@ -63,7 +44,7 @@ export async function importAgentConfig(payload: unknown): Promise<AgentRow> {
     if (servers.length !== agent.mcpServerIds.length) {
       const found = new Set(servers.map((server) => server.id))
       const missing = agent.mcpServerIds.filter((id) => !found.has(id))
-      notFound(`MCP server(s) not found: ${missing.join(', ')}`)
+      throw new Error(`MCP server(s) not found: ${missing.join(', ')}`)
     }
   }
 
@@ -89,7 +70,7 @@ export async function importAgentConfig(payload: unknown): Promise<AgentRow> {
     where: eq(schema.agents.id, created.id),
   })
   if (!inserted) {
-    invariant('Imported agent was created but row missing afterwards')
+    throw new Error('Imported agent was created but row missing afterwards')
   }
   return inserted
 }

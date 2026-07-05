@@ -3,12 +3,9 @@
 import { Archive, ArchiveRestore, BarChart3, Bot, ChevronDown, ChevronRight, ClipboardList, FolderKanban, Layers, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Settings2, Trash2, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useGSAP } from '@gsap/react'
-import gsap from 'gsap'
 
 import { AgentLibrary } from '@/components/agent-library'
 import { AgentAvatar } from '@/components/agent-avatar'
-import { TiltCard } from '@/components/tilt-card'
 import { GlobalSearchTrigger } from '@/components/global-search-trigger'
 import { ArtifactLibrary } from '@/components/artifact-library'
 import { NewConversationDialog } from '@/components/new-conversation-dialog'
@@ -37,23 +34,19 @@ import {
 import { subscribeUiCommand } from '@/lib/ui-command-events'
 import { cn } from '@/lib/utils'
 import type { AgentRow, ConversationRow } from '@/db/schema'
-import { useActiveConversation, useAppStore, useConversationList, useUnreadCount } from '@/stores/app-store'
+import { useAppStore, useConversationList, useUnreadCount } from '@/stores/app-store'
 
 type Mode = 'conversations' | 'artifacts' | 'agents' | 'analytics'
 
 export function Sidebar() {
-  const rootRef = useRef<HTMLElement>(null)
   const mobileOpen = useAppStore((s) => s.mobileSidebarOpen)
   const setMobileSidebarOpen = useAppStore((s) => s.setMobileSidebarOpen)
   const conversations = useConversationList()
-  const activeConversation = useActiveConversation()
   const activeId = useAppStore((s) => s.activeConversationId)
-  const streamConnected = useAppStore((s) => s.streamConnected)
   const setActive = useAppStore((s) => s.setActiveConversation)
   const setConversations = useAppStore((s) => s.setConversations)
   const setAgents = useAppStore((s) => s.setAgents)
   const agents = useAppStore((s) => s.agents)
-  const artifactCount = useAppStore((s) => Object.keys(s.artifacts).length)
   const removeConversation = useAppStore((s) => s.removeConversation)
   const upsertConversation = useAppStore((s) => s.upsertConversation)
 
@@ -65,28 +58,6 @@ export function Sidebar() {
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
-
-  // 自动：< xl 时收起侧栏，>= xl 时展开
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1279px)')
-    const handler = (e: MediaQueryListEvent | MediaQueryList) => setCollapsed(e.matches)
-    handler(mq)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [])
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)')
-    const handler = (e: MediaQueryListEvent | MediaQueryList) => {
-      if (e.matches) {
-        setMobileSidebarOpen(false)
-      }
-    }
-
-    handler(mq)
-    mq.addEventListener('change', handler)
-    return () => mq.removeEventListener('change', handler)
-  }, [setMobileSidebarOpen])
 
   const activeConversations = useMemo(
     () => conversations.filter((c) => !c.archived),
@@ -102,9 +73,6 @@ export function Sidebar() {
     if (!q) return activeConversations
     return activeConversations.filter((c) => c.title.toLowerCase().includes(q))
   }, [activeConversations, search])
-
-  const conversationCount = activeConversations.length
-  const agentCount = Object.keys(agents).length
 
   const handleTogglePin = async (convId: string) => {
     try {
@@ -137,33 +105,17 @@ export function Sidebar() {
   }
 
   useEffect(() => {
-    fetchConversations()
-      .then((list) => {
-        setConversations(list)
-      })
-      .catch(console.error)
+    fetchConversations().then(setConversations).catch(console.error)
     fetchAgents().then(setAgents).catch(console.error)
   }, [setConversations, setAgents])
 
   useEffect(() => {
     return subscribeUiCommand((command) => {
-      if (command === 'open-agents') {
-        setCollapsed(false)
-        setMode('agents')
-        if (window.matchMedia('(max-width: 767px)').matches) {
-          setMobileSidebarOpen(true)
-        }
-        return
-      }
-      // Mobile bottom nav mode switching
-      const modeMatch = command.match(/^sidebar-mode-(.+)$/)
-      if (modeMatch) {
-        const targetMode = modeMatch[1] as Mode
-        setMode(targetMode)
-        // On mobile, close sidebar drawer after switching mode
-        if (window.matchMedia('(max-width: 767px)').matches) {
-          setMobileSidebarOpen(false)
-        }
+      if (command !== 'open-agents') return
+      setCollapsed(false)
+      setMode('agents')
+      if (window.matchMedia('(max-width: 767px)').matches) {
+        setMobileSidebarOpen(true)
       }
     })
   }, [setMobileSidebarOpen])
@@ -184,73 +136,6 @@ export function Sidebar() {
     }
   }
 
-  useGSAP(
-    () => {
-      const root = rootRef.current
-      if (!root) return
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-
-      const header = root.querySelector<HTMLElement>('[data-sidebar-header]')
-      const entry = root.querySelectorAll<HTMLElement>('[data-sidebar-entry]')
-      const tabs = root.querySelectorAll<HTMLElement>('[data-sidebar-tab]')
-      const items = root.querySelectorAll<HTMLElement>('[data-sidebar-item]')
-      const activeItem = root.querySelector<HTMLElement>('[data-sidebar-active="true"]')
-      const footer = root.querySelectorAll<HTMLElement>('[data-sidebar-footer]')
-
-      const tl = gsap.timeline({ defaults: { ease: 'back.out(1.3)' } })
-
-      if (header) {
-        tl.fromTo(header, { opacity: 0, y: 10, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.28 })
-      }
-      if (tabs.length > 0) {
-        tl.fromTo(tabs, { opacity: 0, y: 8, scale: 0.97, filter: 'blur(4px)' }, { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.24, stagger: 0.04 }, '<0.04')
-      }
-      if (entry.length > 0) {
-        tl.fromTo(entry, { opacity: 0, y: 8, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.26, stagger: 0.05 }, '<0.03')
-      }
-      if (items.length > 0) {
-        tl.fromTo(items, { opacity: 0, y: 10, scale: 0.97, filter: 'blur(4px)' }, { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.26, stagger: 0.04, ease: 'back.out(1.1)' }, '<0.05')
-      }
-      if (footer.length > 0) {
-        tl.fromTo(footer, { opacity: 0, y: 8, filter: 'blur(4px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.24, stagger: 0.04 }, '<0.04')
-      }
-
-      if (header) {
-        gsap.to(header, {
-          y: -2,
-          duration: 5.5,
-          ease: 'sine.inOut',
-          repeat: -1,
-          yoyo: true,
-        })
-      }
-      if (items.length > 0) {
-        gsap.to(items, {
-          y: -2,
-          duration: 5.6,
-          ease: 'sine.inOut',
-          repeat: -1,
-          yoyo: true,
-          stagger: 0.02,
-          delay: 0.2,
-        })
-      }
-      if (activeItem) {
-        gsap.fromTo(
-          activeItem,
-          { scale: 0.985, boxShadow: '0 0 0 rgba(0,0,0,0)' },
-          {
-            scale: 1,
-            boxShadow: '0 12px 30px -18px rgba(51,112,255,0.45)',
-            duration: 0.28,
-            ease: 'back.out(1.6)',
-          },
-        )
-      }
-    },
-    { scope: rootRef, dependencies: [conversationCount, agentCount, collapsed, mode, mobileOpen], revertOnUpdate: true },
-  )
-
   return (
     <>
       {/* 移动端遮罩 —— sidebar 抽屉打开时点击关闭 */}
@@ -261,65 +146,28 @@ export function Sidebar() {
         />
       )}
       <aside
-        ref={rootRef}
-        suppressHydrationWarning
         className={cn(
-          'surface-panel-strong flex min-h-0 shrink-0 flex-col overflow-hidden border-r border-border/70 backdrop-blur-xl transition-[width,transform] duration-200',
+          'flex shrink-0 flex-col overflow-hidden border-r bg-card transition-[width,transform] duration-200',
           collapsed ? 'w-14' : 'w-72',
-          // 移动端：固定定位抽屉，默认 -translate-x-full 隐藏；打开时滑入。
-          // 宽度沿用 collapsed / expanded 状态，避免在手机上把主工作区挤得过窄。
-          'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40',
+          // 移动端：固定定位抽屉，默认 -translate-x-full 隐藏；打开时滑入
+          'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-72',
           mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
         )}
-        data-motion-surface="sidebar"
       >
       {/* Header */}
       <div
-        data-sidebar-header
         className={cn(
-          'flex shrink-0 items-center border-b border-border/70 bg-background/55',
+          'flex shrink-0 items-center border-b',
           collapsed ? 'flex-col gap-1 px-1 py-2' : 'justify-between px-4 py-3',
         )}
       >
         {!collapsed && (
           <div className="min-w-0">
-            <div className="surface-panel-soft inline-flex items-center gap-2 rounded-full px-2 py-0.5 text-[9px] uppercase tracking-[0.18em] text-primary shadow-sm">
-              Control shell
-            </div>
-            <h1 className="mt-1.5 truncate text-base font-semibold tracking-tight">AgentHub</h1>
-            <p className="truncate text-[11px] text-muted-foreground">多 Agent 协作平台</p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
-              <span
-                className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-medium uppercase tracking-[0.16em] shadow-sm',
-                  streamConnected
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-                )}
-              >
-                <span className={cn('size-1.5 rounded-full', streamConnected ? 'bg-emerald-500' : 'bg-amber-500')} />
-                {streamConnected ? 'Live stream' : 'Stream idle'}
-              </span>
-              <span className="surface-panel-soft max-w-[170px] truncate rounded-full px-1.5 py-0.5 text-muted-foreground shadow-sm">
-                {activeConversation ? activeConversation.title : 'No active conversation'}
-              </span>
-              <span className="surface-panel-soft rounded-full px-1.5 py-0.5 text-muted-foreground shadow-sm">
-                {conversationCount} chats
-              </span>
-            </div>
+            <h1 className="truncate text-base font-semibold">AgentHub</h1>
+            <p className="truncate text-xs text-muted-foreground">多 Agent 协作平台</p>
           </div>
         )}
         <div className={cn('flex items-center', collapsed ? 'flex-col gap-1' : 'gap-0.5')}>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="md:hidden"
-            onClick={() => setMobileSidebarOpen(false)}
-            aria-label="关闭侧边栏"
-            title="关闭"
-          >
-            <X suppressHydrationWarning className="size-4" />
-          </Button>
           <SettingsButton />
           <ThemeToggle />
           <Button
@@ -339,11 +187,7 @@ export function Sidebar() {
                   : 'motion-safe:group-hover:-translate-x-0.5',
               )}
             >
-              {collapsed ? (
-                <PanelLeftOpen suppressHydrationWarning className="size-4" />
-              ) : (
-                <PanelLeftClose suppressHydrationWarning className="size-4" />
-              )}
+              {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </span>
           </Button>
         </div>
@@ -352,70 +196,62 @@ export function Sidebar() {
       {/* Tab 切换（两排垂直排列）*/}
       <div
         className={cn(
-          'shrink-0 border-b border-border/70 bg-background/25 max-md:hidden',
+          'shrink-0 border-b',
           collapsed ? 'flex flex-col items-center gap-1 px-1 py-2' : 'flex flex-col gap-1 px-3 py-2',
         )}
       >
-      <TabButton
-          dataSidebarTab
+        <TabButton
           mode={mode}
           self="conversations"
           collapsed={collapsed}
           onClick={() => setMode('conversations')}
-          icon={<MessageSquare suppressHydrationWarning className="size-4" />}
+          icon={<MessageSquare className="size-4" />}
           label="对话"
-          count={conversationCount}
         />
-      <TabButton
-          dataSidebarTab
+        <TabButton
           mode={mode}
           self="artifacts"
           collapsed={collapsed}
           onClick={() => setMode('artifacts')}
-          icon={<Layers suppressHydrationWarning className="size-4" />}
+          icon={<Layers className="size-4" />}
           label="产物库"
-          count={artifactCount}
         />
-      <TabButton
-          dataSidebarTab
+        <TabButton
           mode={mode}
           self="agents"
           collapsed={collapsed}
           onClick={() => setMode('agents')}
-          icon={<Bot suppressHydrationWarning className="size-4" />}
+          icon={<Bot className="size-4" />}
           label="Agents"
-          count={agentCount}
         />
-      <TabButton
-          dataSidebarTab
+        <TabButton
           mode={mode}
           self="analytics"
           collapsed={collapsed}
           onClick={() => setMode('analytics')}
-          icon={<BarChart3 suppressHydrationWarning className="size-4" />}
+          icon={<BarChart3 className="size-4" />}
           label="分析"
-          count={0}
         />
         <Link
           href="/audit"
           className={cn(
-            'surface-panel-soft flex items-center gap-2 rounded-[14px] px-2.5 py-2 text-sm text-muted-foreground transition hover:-translate-y-0.5 hover:text-foreground',
+            'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground',
             collapsed && 'justify-center px-2',
           )}
           title="任务审计"
         >
-          <ClipboardList suppressHydrationWarning className="size-4" />
+          <ClipboardList className="size-4" />
           {!collapsed && <span>审计</span>}
         </Link>
         <Link
           href="/management"
           className={cn(
-            'surface-panel-soft flex items-center gap-2 rounded-[14px] px-2.5 py-2 text-sm text-muted-foreground transition hover:-translate-y-0.5 hover:text-foreground',
+            'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground',
             collapsed && 'justify-center px-2',
           )}
           title="AgentHub 2.0 管理"
         >
-          <Settings2 suppressHydrationWarning className="size-4" />
+          <Settings2 className="size-4" />
           {!collapsed && <span>管理</span>}
         </Link>
         <Link
@@ -435,24 +271,23 @@ export function Sidebar() {
       {mode === 'conversations' ? (
         <>
           {/* New conversation button */}
-          <div className={cn('shrink-0', collapsed ? 'flex justify-center py-2.5' : 'px-3 pt-3')}>
+          <div className={cn('shrink-0', collapsed ? 'flex justify-center py-2' : 'px-3 pt-3')}>
             {collapsed ? (
               <Button
                 size="icon"
                 variant="outline"
                 onClick={() => setDialogOpen(true)}
                 title="新建对话"
-                className="rounded-[16px] shadow-sm"
               >
-                <Plus suppressHydrationWarning className="size-4" />
+                <Plus className="size-4" />
               </Button>
             ) : (
               <Button
-                className="w-full justify-start gap-2 rounded-[16px] shadow-sm"
+                className="w-full justify-start gap-2"
                 variant="outline"
                 onClick={() => setDialogOpen(true)}
               >
-                <Plus suppressHydrationWarning className="size-4" />
+                <Plus className="size-4" />
                 新建对话
               </Button>
             )}
@@ -460,30 +295,28 @@ export function Sidebar() {
 
           {/* Search box (only when not collapsed) */}
           {!collapsed && activeConversations.length > 0 && (
-            <div className="shrink-0 px-3 pt-2 pb-2">
-              <div className="surface-panel-soft flex items-center gap-2 rounded-[18px] px-2.5 py-2 shadow-sm">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="搜索会话、Agent 或标题…"
-                    className="control-field-sm w-full pl-7 pr-7 text-xs"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => setSearch('')}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                      title="清除"
-                    >
-                      <X suppressHydrationWarning className="size-3" />
-                    </button>
-                  )}
-                </div>
-                <GlobalSearchTrigger />
+            <div className="shrink-0 flex items-center gap-2 px-3 pt-2 pb-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="搜索会话…"
+                  className="w-full rounded-md border bg-background py-1.5 pl-7 pr-7 text-xs outline-none transition focus:border-foreground/30"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    title="清除"
+                  >
+                    <X className="size-3" />
+                  </button>
+                )}
               </div>
+              <GlobalSearchTrigger />
             </div>
           )}
 
@@ -493,9 +326,7 @@ export function Sidebar() {
               {filteredConversations.length === 0
                 ? !collapsed && (
                     <div className="px-3 py-8 text-center text-xs text-muted-foreground">
-                      {search.trim()
-                        ? `没有匹配「${search.trim()}」的会话`
-                        : '没有可继续的会话，点上方“新建”开始。'}
+                      {search.trim() ? `没有匹配「${search.trim()}」的会话` : '没有会话'}
                     </div>
                   )
                 : filteredConversations.map((c) => {
@@ -534,11 +365,11 @@ export function Sidebar() {
 
             {/* 已归档区：可折叠，展开后每项可取消归档 */}
             {!collapsed && archivedConversations.length > 0 && (
-              <div className="border-t border-border/70 p-2">
+              <div className="border-t p-2">
                 <button
                   type="button"
                   onClick={() => setShowArchived((v) => !v)}
-                  className="surface-panel-soft flex w-full items-center gap-2 rounded-[14px] px-2 py-1.5 text-xs font-medium text-muted-foreground transition hover:-translate-y-0.5 hover:text-foreground"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground"
                 >
                   {showArchived ? (
                     <ChevronDown className="size-3.5" />
@@ -631,14 +462,11 @@ function CollapsedItem({
       type="button"
       onClick={onActivate}
       title={conv.title}
-      data-sidebar-item="true"
-      data-sidebar-active={isActive ? 'true' : undefined}
       className={cn(
-        'surface-panel-soft relative flex w-full justify-center rounded-[14px] p-1.5 transition duration-200 hover:-translate-y-0.5 hover:shadow-md',
-        isActive && 'ring-2 ring-primary/35 shadow-md',
+        'relative flex w-full justify-center rounded-md p-1.5 transition hover:bg-accent',
+        isActive && 'bg-accent ring-2 ring-primary/50',
       )}
     >
-      {isActive && <span className="absolute left-0 top-1.5 h-[calc(100%-0.75rem)] w-1 rounded-full bg-primary shadow-sm" />}
       {firstAgent ? (
         <AgentAvatar agent={firstAgent} size="md" />
       ) : (
@@ -687,16 +515,12 @@ function ConversationItem({
   const unread = useUnreadCount(conversation.id)
   return (
     <div
-      data-sidebar-item="true"
-      data-sidebar-active={isActive ? 'true' : undefined}
       className={cn(
-        'surface-panel-soft group relative flex w-full items-center gap-3 rounded-[16px] border border-transparent px-2.5 py-2 transition duration-200 hover:-translate-y-0.5 hover:border-border/70 hover:shadow-md',
-        isActive && 'border-primary/30 bg-primary/5 shadow-md',
-        isPinned && !isActive && 'bg-amber-50/40 dark:bg-amber-950/10',
+        'group flex w-full items-center gap-3 rounded-md px-2 py-2 transition hover:bg-accent',
+        isActive && 'bg-accent',
+        isPinned && 'bg-amber-50/40 dark:bg-amber-950/10',
       )}
     >
-      {isActive && <span className="absolute left-0 top-2 h-[calc(100%-1rem)] w-1 rounded-full bg-primary shadow-sm" />}
-      {isPinned && !isActive && <span className="absolute left-0 top-2 h-[calc(100%-1rem)] w-1 rounded-full bg-amber-400 shadow-sm" />}
       <button
         type="button"
         onClick={onActivate}
@@ -705,9 +529,7 @@ function ConversationItem({
       >
         <div className="relative">
           {firstAgent ? (
-            <TiltCard tiltDegree={6}>
-              <AgentAvatar agent={firstAgent} size="lg" />
-            </TiltCard>
+            <AgentAvatar agent={firstAgent} size="lg" />
           ) : (
             <Avatar className="size-9 shrink-0">
               <AvatarFallback className="text-sm">?</AvatarFallback>
@@ -740,61 +562,53 @@ function ConversationItem({
       </button>
       {!isRenaming && (
         <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onTogglePin()
-              }}
-              title={isPinned ? '取消置顶' : '置顶'}
-              className={cn(
-                'rounded-full p-1 transition-colors hover:bg-accent',
-                isPinned ? 'text-amber-500 hover:text-amber-600' : 'hover:text-amber-500',
-              )}
-            >
-              {isPinned ? (
-                <PinOff suppressHydrationWarning className="size-4" />
-              ) : (
-                <Pin suppressHydrationWarning className="size-4" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onToggleArchive()
-              }}
-              title={isArchived ? '取消归档' : '归档'}
-              className="rounded-full p-1 transition-colors hover:bg-accent hover:text-sky-500"
-            >
-              {isArchived ? (
-                <ArchiveRestore suppressHydrationWarning className="size-4" />
-              ) : (
-                <Archive suppressHydrationWarning className="size-4" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onStartRename()
-              }}
-              title="重命名"
-              className="rounded-full p-1 transition-colors hover:bg-accent hover:text-primary"
-            >
-              <Pencil suppressHydrationWarning className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onRequestDelete()
-              }}
-              title="删除会话"
-              className="rounded-full p-1 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
-            >
-              <Trash2 suppressHydrationWarning className="size-4" />
-            </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onTogglePin()
+            }}
+            title={isPinned ? '取消置顶' : '置顶'}
+            className={cn(
+              'transition-colors',
+              isPinned ? 'text-amber-500 hover:text-amber-600' : 'hover:text-amber-500',
+            )}
+          >
+            {isPinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleArchive()
+            }}
+            title={isArchived ? '取消归档' : '归档'}
+            className="transition-colors hover:text-sky-500"
+          >
+            {isArchived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onStartRename()
+            }}
+            title="重命名"
+            className="transition-colors hover:text-primary"
+          >
+            <Pencil className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onRequestDelete()
+            }}
+            title="删除会话"
+            className="transition-colors hover:text-red-600"
+          >
+            <Trash2 className="size-4" />
+          </button>
         </div>
       )}
     </div>
@@ -835,7 +649,7 @@ function RenameInput({
         }
       }}
       maxLength={100}
-      className="control-field-sm w-full text-sm font-medium"
+      className="w-full rounded border border-primary/40 bg-background px-1.5 py-0.5 text-sm font-medium outline-none ring-2 ring-primary/30"
     />
   )
 }
@@ -847,8 +661,6 @@ function TabButton({
   onClick,
   icon,
   label,
-  count,
-  dataSidebarTab,
 }: {
   mode: Mode
   self: Mode
@@ -856,8 +668,6 @@ function TabButton({
   onClick: () => void
   icon: React.ReactNode
   label: string
-  count: number
-  dataSidebarTab?: boolean
 }) {
   const active = mode === self
   if (collapsed) {
@@ -866,10 +676,9 @@ function TabButton({
         type="button"
         onClick={onClick}
         title={label}
-        data-sidebar-tab={dataSidebarTab ? 'true' : undefined}
         className={cn(
-          'surface-panel-soft flex size-9 items-center justify-center rounded-[14px] transition duration-200 shadow-sm',
-          active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:-translate-y-0.5 hover:text-foreground hover:shadow-md',
+          'flex size-9 items-center justify-center rounded-md transition',
+          active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent',
         )}
       >
         {icon}
@@ -878,30 +687,17 @@ function TabButton({
   }
   return (
     <button
-        type="button"
-        onClick={onClick}
-        data-sidebar-tab={dataSidebarTab ? 'true' : undefined}
-        className={cn(
-          'surface-panel-soft flex w-full items-center justify-between rounded-[18px] border px-3 py-2 text-xs font-medium transition duration-200 shadow-sm hover:-translate-y-0.5 hover:shadow-md',
-          active
-            ? 'border-primary/30 bg-primary text-primary-foreground'
-            : 'border-transparent text-muted-foreground hover:border-border/70 hover:text-foreground',
-        )}
-      >
-      <span className="flex min-w-0 items-center gap-2">
-        {icon}
-        <span className="truncate">{label}</span>
-      </span>
-      <span
-        className={cn(
-          'surface-panel-soft inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums shadow-sm',
-          active
-            ? 'bg-white/18 text-primary-foreground'
-            : 'text-muted-foreground',
-        )}
-      >
-        {count}
-      </span>
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium transition',
+        active
+          ? 'bg-primary text-primary-foreground'
+          : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+      )}
+    >
+      {icon}
+      {label}
     </button>
   )
 }

@@ -6,7 +6,7 @@
 
 把 PAAC V6.0 / V6.1 基线与当前 AgentHub 仓库之间的差异，拆成可以跟踪、可以验收、可以回收的条目。
 
-控制台见 [`src/app/management/paac/page.tsx`](../src/app/management/paac/page.tsx)。
+推进首页见 [`docs/paac-progress-home.md`](./paac-progress-home.md)。
 
 ## 已覆盖的主链路
 

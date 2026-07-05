@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { statusForErrorMessage } from '@/server/api-error'
-import { createCustomAgent, listAgentsOrdered } from '@/server/agent-service'
+import { AgentServiceError, createCustomAgent, listAgentsOrdered } from '@/server/agent-service'
 
 export async function GET() {
   const agents = await listAgentsOrdered()
@@ -48,6 +47,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ agent }, { status: 201 })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
+    const status =
+      err instanceof AgentServiceError && err.code === 'AGENT_CREATE_VALIDATION'
+        ? 400
+        : err instanceof AgentServiceError
+          ? 500
+          : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

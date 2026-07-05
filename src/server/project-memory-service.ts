@@ -10,8 +10,6 @@ import { and, desc, eq, like, or } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProjectMemoryRow } from '@/db/schema'
 
-import { getProjectMemoryGovernanceSnapshot } from './memory-governance-service'
-
 const MAX_MEMORIES_PER_PROMPT = 5
 const MAX_MEMORY_TOKENS = 1500
 
@@ -38,28 +36,14 @@ export async function retrieveRelevantMemories(
     like(schema.projectMemories.content, `%${kw}%`),
   )
 
-  const [rows, governanceSnapshot] = await Promise.all([
-    db.query.projectMemories.findMany({
+  const rows = await db.query.projectMemories.findMany({
     where: conditions.length > 0
       ? and(eq(schema.projectMemories.projectId, projectId), or(...conditions))
       : eq(schema.projectMemories.projectId, projectId),
-    orderBy: [desc(schema.projectMemories.relevanceScore), desc(schema.projectMemories.updatedAt), desc(schema.projectMemories.createdAt)],
-    }),
-    getProjectMemoryGovernanceSnapshot(projectId),
-  ])
+    orderBy: [desc(schema.projectMemories.relevanceScore), desc(schema.projectMemories.createdAt)],
+  })
 
-  const blockedMemoryIds = new Set(governanceSnapshot.invalidatedMemoryIds)
-  const retrievalOrder = new Map(governanceSnapshot.retrievalOrder.map((item) => [item.memory.id, item.order]))
-  const matched = rows
-    .filter((row) => !blockedMemoryIds.has(row.id))
-    .sort((a, b) => {
-      const orderA = retrievalOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER
-      const orderB = retrievalOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER
-      if (orderA !== orderB) return orderA - orderB
-      if ((b.relevanceScore ?? 0) !== (a.relevanceScore ?? 0)) return (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0)
-      return b.updatedAt - a.updatedAt
-    })
-    .slice(0, limit)
+  const matched = rows.slice(0, limit)
 
   // Boost relevance_score for matched memories
   for (const m of matched) {

@@ -3,7 +3,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProjectTaskRow } from '@/db/schema'
 import { newProjectTaskId } from '@/server/ids'
-import { appendProjectEventInTransaction } from './paac-event-service'
+import { deriveRecoveredTaskStatus, deriveTaskStatusAfterDependencyCheck } from '@/server/task-state-machine'
 
 export type ProjectTaskStatus = ProjectTaskRow['status']
 
@@ -34,7 +34,6 @@ export interface ClaimReadyProjectTaskInput {
   projectId: string
   leaseOwner: string
   leaseMs?: number
-  capabilityTags?: string[]
 }
 
 export interface CompleteProjectTaskInput {
@@ -98,22 +97,6 @@ export async function createProjectTask(input: CreateProjectTaskInput): Promise<
         .values({ taskId: id, dependsOnTaskId: dependencyId, createdAt: now })
         .run()
     }
-
-    appendProjectEventInTransaction(tx, {
-      projectId: input.projectId,
-      taskId: id,
-      type: 'task.created',
-      actorType: 'system',
-      payload: {
-        taskId: id,
-        title,
-        kind,
-        status: dependencyIds.length > 0 ? 'WAITING_DEPENDENCY' : 'READY',
-        dependsOnTaskIds: dependencyIds,
-        assigneeAgentId: input.assigneeAgentId ?? null,
-      },
-      idempotencyKey: `task.created:${id}`,
-    })
   })
 
   return requireProjectTask(id)
@@ -124,16 +107,15 @@ export async function claimReadyProjectTask(
 ): Promise<ProjectTaskRow | null> {
   const leaseOwner = normalizeRequired(input.leaseOwner, 'leaseOwner')
   const leaseMs = normalizeLeaseMs(input.leaseMs ?? 15 * 60_000)
-  const capabilityTags = normalizeTags(input.capabilityTags)
 
   return db.transaction((tx) => {
-    const tasks = tx
+    const task = tx
       .select()
       .from(schema.projectTasks)
       .where(and(eq(schema.projectTasks.projectId, input.projectId), eq(schema.projectTasks.status, 'READY')))
       .orderBy(asc(schema.projectTasks.createdAt))
-      .all()
-    const task = tasks.find((candidate) => isTaskCompatible(candidate.kind, capabilityTags))
+      .limit(1)
+      .get()
     if (!task) return null
 
     const now = Date.now()
@@ -147,19 +129,6 @@ export async function claimReadyProjectTask(
       })
       .where(and(eq(schema.projectTasks.id, task.id), eq(schema.projectTasks.version, task.version)))
       .run()
-
-    appendProjectEventInTransaction(tx, {
-      projectId: input.projectId,
-      taskId: task.id,
-      type: 'task.claimed',
-      actorType: 'system',
-      payload: {
-        taskId: task.id,
-        leaseOwner,
-        leaseExpiresAt: now + leaseMs,
-      },
-      idempotencyKey: `task.claimed:${task.id}:${task.version}`,
-    })
 
     const claimed = tx.select().from(schema.projectTasks).where(eq(schema.projectTasks.id, task.id)).get()
     if (!claimed) throw new PaacTaskServiceError(`Task not found: ${task.id}`, 'PAAC_TASK_NOT_FOUND')
@@ -191,19 +160,7 @@ export async function completeProjectTask(
       .where(eq(schema.projectTasks.id, id))
       .run()
 
-    const unlockedTaskIds = unlockDownstreamTasks(tx, id, now)
-
-    appendProjectEventInTransaction(tx, {
-      projectId: task.projectId,
-      taskId: id,
-      type: 'task.completed',
-      actorType: 'system',
-      payload: {
-        taskId: id,
-        unlockedTaskIds,
-      },
-      idempotencyKey: `task.completed:${id}:${input.expectedVersion}`,
-    })
+    unlockDownstreamTasks(tx, id, now)
 
     const completed = tx.select().from(schema.projectTasks).where(eq(schema.projectTasks.id, id)).get()
     if (!completed) throw new PaacTaskServiceError(`Task not found: ${id}`, 'PAAC_TASK_NOT_FOUND')
@@ -213,14 +170,12 @@ export async function completeProjectTask(
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
-function unlockDownstreamTasks(tx: Transaction, completedTaskId: string, now: number): string[] {
+function unlockDownstreamTasks(tx: Transaction, completedTaskId: string, now: number): void {
   const downstreamEdges = tx
     .select()
     .from(schema.projectTaskDependencies)
     .where(eq(schema.projectTaskDependencies.dependsOnTaskId, completedTaskId))
     .all()
-
-  const unlockedTaskIds: string[] = []
 
   for (const edge of downstreamEdges) {
     const downstream = tx
@@ -254,10 +209,7 @@ function unlockDownstreamTasks(tx: Transaction, completedTaskId: string, now: nu
       })
       .where(eq(schema.projectTasks.id, downstream.id))
       .run()
-    unlockedTaskIds.push(downstream.id)
   }
-
-  return unlockedTaskIds
 }
 
 async function requireProjectTask(id: string): Promise<ProjectTaskRow> {
@@ -279,47 +231,4 @@ function normalizeLeaseMs(value: number): number {
     throw new PaacTaskServiceError('leaseMs must be a positive integer up to 24h', 'PAAC_TASK_INVALID_INPUT')
   }
   return value
-}
-
-function normalizeTags(tags: string[] | undefined): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const tag of tags ?? []) {
-    const normalized = tag.trim()
-    if (!normalized || seen.has(normalized)) continue
-    seen.add(normalized)
-    out.push(normalized)
-  }
-  return out
-}
-
-function isTaskCompatible(kind: string, capabilityTags: string[]): boolean {
-  if (capabilityTags.length === 0) return true
-  const normalizedKind = kind.trim().toLowerCase()
-  const requiredTags = new Set<string>([
-    normalizedKind,
-    'all',
-    'general',
-    ...taskKindCapabilityHints(normalizedKind),
-  ])
-  return capabilityTags.some((tag) => requiredTags.has(tag.toLowerCase()))
-}
-
-function taskKindCapabilityHints(kind: string): string[] {
-  switch (kind) {
-    case 'implementation':
-      return ['fs', 'bash', 'workspace']
-    case 'test':
-      return ['bash', 'workspace']
-    case 'review':
-      return ['fs_read', 'workspace']
-    case 'design':
-      return ['analysis', 'docs']
-    case 'doc':
-      return ['write', 'fs_write']
-    case 'analysis':
-      return ['analysis', 'read']
-    default:
-      return []
-  }
 }

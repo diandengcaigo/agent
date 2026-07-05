@@ -5,6 +5,7 @@ node_modules
 .agenthub-data-e2e
 apps
 e2e
+scripts
 *.md
 !README.md
 .env.local

@@ -1,6 +1,6 @@
 # PAAC-002 To PAAC-004 Task, Event, And Approval Domains
 
-Updated: 2026-06-28
+Updated: 2026-06-26
 
 ## Scope
 
@@ -19,7 +19,6 @@ The implementation stays in the current Next.js, TypeScript, SQLite, and Drizzle
 - `project_tasks` stores durable work items for a Project.
 - `project_task_dependencies` stores DAG edges between project tasks.
 - `src/server/paac-task-service.ts` creates tasks, lists tasks, claims the next ready task with a lease, completes a task, and unlocks downstream tasks when all dependencies are complete.
-- Project/task lifecycle changes now append project events automatically so the audit timeline reflects create, claim, complete, and downstream-unlock activity.
 - APIs:
   - `GET /api/projects/:id/tasks`
   - `POST /api/projects/:id/tasks`
@@ -37,7 +36,6 @@ The implementation stays in the current Next.js, TypeScript, SQLite, and Drizzle
 
 - `project_approvals` stores durable approval requests and resolution records.
 - `src/server/paac-approval-service.ts` creates pending approvals and resolves them to `APPROVED`, `REJECTED`, or `CANCELLED` with optimistic locking.
-- Approval lifecycle changes now append project events automatically so approval requests and resolutions appear in the audit timeline.
 - APIs:
   - `GET /api/projects/:id/approvals`
   - `POST /api/projects/:id/approvals`
@@ -74,11 +72,8 @@ Completed on 2026-06-26:
 - Gated provider smoke Playwright skipped 1 test because provider configuration is absent.
 - Playwright management smoke loaded `/management` and created a PAAC Project through the UI.
 - Local dev server was restarted at `http://127.0.0.1:3000/` after E2E validation.
-- The PAAC project/task/approval/event loop is now wired at the service layer; the remaining release gate is the existing formal Native Multi-Agent v1.0 provider evidence path and `/audit` review for any new provider data.
 
-Updated on 2026-06-28:
+Remaining integration work:
 
-- Event audit wiring now runs automatically from `project-service`, `paac-task-service`, and `paac-approval-service`.
-- Focused regression tests passed: `src/server/project-service.test.ts`, `src/server/paac-task-service.test.ts`, `src/server/paac-approval-service.test.ts`, `src/server/paac-event-service.test.ts`, and the related PAAC API route tests.
-- `pnpm typecheck` passed.
-- `pnpm lint` passed with existing warnings only.
+- Wire PAAC Task/Approval domains into AgentRunner orchestration after the Project/Task UI is selected.
+- Formal Native Multi-Agent v1.0 still requires real provider smoke credentials and `/audit` review with real provider task-event data.

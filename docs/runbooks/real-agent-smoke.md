@@ -49,8 +49,6 @@ Provider matrix:
 | OpenAI-compatible | `custom` / configured compatible endpoint | `AGENTHUB_REAL_SMOKE_PROVIDER=openai-compatible`, `AGENTHUB_REAL_SMOKE_MODEL`, `AGENTHUB_REAL_SMOKE_API_KEY`, `AGENTHUB_REAL_SMOKE_BASE_URL` |
 | Anthropic | `claude-code` SDK adapter | `AGENTHUB_REAL_SMOKE_PROVIDER=anthropic`, `AGENTHUB_REAL_SMOKE_MODEL`, `AGENTHUB_REAL_SMOKE_API_KEY` or `ANTHROPIC_API_KEY` |
 
-Codex and Claude Code runtime lanes are tracked separately in the provider smoke matrix so runtime-specific drift does not get folded into the generic provider gate.
-
 The gated smoke temporarily patches the built-in Orchestrator, PM, and Reviewer agents inside the isolated Playwright E2E database. It does not mutate the local development database.
 
 Expected result when configured:

@@ -7,12 +7,7 @@ import ReactDiffViewer, { DiffMethod } from 'react-diff-viewer-continued'
 
 import { buildDiffStyles } from '@/components/diff-viewer-styles'
 import { Button } from '@/components/ui/button'
-import {
-  approvePendingWrite,
-  isStalePendingActionError,
-  rejectPendingWrite,
-  stalePendingActionMessage,
-} from '@/lib/api'
+import { approvePendingWrite, rejectPendingWrite } from '@/lib/api'
 import { useAppStore, usePendingWrites } from '@/stores/app-store'
 
 /**
@@ -38,7 +33,6 @@ export function PendingWriteDiffTab({
 
   const [busy, setBusy] = useState<null | 'approve' | 'reject'>(null)
   const [error, setError] = useState<string | null>(null)
-  const [stale, setStale] = useState(false)
 
   // pending 不见了（已被 resolve）→ 自动关 tab
   useEffect(() => {
@@ -53,12 +47,7 @@ export function PendingWriteDiffTab({
     try {
       await approvePendingWrite(conversationId, pendingId)
     } catch (err) {
-      if (isStalePendingActionError(err)) {
-        setStale(true)
-        setError(stalePendingActionMessage('这条写入'))
-      } else {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      setError(err instanceof Error ? err.message : String(err))
       setBusy(null)
     }
   }, [conversationId, pendingId])
@@ -69,12 +58,7 @@ export function PendingWriteDiffTab({
     try {
       await rejectPendingWrite(conversationId, pendingId)
     } catch (err) {
-      if (isStalePendingActionError(err)) {
-        setStale(true)
-        setError(stalePendingActionMessage('这条写入'))
-      } else {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      setError(err instanceof Error ? err.message : String(err))
       setBusy(null)
     }
   }, [conversationId, pendingId])
@@ -133,7 +117,7 @@ export function PendingWriteDiffTab({
             size="sm"
             variant="outline"
             onClick={handleReject}
-            disabled={!!busy || stale}
+            disabled={!!busy}
             className="h-7"
           >
             {busy === 'reject' ? (
@@ -146,7 +130,7 @@ export function PendingWriteDiffTab({
           <Button
             size="sm"
             onClick={handleApprove}
-            disabled={!!busy || stale}
+            disabled={!!busy}
             className="h-7 bg-[#3370FF] text-white hover:bg-[#2860e5]"
           >
             {busy === 'approve' ? (

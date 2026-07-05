@@ -1,10 +1,6 @@
 'use client'
 
 export type UiCommand = 'open-settings' | 'open-agents'
-  | 'sidebar-mode-conversations'
-  | 'sidebar-mode-artifacts'
-  | 'sidebar-mode-agents'
-  | 'sidebar-mode-analytics'
 
 const UI_COMMAND_EVENT = 'agenthub:ui-command'
 

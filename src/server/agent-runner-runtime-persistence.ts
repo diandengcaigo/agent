@@ -5,7 +5,6 @@ import type { AgentRow } from '@/db/schema'
 import type { MessagePart, StreamEvent } from '@/shared/types'
 
 import { getAppSettings } from './settings-service'
-import { heartbeatDurableWorkflow } from './durable-workflow-service'
 
 export async function persistEvent(
   event: StreamEvent,
@@ -21,7 +20,6 @@ export async function persistEvent(
         .update(schema.agentRuns)
         .set({ usage: event.usage })
         .where(eq(schema.agentRuns.id, event.runId))
-      await heartbeatDurableWorkflowByRun(event.runId, 'run.usage')
       return
     }
     case 'message.usage': {
@@ -29,7 +27,6 @@ export async function persistEvent(
         .update(schema.messages)
         .set({ usage: event.usage })
         .where(eq(schema.messages.id, event.messageId))
-      await heartbeatDurableWorkflowByRun(runId, 'message.usage')
       return
     }
     case 'message.start': {
@@ -46,7 +43,6 @@ export async function persistEvent(
         runId,
         createdAt: event.timestamp,
       })
-      await heartbeatDurableWorkflowByRun(runId, 'message.start')
       return
     }
     case 'part.start': {
@@ -54,7 +50,6 @@ export async function persistEvent(
       parts[event.partIndex] = event.part
       partsBuffer.set(event.messageId, parts)
       await db.update(schema.messages).set({ parts }).where(eq(schema.messages.id, event.messageId))
-      await heartbeatDurableWorkflowByRun(runId, 'part.start')
       return
     }
     case 'part.delta': {
@@ -66,7 +61,6 @@ export async function persistEvent(
       else if (event.delta.type === 'thinking.append' && part.type === 'thinking') part.content += event.delta.text
       else if (event.delta.type === 'code.append' && part.type === 'code') part.content += event.delta.text
       await db.update(schema.messages).set({ parts }).where(eq(schema.messages.id, event.messageId))
-      await heartbeatDurableWorkflowByRun(runId, 'part.delta')
       return
     }
     case 'tool.call': {
@@ -79,7 +73,6 @@ export async function persistEvent(
       })
       partsBuffer.set(event.messageId, parts)
       await db.update(schema.messages).set({ parts }).where(eq(schema.messages.id, event.messageId))
-      await heartbeatDurableWorkflowByRun(runId, 'tool.call')
       return
     }
     case 'tool.result': {
@@ -92,7 +85,6 @@ export async function persistEvent(
       })
       partsBuffer.set(event.messageId, parts)
       await db.update(schema.messages).set({ parts }).where(eq(schema.messages.id, event.messageId))
-      await heartbeatDurableWorkflowByRun(runId, 'tool.result')
       return
     }
     case 'message.end': {
@@ -101,25 +93,15 @@ export async function persistEvent(
         .set({ status: 'complete' })
         .where(eq(schema.messages.id, event.messageId))
       partsBuffer.delete(event.messageId)
-      await heartbeatDurableWorkflowByRun(runId, 'message.end')
       return
     }
     case 'artifact.create': {
       artifactIds.push(event.artifact.id)
-      await heartbeatDurableWorkflowByRun(runId, 'artifact.create')
       return
     }
     default:
       return
   }
-}
-
-async function heartbeatDurableWorkflowByRun(runId: string, signal: string): Promise<void> {
-  const workflow = await db.query.durableWorkflowInstances.findFirst({
-    where: eq(schema.durableWorkflowInstances.runId, runId),
-  })
-  if (!workflow) return
-  await heartbeatDurableWorkflow(workflow.id, { signal })
 }
 
 export function pickSettingsKey(

@@ -100,61 +100,6 @@ export const mcpServers = sqliteTable('mcp_servers', {
   createdAt: integer('created_at').notNull(),
 })
 
-// ─── Agent / Team Lifecycle ────────────────────────────────
-export const agentLifecycleSubjects = sqliteTable(
-  'agent_lifecycle_subjects',
-  {
-    id: text('id').primaryKey(),
-    subjectType: text('subject_type', { enum: ['definition', 'version', 'instance', 'team'] }).notNull(),
-    name: text('name').notNull(),
-    description: text('description').notNull().default(''),
-    parentId: text('parent_id'),
-    ownerId: text('owner_id').notNull(),
-    status: text('status', { enum: ['draft', 'active', 'draining', 'terminated', 'retired'] })
-      .notNull()
-      .default('draft'),
-    currentVersion: integer('current_version').notNull().default(1),
-    stateTransferBundle: text('state_transfer_bundle', { mode: 'json' })
-      .$type<Record<string, unknown>>()
-      .notNull()
-      .default(sql`'{}'`),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    index('idx_agent_lifecycle_subject_type_status').on(t.subjectType, t.status, t.updatedAt),
-    index('idx_agent_lifecycle_subject_parent').on(t.parentId, t.createdAt),
-  ],
-)
-
-export const agentLifecycleEvents = sqliteTable(
-  'agent_lifecycle_events',
-  {
-    eventOrdinal: integer('event_ordinal').primaryKey({ autoIncrement: true }),
-    id: text('id').notNull().unique(),
-    subjectId: text('subject_id')
-      .notNull()
-      .references(() => agentLifecycleSubjects.id, { onDelete: 'cascade' }),
-    subjectType: text('subject_type', { enum: ['definition', 'version', 'instance', 'team'] }).notNull(),
-    eventType: text('event_type').notNull(),
-    fromStatus: text('from_status'),
-    toStatus: text('to_status').notNull(),
-    actorId: text('actor_id').notNull(),
-    reason: text('reason'),
-    evidence: text('evidence', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    stateTransferBundle: text('state_transfer_bundle', { mode: 'json' })
-      .$type<Record<string, unknown>>()
-      .notNull()
-      .default(sql`'{}'`),
-    createdAt: integer('created_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_agent_lifecycle_events_idempotency').on(t.subjectId, t.eventType, t.createdAt),
-    index('idx_agent_lifecycle_events_subject_ordinal').on(t.subjectId, t.eventOrdinal),
-    index('idx_agent_lifecycle_events_type_created').on(t.eventType, t.createdAt),
-  ],
-)
-
 // ─── Conversations ───────────────────────────────────────────
 export const conversations = sqliteTable(
   'conversations',
@@ -278,28 +223,6 @@ export const workspaces = sqliteTable('workspaces', {
   createdAt: integer('created_at').notNull(),
 })
 
-// ─── PAAC Worker Registry ───────────────────────────────────
-export const workerNodes = sqliteTable(
-  'worker_nodes',
-  {
-    id: text('id').primaryKey(),
-    name: text('name').notNull().unique(),
-    status: text('status', { enum: ['online', 'busy', 'standby', 'offline'] })
-      .notNull()
-      .default('standby'),
-    capabilityTags: text('capability_tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    leaseOwner: text('lease_owner'),
-    heartbeatAt: integer('heartbeat_at').notNull(),
-    notes: text('notes'),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    index('idx_worker_nodes_status_heartbeat').on(t.status, t.heartbeatAt),
-    index('idx_worker_nodes_heartbeat').on(t.heartbeatAt),
-  ],
-)
-
 // ─── Attachments (会话文件库) ─────────────────────────────────
 export const attachments = sqliteTable(
   'attachments',
@@ -347,74 +270,41 @@ export const agentRuns = sqliteTable(
   (t) => [index('idx_runs_parent').on(t.parentRunId)],
 )
 
-// ─── Durable Workflow Instances ───────────────────────────────
-export const durableWorkflowInstances = sqliteTable(
-  'durable_workflow_instances',
+export const toolInvocations = sqliteTable(
+  'tool_invocations',
   {
     id: text('id').primaryKey(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
     conversationId: text('conversation_id')
       .notNull()
       .references(() => conversations.id, { onDelete: 'cascade' }),
-    runId: text('run_id')
+    runId: text('run_id').notNull(),
+    agentId: text('agent_id')
       .notNull()
-      .references(() => agentRuns.id, { onDelete: 'cascade' }),
-    workflowName: text('workflow_name').notNull(),
-    status: text('status', { enum: ['queued', 'running', 'waiting', 'complete', 'failed', 'aborted', 'recovered'] })
-      .notNull()
-      .default('queued'),
-    leaseOwner: text('lease_owner'),
-    leaseExpiresAt: integer('lease_expires_at'),
-    heartbeatAt: integer('heartbeat_at'),
-    recoveryCursor: integer('recovery_cursor').notNull().default(0),
-    lastSignal: text('last_signal'),
-    error: text('error'),
-    version: integer('version').notNull().default(1),
+      .references(() => agents.id),
+    toolName: text('tool_name').notNull(),
+    status: text('status', { enum: ['running', 'complete', 'failed', 'aborted'] }).notNull(),
+    riskLevel: text('risk_level', { enum: ['low', 'medium', 'high'] }).notNull(),
+    approvalId: text('approval_id').references(() => projectApprovals.id, {
+      onDelete: 'set null',
+    }),
+    input: text('input', { mode: 'json' }).$type<unknown>().notNull(),
+    inputHash: text('input_hash').notNull(),
+    receipt: text('receipt', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    output: text('output', { mode: 'json' }).$type<unknown>(),
+    outputHash: text('output_hash'),
+    errorJson: text('error_json', { mode: 'json' }).$type<Record<string, unknown> | null>(),
     createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
+    startedAt: integer('started_at').notNull(),
     finishedAt: integer('finished_at'),
+    updatedAt: integer('updated_at').notNull(),
   },
   (t) => [
-    index('idx_durable_workflow_conv_status').on(t.conversationId, t.status, t.updatedAt),
-    index('idx_durable_workflow_lease').on(t.leaseExpiresAt),
-    index('idx_durable_workflow_run').on(t.runId),
-  ],
-)
-
-// ─── Workflow Migrations ───────────────────────────────
-export const workflowMigrations = sqliteTable(
-  'workflow_migrations',
-  {
-    id: text('id').primaryKey(),
-    conversationId: text('conversation_id')
-      .notNull()
-      .references(() => conversations.id, { onDelete: 'cascade' }),
-    sourceRunId: text('source_run_id')
-      .notNull()
-      .references(() => agentRuns.id, { onDelete: 'cascade' }),
-    sourceWorkflowId: text('source_workflow_id')
-      .references(() => durableWorkflowInstances.id, { onDelete: 'set null' }),
-    targetRunId: text('target_run_id').references(() => agentRuns.id, { onDelete: 'set null' }),
-    targetWorkflowName: text('target_workflow_name').notNull(),
-    targetAgentId: text('target_agent_id').references(() => agents.id),
-    strategy: text('strategy', { enum: ['hot_swap', 'rollback', 'canary'] }).notNull(),
-    status: text('status', { enum: ['prepared', 'applied', 'failed', 'rolled_back'] })
-      .notNull()
-      .default('prepared'),
-    stateTransferBundle: text('state_transfer_bundle', { mode: 'json' })
-      .$type<Record<string, unknown>>()
-      .notNull(),
-    reason: text('reason').notNull(),
-    error: text('error'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-    appliedAt: integer('applied_at'),
-    finishedAt: integer('finished_at'),
-  },
-  (t) => [
-    index('idx_workflow_migrations_conv_status').on(t.conversationId, t.status, t.updatedAt),
-    index('idx_workflow_migrations_source_run').on(t.sourceRunId, t.createdAt),
-    index('idx_workflow_migrations_target_run').on(t.targetRunId),
+    index('idx_tool_invocations_project_started').on(t.projectId, t.startedAt),
+    index('idx_tool_invocations_conv_started').on(t.conversationId, t.startedAt),
+    index('idx_tool_invocations_run_started').on(t.runId, t.startedAt),
+    index('idx_tool_invocations_tool_started').on(t.toolName, t.startedAt),
+    index('idx_tool_invocations_status_started').on(t.status, t.startedAt),
   ],
 )
 
@@ -522,68 +412,6 @@ export const pendingHandoffs = sqliteTable(
   ],
 )
 
-// ─── Side Effect Ledger / Outbox ─────────────────────────────
-export const sideEffectLedgerEntries = sqliteTable(
-  'side_effect_ledger_entries',
-  {
-    id: text('id').primaryKey(),
-    conversationId: text('conversation_id')
-      .notNull()
-      .references(() => conversations.id, { onDelete: 'cascade' }),
-    runId: text('run_id')
-      .notNull()
-      .references(() => agentRuns.id, { onDelete: 'cascade' }),
-    agentId: text('agent_id').references(() => agents.id),
-    kind: text('kind', {
-      enum: ['file_write', 'command', 'artifact', 'mcp_tool'],
-    }).notNull(),
-    subject: text('subject').notNull(),
-    idempotencyKey: text('idempotency_key'),
-    state: text('state', {
-      enum: ['pending', 'applied', 'rejected', 'failed', 'compensated', 'aborted'],
-    })
-      .notNull()
-      .default('pending'),
-    compensationState: text('compensation_state', {
-      enum: ['none', 'ready', 'running', 'done', 'failed', 'unsupported'],
-    })
-      .notNull()
-      .default('none'),
-    compensationKind: text('compensation_kind', {
-      enum: ['restore_file', 'noop', 'manual'],
-    }),
-    request: text('request', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
-    result: text('result', { mode: 'json' }).$type<Record<string, unknown> | null>(),
-    error: text('error'),
-    compensationRequest: text('compensation_request', { mode: 'json' }).$type<
-      Record<string, unknown> | null
-    >(),
-    compensationResult: text('compensation_result', { mode: 'json' }).$type<
-      Record<string, unknown> | null
-    >(),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-    appliedAt: integer('applied_at'),
-    resolvedAt: integer('resolved_at'),
-    compensatedAt: integer('compensated_at'),
-  },
-  (t) => [
-    index('idx_side_effect_ledger_conv_state').on(t.conversationId, t.state, t.updatedAt),
-    index('idx_side_effect_ledger_run').on(t.runId, t.createdAt),
-    index('idx_side_effect_ledger_kind_subject').on(t.kind, t.subject),
-    uniqueIndex('uq_side_effect_ledger_run_idempotency')
-      .on(t.runId, t.idempotencyKey)
-      .where(isNotNull(t.idempotencyKey)),
-  ],
-)
-
-export type SideEffectLedgerEntryRow = typeof sideEffectLedgerEntries.$inferSelect
-export type WorkflowMigrationRow = typeof workflowMigrations.$inferSelect
-export type WorkloadIdentityEnvelopeRow = typeof workloadIdentityEnvelopes.$inferSelect
-export type ServiceCatalogEntryRow = typeof serviceCatalogEntries.$inferSelect
-export type ServiceCatalogBindingRow = typeof serviceCatalogBindings.$inferSelect
-
 /** RunUsage —— 一次 run 累计的 token 用量。所有字段 0+ 整数；不返回的字段 0 不是 null（聚合好处理）。 */
 export interface RunUsage {
   inputTokens: number
@@ -644,28 +472,6 @@ export const appSettings = sqliteTable('app_settings', {
 
 export type AppSettingsRow = typeof appSettings.$inferSelect
 export type AppSettingsInsert = typeof appSettings.$inferInsert
-
-// ─── API Rate Limits ────────────────────────────────────────
-export const apiRateLimits = sqliteTable(
-  'api_rate_limits',
-  {
-    id: text('id').primaryKey(),
-    bucket: text('bucket').notNull(),
-    clientKey: text('client_key').notNull(),
-    windowStartedAt: integer('window_started_at').notNull(),
-    windowExpiresAt: integer('window_expires_at').notNull(),
-    requestCount: integer('request_count').notNull(),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_api_rate_limits_bucket_client_window').on(t.bucket, t.clientKey, t.windowStartedAt),
-    index('idx_api_rate_limits_expires').on(t.windowExpiresAt),
-  ],
-)
-
-export type ApiRateLimitRow = typeof apiRateLimits.$inferSelect
-export type ApiRateLimitInsert = typeof apiRateLimits.$inferInsert
 
 // ─── Agent Skills (Phase 1: Skill system) ───────────────────
 export const agentSkills = sqliteTable(
@@ -736,43 +542,6 @@ export const projects = sqliteTable(
   ],
 )
 
-// ─── PAAC Team Charters ──────────────────────────────────────
-export interface TeamCapabilityCoverage {
-  capability: string
-  required: boolean
-  ownerAgentId?: string | null
-  notes?: string | null
-}
-
-export const teamCharters = sqliteTable(
-  'team_charters',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    teamName: text('team_name').notNull(),
-    mission: text('mission').notNull(),
-    outcomeContract: text('outcome_contract').notNull(),
-    ownerId: text('owner_id').notNull(),
-    authoritySummary: text('authority_summary').notNull(),
-    capabilityCoverage: text('capability_coverage', { mode: 'json' })
-      .$type<TeamCapabilityCoverage[]>()
-      .notNull()
-      .default(sql`'[]'`),
-    exitCriteria: text('exit_criteria', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    readinessStatus: text('readiness_status', { enum: ['BLOCKED', 'READY'] }).notNull(),
-    readinessReason: text('readiness_reason'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_team_charters_project').on(t.projectId),
-    index('idx_team_charters_readiness').on(t.readinessStatus, t.updatedAt),
-  ],
-)
-
 // ─── PAAC Project Tasks ──────────────────────────────────────
 export const projectTasks = sqliteTable(
   'project_tasks',
@@ -815,59 +584,6 @@ export const projectTaskDependencies = sqliteTable(
   (t) => [
     uniqueIndex('uq_project_task_dependencies').on(t.taskId, t.dependsOnTaskId),
     index('idx_project_task_dependencies_depends_on').on(t.dependsOnTaskId),
-  ],
-)
-
-// ─── PAAC Work Intake ───────────────────────────────────────
-export const workIntakeItems = sqliteTable(
-  'work_intake_items',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    description: text('description'),
-    sourceType: text('source_type', { enum: ['idea', 'user', 'issue', 'ops', 'approval'] }).notNull().default('idea'),
-    priority: text('priority', { enum: ['P0', 'P1', 'P2', 'P3'] }).notNull().default('P2'),
-    cadence: text('cadence', { enum: ['ad-hoc', 'daily', 'weekly', 'sprint'] }).notNull().default('ad-hoc'),
-    status: text('status', { enum: ['NEW', 'ACCEPTED', 'DEFERRED', 'CONVERTED'] }).notNull().default('NEW'),
-    ownerId: text('owner_id').notNull().default('local-user'),
-    notes: text('notes'),
-    linkedTaskId: text('linked_task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    index('idx_work_intake_project_status_priority').on(t.projectId, t.status, t.priority, t.createdAt),
-    index('idx_work_intake_project_cadence').on(t.projectId, t.cadence, t.createdAt),
-  ],
-)
-
-// ─── PAAC Staffing / Handover ───────────────────────────────
-export const staffingAssignments = sqliteTable(
-  'staffing_assignments',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    roleName: text('role_name').notNull(),
-    assigneeId: text('assignee_id').notNull(),
-    backupAssigneeId: text('backup_assignee_id'),
-    capacityPercent: integer('capacity_percent').notNull().default(100),
-    handoverSummary: text('handover_summary'),
-    dependencyTeam: text('dependency_team'),
-    dependencyContract: text('dependency_contract'),
-    status: text('status', { enum: ['OPEN', 'STAFFED', 'HANDED_OFF'] }).notNull().default('OPEN'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    index('idx_staffing_assignments_project_status').on(t.projectId, t.status, t.createdAt),
-    index('idx_staffing_assignments_project_role').on(t.projectId, t.roleName),
   ],
 )
 
@@ -944,461 +660,87 @@ export const projectApprovals = sqliteTable(
   (t) => [index('idx_project_approvals_project_status').on(t.projectId, t.status, t.createdAt)],
 )
 
-// ─── PAAC Decision Ledger ───────────────────────────────────
-export const decisionLedgerEntries = sqliteTable(
-  'decision_ledger_entries',
+export const projectCheckpoints = sqliteTable(
+  'project_checkpoints',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    summary: text('summary'),
+    snapshot: text('snapshot', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_project_checkpoints_project_created').on(t.projectId, t.createdAt)],
+)
+
+export const projectRecoveryDecisions = sqliteTable(
+  'project_recovery_decisions',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    checkpointId: text('checkpoint_id').references(() => projectCheckpoints.id, { onDelete: 'set null' }),
+    action: text('action', {
+      enum: ['create_checkpoint', 'release_expired_leases', 'requeue_failed_tasks'],
+    }).notNull(),
+    status: text('status', { enum: ['applied', 'noop', 'failed'] }).notNull(),
+    actorId: text('actor_id').notNull(),
+    reason: text('reason'),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_project_recovery_decisions_project_created').on(t.projectId, t.createdAt),
+    index('idx_project_recovery_decisions_project_action').on(t.projectId, t.action, t.createdAt),
+  ],
+)
+
+export const artifactProvenance = sqliteTable(
+  'artifact_provenance',
+  {
+    id: text('id').primaryKey(),
+    artifactId: text('artifact_id')
+      .notNull()
+      .references(() => artifacts.id, { onDelete: 'cascade' })
+      .unique(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    sourceKind: text('source_kind', { enum: ['agent_tool', 'user_edit', 'system_generated'] }).notNull(),
+    agentId: text('agent_id').references(() => agents.id),
+    runId: text('run_id'),
+    taskId: text('task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
+    toolInvocationId: text('tool_invocation_id').references(() => toolInvocations.id, {
+      onDelete: 'set null',
+    }),
+    receipt: text('receipt', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_artifact_provenance_project_created').on(t.projectId, t.createdAt),
+    index('idx_artifact_provenance_artifact').on(t.artifactId),
+  ],
+)
+
+export const projectReleaseManifests = sqliteTable(
+  'project_release_manifests',
   {
     id: text('id').primaryKey(),
     projectId: text('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
-    category: text('category', {
-      enum: ['scope', 'release', 'staffing', 'risk', 'escalation', 'architecture', 'ops'],
-    }).notNull(),
-    authorityBoundary: text('authority_boundary').notNull(),
-    ownerId: text('owner_id').notNull(),
-    riskLevel: text('risk_level', { enum: ['low', 'medium', 'high'] }).notNull(),
-    evidence: text('evidence', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    rollbackPlan: text('rollback_plan').notNull(),
-    escalationTier: integer('escalation_tier').notNull().default(1),
-    decisionStatus: text('decision_status', { enum: ['PROPOSED', 'APPROVED', 'DELEGATED', 'ESCALATED'] })
-      .notNull()
-      .default('PROPOSED'),
-    decisionReason: text('decision_reason'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    index('idx_decision_ledger_project_created').on(t.projectId, t.createdAt),
-    index('idx_decision_ledger_project_risk').on(t.projectId, t.riskLevel, t.escalationTier),
-  ],
-)
-
-// ─── PAAC Service Catalog / Cross-team Contracts ───────────
-export const serviceCatalogEntries = sqliteTable(
-  'service_catalog_entries',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    serviceName: text('service_name').notNull(),
-    owningTeam: text('owning_team').notNull(),
-    contractVersion: text('contract_version').notNull(),
-    compatibilityWindow: text('compatibility_window').notNull(),
-    sloMs: integer('slo_ms').notNull(),
-    availabilityTargetBps: integer('availability_target_bps').notNull(),
-    contractSummary: text('contract_summary').notNull(),
-    consumerTeams: text('consumer_teams', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    status: text('status', { enum: ['active', 'deprecated', 'blocked'] }).notNull().default('active'),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_service_catalog_project_service').on(t.projectId, t.serviceName),
-    index('idx_service_catalog_project_status').on(t.projectId, t.status, t.updatedAt),
-    index('idx_service_catalog_project_contract').on(t.projectId, t.contractVersion, t.compatibilityWindow),
-  ],
-)
-
-export const serviceCatalogBindings = sqliteTable(
-  'service_catalog_bindings',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    providerServiceId: text('provider_service_id')
-      .notNull()
-      .references(() => serviceCatalogEntries.id, { onDelete: 'cascade' }),
-    consumerProjectId: text('consumer_project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    consumerTeam: text('consumer_team').notNull(),
-    requiredVersion: text('required_version').notNull(),
-    requiredCompatibilityWindow: text('required_compatibility_window').notNull(),
-    bindingStatus: text('binding_status', { enum: ['requested', 'approved', 'blocked', 'retired'] })
-      .notNull()
-      .default('requested'),
-    notes: text('notes'),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_service_catalog_binding').on(t.projectId, t.providerServiceId, t.consumerProjectId),
-    index('idx_service_catalog_binding_project_status').on(t.projectId, t.bindingStatus, t.updatedAt),
-    index('idx_service_catalog_binding_provider_consumer').on(t.providerServiceId, t.consumerProjectId),
-  ],
-)
-
-// ─── PAAC Goal / Intent Ledger ─────────────────────────────
-export const goalIntents = sqliteTable(
-  'goal_intents',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    parentGoalId: text('parent_goal_id'),
-    rewriteOfGoalId: text('rewrite_of_goal_id'),
-    title: text('title').notNull(),
-    description: text('description').notNull(),
-    kind: text('kind', { enum: ['objective', 'constraint', 'milestone', 'policy', 'hypothesis'] })
-      .notNull()
-      .default('objective'),
-    status: text('status', { enum: ['active', 'superseded', 'completed', 'blocked', 'cancelled'] })
-      .notNull()
-      .default('active'),
-    expectedProjectStatus: text('expected_project_status'),
-    expectedSignals: text('expected_signals', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    evidence: text('evidence', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-    supersededAt: integer('superseded_at'),
-    resolvedAt: integer('resolved_at'),
-  },
-  (t) => [
-    index('idx_goal_intents_project_status').on(t.projectId, t.status, t.updatedAt),
-    index('idx_goal_intents_project_created').on(t.projectId, t.createdAt),
-    uniqueIndex('uq_goal_intents_rewrite_of').on(t.rewriteOfGoalId).where(isNotNull(t.rewriteOfGoalId)),
-  ],
-)
-
-export const goalLinks = sqliteTable(
-  'goal_links',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    fromGoalId: text('from_goal_id')
-      .notNull()
-      .references(() => goalIntents.id, { onDelete: 'cascade' }),
-    toGoalId: text('to_goal_id')
-      .notNull()
-      .references(() => goalIntents.id, { onDelete: 'cascade' }),
-    relation: text('relation', { enum: ['depends_on', 'blocks', 'refines', 'supersedes'] }).notNull(),
+    summary: text('summary'),
+    snapshot: text('snapshot', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdBy: text('created_by').notNull(),
     createdAt: integer('created_at').notNull(),
   },
-  (t) => [
-    uniqueIndex('uq_goal_links_relation').on(t.fromGoalId, t.toGoalId, t.relation),
-    index('idx_goal_links_project').on(t.projectId, t.createdAt),
-  ],
-)
-
-export const goalDriftEvents = sqliteTable(
-  'goal_drift_events',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    goalId: text('goal_id').references(() => goalIntents.id, { onDelete: 'set null' }),
-    driftType: text('drift_type', {
-      enum: ['status_mismatch', 'goal_change', 'scope_shift', 'missing_evidence', 'manual_rewrite'],
-    }).notNull(),
-    severity: text('severity', { enum: ['low', 'medium', 'high'] }).notNull().default('low'),
-    status: text('status', { enum: ['open', 'acknowledged', 'resolved'] }).notNull().default('open'),
-    observedProjectStatus: text('observed_project_status'),
-    expectedProjectStatus: text('expected_project_status'),
-    observed: text('observed', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
-    expected: text('expected', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
-    reason: text('reason').notNull(),
-    suggestedRewrite: text('suggested_rewrite'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-    resolvedAt: integer('resolved_at'),
-  },
-  (t) => [
-    index('idx_goal_drift_project_status').on(t.projectId, t.status, t.createdAt),
-    index('idx_goal_drift_goal').on(t.goalId, t.createdAt),
-  ],
-)
-
-// ─── PAAC Canonical World State ─────────────────────────────
-export const worldStateItems = sqliteTable(
-  'world_state_items',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    subjectType: text('subject_type').notNull(),
-    subjectKey: text('subject_key').notNull(),
-    desiredState: text('desired_state', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
-    observedState: text('observed_state', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default(sql`'{}'`),
-    reconciliationState: text('reconciliation_state', { enum: ['desired', 'observed', 'drifted'] })
-      .notNull()
-      .default('desired'),
-    driftReason: text('drift_reason'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-    observedAt: integer('observed_at'),
-    reconciledAt: integer('reconciled_at'),
-  },
-  (t) => [
-    uniqueIndex('uq_world_state_items_subject').on(t.projectId, t.subjectType, t.subjectKey),
-    index('idx_world_state_items_project_state').on(t.projectId, t.reconciliationState, t.updatedAt),
-  ],
-)
-
-// ─── PAAC Workflow Ownership / Leader Election ─────────────
-export const workflowOwnerships = sqliteTable(
-  'workflow_ownerships',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    scopeType: text('scope_type', { enum: ['project', 'conversation', 'workflow'] }).notNull(),
-    scopeKey: text('scope_key').notNull(),
-    ownerId: text('owner_id').notNull(),
-    ownerKind: text('owner_kind', { enum: ['workflow', 'run', 'agent', 'system'] }).notNull(),
-    leaderState: text('leader_state', { enum: ['leader', 'contended', 'released'] }).notNull().default('leader'),
-    epoch: integer('epoch').notNull().default(1),
-    fencingToken: integer('fencing_token').notNull().default(1),
-    leaseExpiresAt: integer('lease_expires_at'),
-    heartbeatAt: integer('heartbeat_at'),
-    lastClaimedAt: integer('last_claimed_at'),
-    lastReleasedAt: integer('last_released_at'),
-    releaseReason: text('release_reason'),
-    contentionReason: text('contention_reason'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_workflow_ownership_scope').on(t.projectId, t.scopeType, t.scopeKey),
-    index('idx_workflow_ownership_project_state').on(t.projectId, t.leaderState, t.updatedAt),
-    index('idx_workflow_ownership_lease').on(t.leaseExpiresAt),
-    index('idx_workflow_ownership_owner').on(t.ownerId, t.epoch),
-  ],
-)
-
-export const workflowOwnershipEvents = sqliteTable(
-  'workflow_ownership_events',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    ownershipId: text('ownership_id').references(() => workflowOwnerships.id, { onDelete: 'set null' }),
-    scopeType: text('scope_type', { enum: ['project', 'conversation', 'workflow'] }).notNull(),
-    scopeKey: text('scope_key').notNull(),
-    eventType: text('event_type', {
-      enum: ['claimed', 'renewed', 'released', 'contended', 'fenced', 'expired'],
-    }).notNull(),
-    ownerId: text('owner_id').notNull(),
-    ownerKind: text('owner_kind', { enum: ['workflow', 'run', 'agent', 'system'] }).notNull(),
-    epoch: integer('epoch').notNull(),
-    fencingToken: integer('fencing_token').notNull(),
-    leaseExpiresAt: integer('lease_expires_at'),
-    reason: text('reason'),
-    details: text('details', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default(sql`'{}'`),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-  },
-  (t) => [
-    index('idx_workflow_ownership_events_project_created').on(t.projectId, t.createdAt),
-    index('idx_workflow_ownership_events_scope').on(t.projectId, t.scopeType, t.scopeKey, t.createdAt),
-  ],
-)
-
-// ─── PAAC Global Admission / Fair Scheduling ───────────────
-export const globalAdmissionRequests = sqliteTable(
-  'global_admission_requests',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    scopeType: text('scope_type', { enum: ['project', 'conversation', 'workflow', 'task', 'agent'] }).notNull(),
-    scopeKey: text('scope_key').notNull(),
-    resourceClass: text('resource_class').notNull().default('global'),
-    priority: text('priority', { enum: ['P0', 'P1', 'P2', 'P3'] }).notNull().default('P2'),
-    requestedUnits: integer('requested_units').notNull().default(1),
-    status: text('status', { enum: ['queued', 'admitted', 'released', 'denied'] }).notNull().default('queued'),
-    requesterId: text('requester_id').notNull(),
-    queueOrder: integer('queue_order').notNull().default(0),
-    leaseExpiresAt: integer('lease_expires_at'),
-    admittedAt: integer('admitted_at'),
-    releasedAt: integer('released_at'),
-    decisionReason: text('decision_reason'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    index('idx_global_admission_resource_status').on(t.resourceClass, t.status, t.priority, t.createdAt),
-    index('idx_global_admission_project_status').on(t.projectId, t.status, t.priority, t.createdAt),
-    index('idx_global_admission_lease').on(t.leaseExpiresAt),
-  ],
-)
-
-// ─── PAAC Shared Resource Arbitration ───────────────────────
-export const sharedResourceReservations = sqliteTable(
-  'shared_resource_reservations',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    scopeType: text('scope_type', { enum: ['project', 'conversation', 'workflow', 'task', 'agent'] }).notNull(),
-    scopeKey: text('scope_key').notNull(),
-    resourceType: text('resource_type', {
-      enum: ['worktree', 'db_migration', 'browser_session', 'cloud_resource', 'api_quota'],
-    }).notNull(),
-    resourceKey: text('resource_key').notNull(),
-    ownerId: text('owner_id').notNull(),
-    budgetUnits: integer('budget_units').notNull().default(1),
-    status: text('status', { enum: ['queued', 'admitted', 'released', 'denied'] }).notNull().default('queued'),
-    queueOrder: integer('queue_order').notNull().default(0),
-    leaseExpiresAt: integer('lease_expires_at'),
-    admittedAt: integer('admitted_at'),
-    releasedAt: integer('released_at'),
-    decisionReason: text('decision_reason'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_shared_resource_reservation_scope').on(t.projectId, t.scopeType, t.scopeKey),
-    index('idx_shared_resource_reservation_type_status').on(t.resourceType, t.status, t.createdAt),
-    index('idx_shared_resource_reservation_lease').on(t.leaseExpiresAt),
-    index('idx_shared_resource_reservation_project').on(t.projectId, t.resourceType, t.status),
-  ],
-)
-
-export const sharedResourceArbitrationEvents = sqliteTable(
-  'shared_resource_arbitration_events',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    reservationId: text('reservation_id')
-      .references(() => sharedResourceReservations.id, { onDelete: 'set null' }),
-    scopeType: text('scope_type', { enum: ['project', 'conversation', 'workflow', 'task', 'agent'] }).notNull(),
-    scopeKey: text('scope_key').notNull(),
-    resourceType: text('resource_type', {
-      enum: ['worktree', 'db_migration', 'browser_session', 'cloud_resource', 'api_quota'],
-    }).notNull(),
-    resourceKey: text('resource_key').notNull(),
-    eventType: text('event_type', { enum: ['requested', 'admitted', 'released', 'denied', 'renewed'] }).notNull(),
-    ownerId: text('owner_id').notNull(),
-    budgetUnits: integer('budget_units').notNull().default(1),
-    leaseExpiresAt: integer('lease_expires_at'),
-    reason: text('reason'),
-    details: text('details', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default(sql`'{}'`),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-  },
-  (t) => [
-    index('idx_shared_resource_arbitration_events_project_created').on(t.projectId, t.createdAt),
-    index('idx_shared_resource_arbitration_events_resource').on(t.resourceType, t.resourceKey, t.createdAt),
-  ],
-)
-
-// ─── PAAC Epistemic Ledger / Unknown Registry ───────────────
-export const epistemicLedgerEntries = sqliteTable(
-  'epistemic_ledger_entries',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    subjectType: text('subject_type').notNull(),
-    subjectKey: text('subject_key').notNull(),
-    statement: text('statement').notNull(),
-    kind: text('kind', { enum: ['fact', 'assumption', 'unknown', 'hypothesis'] }).notNull().default('unknown'),
-    status: text('status', { enum: ['open', 'resolved', 'rejected'] }).notNull().default('open'),
-    confidence: integer('confidence').notNull().default(50),
-    calibrationState: text('calibration_state', {
-      enum: ['uncalibrated', 'calibrated', 'overconfident', 'underconfident'],
-    })
-      .notNull()
-      .default('uncalibrated'),
-    evidence: text('evidence', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    rationale: text('rationale'),
-    unknownReason: text('unknown_reason'),
-    observedOutcome: text('observed_outcome', {
-      enum: ['confirmed', 'disconfirmed', 'mixed', 'unknown'],
-    }).notNull().default('unknown'),
-    calibrationDelta: integer('calibration_delta'),
-    calibratedAt: integer('calibrated_at'),
-    resolvedAt: integer('resolved_at'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_epistemic_ledger_subject_statement').on(t.projectId, t.subjectType, t.subjectKey, t.statement),
-    index('idx_epistemic_ledger_project_status').on(t.projectId, t.status, t.kind, t.updatedAt),
-    index('idx_epistemic_ledger_calibration').on(t.projectId, t.calibrationState, t.confidence),
-  ],
-)
-
-export const epistemicCalibrationEvents = sqliteTable(
-  'epistemic_calibration_events',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    entryId: text('entry_id')
-      .notNull()
-      .references(() => epistemicLedgerEntries.id, { onDelete: 'cascade' }),
-    outcome: text('outcome', { enum: ['confirmed', 'disconfirmed', 'mixed'] }).notNull(),
-    expectedConfidence: integer('expected_confidence').notNull(),
-    observedConfidence: integer('observed_confidence').notNull(),
-    delta: integer('delta').notNull(),
-    calibrationState: text('calibration_state', {
-      enum: ['calibrated', 'overconfident', 'underconfident'],
-    }).notNull(),
-    evidence: text('evidence', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    notes: text('notes'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-  },
-  (t) => [
-    index('idx_epistemic_calibration_project_created').on(t.projectId, t.createdAt),
-    index('idx_epistemic_calibration_entry').on(t.entryId, t.createdAt),
-  ],
-)
-
-// ─── Workload Identity Envelopes ────────────────────────────
-export const workloadIdentityEnvelopes = sqliteTable(
-  'workload_identity_envelopes',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    subject: text('subject').notNull(),
-    audience: text('audience').notNull(),
-    scope: text('scope', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
-    claims: text('claims', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
-    signature: text('signature').notNull(),
-    keyId: text('key_id').notNull(),
-    issuedAt: integer('issued_at').notNull(),
-    expiresAt: integer('expires_at').notNull(),
-    consumedAt: integer('consumed_at'),
-    revokedAt: integer('revoked_at'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_workload_identity_envelopes_project_jti').on(t.projectId, t.id),
-    index('idx_workload_identity_envelopes_project_expires').on(t.projectId, t.expiresAt),
-    index('idx_workload_identity_envelopes_project_consumed').on(t.projectId, t.consumedAt, t.expiresAt),
-    index('idx_workload_identity_envelopes_audience').on(t.audience, t.expiresAt),
-  ],
+  (t) => [index('idx_project_release_manifests_project_created').on(t.projectId, t.createdAt)],
 )
 
 // ─── Project Memory (Phase 1: Cross-session memory) ─────────
@@ -1416,31 +758,6 @@ export const projectMemories = sqliteTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [index('idx_project_memories_project').on(t.projectId, t.type)],
-)
-
-// ─── Project Memory Governance ───────────────────────────────
-export const projectMemoryGovernance = sqliteTable(
-  'project_memory_governance',
-  {
-    id: text('id').primaryKey(),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    memoryId: text('memory_id')
-      .notNull()
-      .references(() => projectMemories.id, { onDelete: 'cascade' }),
-    status: text('status', { enum: ['ACTIVE', 'REVOKED', 'EXPIRED'] }).notNull().default('ACTIVE'),
-    reason: text('reason'),
-    revokedBy: text('revoked_by'),
-    expiresAt: integer('expires_at'),
-    version: integer('version').notNull().default(1),
-    createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [
-    uniqueIndex('uq_project_memory_governance_project_memory').on(t.projectId, t.memoryId),
-    index('idx_project_memory_governance_project_status').on(t.projectId, t.status, t.updatedAt),
-  ],
 )
 
 // ─── Session Retros (Phase 1: Conversation retrospectives) ───
@@ -1480,56 +797,30 @@ export const sessionRetros = sqliteTable(
 // ─── 类型导出（推断行类型）─────────────────────────────────
 export type AgentRow = typeof agents.$inferSelect
 export type AgentInsert = typeof agents.$inferInsert
-export type AgentLifecycleSubjectRow = typeof agentLifecycleSubjects.$inferSelect
-export type AgentLifecycleSubjectInsert = typeof agentLifecycleSubjects.$inferInsert
-export type AgentLifecycleEventRow = typeof agentLifecycleEvents.$inferSelect
-export type AgentLifecycleEventInsert = typeof agentLifecycleEvents.$inferInsert
 
 export type ConversationRow = typeof conversations.$inferSelect
 export type ConversationInsert = typeof conversations.$inferInsert
 
 export type ProjectRow = typeof projects.$inferSelect
 export type ProjectInsert = typeof projects.$inferInsert
-export type TeamCharterRow = typeof teamCharters.$inferSelect
-export type TeamCharterInsert = typeof teamCharters.$inferInsert
 export type ProjectTaskRow = typeof projectTasks.$inferSelect
 export type ProjectTaskInsert = typeof projectTasks.$inferInsert
 export type ProjectTaskDependencyRow = typeof projectTaskDependencies.$inferSelect
 export type ProjectTaskDependencyInsert = typeof projectTaskDependencies.$inferInsert
-export type WorkIntakeItemRow = typeof workIntakeItems.$inferSelect
-export type WorkIntakeItemInsert = typeof workIntakeItems.$inferInsert
-export type StaffingAssignmentRow = typeof staffingAssignments.$inferSelect
-export type StaffingAssignmentInsert = typeof staffingAssignments.$inferInsert
 export type ProjectEventRow = typeof projectEvents.$inferSelect
 export type ProjectEventInsert = typeof projectEvents.$inferInsert
 export type ProjectEventOutboxRow = typeof projectEventOutbox.$inferSelect
 export type ProjectEventOutboxInsert = typeof projectEventOutbox.$inferInsert
 export type ProjectApprovalRow = typeof projectApprovals.$inferSelect
 export type ProjectApprovalInsert = typeof projectApprovals.$inferInsert
-export type DecisionLedgerEntryRow = typeof decisionLedgerEntries.$inferSelect
-export type DecisionLedgerEntryInsert = typeof decisionLedgerEntries.$inferInsert
-export type GoalIntentRow = typeof goalIntents.$inferSelect
-export type GoalIntentInsert = typeof goalIntents.$inferInsert
-export type GoalLinkRow = typeof goalLinks.$inferSelect
-export type GoalLinkInsert = typeof goalLinks.$inferInsert
-export type GoalDriftEventRow = typeof goalDriftEvents.$inferSelect
-export type GoalDriftEventInsert = typeof goalDriftEvents.$inferInsert
-export type WorldStateItemRow = typeof worldStateItems.$inferSelect
-export type WorldStateItemInsert = typeof worldStateItems.$inferInsert
-export type WorkflowOwnershipRow = typeof workflowOwnerships.$inferSelect
-export type WorkflowOwnershipInsert = typeof workflowOwnerships.$inferInsert
-export type WorkflowOwnershipEventRow = typeof workflowOwnershipEvents.$inferSelect
-export type WorkflowOwnershipEventInsert = typeof workflowOwnershipEvents.$inferInsert
-export type GlobalAdmissionRequestRow = typeof globalAdmissionRequests.$inferSelect
-export type GlobalAdmissionRequestInsert = typeof globalAdmissionRequests.$inferInsert
-export type SharedResourceReservationRow = typeof sharedResourceReservations.$inferSelect
-export type SharedResourceReservationInsert = typeof sharedResourceReservations.$inferInsert
-export type SharedResourceArbitrationEventRow = typeof sharedResourceArbitrationEvents.$inferSelect
-export type SharedResourceArbitrationEventInsert = typeof sharedResourceArbitrationEvents.$inferInsert
-export type EpistemicLedgerEntryRow = typeof epistemicLedgerEntries.$inferSelect
-export type EpistemicLedgerEntryInsert = typeof epistemicLedgerEntries.$inferInsert
-export type EpistemicCalibrationEventRow = typeof epistemicCalibrationEvents.$inferSelect
-export type EpistemicCalibrationEventInsert = typeof epistemicCalibrationEvents.$inferInsert
+export type ProjectCheckpointRow = typeof projectCheckpoints.$inferSelect
+export type ProjectCheckpointInsert = typeof projectCheckpoints.$inferInsert
+export type ProjectRecoveryDecisionRow = typeof projectRecoveryDecisions.$inferSelect
+export type ProjectRecoveryDecisionInsert = typeof projectRecoveryDecisions.$inferInsert
+export type ArtifactProvenanceRow = typeof artifactProvenance.$inferSelect
+export type ArtifactProvenanceInsert = typeof artifactProvenance.$inferInsert
+export type ProjectReleaseManifestRow = typeof projectReleaseManifests.$inferSelect
+export type ProjectReleaseManifestInsert = typeof projectReleaseManifests.$inferInsert
 
 /**
  * Conversation 行 + 关联 workspace 的 mode / boundPath（前端需要在多处显示
@@ -1549,16 +840,14 @@ export type ArtifactInsert = typeof artifacts.$inferInsert
 
 export type WorkspaceRow = typeof workspaces.$inferSelect
 export type WorkspaceInsert = typeof workspaces.$inferInsert
-export type WorkerNodeRow = typeof workerNodes.$inferSelect
-export type WorkerNodeInsert = typeof workerNodes.$inferInsert
 
 export type AttachmentRow = typeof attachments.$inferSelect
 export type AttachmentInsert = typeof attachments.$inferInsert
 
 export type AgentRunRow = typeof agentRuns.$inferSelect
 export type AgentRunInsert = typeof agentRuns.$inferInsert
-export type DurableWorkflowInstanceRow = typeof durableWorkflowInstances.$inferSelect
-export type DurableWorkflowInstanceInsert = typeof durableWorkflowInstances.$inferInsert
+export type ToolInvocationRow = typeof toolInvocations.$inferSelect
+export type ToolInvocationInsert = typeof toolInvocations.$inferInsert
 
 export type DispatchTaskRow = typeof dispatchTasks.$inferSelect
 export type DispatchTaskInsert = typeof dispatchTasks.$inferInsert
@@ -1580,8 +869,6 @@ export type AgentSkillInsert = typeof agentSkills.$inferInsert
 
 export type ProjectMemoryRow = typeof projectMemories.$inferSelect
 export type ProjectMemoryInsert = typeof projectMemories.$inferInsert
-export type ProjectMemoryGovernanceRow = typeof projectMemoryGovernance.$inferSelect
-export type ProjectMemoryGovernanceInsert = typeof projectMemoryGovernance.$inferInsert
 
 export type SessionRetroRow = typeof sessionRetros.$inferSelect
 export type SessionRetroInsert = typeof sessionRetros.$inferInsert

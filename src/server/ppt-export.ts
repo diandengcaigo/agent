@@ -306,6 +306,26 @@ function renderBullets(
   return nextY
 }
 
+function renderMetricGrid(
+  slide: PptxSlideLike,
+  shapeTypes: PptxShapeTypes,
+  metrics: Array<Extract<PptBlock, { type: 'metric' }>>,
+  theme: ResolvedPptTheme,
+  y: number,
+  maxY: number,
+) {
+  const cols = metrics.length <= 2 ? metrics.length : 2
+  const cardW = cols === 1 ? 8.5 : 4.15
+  const cardH = 0.9
+  metrics.slice(0, 6).forEach((metric, index) => {
+    const col = index % cols
+    const row = Math.floor(index / cols)
+    const cardY = y + row * (cardH + 0.18)
+    if (cardY + cardH > maxY) return
+    renderMetricCard(slide, shapeTypes, metric, theme, 0.75 + col * (cardW + 0.2), cardY, cardW, cardH)
+  })
+}
+
 /** Data layout for metric-only slides — larger data cards with left accent bars per tone. */
 function renderDataLayout(
   slide: PptxSlideLike,

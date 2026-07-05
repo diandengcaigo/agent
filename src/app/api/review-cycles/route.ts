@@ -48,7 +48,25 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[review-cycles] POST error:', message)
-    const status = /Conversation not found/i.test(message) || /Agent not found/i.test(message) ? 404 : 500
-    return NextResponse.json({ error: message }, { status })
+    if (err instanceof ReviewServiceError) {
+      return NextResponse.json({ error: message }, { status: getReviewCycleStatus(err.code) })
+    }
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}
+
+function getReviewCycleStatus(
+  code: ReviewServiceError['code'],
+): 400 | 404 | 409 {
+  switch (code) {
+    case 'REVIEW_CONVERSATION_NOT_FOUND':
+    case 'REVIEW_AGENT_NOT_FOUND':
+    case 'REVIEW_CYCLE_NOT_FOUND':
+      return 404
+    case 'REVIEW_CYCLE_NOT_PENDING':
+    case 'REVIEW_REVIEWER_AGENT_NOT_FOUND':
+      return 409
+    default:
+      return 400
   }
 }

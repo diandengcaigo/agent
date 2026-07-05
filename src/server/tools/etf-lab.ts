@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 
 import { z } from 'zod'
 
-import type { ToolDef, ToolResult } from './types'
+import type { ToolContext, ToolDef, ToolResult } from './types'
 
 const VALID_STRATEGIES = [
   'cash',
@@ -134,7 +134,7 @@ export const etfLabTool: ToolDef = {
       },
     },
   },
-  async handler(args): Promise<ToolResult> {
+  async handler(args, ctx): Promise<ToolResult> {
     const parsed = ArgsSchema.safeParse(args)
     if (!parsed.success) {
       return errorResult(`Invalid args: ${parsed.error.message}`)

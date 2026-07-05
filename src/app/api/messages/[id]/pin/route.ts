@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { statusForErrorMessage } from '@/server/api-error'
-import { togglePinnedMessage } from '@/server/conversation-service'
+import { ConversationServiceError, togglePinnedMessage } from '@/server/conversation-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -25,6 +24,16 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
+    const status =
+      err instanceof ConversationServiceError && err.code === 'MESSAGE_NOT_FOUND'
+        ? 404
+        : err instanceof ConversationServiceError && err.code === 'PIN_LIMIT_EXCEEDED'
+          ? 409
+          : err instanceof ConversationServiceError && err.code === 'MESSAGE_NOT_EDITABLE'
+            ? 409
+            : err instanceof ConversationServiceError
+              ? 500
+              : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

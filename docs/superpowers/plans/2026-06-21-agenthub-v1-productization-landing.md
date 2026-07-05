@@ -1,6 +1,6 @@
 # AgentHub v1 Productization Landing Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Turn the completed native multi-agent v1 core into a usable, verifiable, and maintainable product baseline.
 
@@ -96,7 +96,7 @@ Files likely to be modified:
 - Inspect only: `E:\bitdance-agenthub`
 - No code files should change.
 
-- [x] **Step 1: Confirm git state**
+- [ ] **Step 1: Confirm git state**
 
 Run:
 
@@ -113,7 +113,7 @@ Expected:
 
 There should be no tracked file modifications before implementation begins.
 
-- [x] **Step 2: Inspect suspicious local data directories**
+- [ ] **Step 2: Inspect suspicious local data directories**
 
 Run:
 
@@ -134,7 +134,7 @@ If a second directory appears because of a trailing or embedded whitespace name,
 Get-ChildItem -Force -LiteralPath '.agenthub-data ' -ErrorAction SilentlyContinue
 ```
 
-- [x] **Step 3: Remove only generated test/runtime leftovers**
+- [ ] **Step 3: Remove only generated test/runtime leftovers**
 
 Run only after Step 2 confirms the directory is not the real `.agenthub-data`:
 
@@ -146,7 +146,7 @@ git status --short
 
 Expected: no untracked runtime directories remain, except intentional local `.agenthub-data` if it is ignored.
 
-- [x] **Step 4: Verify SQLite binding for Node**
+- [ ] **Step 4: Verify SQLite binding for Node**
 
 Run:
 
@@ -162,7 +162,7 @@ Expected:
 better-sqlite3 ok for node abi 127
 ```
 
-- [x] **Step 5: Commit only if a tracked hygiene doc is changed**
+- [ ] **Step 5: Commit only if a tracked hygiene doc is changed**
 
 If this task only deletes ignored local data directories, do not commit. If a `.gitignore` or runbook change is made, commit:
 
@@ -283,7 +283,7 @@ For each scenario, record:
 - Any protocol drift where the agent wrote prose instead of calling tools.
 ```
 
-- [x] **Step 2: Commit the runbook**
+- [ ] **Step 2: Commit the runbook**
 
 Run:
 
@@ -303,7 +303,7 @@ Expected: one docs commit.
 - Inspect: `src/server/adapters/codex-adapter.ts`
 - Inspect: `src/server/adapters/custom-agent-adapter.ts`
 
-- [x] **Step 1: Start dev server with visible logs**
+- [ ] **Step 1: Start dev server with visible logs**
 
 Run:
 
@@ -320,7 +320,7 @@ Local: http://localhost:3000
 Ready
 ```
 
-- [x] **Step 2: Run Scenario A manually**
+- [ ] **Step 2: Run Scenario A manually**
 
 Use `docs/runbooks/real-agent-smoke.md` Scenario A in the browser.
 
@@ -345,7 +345,7 @@ verification_started
 task_completed
 ```
 
-- [x] **Step 3: Run Scenario B manually**
+- [ ] **Step 3: Run Scenario B manually**
 
 Use Scenario B from the runbook.
 
@@ -361,7 +361,7 @@ task_completed
 
 The replacement task id must differ from the original blocked task id.
 
-- [x] **Step 4: Run Scenario C manually**
+- [ ] **Step 4: Run Scenario C manually**
 
 Use Scenario C from the runbook.
 
@@ -414,7 +414,7 @@ vitest run src/server/validation-cleanup.test.ts
 tsc --noEmit
 ```
 
-- [x] **Step 5: Create the acceptance record**
+- [ ] **Step 5: Create the acceptance record**
 
 Create `docs/validation/native-multi-agent-v1-acceptance.md` with this structure:
 
@@ -458,13 +458,13 @@ Create `docs/validation/native-multi-agent-v1-acceptance.md` with this structure
 
 ## Decision
 
-- [x] Accepted for v1 local use.
-- [x] Requires fixes before v1 local use.
+- [ ] Accepted for v1 local use.
+- [ ] Requires fixes before v1 local use.
 ```
 
 Fill every blank with real observed values. Do not leave placeholder text in the committed file.
 
-- [x] **Step 6: Commit the acceptance record**
+- [ ] **Step 6: Commit the acceptance record**
 
 Run:
 
@@ -579,7 +579,7 @@ Expected: one UI commit.
 - Modify: `src/components/pending-handoff-card.tsx`
 - Modify: `e2e/native-handoff.spec.ts`
 
-- [x] **Step 1: Inspect current handoff card**
+- [ ] **Step 1: Inspect current handoff card**
 
 Run:
 
@@ -597,7 +597,7 @@ Confirm the card shows:
 - acceptance criteria
 - instructions
 
-- [x] **Step 2: Add risk reasons and target identity**
+- [ ] **Step 2: Add risk reasons and target identity**
 
 Update the card so the review header shows:
 
@@ -610,11 +610,11 @@ Reason: <top risk reason>
 
 Use agent ids as fallback when names are unavailable.
 
-- [x] **Step 3: Keep editable fields unchanged**
+- [ ] **Step 3: Keep editable fields unchanged**
 
 Do not change the persisted handoff payload shape in this task. Only improve visible context.
 
-- [x] **Step 4: Add E2E assertions**
+- [ ] **Step 4: Add E2E assertions**
 
 In `e2e/native-handoff.spec.ts`, extend the approval test to assert the card contains:
 
@@ -625,7 +625,7 @@ E2E Target
 
 Also assert the target selector still persists the selected target before approve.
 
-- [x] **Step 5: Run validation**
+- [ ] **Step 5: Run validation**
 
 Run:
 
@@ -638,7 +638,7 @@ pnpm lint
 
 Expected: all commands PASS.
 
-- [x] **Step 6: Commit handoff card improvement**
+- [ ] **Step 6: Commit handoff card improvement**
 
 Run:
 
@@ -661,7 +661,7 @@ Expected: one UI commit.
 - Inspect: `src/server/tools/registry.ts`
 - Inspect: `src/server/handoff-risk.ts`
 
-- [x] **Step 1: Create the isolation document**
+- [ ] **Step 1: Create the isolation document**
 
 Create `docs/security/agent-permission-isolation.md`:
 
@@ -710,7 +710,7 @@ Create `docs/security/agent-permission-isolation.md`:
 - Add an audit view grouped by conversation, task, and agent id.
 ```
 
-- [x] **Step 2: Verify the document against code**
+- [ ] **Step 2: Verify the document against code**
 
 Run:
 
@@ -720,7 +720,7 @@ rg -n "plan_tasks|report_task_status|toolNames|permission|requestedPermissions|r
 
 Expected: every rule in the document can be traced to an existing type, tool registry, risk classifier, or adapter filter.
 
-- [x] **Step 3: Commit the isolation document**
+- [ ] **Step 3: Commit the isolation document**
 
 Run:
 
@@ -739,7 +739,7 @@ Expected: one docs commit.
 - Modify: `src/server/adapters/claude-code-adapter.ts`
 - Create: `src/server/adapters/claude-code-adapter.test.ts`
 
-- [x] **Step 1: Add tests for hard-risk actions**
+- [ ] **Step 1: Add tests for hard-risk actions**
 
 Add cases covering:
 
@@ -753,7 +753,7 @@ handoffDepth at max
 duplicate handoff
 ```
 
-- [x] **Step 2: Run tests and inspect failures**
+- [ ] **Step 2: Run tests and inspect failures**
 
 Run:
 
@@ -764,7 +764,7 @@ pnpm exec vitest run src/server/handoff-risk.test.ts
 
 Expected: new policy expectations PASS. If a test fails because the existing policy is weaker than intended, update `src/server/handoff-risk.ts` with the smallest deterministic rule.
 
-- [x] **Step 3: Run broader validation**
+- [ ] **Step 3: Run broader validation**
 
 Run:
 
@@ -776,7 +776,7 @@ pnpm lint
 
 Expected: all commands PASS.
 
-- [x] **Step 4: Commit policy hardening**
+- [ ] **Step 4: Commit policy hardening**
 
 Run:
 
@@ -1161,4 +1161,3 @@ Plan complete and saved to `docs/superpowers/plans/2026-06-21-agenthub-v1-produc
 2. Inline Execution - execute tasks in this session with checkpoints after Task 1, Task 3, Task 7, and Task 10.
 
 Recommended next move: execute Task 1 inline, then decide whether to split Tasks 2-7 across subagents.
-

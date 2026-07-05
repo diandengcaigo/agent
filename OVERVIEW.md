@@ -68,9 +68,8 @@ L1 Persistence                          src/db/**（Drizzle+SQLite） + workspac
 | 全局 API Key 设置面板 | ✅ | app_settings 单行表 · 三层 key 优先级 |
 | 移动端伴随 App | ✅ | Web 端配对验证通过（9 个 mobile API / Bearer token 认证 / LAN-Tailscale 双模式）；Capacitor 原生壳已建 |
 | 斜杠命令菜单 | ✅ | 输入 `/` 弹命令浮层（打开设置 / Agents 库等 UI 命令） |
-|| 测试覆盖 | ✅ | Vitest/Playwright 覆盖持续扩展；新增 2.0 服务和 `/management` UI 仍处于 stabilization 验证中 |
-|| 响应式 UI（v3.12+） | ✅ | Sidebar 在 <1280px 自动收起图标模式；FileExplorer/ArtifactPreview 在 <1280px 转为 overlay；Audit 过滤器 sm:grid-cols-2；所有页面容器支持 2xl 超宽屏；面板折叠展开交互；Playwright mobile-chrome E2E project |
-| AgentHub 2.0 operator surface | ✅ | `/management` 已覆盖 Skill、Project Memory、Cron/Webhook、Review Cycle、Profile、Notification；PAAC Projects 面板和项目事件审计也已接通；schema/bootstrap/tests/UI/docs 已完成稳定化 |
+| 测试覆盖 | ✅ | Vitest/Playwright 覆盖持续扩展；新增 2.0 服务和 `/management` UI 仍处于 stabilization 验证中 |
+| AgentHub 2.0 operator surface | ✅ | `/management` 已覆盖 Skill、Project Memory、Cron/Webhook、Review Cycle、Profile、Notification；schema/bootstrap/tests/UI/docs 已完成稳定化 |
 
 ---
 
@@ -186,7 +185,6 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 - task event audit 页面（`/audit`）
 - **AgentHub 2.0 后端骨架**：Skill / Project Memory / Retro / Cron / Webhook / Review Cycle / Profile / Notification 服务与 API 已开始落地；`schema.ts` / `bootstrap.ts` 已覆盖 2.0 表和列的自举。
 - **AgentHub 2.0 operator UI MVP**：`/management` 已接入 automation、profile、notification、review、skill、project memory 的聚合管理视图，当前仍在深化。
-- **PAAC 项目层闭环**：`/management` 的 Projects 面板已经接通 project/task/approval/event 服务层，task 与 approval 生命周期会自动写入 project_events，审计时间线展示真实状态变化。
 - **v2.1 生态工具**：`etf_lab` 与 `ag_etf_analyst` 已落地；`fds_sim`、`ag_fds_engineer`、`sk_fds_simulation` 已落地，支持 FDS case 列表、mesh 检查、输出分析、validate/run。
 
 ### 📋 待办

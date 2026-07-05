@@ -1,8 +1,6 @@
 import type { WorkspaceRow } from '@/db/schema'
 import type { PendingWrite } from '@/shared/types'
 
-import { recordBashFileWrite } from './dispatch-file-writes'
-import { recordRunFileWrite } from './dispatch-run-evidence'
 import { eventBus } from './event-bus'
 import { writeFileInWorkspace } from './fs-service'
 import { newPendingWriteId } from './ids'
@@ -100,19 +98,8 @@ class PendingWritesStore {
 
   approve(id: string): void {
     const entry = this.map.get(id)
-    if (!entry) return false
-    if (entry.skipWrite) {
-      try {
-        recordRunFileWrite(entry.write.runId, {
-          path: entry.write.path,
-          absolutePath: entry.write.absolutePath,
-          bytes: Buffer.byteLength(entry.write.newContent, 'utf8'),
-          applied: 'auto',
-        })
-        recordBashFileWrite(entry.write.runId, entry.write.absolutePath)
-      } catch (err) {
-        console.error('[pendingWrites] failed to record Codex review write evidence', err)
-      }
+    if (!entry) {
+      throw new PendingWriteError('Pending write not found', 'PENDING_WRITE_NOT_FOUND')
     }
     if (!entry.skipWrite) {
       try {

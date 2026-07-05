@@ -10,7 +10,6 @@ import {
   fetchPendingWrites,
   rejectPendingWrite as rejectApi,
 } from '@/lib/api'
-import { isStalePendingActionError, stalePendingActionMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useAppStore, usePendingWrites } from '@/stores/app-store'
 import type { PendingWrite } from '@/shared/types'
@@ -46,22 +45,11 @@ export function PendingWritesPanel({ conversationId }: { conversationId: string 
   if (pending.length === 0) return null
 
   return (
-    <section className="surface-panel-soft shrink-0 space-y-2 rounded-[26px] border border-border/70 px-3 py-3 shadow-sm">
-      <div className="flex items-center justify-between gap-3 px-1">
-        <div>
-          <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Write approvals</div>
-          <div className="mt-1 text-sm font-medium">等待确认的文件写入</div>
-        </div>
-        <div className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-amber-700 shadow-sm dark:text-amber-300">
-          {pending.length} 条
-        </div>
-      </div>
-      <div className="grid gap-2">
-        {pending.map((p) => (
-          <PendingWriteCard key={p.id} conversationId={conversationId} pending={p} />
-        ))}
-      </div>
-    </section>
+    <div className="shrink-0 space-y-2 border-t bg-amber-50/40 px-4 py-2.5 dark:bg-amber-950/10">
+      {pending.map((p) => (
+        <PendingWriteCard key={p.id} conversationId={conversationId} pending={p} />
+      ))}
+    </div>
   )
 }
 
@@ -79,7 +67,6 @@ function PendingWriteCard({
 
   const [busy, setBusy] = useState<null | 'approve' | 'reject'>(null)
   const [error, setError] = useState<string | null>(null)
-  const [stale, setStale] = useState(false)
 
   const isNew = pending.oldContent === null
   const tabId = `${DIFF_TAB_PREFIX}${pending.id}`
@@ -101,12 +88,7 @@ function PendingWriteCard({
     try {
       await approveApi(conversationId, pending.id)
     } catch (err) {
-      if (isStalePendingActionError(err)) {
-        setStale(true)
-        setError(stalePendingActionMessage('这条写入'))
-      } else {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      setError(err instanceof Error ? err.message : String(err))
       setBusy(null)
     }
     // 成功后 SSE 会移除，组件随之卸载，不需要 reset busy
@@ -118,12 +100,7 @@ function PendingWriteCard({
     try {
       await rejectApi(conversationId, pending.id)
     } catch (err) {
-      if (isStalePendingActionError(err)) {
-        setStale(true)
-        setError(stalePendingActionMessage('这条写入'))
-      } else {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      setError(err instanceof Error ? err.message : String(err))
       setBusy(null)
     }
   }, [conversationId, pending.id])
@@ -131,9 +108,8 @@ function PendingWriteCard({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 rounded-[20px] border border-border/70 bg-background/90 px-3 py-3 text-xs shadow-sm backdrop-blur-sm transition duration-200',
-        'hover:-translate-y-0.5 hover:border-border/90 hover:bg-background hover:shadow-md',
-        isViewing && 'border-[#3370FF]/40 ring-1 ring-[#3370FF]/15',
+        'flex items-center gap-3 rounded-lg border bg-card px-3 py-2 text-xs shadow-sm transition',
+        isViewing && 'border-[#3370FF]/50 ring-1 ring-[#3370FF]/20',
       )}
     >
       <div className="flex shrink-0 items-center gap-2">
@@ -150,19 +126,18 @@ function PendingWriteCard({
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <span className="shrink-0 font-medium">{agent?.name ?? 'Agent'}</span>
-          <span className="inline-flex shrink-0 items-center rounded-full border border-border/70 bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-sm">
-            {isNew ? 'create' : 'edit'}
-          </span>
-          <code className="min-w-0 truncate font-mono text-[11px] text-foreground/90">{pending.path}</code>
+          <span className="shrink-0 text-muted-foreground">想{isNew ? '创建' : '修改'}</span>
+          <code className="truncate font-mono text-[11px]">{pending.path}</code>
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
-          {added > 0 && <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 font-mono text-emerald-600 shadow-sm">+{added}</span>}
-          {removed > 0 && <span className="rounded-full bg-rose-500/10 px-1.5 py-0.5 font-mono text-rose-600 shadow-sm">−{removed}</span>}
-          {added === 0 && removed === 0 && <span className="rounded-full bg-muted/70 px-1.5 py-0.5 shadow-sm">无内容变化</span>}
-          <span className="surface-panel-soft rounded-full px-1.5 py-0.5 shadow-sm">等待审批</span>
-          {error && <span className={stale ? 'text-amber-700 dark:text-amber-300' : 'text-destructive'}>· {error}</span>}
+        <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground">
+          {added > 0 && <span className="font-mono text-emerald-600">+{added}</span>}
+          {removed > 0 && <span className="font-mono text-rose-600">−{removed}</span>}
+          {added === 0 && removed === 0 && <span>无内容变化</span>}
+          <span>·</span>
+          <span>等待审批</span>
+          {error && <span className="text-destructive">· {error}</span>}
         </div>
       </div>
 
@@ -171,7 +146,7 @@ function PendingWriteCard({
           size="sm"
           variant={isViewing ? 'default' : 'outline'}
           onClick={openDiff}
-          className="h-7 rounded-full px-2.5"
+          className="h-7 px-2.5"
         >
           {isViewing ? '查看中' : '查看更改'}
         </Button>
@@ -179,8 +154,8 @@ function PendingWriteCard({
           size="sm"
           variant="ghost"
           onClick={handleReject}
-          disabled={!!busy || stale}
-          className="h-7 rounded-full px-2.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
+          disabled={!!busy}
+          className="h-7 px-2.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
           title="拒绝"
         >
           {busy === 'reject' ? (
@@ -193,8 +168,8 @@ function PendingWriteCard({
         <Button
           size="sm"
           onClick={handleApprove}
-          disabled={!!busy || stale}
-          className="h-7 rounded-full bg-[#3370FF] px-2.5 text-white hover:bg-[#2860e5]"
+          disabled={!!busy}
+          className="h-7 bg-[#3370FF] px-2.5 text-white hover:bg-[#2860e5]"
           title="应用"
         >
           {busy === 'approve' ? (

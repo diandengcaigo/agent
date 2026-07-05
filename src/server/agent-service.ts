@@ -1,7 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
-import { AppError } from '@/server/app-error'
 import { newAgentId } from '@/server/ids'
 import {
   validateOpenAICompatibleApiKey,
@@ -42,22 +41,19 @@ export interface CreateAgentArgs {
   isOrchestrator?: boolean
 }
 
-export class AgentServiceError extends AppError {}
-
-function invalidInput(message: string): never {
-  throw new AgentServiceError(message, 'AGENT_INVALID_INPUT', 400)
-}
-
-function notFound(message: string): never {
-  throw new AgentServiceError(message, 'AGENT_NOT_FOUND', 404)
-}
-
-function conflict(message: string): never {
-  throw new AgentServiceError(message, 'AGENT_CONFLICT', 409)
-}
-
-function invariant(message: string): never {
-  throw new AgentServiceError(message, 'AGENT_INVARIANT', 500)
+export class AgentServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'AGENT_NOT_FOUND'
+      | 'AGENT_BUILTIN_DELETE'
+      | 'AGENT_CREATE_VALIDATION'
+      | 'AGENT_UPDATE_VALIDATION'
+      | 'AGENT_UPDATE_MISSING_ROW',
+  ) {
+    super(message)
+    this.name = 'AgentServiceError'
+  }
 }
 
 export async function createCustomAgent(args: CreateAgentArgs) {
@@ -67,12 +63,12 @@ export async function createCustomAgent(args: CreateAgentArgs) {
 
   if (adapterName === 'custom') {
     if (!args.modelProvider || !args.modelId) {
-      invalidInput('Custom adapter requires modelProvider and modelId')
+      throw new AgentServiceError('Custom adapter requires modelProvider and modelId', 'AGENT_CREATE_VALIDATION')
     }
     const baseUrlError = validateOpenAICompatibleBaseUrl(args.modelProvider, args.apiBaseUrl)
-    if (baseUrlError) invalidInput(baseUrlError)
+    if (baseUrlError) throw new AgentServiceError(baseUrlError, 'AGENT_CREATE_VALIDATION')
     const apiKeyError = validateOpenAICompatibleApiKey(args.modelProvider, args.apiKey)
-    if (apiKeyError) invalidInput(apiKeyError)
+    if (apiKeyError) throw new AgentServiceError(apiKeyError, 'AGENT_CREATE_VALIDATION')
   }
 
   const row = {
@@ -106,8 +102,8 @@ export async function deleteCustomAgent(agentId: string): Promise<void> {
   const agent = await db.query.agents.findFirst({
     where: eq(schema.agents.id, agentId),
   })
-  if (!agent) notFound(`Agent not found: ${agentId}`)
-  if (agent.isBuiltin) conflict('Built-in agents cannot be deleted')
+  if (!agent) throw new AgentServiceError(`Agent not found: ${agentId}`, 'AGENT_NOT_FOUND')
+  if (agent.isBuiltin) throw new AgentServiceError('Built-in agents cannot be deleted', 'AGENT_BUILTIN_DELETE')
 
   const deleted = await db
     .delete(schema.agents)
@@ -115,7 +111,7 @@ export async function deleteCustomAgent(agentId: string): Promise<void> {
     .returning({ id: schema.agents.id })
 
   if (deleted.length === 0) {
-    invariant(`Failed to delete agent: ${agentId}`)
+    throw new Error(`Failed to delete agent: ${agentId}`)
   }
 }
 
@@ -145,7 +141,7 @@ export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch
   const agent = await db.query.agents.findFirst({
     where: eq(schema.agents.id, agentId),
   })
-  if (!agent) notFound(`Agent not found: ${agentId}`)
+  if (!agent) throw new AgentServiceError(`Agent not found: ${agentId}`, 'AGENT_NOT_FOUND')
   // 内建 agent 允许修改配置（API key / system prompt / model 等），但删除仍受保护
 
   const updates: Record<string, unknown> = {}
@@ -157,13 +153,13 @@ export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch
   const nextApiKey = patch.apiKey !== undefined ? patch.apiKey?.trim() || null : agent.apiKey
 
   if (nextAdapterName === 'custom' && (!nextModelProvider || !nextModelId)) {
-    invalidInput('Custom adapter requires modelProvider and modelId')
+    throw new AgentServiceError('Custom adapter requires modelProvider and modelId', 'AGENT_UPDATE_VALIDATION')
   }
   if (nextAdapterName === 'custom') {
     const baseUrlError = validateOpenAICompatibleBaseUrl(nextModelProvider, nextApiBaseUrl)
-    if (baseUrlError) invalidInput(baseUrlError)
+    if (baseUrlError) throw new AgentServiceError(baseUrlError, 'AGENT_UPDATE_VALIDATION')
     const apiKeyError = validateOpenAICompatibleApiKey(nextModelProvider, nextApiKey)
-    if (apiKeyError) invalidInput(apiKeyError)
+    if (apiKeyError) throw new AgentServiceError(apiKeyError, 'AGENT_UPDATE_VALIDATION')
   }
 
   if (patch.name !== undefined) updates.name = patch.name.trim()
@@ -205,7 +201,7 @@ export async function updateCustomAgent(agentId: string, patch: UpdateAgentPatch
   await db.update(schema.agents).set(updates).where(eq(schema.agents.id, agentId))
 
   const updated = await db.query.agents.findFirst({ where: eq(schema.agents.id, agentId) })
-  if (!updated) invariant('Update succeeded but row missing afterwards')
+  if (!updated) throw new AgentServiceError('Update succeeded but row missing afterwards', 'AGENT_UPDATE_MISSING_ROW')
   return updated
 }
 

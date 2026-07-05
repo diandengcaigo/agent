@@ -4,7 +4,6 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
-import { statusForErrorMessage } from '@/server/api-error'
 import { upsertMemory } from '@/server/project-memory-service'
 
 export async function GET(req: NextRequest) {
@@ -61,7 +60,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[project-memories] POST error:', message)
-    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
@@ -84,6 +83,6 @@ export async function DELETE(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[project-memories] DELETE error:', message)
-    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

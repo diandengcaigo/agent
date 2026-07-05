@@ -2,7 +2,6 @@ import { and, eq } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 
 import { db, schema } from '@/db/client'
-import { AppError } from '@/server/app-error'
 import type * as dbSchema from '@/db/schema'
 import { newId } from '@/server/ids'
 import type {
@@ -15,20 +14,6 @@ import type {
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 type DatabaseClient = BetterSQLite3Database<typeof dbSchema>
 
-export class TaskEventServiceError extends AppError {}
-
-function notFound(message: string): never {
-  throw new TaskEventServiceError(message, 'TASK_EVENT_NOT_FOUND', 404)
-}
-
-function conflict(message: string): never {
-  throw new TaskEventServiceError(message, 'TASK_EVENT_CONFLICT', 409)
-}
-
-function invariant(message: string): never {
-  throw new TaskEventServiceError(message, 'TASK_EVENT_INVARIANT', 500)
-}
-
 const ALLOWED_TRANSITIONS: Record<DispatchTaskState, DispatchTaskState[]> = {
   queued: ['assigned', 'failed', 'cancelled'],
   assigned: ['running', 'waiting_dependency', 'waiting_input', 'waiting_approval', 'failed', 'cancelled'],
@@ -39,7 +24,7 @@ const ALLOWED_TRANSITIONS: Record<DispatchTaskState, DispatchTaskState[]> = {
   verifying: ['assigned', 'running', 'waiting_dependency', 'waiting_input', 'completed', 'failed', 'cancelled'],
   handed_off: [],
   completed: [],
-  failed: ['handed_off'],
+  failed: [],
   cancelled: [],
 }
 
@@ -80,10 +65,10 @@ export function appendTaskEventInTransaction<K extends keyof TaskEventPayloadMap
     .from(schema.dispatchTasks)
     .where(eq(schema.dispatchTasks.id, args.dispatchTaskRowId))
     .get()
-  if (!task) notFound(`Dispatch task not found: ${args.dispatchTaskRowId}`)
+  if (!task) throw new Error(`Dispatch task not found: ${args.dispatchTaskRowId}`)
 
   if (args.toState && !canTransitionDispatchTaskState(task.currentState, args.toState)) {
-    conflict(`Invalid dispatch task transition: ${task.currentState} -> ${args.toState}`)
+    throw new Error(`Invalid dispatch task transition: ${task.currentState} -> ${args.toState}`)
   }
 
   const sequence = nextTaskSequence(task.lastEventSequence)
@@ -133,7 +118,7 @@ export function appendTaskEventInTransaction<K extends keyof TaskEventPayloadMap
     .from(schema.taskEvents)
     .where(eq(schema.taskEvents.id, eventWithoutOrdinal.id))
     .get()
-  if (!insertedEvent) invariant('Task event insert returned no row')
+  if (!insertedEvent) throw new Error('Task event insert returned no row')
 
   const updateResult = tx
     .update(schema.dispatchTasks)
@@ -151,7 +136,7 @@ export function appendTaskEventInTransaction<K extends keyof TaskEventPayloadMap
       ),
     )
     .run()
-  if (updateResult.changes !== 1) invariant('Dispatch task CAS update failed')
+  if (updateResult.changes !== 1) throw new Error('Dispatch task CAS update failed')
 
   return { ...eventWithoutOrdinal, eventOrdinal: insertedEvent.eventOrdinal } as TaskEvent
 }
@@ -167,7 +152,7 @@ export async function claimQueuedDispatchTask(
       .where(eq(schema.dispatchTasks.id, dispatchTaskRowId))
       .get()
     if (!task || task.currentState !== 'queued') return null
-    if (!task.agentId) conflict(`Queued dispatch task has no assigned agent: ${dispatchTaskRowId}`)
+    if (!task.agentId) throw new Error(`Queued dispatch task has no assigned agent: ${dispatchTaskRowId}`)
 
     const event = appendTaskEventInTransaction(tx, {
       dispatchTaskRowId,
@@ -181,7 +166,7 @@ export async function claimQueuedDispatchTask(
       .from(schema.dispatchTasks)
       .where(eq(schema.dispatchTasks.id, dispatchTaskRowId))
       .get()
-    if (!assignedTask) invariant(`Dispatch task disappeared after claim: ${dispatchTaskRowId}`)
+    if (!assignedTask) throw new Error(`Dispatch task disappeared after claim: ${dispatchTaskRowId}`)
     return { task: assignedTask, event }
   })
 }

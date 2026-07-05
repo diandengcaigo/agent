@@ -6,7 +6,6 @@ import {
   pendingHandoffService,
   PendingHandoffNotFoundError,
   PendingHandoffVersionConflictError,
-  SourceDispatchTaskNotFoundError,
 } from '@/server/pending-handoff-service'
 import { enqueueNativeDispatchTask } from '@/server/agent-runner'
 
@@ -71,11 +70,7 @@ export async function PATCH(req: Request, ctx: RouteContext) {
     if (error instanceof PendingHandoffVersionConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 })
     }
-    if (
-      error instanceof PendingHandoffNotFoundError ||
-      error instanceof ConversationMismatchError ||
-      error instanceof SourceDispatchTaskNotFoundError
-    ) {
+    if (error instanceof PendingHandoffNotFoundError || error instanceof ConversationMismatchError) {
       return NextResponse.json({ error: 'Pending handoff not found' }, { status: 404 })
     }
     throw error

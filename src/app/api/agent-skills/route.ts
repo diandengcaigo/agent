@@ -4,7 +4,6 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
-import { statusForErrorMessage } from '@/server/api-error'
 import { upsertSkill } from '@/server/skill-service'
 
 export async function GET(req: NextRequest) {
@@ -82,7 +81,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[agent-skills] POST error:', message)
-    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
@@ -107,7 +106,7 @@ export async function PATCH(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[agent-skills] PATCH error:', message)
-    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
 
@@ -128,6 +127,6 @@ export async function DELETE(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[agent-skills] DELETE error:', message)
-    return NextResponse.json({ error: message }, { status: statusForErrorMessage(message) })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

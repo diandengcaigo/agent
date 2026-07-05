@@ -165,33 +165,6 @@ describe('native multi-agent handoff flow', () => {
     expect(scheduler.enqueueQueuedDispatchTask).toHaveBeenCalledWith(result.dispatchTaskRowId)
   })
 
-  it('approved pending handoff still resolves when the source task has already failed', async () => {
-    const { db, sqlite } = createInMemoryAgentHubDb()
-    const fixture = seedNativeHandoffFixture(sqlite)
-    markSourceRunning(db, fixture.sourceDispatchTaskRowId)
-    const pending = seedPendingApproval(db, fixture)
-    markSourceFailed(db, fixture.sourceDispatchTaskRowId)
-    const scheduler = fakeSchedulerQueue()
-    const service = createPendingHandoffService({
-      db,
-      eventPublisher: fakeEventPublisher(),
-      scheduler,
-    })
-
-    const result = await service.approveAndDispatchPendingHandoff({
-      conversationId: fixture.conversationId,
-      pendingHandoffId: pending.id,
-      expectedVersion: 0,
-      resolvedToAgentId: fixture.targetAgentId,
-      editedDraft: pending.editableDraft,
-      resolvedBy: 'user',
-    })
-
-    expect(sourceTaskState(db, fixture.sourceDispatchTaskRowId)).toBe('handed_off')
-    expect(result.sourceFinalState).toBe('handed_off')
-    expect(scheduler.enqueueQueuedDispatchTask).toHaveBeenCalledWith(result.dispatchTaskRowId)
-  })
-
   it('rejected pending handoff leaves waiting_approval for continuation or user input', async () => {
     const { db, sqlite } = createInMemoryAgentHubDb()
     const fixture = seedNativeHandoffFixture(sqlite)
@@ -335,14 +308,6 @@ function markSourceRunning(db: ReturnType<typeof createInMemoryAgentHubDb>['db']
   db
     .update(schema.dispatchTasks)
     .set({ currentState: 'running' })
-    .where(eq(schema.dispatchTasks.id, dispatchTaskRowId))
-    .run()
-}
-
-function markSourceFailed(db: ReturnType<typeof createInMemoryAgentHubDb>['db'], dispatchTaskRowId: string): void {
-  db
-    .update(schema.dispatchTasks)
-    .set({ currentState: 'failed' })
     .where(eq(schema.dispatchTasks.id, dispatchTaskRowId))
     .run()
 }

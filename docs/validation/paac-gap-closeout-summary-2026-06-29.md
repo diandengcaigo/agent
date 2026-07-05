@@ -5,7 +5,7 @@
 - Date: 2026-06-29
 - Scope: `PAAC-120..166` current closeout sweep
 - Runtime: local Windows dev server at `http://localhost:3000/`
-- Purpose: record the final consistency sweep across `/management/paac`, `docs/paac-diff-ledger.md`, and `docs/paac-runtime-extension-prs.md`
+- Purpose: record the final consistency sweep across `/management/paac`, `docs/paac-progress-home.md`, `docs/paac-diff-ledger.md`, and `docs/paac-runtime-extension-prs.md`
 
 ## Decision
 
@@ -20,7 +20,7 @@ The remaining runtime wiring paths for `PAAC-158..166` are intentionally left as
 - Closed `PAAC-120` through `PAAC-166` in `docs/paac-diff-ledger.md`.
 - Aligned `docs/paac-runtime-extension-prs.md` so the runtime extension directory matches the ledger.
 - Revalidated Helm chart scaffolding with local `helm lint`, `helm template`, and `helm install --dry-run`.
-- Rechecked the management surface and the PAAC control console for stale `partial` markers.
+- Rechecked the management surface and the PAAC progress home for stale `partial` markers.
 - Kept the detailed runtime adapter docs as boundary / gate / evidence records instead of reopening them as ledger gaps.
 
 ## Validation Evidence
@@ -56,7 +56,7 @@ The remaining runtime wiring paths for `PAAC-158..166` are intentionally left as
 
 ## Related Entry Points
 
-- [`src/app/management/paac/page.tsx`](../../src/app/management/paac/page.tsx)
+- [`docs/paac-progress-home.md`](../paac-progress-home.md)
 - [`docs/paac-diff-ledger.md`](../paac-diff-ledger.md)
 - [`docs/paac-runtime-extension-prs.md`](../paac-runtime-extension-prs.md)
 - [`docs/paac-v6.0-baseline-release.md`](../paac-v6.0-baseline-release.md)

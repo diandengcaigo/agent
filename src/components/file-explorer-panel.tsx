@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -66,32 +66,21 @@ export function FileExplorerPanel() {
   // 树状态：以 relPath 为 key 记录该节点是否展开 + 已加载条目
   const [nodes, setNodes] = useState<Record<string, DirNode>>({})
   const [loadingRoot, setLoadingRoot] = useState(false)
-  const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
 
   const loadDir = useCallback(
     async (relPath: string) => {
       if (!conv) return
-      if (mountedRef.current) {
-        setNodes((prev) => ({
-          ...prev,
-          [relPath]: {
-            ...(prev[relPath] ?? { relPath }),
-            relPath,
-            expanded: true,
-            loaded: false,
-          },
-        }))
-      }
+      setNodes((prev) => ({
+        ...prev,
+        [relPath]: {
+          ...(prev[relPath] ?? { relPath }),
+          relPath,
+          expanded: true,
+          loaded: false,
+        },
+      }))
       try {
         const result = await workspaceListDir(conv.id, relPath)
-        if (!mountedRef.current) return
         setNodes((prev) => ({
           ...prev,
           [relPath]: {
@@ -102,7 +91,6 @@ export function FileExplorerPanel() {
           },
         }))
       } catch (err) {
-        if (!mountedRef.current) return
         setNodes((prev) => ({
           ...prev,
           [relPath]: {
@@ -131,45 +119,24 @@ export function FileExplorerPanel() {
 
   const refresh = useCallback(() => {
     if (!conv) return
-    if (mountedRef.current) {
-      setNodes({})
-      setLoadingRoot(true)
-    }
-    void loadDir('').finally(() => {
-      if (mountedRef.current) {
-        setLoadingRoot(false)
-      }
-    })
+    setNodes({})
+    setLoadingRoot(true)
+    void loadDir('').finally(() => setLoadingRoot(false))
   }, [conv, loadDir])
 
   // 切换会话时清空 + 重新加载根；首次打开时同样加载
   useEffect(() => {
     if (!open || !conv) return
-    if (mountedRef.current) {
-      setNodes({})
-      setLoadingRoot(true)
-    }
-    void loadDir('').finally(() => {
-      if (mountedRef.current) {
-        setLoadingRoot(false)
-      }
-    })
+    setNodes({})
+    setLoadingRoot(true)
+    void loadDir('').finally(() => setLoadingRoot(false))
   }, [open, conv, loadDir])
 
   if (!open || !conv) return null
 
   return (
-    <>
-      {/* < xl 时的遮罩层 */}
-      <div
-        className="fixed inset-0 z-40 bg-black/30 max-xl:block hidden xl:hidden"
-        onClick={() => setFileExplorerOpen(false)}
-      />
-      <aside
-      className="flex w-80 min-w-[260px] shrink-0 flex-col border-l border-border/70 bg-card/70 backdrop-blur-xl max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-50 max-xl:w-full max-xl:min-w-0"
-      data-motion-surface="file-explorer"
-    >
-      <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background/20 px-3 py-2">
+    <aside className="flex w-80 min-w-[260px] shrink-0 flex-col border-l bg-card max-md:fixed max-md:inset-0 max-md:z-40 max-md:w-full max-md:min-w-0">
+      <header className="flex shrink-0 items-center justify-between border-b px-3 py-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <Folder className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate text-sm font-medium">文件</span>
@@ -201,7 +168,6 @@ export function FileExplorerPanel() {
         </div>
       </ScrollArea>
     </aside>
-    </>
   )
 }
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { AlertTriangle, FolderSearch } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { AgentAvatar } from '@/components/agent-avatar'
 import { DirPickerDialog } from '@/components/dir-picker-dialog'
@@ -39,25 +39,12 @@ export function NewConversationDialog({
   const [pickerOpen, setPickerOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [platform, setPlatform] = useState<ServerPlatform | null>(null)
-  const mountedRef = useRef(true)
 
   // 拉一次服务器平台，决定 boundPath placeholder 文案；失败不阻塞 UI（fallback posix）
   useEffect(() => {
-    mountedRef.current = true
     getServerPlatform()
-      .then((p) => {
-        if (mountedRef.current) {
-          setPlatform(p)
-        }
-      })
-      .catch(() => {
-        if (mountedRef.current) {
-          setPlatform('posix')
-        }
-      })
-    return () => {
-      mountedRef.current = false
-    }
+      .then((p) => setPlatform(p))
+      .catch(() => setPlatform('posix'))
   }, [])
 
   const boundPathPlaceholder =
@@ -97,19 +84,14 @@ export function NewConversationDialog({
         agentIds: Array.from(selected),
         boundPath: workspaceMode === 'local' ? boundPath.trim() : undefined,
       })
-      if (!mountedRef.current) return
       upsertConversation(conv)
       setActive(conv.id)
       reset()
       onOpenChange(false)
     } catch (err) {
-      if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : String(err))
-      }
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
-      if (mountedRef.current) {
-        setCreating(false)
-      }
+      setCreating(false)
     }
   }
 

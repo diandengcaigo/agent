@@ -1,5 +1,4 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { basename, join } from 'node:path'
@@ -14,14 +13,7 @@ import { recordRunCommand } from '@/server/dispatch-run-evidence'
 import { recordBashFileWrite } from '@/server/dispatch-file-writes'
 import { currentPlatform, type Platform } from '@/server/platform'
 import { findBannedPattern } from '@/server/security'
-import {
-  markSideEffectAborted,
-  markSideEffectApplied,
-  markSideEffectFailed,
-  markSideEffectRejected,
-  recordSideEffectIntent,
-} from '@/server/side-effect-ledger-service'
-import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd } from '@/server/workspace-utils'
+import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd, isPathWithin } from '@/server/workspace-utils'
 
 import type { ToolContext, ToolDef, ToolResult } from './types'
 
@@ -201,23 +193,6 @@ export async function executeBashCommand(
   }
 
   const approval = classifyBashApproval(args.command, PLATFORM)
-  const sideEffectIdempotencyKey = buildBashIdempotencyKey(ctx.runId, args.command, cwd, args.timeoutMs)
-  const sideEffect = await recordSideEffectIntent({
-    conversationId: ctx.conversationId,
-    runId: ctx.runId,
-    agentId: ctx.agentId,
-    kind: 'command',
-    subject: args.command,
-    idempotencyKey: sideEffectIdempotencyKey,
-    compensationKind: 'manual',
-    request: {
-      command: args.command,
-      cwd,
-      timeoutMs: clampTimeout(args.timeoutMs),
-      approvalRequired: approval.required,
-      approvalReason: approval.reason,
-    },
-  })
   if (approval.required) {
     const approved = await waitForBashApproval({
       conversationId: ctx.conversationId,
@@ -229,23 +204,17 @@ export async function executeBashCommand(
       signal: ctx.abortSignal,
     })
     if (!approved) {
-      try {
-        await markSideEffectRejected(sideEffect.id, `User rejected command execution: ${approval.reason}`)
-      } catch {
-        // ledger failure must not block visible rejection
-      }
       return { ok: false, error: `User rejected command execution: ${approval.reason}` }
     }
   }
 
-  return runShellCommand(args, cwd, ctx, sideEffect.id)
+  return runShellCommand(args, cwd, ctx)
 }
 
 function runShellCommand(
   args: BashExecutionArgs,
   cwd: string,
   ctx: ToolContext,
-  sideEffectId: string,
 ): Promise<ToolResult> {
   const timeoutMs = clampTimeout(args.timeoutMs)
   const shell = buildShellInvocation(args.command, PLATFORM)
@@ -335,24 +304,6 @@ function runShellCommand(
       // 扫描命令执行期间被修改的文件，记录到冲突检测
       recordModifiedFiles()
 
-      const sideEffectPatch = exitCode === 0
-        ? markSideEffectApplied(sideEffectId, {
-            result: {
-              command: args.command,
-              cwd,
-              exitCode,
-              timedOut,
-              closeSignal,
-            },
-          })
-        : markSideEffectFailed(
-            sideEffectId,
-            `Command exited with code ${exitCode ?? 'null'}${closeSignal ? ` and signal ${closeSignal}` : ''}`,
-          )
-      sideEffectPatch.catch(() => {
-        // ledger failure must not block command completion
-      })
-
       finish({
         ok: true,
         value: {
@@ -376,13 +327,11 @@ function runShellCommand(
       aborted = true
       killProcessTree(child, PLATFORM)
       closeInheritedStdio()
-      markSideEffectAborted(sideEffectId).catch(() => {})
     }
     ctx.abortSignal.addEventListener('abort', onAbort, { once: true })
 
     child.on('error', (err) => {
       const error = `Spawn failed: ${err instanceof Error ? err.message : String(err)}`
-      markSideEffectFailed(sideEffectId, error).catch(() => {})
       recordRunCommand(ctx.runId, {
         command: args.command,
         cwd,
@@ -415,16 +364,6 @@ function runShellCommand(
 function clampTimeout(timeoutMs: number | undefined): number {
   if (timeoutMs === undefined) return DEFAULT_TIMEOUT_MS
   return Math.max(MIN_TIMEOUT_MS, Math.min(timeoutMs, MAX_TIMEOUT_MS))
-}
-
-function buildBashIdempotencyKey(
-  runId: string,
-  command: string,
-  cwd: string,
-  timeoutMs: number | undefined,
-): string {
-  const hash = createHash('sha1').update(`${command}\n${cwd}\n${timeoutMs ?? ''}`).digest('hex')
-  return `bash:${runId}:${hash}`
 }
 
 /**

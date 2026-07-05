@@ -76,20 +76,6 @@ For `web_app` artifacts and ready deployment status parts, the UI MUST provide o
 - **THEN** the card labels it as an external static publish
 - **AND** shows the local preview fallback when available.
 
-### Requirement: Workspace motion SHALL be client-only and respect reduced motion
-
-The refreshed workspace shell MAY animate entry and surface emphasis, but the motion layer MUST run only on the client and MUST not execute when reduced motion is requested.
-
-#### Scenario: Workspace shell enters
-- **WHEN** the main workspace mounts in the browser
-- **THEN** the shell may animate its entry and subtle background drift
-- **AND** the animation must be skipped when the user prefers reduced motion.
-
-#### Scenario: Active tab changes
-- **WHEN** the user switches between chat tabs or panel states
-- **THEN** the selected surface emphasis may be animated
-- **AND** the animation must be scoped to the workspace component tree.
-
 ### Requirement: Agent builder SHALL expose adapter-specific fields
 
 Create/edit agent UI MUST show provider, model, tool, key, and base URL fields according to selected adapter semantics.

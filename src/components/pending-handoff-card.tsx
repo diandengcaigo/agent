@@ -1,10 +1,9 @@
 'use client'
 
 import { Check, Loader2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { isStalePendingActionError, stalePendingActionMessage } from '@/lib/api'
 import type { PendingHandoff } from '@/shared/types'
 
 export function PendingHandoffCard({
@@ -26,103 +25,72 @@ export function PendingHandoffCard({
   const [instructions, setInstructions] = useState(handoff.editableDraft.instructions)
   const [busy, setBusy] = useState<null | 'approve' | 'reject'>(null)
   const [error, setError] = useState<string | null>(null)
-  const [stale, setStale] = useState(false)
-  const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
   const sourceIdentity = agentIdentity(agents, handoff.fromAgentId)
   const targetIdentity = resolvedToAgentId ? agentIdentity(agents, resolvedToAgentId) : 'unassigned'
   const topRiskReason = handoff.systemRiskReasons[0]?.message ?? 'No structured risk reason recorded'
 
   async function resolve(action: 'approve' | 'reject') {
-    if (mountedRef.current) {
-      setBusy(action)
-      setError(null)
-    }
-    try {
-      const response = await fetch(`/api/conversations/${conversationId}/pending-handoffs/${handoff.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          action,
-          version: handoff.version,
-          resolvedToAgentId,
-          pending: lines(pending),
-          acceptanceCriteria: lines(criteria),
-          instructions,
-        }),
-      })
+    setBusy(action)
+    setError(null)
+    const response = await fetch(`/api/conversations/${conversationId}/pending-handoffs/${handoff.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action,
+        version: handoff.version,
+        resolvedToAgentId,
+        pending: lines(pending),
+        acceptanceCriteria: lines(criteria),
+        instructions,
+      }),
+    })
+    setBusy(null)
 
-      if (response.status === 409) {
-        if (mountedRef.current) {
-          setStale(true)
-          setError(stalePendingActionMessage('这个 handoff'))
-        }
-        return
-      }
-      if (!response.ok) {
-        if (mountedRef.current) {
-          const body = await response.text()
-          if (isStalePendingActionError(new Error(body))) {
-            setStale(true)
-            setError(stalePendingActionMessage('这个 handoff'))
-          } else {
-            setError(body)
-          }
-        }
-        return
-      }
-
-      onResolved(handoff.id, action === 'approve' ? 'dispatched' : 'rejected')
-    } catch (err) {
-      if (mountedRef.current) {
-        if (isStalePendingActionError(err)) {
-          setStale(true)
-          setError(stalePendingActionMessage('这个 handoff'))
-        } else {
-          setError(err instanceof Error ? err.message : String(err))
-        }
-      }
-    } finally {
-      if (mountedRef.current) {
-        setBusy(null)
-      }
+    if (response.status === 409) {
+      setError('This handoff was updated elsewhere. Refresh before trying again.')
+      return
     }
+    if (!response.ok) {
+      setError(await response.text())
+      return
+    }
+    onResolved(handoff.id, action === 'approve' ? 'dispatched' : 'rejected')
   }
 
   return (
-    <section className="rounded-[24px] border border-border/70 bg-background/88 px-3 py-3 text-xs shadow-sm backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-      <div className="mb-2 flex items-start justify-between gap-3">
+    <section className="rounded-lg border bg-card px-3 py-2.5 text-xs shadow-sm">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate font-medium leading-5">{handoff.originalRequest.summary}</div>
-          <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] text-muted-foreground">
-            <span className="rounded-full border border-border/70 bg-muted/60 px-1.5 py-0.5 shadow-sm">
-              From {sourceIdentity}
-            </span>
-            <span className="rounded-full border border-border/70 bg-muted/60 px-1.5 py-0.5 shadow-sm">
-              To {targetIdentity}
-            </span>
-            <span className="rounded-full border border-border/70 bg-muted/60 px-1.5 py-0.5 shadow-sm">
-              {topRiskReason}
-            </span>
-          </div>
+          <div className="truncate font-medium">{handoff.originalRequest.summary}</div>
+          <dl className="mt-1 grid gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="inline font-medium text-foreground">From: </dt>
+              <dd className="inline">{sourceIdentity}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="inline font-medium text-foreground">To: </dt>
+              <dd className="inline">{targetIdentity}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="inline font-medium text-foreground">Risk: </dt>
+              <dd className="inline">{handoff.systemRiskLevel}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="inline font-medium text-foreground">Reason: </dt>
+              <dd className="inline">{topRiskReason}</dd>
+            </div>
+          </dl>
         </div>
-        <span className="shrink-0 rounded-full border border-border/70 bg-background/85 px-2 py-0.5 text-[10px] text-muted-foreground shadow-sm">
+        <span className="rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">
           {handoff.systemRiskLevel}
         </span>
       </div>
 
       <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_180px]">
-        <div className="min-w-0 space-y-2 rounded-[20px] border border-border/60 bg-background/70 p-2.5 shadow-sm">
+        <div className="min-w-0 space-y-2">
           {handoff.originalRequest.completed.length > 0 ? (
             <div>
-              <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Completed work</div>
+              <div className="text-[11px] text-muted-foreground">Completed work</div>
               <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
                 {handoff.originalRequest.completed.map((item) => (
                   <li key={item}>{item}</li>
@@ -131,28 +99,28 @@ export function PendingHandoffCard({
             </div>
           ) : null}
           <label className="block">
-            <span className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Pending work</span>
+            <span className="text-[11px] text-muted-foreground">Pending work</span>
             <textarea
-              className="mt-1 min-h-16 w-full resize-y rounded-2xl border border-border/70 bg-background/95 p-2.5 shadow-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-[#3370FF]/40 focus:ring-2 focus:ring-[#3370FF]/10"
+              className="mt-1 min-h-16 w-full resize-y rounded-md border bg-background p-2"
               value={pending}
               onChange={(event) => setPending(event.target.value)}
             />
           </label>
           <label className="block">
-            <span className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Acceptance criteria</span>
+            <span className="text-[11px] text-muted-foreground">Acceptance criteria</span>
             <textarea
-              className="mt-1 min-h-16 w-full resize-y rounded-2xl border border-border/70 bg-background/95 p-2.5 shadow-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-[#3370FF]/40 focus:ring-2 focus:ring-[#3370FF]/10"
+              className="mt-1 min-h-16 w-full resize-y rounded-md border bg-background p-2"
               value={criteria}
               onChange={(event) => setCriteria(event.target.value)}
             />
           </label>
         </div>
 
-        <div className="space-y-2 rounded-[20px] border border-border/60 bg-background/70 p-2.5 shadow-sm">
+        <div className="space-y-2">
           <label className="block">
-            <span className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Receiving agent</span>
+            <span className="text-[11px] text-muted-foreground">Receiving agent</span>
             <select
-              className="mt-1 h-9 w-full rounded-2xl border border-border/70 bg-background/95 px-2.5 text-xs shadow-sm outline-none transition focus:border-[#3370FF]/40 focus:ring-2 focus:ring-[#3370FF]/10"
+              className="mt-1 h-8 w-full rounded-md border bg-background px-2 text-xs"
               value={resolvedToAgentId}
               onChange={(event) => setResolvedToAgentId(event.target.value)}
             >
@@ -165,9 +133,9 @@ export function PendingHandoffCard({
             </select>
           </label>
           <label className="block">
-            <span className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">Instructions</span>
+            <span className="text-[11px] text-muted-foreground">Instructions</span>
             <textarea
-              className="mt-1 min-h-16 w-full resize-y rounded-2xl border border-border/70 bg-background/95 p-2.5 shadow-sm outline-none transition placeholder:text-muted-foreground/60 focus:border-[#3370FF]/40 focus:ring-2 focus:ring-[#3370FF]/10"
+              className="mt-1 min-h-16 w-full resize-y rounded-md border bg-background p-2"
               value={instructions}
               onChange={(event) => setInstructions(event.target.value)}
             />
@@ -182,9 +150,9 @@ export function PendingHandoffCard({
           type="button"
           size="sm"
           variant="ghost"
-          disabled={!!busy || stale}
+          disabled={!!busy}
           onClick={() => resolve('reject')}
-          className="h-7 rounded-full px-2.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
+          className="h-7 px-2.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30"
         >
           {busy === 'reject' ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
           Reject
@@ -192,9 +160,9 @@ export function PendingHandoffCard({
         <Button
           type="button"
           size="sm"
-          disabled={!!busy || stale || !resolvedToAgentId}
+          disabled={!!busy || !resolvedToAgentId}
           onClick={() => resolve('approve')}
-          className="h-7 rounded-full bg-[#3370FF] px-2.5 text-white hover:bg-[#2860e5]"
+          className="h-7 bg-[#3370FF] px-2.5 text-white hover:bg-[#2860e5]"
         >
           {busy === 'approve' ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
           Approve

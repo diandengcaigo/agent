@@ -30,15 +30,6 @@ export default defineConfig({
           : {}),
       },
     },
-    {
-      name: 'mobile-chrome',
-      use: {
-        ...devices['Pixel 5'],
-        ...(process.env.AGENTHUB_E2E_BROWSER_CHANNEL
-          ? { channel: process.env.AGENTHUB_E2E_BROWSER_CHANNEL }
-          : {}),
-      },
-    },
   ],
   webServer: {
     command: 'pnpm dev',

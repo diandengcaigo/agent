@@ -124,8 +124,6 @@ AgentHub 2.0 team-autonomy features are fully delivered across 5 phases (14 comm
 
 SQLite schema/bootstrap self-creates all 2.0 tables and columns on first startup. The management UI at `/management` provides full operator coverage for all 7 systems.
 
-The PAAC project/task/approval/event layer is also wired into the same management surface and now records task and approval lifecycle changes into project events automatically, so the operator timeline reflects real project state instead of only manual inserts.
-
 The v2.1 ecosystem pass adds local specialist agents on top of the same runtime shell: ETF backtesting through `etf_lab`, and FDS/PyroSim fire simulation through `fds_sim` plus the built-in `ag_fds_engineer` agent and `sk_fds_simulation` skill.
 
 The standalone `/audit` page is grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. It has already been reviewed against the current real-provider smoke data stored in the local DB, and the existing shape is sufficient for that dataset.

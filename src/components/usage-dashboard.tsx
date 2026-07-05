@@ -1,7 +1,7 @@
 'use client'
 
 import { BarChart3, Coins, Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { fetchUsageSummary, type UsageBucket, type UsageSummary } from '@/lib/api'
@@ -19,33 +19,17 @@ export function UsageDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const setActiveConversation = useAppStore((s) => s.setActiveConversation)
-  const mountedRef = useRef(true)
-  const requestSeqRef = useRef(0)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
 
   const reload = useCallback(async () => {
-    const requestSeq = ++requestSeqRef.current
-    if (mountedRef.current) {
-      setLoading(true)
-      setError(null)
-    }
+    setLoading(true)
+    setError(null)
     try {
       const summary = await fetchUsageSummary()
-      if (!mountedRef.current || requestSeq !== requestSeqRef.current) return
       setData(summary)
     } catch (err) {
-      if (!mountedRef.current || requestSeq !== requestSeqRef.current) return
       setError(err instanceof Error ? err.message : String(err))
     } finally {
-      if (mountedRef.current && requestSeq === requestSeqRef.current) {
-        setLoading(false)
-      }
+      setLoading(false)
     }
   }, [])
 

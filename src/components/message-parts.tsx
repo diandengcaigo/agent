@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, ChevronRight, Copy, Download, ExternalLink, FileText, FolderGit2, Image as ImageIcon, Layers, Loader2, Package, Presentation, Rocket, Sparkles, Terminal, XCircle } from 'lucide-react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Card, CardContent } from '@/components/ui/card'
 import { AttachmentChip } from '@/components/attachment-chip'
@@ -135,9 +135,7 @@ function TextPart({ content }: { content: string }) {
         seg.kind === 'quote' ? (
           <QuotedSelectionCard key={i} {...seg} />
         ) : (
-          <div key={i} className="prose prose-sm max-w-none prose-zinc dark:prose-invert">
-            <Markdown>{seg.text}</Markdown>
-          </div>
+          <Markdown key={i}>{seg.text}</Markdown>
         ),
       )}
     </div>
@@ -196,10 +194,10 @@ function QuotedSelectionCard({ source, artifactId, filePath, text }: QuotedSegme
   const lines = text.split('\n')
   const collapsed = lines.length > 4
   return (
-    <div className="surface-panel-soft overflow-hidden rounded-[22px] border border-[#3370FF]/20 bg-[linear-gradient(180deg,rgba(51,112,255,0.08),rgba(51,112,255,0.03))] text-xs shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-[#3370FF]/15 bg-[#3370FF]/8 px-3 py-1.5 text-[11px]">
+    <div className="overflow-hidden rounded-md border border-[#3370FF]/30 bg-[#3370FF]/5 text-xs">
+      <div className="flex items-center gap-1.5 border-b border-[#3370FF]/20 bg-[#3370FF]/10 px-2.5 py-1 text-[11px]">
         <Sparkles className="size-3 text-[#3370FF]" />
-        <span className="font-medium uppercase tracking-[0.16em] text-[#3370FF]">引用</span>
+        <span className="font-medium text-[#3370FF]">引用</span>
         {source && (
           <>
             <span className="text-muted-foreground">·</span>
@@ -223,7 +221,7 @@ function QuotedSelectionCard({ source, artifactId, filePath, text }: QuotedSegme
       </div>
       <pre
         className={cn(
-          'whitespace-pre-wrap break-words px-3 py-2.5 font-mono text-[11px] leading-relaxed text-foreground/90',
+          'whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground/90',
           !expanded && collapsed && 'line-clamp-3',
         )}
       >
@@ -241,13 +239,13 @@ function ThinkingPart({ content }: { content: string }) {
     <button
       type="button"
       onClick={() => setOpen((v) => !v)}
-      className="group flex w-full items-start gap-2 rounded-[22px] border border-dashed border-muted-foreground/25 bg-muted/35 px-3 py-2.5 text-left text-xs text-muted-foreground shadow-sm transition-[transform,box-shadow,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-muted-foreground/50 hover:bg-muted/50 hover:shadow-md"
+      className="group flex w-full items-start gap-2 rounded-md border border-dashed border-muted-foreground/30 bg-muted/40 px-3 py-2 text-left text-xs text-muted-foreground transition hover:border-muted-foreground/50"
     >
       <ChevronRight
         className={cn('mt-0.5 size-3.5 shrink-0 transition-transform', open && 'rotate-90')}
       />
       <div className="flex-1">
-        <div className="font-medium uppercase tracking-[0.16em] text-muted-foreground/70">思考</div>
+        <div className="font-medium uppercase tracking-wide text-muted-foreground/70">思考</div>
         <div
           className={cn(
             'mt-1 whitespace-pre-wrap italic leading-relaxed',
@@ -297,9 +295,9 @@ function ToolUsePart({
       : 'success'
 
   const styles = {
-    running: 'border-amber-200 bg-amber-50/55 dark:border-amber-900/50 dark:bg-amber-950/20',
-    success: 'border-emerald-200 bg-emerald-50/55 dark:border-emerald-900/50 dark:bg-emerald-950/20',
-    error: 'border-red-200 bg-red-50/55 dark:border-red-900/50 dark:bg-red-950/20',
+    running: 'border-amber-200 bg-amber-50/50 dark:border-amber-900/50 dark:bg-amber-950/20',
+    success: 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/50 dark:bg-emerald-950/20',
+    error: 'border-red-200 bg-red-50/50 dark:border-red-900/50 dark:bg-red-950/20',
   }[state]
 
   const iconColor = {
@@ -332,16 +330,16 @@ function ToolUsePart({
       onClick={toggleDetails}
       onKeyDown={handleKeyDown}
       className={cn(
-        'w-full cursor-pointer overflow-hidden rounded-[22px] py-0 transition-[transform,box-shadow,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        'w-full cursor-pointer overflow-hidden py-0 transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
         styles,
       )}
     >
-      <CardContent className="min-w-0 space-y-1.5 px-3 py-2.5">
+      <CardContent className="min-w-0 space-y-1.5 px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           {state === 'running' && <Loader2 className={cn('size-3.5 animate-spin', iconColor)} />}
           {state === 'success' && <Check className={cn('size-3.5', iconColor)} />}
           {state === 'error' && <XCircle className={cn('size-3.5', iconColor)} />}
-          <span className="min-w-0 max-w-[12rem] truncate rounded-full border border-border/60 bg-background/85 px-2 py-0.5 text-[11px] font-medium shadow-sm">
+          <span className="min-w-0 max-w-[12rem] truncate rounded bg-black/5 px-1.5 py-0.5 text-[11px] font-medium dark:bg-white/10">
             {displayName}
           </span>
           <span className="text-muted-foreground">·</span>
@@ -451,26 +449,13 @@ function TerminalPreviewBlock({
   collapsedMaxClassName?: string
 }) {
   const [copied, setCopied] = useState(false)
-  const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
 
   const copy = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
     try {
       await navigator.clipboard.writeText(content)
-      if (!mountedRef.current) return
       setCopied(true)
-      setTimeout(() => {
-        if (mountedRef.current) {
-          setCopied(false)
-        }
-      }, 1500)
+      setTimeout(() => setCopied(false), 1500)
     } catch {
       // ignore
     }
@@ -479,20 +464,20 @@ function TerminalPreviewBlock({
   return (
     <div
       className={cn(
-        'surface-panel-soft min-w-0 overflow-hidden rounded-[22px] bg-zinc-950 text-zinc-100 shadow-sm',
+        'min-w-0 overflow-hidden rounded-md border bg-zinc-950 text-zinc-100 shadow-sm',
         tone === 'error'
           ? 'border-red-700/70'
           : 'border-zinc-200 dark:border-zinc-800',
       )}
     >
-      <div className="flex min-w-0 items-center gap-2 border-b border-zinc-800/80 px-3 py-2 text-[10px] text-zinc-400">
+      <div className="flex min-w-0 items-center gap-2 border-b border-zinc-800 px-2.5 py-1.5 text-[10px] text-zinc-400">
         <Terminal className="size-3 shrink-0" />
-        <span className="shrink-0 font-medium uppercase tracking-[0.16em]">{label}</span>
+        <span className="shrink-0 font-medium">{label}</span>
         {meta && <span className="min-w-0 truncate font-mono text-zinc-500">{meta}</span>}
         <button
           type="button"
           onClick={(event) => void copy(event)}
-          className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-800/70 px-2 py-0.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+          className="ml-auto inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
           title={copyTitle}
         >
           {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
@@ -501,9 +486,9 @@ function TerminalPreviewBlock({
       </div>
       <pre
         className={cn(
-        'min-w-0 max-w-full overflow-auto px-3 py-2.5 font-mono text-[11px] leading-relaxed text-zinc-100 whitespace-pre-wrap break-words [overflow-wrap:anywhere]',
-        expanded ? 'max-h-80' : collapsedMaxClassName,
-      )}
+          'min-w-0 max-w-full overflow-auto px-2.5 py-2 font-mono text-[11px] leading-relaxed text-zinc-100 whitespace-pre-wrap break-words [overflow-wrap:anywhere]',
+          expanded ? 'max-h-80' : collapsedMaxClassName,
+        )}
       >
         <code>{content}</code>
       </pre>
@@ -523,14 +508,14 @@ function ToolDetailBlock({
   return (
     <div
       className={cn(
-        'surface-panel-soft min-w-0 overflow-hidden rounded-[18px] bg-background/80 shadow-sm',
+        'min-w-0 overflow-hidden rounded-md border bg-background/70',
         tone === 'error' && 'border-red-200 bg-red-50/60 dark:border-red-900/50 dark:bg-red-950/20',
       )}
     >
-      <div className="border-b border-border/60 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+      <div className="border-b border-border/60 px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
         {label}
       </div>
-      <pre className="max-h-72 min-w-0 max-w-full overflow-auto px-3 py-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+      <pre className="max-h-72 min-w-0 max-w-full overflow-auto px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
         <code>{formatToolValue(value)}</code>
       </pre>
     </div>
@@ -616,8 +601,8 @@ function ToolCluster({
   }[overallState]
 
   return (
-    <Card className={cn('w-full overflow-hidden rounded-[22px] py-0 shadow-sm', styles)}>
-      <CardContent className="space-y-1 px-3 py-2">
+    <Card className={cn('w-full py-0', styles)}>
+      <CardContent className="space-y-1 px-3 py-1.5">
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
@@ -635,7 +620,7 @@ function ToolCluster({
           {overallState === 'error' && (
             <XCircle className="size-3.5 shrink-0 text-red-600 dark:text-red-400" />
           )}
-          <span className="rounded-full border border-border/60 bg-background/80 px-2 py-0.5 font-medium shadow-sm">工具调用 × {tools.length}</span>
+          <span className="font-medium">工具调用 × {tools.length}</span>
           <span className="text-muted-foreground">·</span>
           <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
             {successDistribution && (
@@ -678,7 +663,7 @@ function ToolCluster({
         </button>
 
         {expanded && (
-          <div className="space-y-1.5 pl-5 pt-1.5">
+          <div className="space-y-1.5 pl-5 pt-1">
             {tools.map((t) => (
               <ToolUsePart
                 key={t.index}
@@ -835,8 +820,8 @@ function DeployCandidatesPart({
   }
 
   return (
-    <Card className="surface-panel-soft overflow-hidden rounded-[20px] border-sky-200 bg-sky-50/50 shadow-sm dark:border-sky-900/50 dark:bg-sky-950/20">
-      <CardContent className="space-y-2 px-3 py-2.5">
+    <Card className="border-sky-200 bg-sky-50/50 dark:border-sky-900/50 dark:bg-sky-950/20">
+      <CardContent className="space-y-2 px-3 py-2">
         <div className="flex items-center gap-2">
           <Rocket className="size-4 shrink-0 text-sky-600 dark:text-sky-400" />
           <div className="min-w-0 flex-1">
@@ -847,7 +832,7 @@ function DeployCandidatesPart({
           </div>
         </div>
 
-        <div className="divide-y overflow-hidden rounded-[18px] border border-border/70 bg-background/75 shadow-sm">
+        <div className="divide-y rounded-md border bg-background/70">
           {candidates.map((candidate) => {
             const agent = agents[candidate.createdByAgentId]
             const busy = deployingId === candidate.artifactId
@@ -855,7 +840,7 @@ function DeployCandidatesPart({
             return (
               <div
                 key={candidate.artifactId}
-                className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-background/80"
+                className="flex items-center gap-3 px-3 py-2"
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{candidate.title}</div>
@@ -873,7 +858,7 @@ function DeployCandidatesPart({
                   variant={deployed ? 'secondary' : 'outline'}
                   disabled={Boolean(deployingId) || deployed}
                   onClick={() => void deploy(candidate.artifactId)}
-                  className="shrink-0 rounded-full"
+                  className="shrink-0"
                 >
                   {busy ? (
                     <Loader2 className="mr-1.5 size-3.5 animate-spin" />
@@ -888,7 +873,7 @@ function DeployCandidatesPart({
         </div>
 
         {error && (
-          <div className="rounded-[16px] border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 shadow-sm dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">
+          <div className="rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">
             {error}
           </div>
         )}
@@ -918,11 +903,11 @@ function DeployStatusPart({
     <Card
       className={cn(
         ready
-          ? 'overflow-hidden rounded-[20px] border-sky-200 bg-sky-50/50 dark:border-sky-900/50 dark:bg-sky-950/20'
-          : 'overflow-hidden rounded-[20px] border-red-200 bg-red-50/50 dark:border-red-900/50 dark:bg-red-950/20',
+          ? 'border-sky-200 bg-sky-50/50 dark:border-sky-900/50 dark:bg-sky-950/20'
+          : 'border-red-200 bg-red-50/50 dark:border-red-900/50 dark:bg-red-950/20',
       )}
     >
-      <CardContent className="flex items-start gap-3 px-3 py-2.5">
+      <CardContent className="flex items-start gap-3 px-3 py-2">
         {ready ? (
           <Rocket className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
         ) : (
@@ -1011,7 +996,7 @@ function IconLinkAction({
       href={href}
       title={title}
       download
-      className="inline-flex size-7 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-sm transition hover:bg-background/90 hover:text-foreground"
+      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-background/80 hover:text-foreground"
     >
       {children}
     </a>
@@ -1032,7 +1017,7 @@ function IconAction({
       type="button"
       title={title}
       onClick={onClick}
-      className="inline-flex size-7 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-sm transition hover:bg-background/90 hover:text-foreground"
+      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-background/80 hover:text-foreground"
     >
       {children}
     </button>
