@@ -36,6 +36,33 @@ The UI MUST render artifact previews in a dedicated panel and render chat artifa
 - **WHEN** an `artifact_ref` part is selected
 - **THEN** the preview panel opens the referenced artifact.
 
+### Requirement: Project audit SHALL support snapshot plus replay
+
+The project audit surface MUST be able to render persisted project events from an initial snapshot and then merge replayed increments without duplicating ordinals.
+
+#### Scenario: Live project events arrive
+- **WHEN** the audit surface receives a later event for the same project
+- **THEN** it appends the new event once
+- **AND** duplicate ordinals are ignored on reconnect.
+
+### Requirement: Project audit SHALL expose outbox recovery state
+
+The project audit surface SHOULD show pending and failed outbox rows so operators can see whether event delivery is caught up.
+
+#### Scenario: Outbox exists
+- **WHEN** the project has queued outbox items
+- **THEN** the audit page renders their status, event ordinal, and payload summary
+- **AND** users can distinguish stored truth from delivery backlog.
+
+### Requirement: Recovery center SHALL show checkpoints and recovery actions
+
+The project recovery surface MUST render checkpoint history, recovery decisions, and action buttons for lease recovery and task requeueing.
+
+#### Scenario: Recovery page loads
+- **WHEN** the user opens `/projects/[projectId]/recovery`
+- **THEN** the page shows the current recovery snapshot
+- **AND** it exposes the latest checkpoints and recovery decisions in a readable history view.
+
 ### Requirement: Preview URLs SHALL be one-click actions
 
 For `web_app` artifacts and ready deployment status parts, the UI MUST provide open and copy actions for the preview URL. Deployment cards SHOULD distinguish local previews from externally published static deployments.

@@ -17,7 +17,12 @@ vi.mock('@/db/client', () => ({
   schema,
 }))
 
-import { appendProjectEvent, listProjectEvents } from './paac-event-service'
+import {
+  appendProjectEvent,
+  listProjectEventOutbox,
+  listProjectEvents,
+  listProjectEventsAfter,
+} from './paac-event-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -52,6 +57,7 @@ describe('paac-event-service', () => {
     expect(first.id).toMatch(/^pevt_/)
     expect(second.eventOrdinal).toBeGreaterThan(first.eventOrdinal)
     expect((await listProjectEvents(project.id)).map((event) => event.id)).toEqual([first.id, second.id])
+    expect(await listProjectEventOutbox(project.id)).toHaveLength(2)
   })
 
   it('returns the existing event for a repeated idempotency key', async () => {
@@ -74,5 +80,33 @@ describe('paac-event-service', () => {
 
     expect(repeated.id).toBe(first.id)
     expect(await listProjectEvents(project.id)).toHaveLength(1)
+    expect(await listProjectEventOutbox(project.id)).toHaveLength(1)
+  })
+
+  it('replays only events after the requested ordinal', async () => {
+    const project = await createProject({ name: 'PAAC', goal: 'Replay events' })
+
+    const first = await appendProjectEvent({
+      projectId: project.id,
+      type: 'project.created',
+      actorType: 'system',
+      payload: { seq: 1 },
+    })
+    const second = await appendProjectEvent({
+      projectId: project.id,
+      type: 'project.updated',
+      actorType: 'system',
+      payload: { seq: 2 },
+    })
+
+    const third = await appendProjectEvent({
+      projectId: project.id,
+      type: 'project.completed',
+      actorType: 'system',
+      payload: { seq: 3 },
+    })
+
+    expect((await listProjectEventsAfter(project.id, first.eventOrdinal)).map((event) => event.id)).toEqual([second.id, third.id])
+    expect((await listProjectEventsAfter(project.id, second.eventOrdinal)).map((event) => event.type)).toEqual(['project.completed'])
   })
 })

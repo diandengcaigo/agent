@@ -11,6 +11,7 @@ export const newArtifactId = () => `art_${nano()}`
 export const newWorkspaceId = () => `ws_${nano()}`
 export const newRunId = () => `run_${nano()}`
 export const newToolCallId = () => `call_${nano()}`
+export const newToolInvocationId = () => `tinv_${nano()}`
 export const newAttachmentId = () => `att_${nano()}`
 export const newPendingWriteId = () => `pwr_${nano()}`
 export const newPendingBashCommandId = () => `pbc_${nano()}`
@@ -24,4 +25,9 @@ export const newReviewCycleId = () => `rc_${nano()}`
 export const newProjectId = () => `prj_${nano()}`
 export const newProjectTaskId = () => `ptsk_${nano()}`
 export const newProjectEventId = () => `pevt_${nano()}`
+export const newProjectEventOutboxId = () => `pobx_${nano()}`
 export const newProjectApprovalId = () => `papr_${nano()}`
+export const newProjectCheckpointId = () => `pchk_${nano()}`
+export const newProjectRecoveryDecisionId = () => `prdv_${nano()}`
+export const newProjectReleaseManifestId = () => `prlm_${nano()}`
+export const newArtifactProvenanceId = () => `aprv_${nano()}`

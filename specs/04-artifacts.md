@@ -91,6 +91,8 @@ INDEX idx_artifacts_conv ON (conversation_id)
 
 `ArtifactRecord`（用于事件 payload，`types.ts:117-127`）：字段同 row，但 `parentArtifactId` optional（兼容旧 emit 路径）。
 
+`ArtifactProvenanceRow`（`src/db/schema.ts`）：用于记录 artifact 的来源流水，包括 `sourceKind`、`runId`、`toolInvocationId`、`taskId` 和可选 receipt。`ProjectReleaseManifestRow` 则冻结项目关联 conversation 的 artifact 快照与 provenance 摘要，供 release / audit / recovery 复查。
+
 ---
 
 ## 写入路径：write_artifact 工具

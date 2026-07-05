@@ -977,8 +977,8 @@ export function SettingsDialog({
           </div>
         ) : (
           <Tabs value={tab} onValueChange={setTab} className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <TabsList>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <TabsList className="flex h-auto w-full flex-wrap gap-1 sm:inline-flex sm:h-9 sm:w-auto sm:flex-nowrap">
                 <TabsTrigger value="keys">
                   <KeyRound className="size-3.5" />
                   供应商 Key
@@ -1743,8 +1743,8 @@ function McpServersSettings({
             const previewBusy = previewBusyId === server.id
             return (
               <div key={server.id} className="rounded-lg border bg-background px-3 py-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-medium">{server.name}</span>
                       <code className="rounded bg-muted px-1 py-0.5 text-[10px]">{server.transport}</code>
@@ -1768,7 +1768,7 @@ function McpServersSettings({
                         : server.url}
                     </p>
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-shrink-0 sm:flex-wrap sm:justify-end">
                     <Button
                       type="button"
                       variant="ghost"
@@ -1776,10 +1776,19 @@ function McpServersSettings({
                       title="测试连接并列出工具"
                       onClick={() => onPreview(server)}
                       disabled={busy || !!previewBusyId}
+                      className="w-full sm:w-auto"
                     >
                       {previewBusy ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}
                     </Button>
-                    <Button type="button" variant="ghost" size="icon-sm" title="启用/禁用" onClick={() => onToggle(server)} disabled={busy}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      title="启用/禁用"
+                      onClick={() => onToggle(server)}
+                      disabled={busy}
+                      className="w-full sm:w-auto"
+                    >
                       <Power className="size-4" />
                     </Button>
                     {server.authType === 'oauth_authorization_code' ? (
@@ -1790,15 +1799,31 @@ function McpServersSettings({
                         onClick={() => onStartOAuth(server)}
                         disabled={busy || oauthBusyId === server.id}
                         title="开始 browser OAuth"
+                        className="w-full sm:w-auto"
                       >
                         {oauthBusyId === server.id ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
                         授权
                       </Button>
                     ) : null}
-                    <Button type="button" variant="ghost" size="sm" onClick={() => onEdit(server)} disabled={busy}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onEdit(server)}
+                      disabled={busy}
+                      className="w-full sm:w-auto"
+                    >
                       编辑
                     </Button>
-                    <Button type="button" variant="ghost" size="icon-sm" title="删除" onClick={() => onDelete(server)} disabled={busy}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      title="删除"
+                      onClick={() => onDelete(server)}
+                      disabled={busy}
+                      className="w-full sm:w-auto"
+                    >
                       <Trash2 className="size-4" />
                     </Button>
                   </div>

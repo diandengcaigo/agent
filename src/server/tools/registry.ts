@@ -47,18 +47,10 @@ class ToolRegistry {
   }
 
   async execute(toolName: string, args: unknown, ctx: ToolContext): Promise<ToolResult> {
-    const tool = this.tools.get(toolName)
-    if (!tool) {
-      return { ok: false, error: `Unknown tool: ${toolName}` }
-    }
-    try {
-      return await tool.handler(args, ctx)
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      }
-    }
+    const { executeToolInvocation } = await import('@/server/tool-gateway')
+    return executeToolInvocation(toolName, args, ctx, {
+      resolveTool: (name) => this.tools.get(name),
+    })
   }
 }
 

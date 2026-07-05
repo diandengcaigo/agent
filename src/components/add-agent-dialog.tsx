@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { AgentAvatar } from '@/components/agent-avatar'
 import { Button } from '@/components/ui/button'
@@ -34,6 +34,13 @@ export function AddAgentDialog({
   const [submitting, setSubmitting] = useState(false)
 
   const candidates = allAgents.filter((a) => !existingAgentIds.includes(a.id))
+
+  useEffect(() => {
+    if (!open) {
+      setSelected(new Set())
+      setSubmitting(false)
+    }
+  }, [open, conversationId])
 
   const toggle = (id: string) => {
     setSelected((prev) => {

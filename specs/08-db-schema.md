@@ -2,7 +2,7 @@
 
 > Drizzle ORM + SQLite。本 spec 描述核心表的字段、索引、外键级联策略，是 Spec 01 实体和 native multi-agent 调度状态的物理映射。**修改字段需先讨论。**
 >
-> 7 张「业务表」（agents / conversations / messages / artifacts / workspaces / attachments / agent_runs）映射 Spec 01 的 7 个实体；`conversation_context_summaries` 是上下文压缩基础设施表；`app_settings` 是单行配置表；`mcp_servers` 是外部 MCP server 全局配置表；`dispatch_tasks` / `task_events` / `pending_handoffs` 是 native multi-agent 调度基础设施表；`agent_skills` / `project_memories` / `session_retros` / `cron_jobs` / `webhook_subscriptions` / `webhook_events` / `review_cycles` / `profiles` / `notification_channels` 是 AgentHub 2.0 team-autonomy 扩展表。
+> 8 张「业务表」（agents / conversations / messages / artifacts / workspaces / attachments / agent_runs / tool_invocations）映射 Spec 01 的 7 个核心实体与工具执行账本；`conversation_context_summaries` 是上下文压缩基础设施表；`app_settings` 是单行配置表；`mcp_servers` 是外部 MCP server 全局配置表；`dispatch_tasks` / `task_events` / `pending_handoffs` 是 native multi-agent 调度基础设施表；`agent_skills` / `project_memories` / `session_retros` / `cron_jobs` / `webhook_subscriptions` / `webhook_events` / `review_cycles` / `profiles` / `notification_channels` 是 AgentHub 2.0 team-autonomy 扩展表。
 
 源文件：`src/db/schema.ts`
 
@@ -317,7 +317,108 @@ app_settings {
 
 ---
 
-## 10. dispatch_tasks
+## 10. tool_invocations
+
+`tool_invocations` 记录每次工具调用的治理与审计凭证。内部桥接、适配器和调度器都应通过治理层写入这张表。
+
+```ts
+tool_invocations {
+  id              text PK
+  project_id      text nullable FK projects(id) ON DELETE SET NULL
+  conversation_id text NOT NULL FK conversations(id) ON DELETE CASCADE
+  run_id          text NOT NULL
+  agent_id        text NOT NULL FK agents(id)
+  tool_name       text NOT NULL
+  status          text NOT NULL   // 'running'|'complete'|'failed'|'aborted'
+  risk_level      text NOT NULL   // 'low'|'medium'|'high'
+  approval_id     text nullable FK project_approvals(id) ON DELETE SET NULL
+  input           json
+  input_hash      text NOT NULL
+  receipt         json nullable
+  output          json nullable
+  output_hash     text nullable
+  error_json      json nullable
+  created_at      integer NOT NULL
+  started_at      integer NOT NULL
+  finished_at     integer nullable
+  updated_at      integer NOT NULL
+}
+INDEX(project_id, started_at)
+INDEX(conversation_id, started_at)
+INDEX(run_id, started_at)
+INDEX(tool_name, started_at)
+INDEX(status, started_at)
+```
+
+**语义**：
+- `input` 与 `output` 存托管型 JSON，不存原始二进制。
+- `input_hash` 用于审计、去重和幂等核对。
+- `receipt` 记录最终可读的治理摘要。
+- `approval_id` 预留给未来审批中心或外部治理回填。
+
+**为什么放在单独表里**：tool invocation 的生命周期比 message / task 更细粒度，必须能单独查询、单独回放，并和 project audit 对齐。
+
+## 10.1 project_checkpoints / project_recovery_decisions / artifact_provenance / project_release_manifests
+
+这些表支撑 Project Recovery Center、Artifact Provenance 和 Release Manifest：
+
+```ts
+project_checkpoints {
+  id           text PK
+  project_id   text FK projects(id) ON DELETE CASCADE
+  label        text NOT NULL
+  summary      text
+  snapshot     text JSON NOT NULL
+  created_by   text NOT NULL
+  created_at   integer NOT NULL
+}
+INDEX(project_id, created_at)
+
+project_recovery_decisions {
+  id            text PK
+  project_id    text FK projects(id) ON DELETE CASCADE
+  checkpoint_id text FK project_checkpoints(id) ON DELETE SET NULL
+  action        text NOT NULL
+  status        text NOT NULL
+  actor_id      text NOT NULL
+  reason        text
+  payload       text JSON NOT NULL
+  created_at    integer NOT NULL
+}
+INDEX(project_id, created_at)
+INDEX(project_id, action, created_at)
+
+artifact_provenance {
+  id                 text PK
+  artifact_id        text UNIQUE FK artifacts(id) ON DELETE CASCADE
+  project_id         text FK projects(id) ON DELETE CASCADE nullable
+  conversation_id    text FK conversations(id) ON DELETE CASCADE
+  source_kind        text NOT NULL // 'agent_tool'|'user_edit'|'system_generated'
+  agent_id           text FK agents(id) nullable
+  run_id             text nullable
+  task_id            text FK project_tasks(id) ON DELETE SET NULL nullable
+  tool_invocation_id text FK tool_invocations(id) ON DELETE SET NULL nullable
+  receipt            text JSON nullable
+  created_at         integer NOT NULL
+}
+INDEX(project_id, created_at)
+INDEX(artifact_id)
+
+project_release_manifests {
+  id          text PK
+  project_id  text FK projects(id) ON DELETE CASCADE
+  title       text NOT NULL
+  summary     text
+  snapshot    text JSON NOT NULL
+  created_by  text NOT NULL
+  created_at  integer NOT NULL
+}
+INDEX(project_id, created_at)
+```
+
+---
+
+## 11. dispatch_tasks
 
 `dispatch_tasks` 存储每个计划任务或 handoff 下游任务的 scheduler-owned 当前状态。
 
@@ -348,7 +449,7 @@ queued | assigned | running | waiting_dependency | waiting_input | waiting_appro
 
 只有 AgentHub 可以更新 `current_state`；agent report 是调度策略输入，不是直接状态写入。
 
-## 11. task_events
+## 12. task_events
 
 `task_events` 是 dispatch task 的 append-only 审计、回放和 UI 时间线。
 
@@ -381,7 +482,7 @@ Task-local ordering 使用 `(dispatchTaskRowId, sequence)`。Conversation-level 
 
 `TaskEvent` 是 typed discriminated union，派生自 `TaskEventPayloadMap`，并带有 sequence、eventOrdinal、schemaVersion、actorType、correlationId、causationId 和 event-level idempotencyKey。
 
-## 12. pending_handoffs
+## 13. pending_handoffs
 
 `pending_handoffs` 存储可编辑交接审批卡和最终派发决策。
 
@@ -421,11 +522,11 @@ UNIQUE(dispatch_key) WHERE dispatch_key IS NOT NULL
 
 ---
 
-## 13. AgentHub 2.0 team-autonomy tables
+## 14. AgentHub 2.0 team-autonomy tables
 
 这些表支撑 `docs/PRD-AgentHub-2.0-team-autonomy.md` 中的 Skill、Project Memory、Retro、Automation、Review、Profile、Notification。当前状态是 stabilization / MVP 深化中：schema 与 bootstrap 已落地，`/management` 已提供 MVP operator surface，但不能据此宣称 Native Multi-Agent formal v1.0；formal v1.0 仍由 provider smoke 凭证门禁阻塞。
 
-### 13.1 agent_skills
+### 14.1 agent_skills
 
 ```ts
 agent_skills {
@@ -448,7 +549,7 @@ INDEX(name)
 
 `agent_id=NULL` 表示全局 skill。`agents.skill_ids` 可显式绑定 skill；服务层仍可按关键词、tag、使用统计做匹配。
 
-### 13.2 project_memories / session_retros
+### 14.2 project_memories / session_retros
 
 ```ts
 project_memories {
@@ -483,7 +584,7 @@ INDEX(project_id, created_at)
 
 `project_memories` 是跨会话可检索事实层；`session_retros` 是会话结束后的复盘快照。`conversations.project_id` 为空时不应写入 project-level memory。
 
-### 13.3 cron_jobs / webhook_subscriptions / webhook_events
+### 14.3 cron_jobs / webhook_subscriptions / webhook_events
 
 ```ts
 cron_jobs {
@@ -527,7 +628,7 @@ webhook_events {
 
 Cron rows represent scheduled agent prompts. Webhook subscriptions expose named inbound routes under the server API, and `webhook_events` records received payload processing state.
 
-### 13.4 review_cycles
+### 14.4 review_cycles
 
 ```ts
 review_cycles {
@@ -548,7 +649,7 @@ review_cycles {
 
 Review cycles track agent peer-review work. They are 2.0 quality-loop state, separate from Native Multi-Agent handoff approval state.
 
-### 13.5 profiles / notification_channels
+### 14.5 profiles / notification_channels
 
 ```ts
 profiles {
@@ -582,6 +683,7 @@ conversations  ─── CASCADE ──┬─► messages
                              ├─► workspaces  (1:1)
                              ├─► attachments
                              ├─► agent_runs
+                             ├─► tool_invocations
                              ├─► conversation_context_summaries
                              ├─► session_retros
                              └─► review_cycles
@@ -638,6 +740,7 @@ app_settings ──(独立，无外键)── 单行表，与任何业务表都�
 | Workspace | `ws_` | `ws_h7Ld...` |
 | Attachment | `att_` | `att_qWeR...` |
 | AgentRun | `run_` | `run_xT9m...` |
+| ToolInvocation | `tinv_` | `tinv_xT9m...` |
 | ContextSummary | `ctx_` | `ctx_mN4p...` |
 | AgentSkill | `sk_` | `sk_mN4p...` |
 | ProjectMemory | `pm_` | `pm_mN4p...` |
@@ -648,6 +751,10 @@ app_settings ──(独立，无外键)── 单行表，与任何业务表都�
 | ReviewCycle | `rc_` | `rc_mN4p...` |
 | Profile | `pf_` | `pf_mN4p...` |
 | NotificationChannel | `nc_` | `nc_mN4p...` |
+| ProjectCheckpoint | `pchk_` | `pchk_mN4p...` |
+| ProjectRecoveryDecision | `prdv_` | `prdv_mN4p...` |
+| ProjectReleaseManifest | `prlm_` | `prlm_mN4p...` |
+| ArtifactProvenance | `aprv_` | `aprv_mN4p...` |
 | ToolCall (内存中) | `call_` | `call_aBc...` |
 | AppSettings | `'singleton'` | 不用 nanoid，固定字面量 |
 

@@ -14,6 +14,19 @@ AgentHub-managed tools MUST be registered through `toolRegistry` with name, desc
 - **WHEN** an agent's `toolNames` includes `fs_read`
 - **THEN** CustomAgentAdapter resolves the tool definition from `toolRegistry`.
 
+### Requirement: Tool invocations SHALL pass through a governance gateway
+
+AgentHub MUST route tool calls through a governance layer that resolves the tool, classifies its risk, persists an invocation ledger row, and records input, receipt, output, and error payloads.
+
+#### Scenario: A tool call is executed
+- **WHEN** an adapter or internal bridge invokes a tool
+- **THEN** the gateway records the invocation before the handler runs
+- **AND** the invocation row is updated after the handler returns.
+
+#### Scenario: A tool call is visible in audit
+- **WHEN** a project audit page loads recent tool invocations
+- **THEN** it can show the tool name, status, risk, input hash, output hash, and error payload from persisted rows.
+
 ### Requirement: Attachments SHALL be read through safe tool extraction
 
 `read_attachment` MUST read user-uploaded attachments scoped to the current conversation. Text-like files and PDFs with extractable text SHALL return plain text with bounded length; unsupported binary formats SHALL return metadata instead of raw bytes.

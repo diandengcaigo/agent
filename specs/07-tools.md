@@ -10,7 +10,7 @@
 
 1. **工具是无状态函数**：`handler(args, ctx) → ToolResult`，每次调用独立
 2. **JSON Schema 同时给两端用**：LLM API 的 function calling 声明 + 我们自己的 zod 运行时校验（zod schema 在 handler 内部，JSON Schema 在 `parameters` 字段）
-3. **错误不抛出，包装成 `ToolResult`**：Registry 的 `execute` 会 catch handler 抛出的异常并包成 `{ ok: false, error }`，让 Adapter 把错误注入 tool_result part 给 LLM 看到
+3. **错误不抛出，包装成 `ToolResult`**：治理层会 catch handler 抛出的异常并包成 `{ ok: false, error }`，让 Adapter 把错误注入 tool_result part 给 LLM 看到
 4. **工具执行属 L3，不是 Adapter 的事**：但代码现状放宽 —— `CustomAgentAdapter` 直接 `import { toolRegistry }` 并自跑 tool loop（见 Spec 05 的「现状说明」）
 
 ---
@@ -54,13 +54,26 @@ class ToolRegistry {
   register(tool: ToolDef): void         // 重名 throw
   get(name): ToolDef | undefined        // 不存在返回 undefined
   resolve(names: string[]): ToolDef[]   // 任一不存在 throw
-  execute(name, args, ctx): Promise<ToolResult>  // 不存在/handler throw → ok:false
+  execute(name, args, ctx): Promise<ToolResult>  // 通过 tool gateway 执行
 }
 
 export const toolRegistry = buildRegistry()
 ```
 
 **重要**：`toolRegistry` 是**模块级单例**，但**不**用 `globalThis` 跨 HMR 缓存。原因：工具集是静态的（不持有 DB 连接、不订阅事件、无内存状态），每次模块重载重建即可，新增工具在 dev 模式自动生效。这与 `EventBus`（需要跨 HMR 保持订阅）的处理不同，详见 Spec 02 注。
+
+### Tool Gateway / Invocation Ledger
+
+源文件：`src/server/tool-gateway.ts`、`src/server/tool-policy.ts`、`src/server/tool-invocation-service.ts`
+
+`toolRegistry.execute(...)` 不是直接调用 handler，而是通过治理层完成：
+
+1. `tool-router` 解析 tool 定义并附带风险分类
+2. `tool-gateway` 创建 `tool_invocations` 运行中记录
+3. handler 返回后，gateway 写入 receipt / output / errorJson
+4. 前端审计页可按 project 或 conversation 回放 ledger
+
+**记录内容**：`projectId`、`conversationId`、`runId`、`agentId`、`toolName`、`inputHash`、`approvalId`、`receipt`、`outputHash`、`errorJson`。
 
 ---
 

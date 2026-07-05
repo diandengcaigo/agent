@@ -270,6 +270,44 @@ export const agentRuns = sqliteTable(
   (t) => [index('idx_runs_parent').on(t.parentRunId)],
 )
 
+export const toolInvocations = sqliteTable(
+  'tool_invocations',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull(),
+    agentId: text('agent_id')
+      .notNull()
+      .references(() => agents.id),
+    toolName: text('tool_name').notNull(),
+    status: text('status', { enum: ['running', 'complete', 'failed', 'aborted'] }).notNull(),
+    riskLevel: text('risk_level', { enum: ['low', 'medium', 'high'] }).notNull(),
+    approvalId: text('approval_id').references(() => projectApprovals.id, {
+      onDelete: 'set null',
+    }),
+    input: text('input', { mode: 'json' }).$type<unknown>().notNull(),
+    inputHash: text('input_hash').notNull(),
+    receipt: text('receipt', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    output: text('output', { mode: 'json' }).$type<unknown>(),
+    outputHash: text('output_hash'),
+    errorJson: text('error_json', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    createdAt: integer('created_at').notNull(),
+    startedAt: integer('started_at').notNull(),
+    finishedAt: integer('finished_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_tool_invocations_project_started').on(t.projectId, t.startedAt),
+    index('idx_tool_invocations_conv_started').on(t.conversationId, t.startedAt),
+    index('idx_tool_invocations_run_started').on(t.runId, t.startedAt),
+    index('idx_tool_invocations_tool_started').on(t.toolName, t.startedAt),
+    index('idx_tool_invocations_status_started').on(t.status, t.startedAt),
+  ],
+)
+
 export const dispatchTasks = sqliteTable(
   'dispatch_tasks',
   {
@@ -574,6 +612,34 @@ export const projectEvents = sqliteTable(
   ],
 )
 
+export const projectEventOutbox = sqliteTable(
+  'project_event_outbox',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => projectEvents.id, { onDelete: 'cascade' })
+      .unique(),
+    eventOrdinal: integer('event_ordinal').notNull(),
+    consumerKey: text('consumer_key').notNull().default('project_replay'),
+    status: text('status', { enum: ['pending', 'dispatched', 'failed'] }).notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    availableAt: integer('available_at').notNull(),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    lastError: text('last_error'),
+    createdAt: integer('created_at').notNull(),
+    dispatchedAt: integer('dispatched_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_project_event_outbox_project_status').on(t.projectId, t.status, t.availableAt),
+    index('idx_project_event_outbox_project_ordinal').on(t.projectId, t.eventOrdinal),
+  ],
+)
+
 export const projectApprovals = sqliteTable(
   'project_approvals',
   {
@@ -592,6 +658,89 @@ export const projectApprovals = sqliteTable(
     resolvedAt: integer('resolved_at'),
   },
   (t) => [index('idx_project_approvals_project_status').on(t.projectId, t.status, t.createdAt)],
+)
+
+export const projectCheckpoints = sqliteTable(
+  'project_checkpoints',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    summary: text('summary'),
+    snapshot: text('snapshot', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_project_checkpoints_project_created').on(t.projectId, t.createdAt)],
+)
+
+export const projectRecoveryDecisions = sqliteTable(
+  'project_recovery_decisions',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    checkpointId: text('checkpoint_id').references(() => projectCheckpoints.id, { onDelete: 'set null' }),
+    action: text('action', {
+      enum: ['create_checkpoint', 'release_expired_leases', 'requeue_failed_tasks'],
+    }).notNull(),
+    status: text('status', { enum: ['applied', 'noop', 'failed'] }).notNull(),
+    actorId: text('actor_id').notNull(),
+    reason: text('reason'),
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_project_recovery_decisions_project_created').on(t.projectId, t.createdAt),
+    index('idx_project_recovery_decisions_project_action').on(t.projectId, t.action, t.createdAt),
+  ],
+)
+
+export const artifactProvenance = sqliteTable(
+  'artifact_provenance',
+  {
+    id: text('id').primaryKey(),
+    artifactId: text('artifact_id')
+      .notNull()
+      .references(() => artifacts.id, { onDelete: 'cascade' })
+      .unique(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    sourceKind: text('source_kind', { enum: ['agent_tool', 'user_edit', 'system_generated'] }).notNull(),
+    agentId: text('agent_id').references(() => agents.id),
+    runId: text('run_id'),
+    taskId: text('task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
+    toolInvocationId: text('tool_invocation_id').references(() => toolInvocations.id, {
+      onDelete: 'set null',
+    }),
+    receipt: text('receipt', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_artifact_provenance_project_created').on(t.projectId, t.createdAt),
+    index('idx_artifact_provenance_artifact').on(t.artifactId),
+  ],
+)
+
+export const projectReleaseManifests = sqliteTable(
+  'project_release_manifests',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    snapshot: text('snapshot', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_project_release_manifests_project_created').on(t.projectId, t.createdAt)],
 )
 
 // ─── Project Memory (Phase 1: Cross-session memory) ─────────
@@ -660,8 +809,18 @@ export type ProjectTaskDependencyRow = typeof projectTaskDependencies.$inferSele
 export type ProjectTaskDependencyInsert = typeof projectTaskDependencies.$inferInsert
 export type ProjectEventRow = typeof projectEvents.$inferSelect
 export type ProjectEventInsert = typeof projectEvents.$inferInsert
+export type ProjectEventOutboxRow = typeof projectEventOutbox.$inferSelect
+export type ProjectEventOutboxInsert = typeof projectEventOutbox.$inferInsert
 export type ProjectApprovalRow = typeof projectApprovals.$inferSelect
 export type ProjectApprovalInsert = typeof projectApprovals.$inferInsert
+export type ProjectCheckpointRow = typeof projectCheckpoints.$inferSelect
+export type ProjectCheckpointInsert = typeof projectCheckpoints.$inferInsert
+export type ProjectRecoveryDecisionRow = typeof projectRecoveryDecisions.$inferSelect
+export type ProjectRecoveryDecisionInsert = typeof projectRecoveryDecisions.$inferInsert
+export type ArtifactProvenanceRow = typeof artifactProvenance.$inferSelect
+export type ArtifactProvenanceInsert = typeof artifactProvenance.$inferInsert
+export type ProjectReleaseManifestRow = typeof projectReleaseManifests.$inferSelect
+export type ProjectReleaseManifestInsert = typeof projectReleaseManifests.$inferInsert
 
 /**
  * Conversation 行 + 关联 workspace 的 mode / boundPath（前端需要在多处显示
@@ -687,6 +846,8 @@ export type AttachmentInsert = typeof attachments.$inferInsert
 
 export type AgentRunRow = typeof agentRuns.$inferSelect
 export type AgentRunInsert = typeof agentRuns.$inferInsert
+export type ToolInvocationRow = typeof toolInvocations.$inferSelect
+export type ToolInvocationInsert = typeof toolInvocations.$inferInsert
 
 export type DispatchTaskRow = typeof dispatchTasks.$inferSelect
 export type DispatchTaskInsert = typeof dispatchTasks.$inferInsert

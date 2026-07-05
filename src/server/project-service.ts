@@ -3,6 +3,7 @@ import { desc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProjectRow } from '@/db/schema'
 import { newProjectId } from '@/server/ids'
+import { canTransitionProject } from '@/server/project-state-machine'
 
 export type ProjectStatus = ProjectRow['status']
 
@@ -39,21 +40,6 @@ export interface TransitionProjectInput {
   expectedVersion: number
   status: ProjectStatus
   reason?: string | null
-}
-
-const TERMINAL_STATUSES = new Set<ProjectStatus>(['COMPLETED', 'TERMINATED'])
-const ALLOWED_TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
-  DRAFT: ['DISCOVERY', 'PLANNING', 'TERMINATED'],
-  DISCOVERY: ['PLANNING', 'PAUSED', 'FAILED', 'TERMINATED'],
-  PLANNING: ['EXECUTING', 'AWAITING_APPROVAL', 'PAUSED', 'FAILED', 'TERMINATED'],
-  EXECUTING: ['VERIFYING', 'AWAITING_APPROVAL', 'PAUSED', 'FAILED', 'TERMINATED'],
-  VERIFYING: ['DEPLOYING', 'COMPLETED', 'PAUSED', 'FAILED', 'TERMINATED'],
-  AWAITING_APPROVAL: ['PLANNING', 'EXECUTING', 'DEPLOYING', 'PAUSED', 'TERMINATED'],
-  DEPLOYING: ['COMPLETED', 'PAUSED', 'FAILED', 'TERMINATED'],
-  PAUSED: ['DISCOVERY', 'PLANNING', 'EXECUTING', 'VERIFYING', 'DEPLOYING', 'TERMINATED'],
-  FAILED: ['PLANNING', 'TERMINATED'],
-  COMPLETED: [],
-  TERMINATED: [],
 }
 
 export async function listProjects(): Promise<ProjectRow[]> {
@@ -196,8 +182,7 @@ function assertExpectedVersion(project: ProjectRow, expectedVersion: number): vo
 }
 
 function isLegalTransition(from: ProjectStatus, to: ProjectStatus): boolean {
-  if (from === to) return !TERMINAL_STATUSES.has(from)
-  return ALLOWED_TRANSITIONS[from].includes(to)
+  return canTransitionProject(from, to)
 }
 
 function normalizeRequired(value: string, field: string): string {

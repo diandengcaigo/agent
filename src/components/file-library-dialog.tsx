@@ -58,6 +58,13 @@ export function FileLibraryDialog({
   }
 
   useEffect(() => {
+    if (!open) {
+      setDeleteTargetId(null)
+      setDeleting(false)
+    }
+  }, [open, conversationId])
+
+  useEffect(() => {
     if (!open) return
     setLoading(true)
     fetchAttachments(conversationId)

@@ -3,6 +3,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProjectTaskRow } from '@/db/schema'
 import { newProjectTaskId } from '@/server/ids'
+import { deriveRecoveredTaskStatus, deriveTaskStatusAfterDependencyCheck } from '@/server/task-state-machine'
 
 export type ProjectTaskStatus = ProjectTaskRow['status']
 
@@ -79,7 +80,7 @@ export async function createProjectTask(input: CreateProjectTaskInput): Promise<
         projectId: input.projectId,
         title,
         description: input.description?.trim() || null,
-        status: dependencyIds.length > 0 ? 'WAITING_DEPENDENCY' : 'READY',
+        status: deriveTaskStatusAfterDependencyCheck(dependencyIds.length === 0),
         kind,
         assigneeAgentId: input.assigneeAgentId ?? null,
         leaseOwner: null,
@@ -189,19 +190,20 @@ function unlockDownstreamTasks(tx: Transaction, completedTaskId: string, now: nu
       .from(schema.projectTaskDependencies)
       .where(eq(schema.projectTaskDependencies.taskId, downstream.id))
       .all()
-    const allDone = dependencies.every((dependency) => {
+    const dependencyStatuses = dependencies.map((dependency) => {
       const upstream = tx
         .select()
         .from(schema.projectTasks)
         .where(eq(schema.projectTasks.id, dependency.dependsOnTaskId))
         .get()
-      return upstream?.status === 'COMPLETED'
+      return upstream?.status ?? 'FAILED'
     })
-    if (!allDone) continue
+    const nextStatus = deriveRecoveredTaskStatus(dependencyStatuses)
+    if (nextStatus !== 'READY') continue
 
     tx.update(schema.projectTasks)
       .set({
-        status: 'READY',
+        status: nextStatus,
         version: downstream.version + 1,
         updatedAt: now,
       })

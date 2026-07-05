@@ -106,3 +106,21 @@ Editing an artifact SHALL create a new artifact version linked to the previous v
 - **WHEN** an artifact edit flow is implemented
 - **THEN** it creates a new row with `parentArtifactId`
 - **AND** increments `version`.
+
+### Requirement: Artifact provenance SHALL be persisted
+
+Artifact rows SHOULD have a provenance record that captures whether they came from an agent tool call, a user edit, or another system flow, together with the best available run or tool invocation linkage.
+
+#### Scenario: Agent writes an artifact
+- **WHEN** `write_artifact` succeeds
+- **THEN** AgentHub stores a provenance row that records the source kind and run linkage
+- **AND** the artifact page can surface the provenance summary.
+
+### Requirement: Release manifests SHALL freeze artifact snapshots
+
+Project artifact pages SHOULD be able to persist a release manifest that captures the artifact version snapshot and provenance summary for a project-linked conversation.
+
+#### Scenario: Operator freezes a release
+- **WHEN** the project artifact page creates a release manifest
+- **THEN** AgentHub stores the manifest snapshot with artifact versions and provenance references
+- **AND** the history remains visible after refresh.

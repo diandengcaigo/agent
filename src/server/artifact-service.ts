@@ -4,6 +4,7 @@ import { db, schema } from '@/db/client'
 import type { ArtifactRow } from '@/db/schema'
 import { buildArtifactContent, describeArtifactContentError } from '@/server/artifact-content'
 import { newArtifactId } from '@/server/ids'
+import { recordArtifactProvenance } from '@/server/artifact-provenance-service'
 
 /**
  * Artifact 全局服务。
@@ -121,6 +122,23 @@ export async function createArtifactVersion(
       createdAt: Date.now(),
     })
     .returning()
+
+  const project = await db.query.projects.findFirst({
+    where: eq(schema.projects.primaryConversationId, parent.conversationId),
+  })
+  if (project) {
+    await recordArtifactProvenance({
+      artifactId: artifact.id,
+      projectId: project.id,
+      conversationId: parent.conversationId,
+      sourceKind: 'user_edit',
+      agentId: parent.createdByAgentId,
+      runId: null,
+      taskId: null,
+      toolInvocationId: null,
+      receipt: { parentArtifactId, version: artifact.version },
+    })
+  }
 
   return artifact
 }

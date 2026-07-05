@@ -1,9 +1,10 @@
-import { eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
 import { buildArtifactContent, describeArtifactContentError } from '@/server/artifact-content'
 import { newArtifactId } from '@/server/ids'
+import { recordArtifactProvenance } from '@/server/artifact-provenance-service'
 
 import type { ToolDef } from './types'
 
@@ -109,6 +110,32 @@ export const writeArtifactTool: ToolDef = {
       createdByAgentId: ctx.agentId,
       createdAt,
     })
+
+    const project = await db.query.projects.findFirst({
+      where: eq(schema.projects.primaryConversationId, ctx.conversationId),
+    })
+    if (project) {
+      const currentInvocation = await db.query.toolInvocations.findFirst({
+        where: eq(schema.toolInvocations.runId, ctx.runId),
+        orderBy: [desc(schema.toolInvocations.startedAt)],
+      })
+      await recordArtifactProvenance({
+        artifactId,
+        projectId: project.id,
+        conversationId: ctx.conversationId,
+        sourceKind: 'agent_tool',
+        agentId: ctx.agentId,
+        runId: ctx.runId,
+        taskId: null,
+        toolInvocationId: currentInvocation?.id ?? null,
+        receipt: {
+          toolName: 'write_artifact',
+          outputKey: outputKey ?? null,
+          parentArtifactId: resolvedParent,
+          version,
+        },
+      })
+    }
 
     return {
       ok: true,

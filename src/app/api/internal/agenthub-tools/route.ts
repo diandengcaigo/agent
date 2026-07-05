@@ -13,6 +13,7 @@ import { readArtifactTool } from '@/server/tools/read-artifact'
 import { readAttachmentTool } from '@/server/tools/read-attachment'
 import { reportTaskResultTool } from '@/server/tools/report-task-result'
 import type { ToolContext } from '@/server/tools/types'
+import { toolRegistry } from '@/server/tools/registry'
 import { writeArtifactTool } from '@/server/tools/write-artifact'
 import { getEffectiveCwd } from '@/server/workspace-utils'
 
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    return NextResponse.json(await tool.handler(args, ctx))
+    return NextResponse.json(await toolRegistry.execute(toolName, args, ctx))
   } catch (err) {
     return NextResponse.json({
       ok: false,

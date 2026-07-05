@@ -136,6 +136,23 @@ const DDL: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_project_events_project_ordinal ON project_events(project_id, event_ordinal)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS uq_project_events_idempotency ON project_events(project_id, idempotency_key) WHERE idempotency_key IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS project_event_outbox (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    event_id TEXT NOT NULL UNIQUE REFERENCES project_events(id) ON DELETE CASCADE,
+    event_ordinal INTEGER NOT NULL,
+    consumer_key TEXT NOT NULL DEFAULT 'project_replay',
+    status TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    available_at INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    last_error TEXT,
+    created_at INTEGER NOT NULL,
+    dispatched_at INTEGER,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_event_outbox_project_status ON project_event_outbox(project_id, status, available_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_project_event_outbox_project_ordinal ON project_event_outbox(project_id, event_ordinal)`,
   `CREATE TABLE IF NOT EXISTS project_approvals (
     id TEXT PRIMARY KEY,
     project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -150,6 +167,54 @@ const DDL: string[] = [
     resolved_at INTEGER
   )`,
   `CREATE INDEX IF NOT EXISTS idx_project_approvals_project_status ON project_approvals(project_id, status, created_at)`,
+  `CREATE TABLE IF NOT EXISTS project_checkpoints (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    summary TEXT,
+    snapshot TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_checkpoints_project_created ON project_checkpoints(project_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS project_recovery_decisions (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    checkpoint_id TEXT REFERENCES project_checkpoints(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    status TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    reason TEXT,
+    payload TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_recovery_decisions_project_created ON project_recovery_decisions(project_id, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_project_recovery_decisions_project_action ON project_recovery_decisions(project_id, action, created_at)`,
+  `CREATE TABLE IF NOT EXISTS artifact_provenance (
+    id TEXT PRIMARY KEY,
+    artifact_id TEXT NOT NULL UNIQUE REFERENCES artifacts(id) ON DELETE CASCADE,
+    project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    source_kind TEXT NOT NULL,
+    agent_id TEXT REFERENCES agents(id),
+    run_id TEXT,
+    task_id TEXT REFERENCES project_tasks(id) ON DELETE SET NULL,
+    tool_invocation_id TEXT REFERENCES tool_invocations(id) ON DELETE SET NULL,
+    receipt TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_artifact_provenance_project_created ON artifact_provenance(project_id, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_artifact_provenance_artifact ON artifact_provenance(artifact_id)`,
+  `CREATE TABLE IF NOT EXISTS project_release_manifests (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    summary TEXT,
+    snapshot TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_project_release_manifests_project_created ON project_release_manifests(project_id, created_at)`,
 
   // ─── messages ──────────────────────────────────
   `CREATE TABLE IF NOT EXISTS messages (
@@ -218,6 +283,34 @@ const DDL: string[] = [
     finished_at INTEGER
   )`,
   `CREATE INDEX IF NOT EXISTS idx_runs_parent ON agent_runs(parent_run_id)`,
+
+  // ─── tool_invocations ─────────────────────────
+  `CREATE TABLE IF NOT EXISTS tool_invocations (
+    id TEXT PRIMARY KEY,
+    project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL REFERENCES agents(id),
+    tool_name TEXT NOT NULL,
+    status TEXT NOT NULL,
+    risk_level TEXT NOT NULL,
+    approval_id TEXT REFERENCES project_approvals(id) ON DELETE SET NULL,
+    input TEXT NOT NULL,
+    input_hash TEXT NOT NULL,
+    receipt TEXT,
+    output TEXT,
+    output_hash TEXT,
+    error_json TEXT,
+    created_at INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    finished_at INTEGER,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_tool_invocations_project_started ON tool_invocations(project_id, started_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_tool_invocations_conv_started ON tool_invocations(conversation_id, started_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_tool_invocations_run_started ON tool_invocations(run_id, started_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_tool_invocations_tool_started ON tool_invocations(tool_name, started_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_tool_invocations_status_started ON tool_invocations(status, started_at)`,
 
   // ─── dispatch_tasks ───────────────────────────
   `CREATE TABLE IF NOT EXISTS dispatch_tasks (
@@ -486,6 +579,7 @@ function ensureSchema(sqlite: Database.Database): void {
   safeAlter(sqlite, `ALTER TABLE agents ADD COLUMN skill_ids TEXT NOT NULL DEFAULT '[]'`)
   safeAlter(sqlite, `ALTER TABLE conversations ADD COLUMN project_id TEXT`)
   safeAlter(sqlite, `ALTER TABLE conversations ADD COLUMN auto_retro_enabled INTEGER NOT NULL DEFAULT 1`)
+  safeAlter(sqlite, `ALTER TABLE project_event_outbox ADD COLUMN consumer_key TEXT NOT NULL DEFAULT 'project_replay'`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN auth_type TEXT NOT NULL DEFAULT 'none'`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_id TEXT`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_secret TEXT`)

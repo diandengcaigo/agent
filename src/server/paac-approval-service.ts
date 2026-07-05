@@ -42,6 +42,10 @@ export async function listProjectApprovals(projectId: string): Promise<ProjectAp
   })
 }
 
+export async function getProjectApproval(id: string): Promise<ProjectApprovalRow | null> {
+  return (await db.query.projectApprovals.findFirst({ where: eq(schema.projectApprovals.id, id) })) ?? null
+}
+
 export async function createProjectApproval(
   input: CreateProjectApprovalInput,
 ): Promise<ProjectApprovalRow> {
@@ -112,7 +116,7 @@ export async function resolveProjectApproval(
 }
 
 async function requireApproval(id: string): Promise<ProjectApprovalRow> {
-  const approval = await db.query.projectApprovals.findFirst({ where: eq(schema.projectApprovals.id, id) })
+  const approval = await getProjectApproval(id)
   if (!approval) throw new PaacApprovalServiceError(`Approval not found: ${id}`, 'PAAC_APPROVAL_NOT_FOUND')
   return approval
 }

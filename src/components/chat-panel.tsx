@@ -158,6 +158,14 @@ export function ChatPanel() {
               从左侧选择一个会话继续聊天，或点击「+ 新建对话」选择一个或多个 Agent 开始
             </p>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="md:hidden"
+            onClick={() => setMobileSidebarOpen(true)}
+          >
+            打开会话列表
+          </Button>
         </div>
       </main>
     )
@@ -211,7 +219,7 @@ export function ChatPanel() {
           <Button
             size="icon-sm"
             variant={artifactsOpen || previewArtifactId ? 'default' : 'ghost'}
-            onClick={() => setArtifactsOpen(true)}
+            onClick={() => setArtifactsOpen((open) => !open)}
             title="本会话产物库"
           >
             <Layers className="size-4" />

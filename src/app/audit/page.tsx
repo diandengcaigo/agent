@@ -73,9 +73,9 @@ export default async function AuditPage({
 
   return (
     <main className="h-screen overflow-y-auto bg-muted/20">
-      <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 py-4 sm:px-6">
-        <header className="sticky top-0 z-10 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-5 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <header className="sticky top-0 z-10 rounded-xl border bg-background/95 p-4 shadow-sm backdrop-blur sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-semibold tracking-normal">Task Event Audit</h1>
@@ -87,8 +87,8 @@ export default async function AuditPage({
                 Operator audit view grouped by conversation, agent, and task.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="grid grid-cols-4 gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-end">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <Metric label="Conversations" value={orderedConversations.length} />
                 <Metric label="Tasks" value={totalTasks} />
                 <Metric label="Agents" value={totalAgents} />
@@ -96,7 +96,7 @@ export default async function AuditPage({
               </div>
               <Link
                 href="/"
-                className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                className="inline-flex h-9 items-center justify-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground sm:shrink-0"
               >
                 Back to AgentHub
               </Link>
@@ -145,7 +145,7 @@ function AuditFilterForm({
   agentOptions: Array<{ id: string; label: string }>
 }) {
   return (
-    <form method="get" className="grid gap-2 rounded-md border bg-card/70 p-2 lg:grid-cols-[minmax(220px,1.4fr)_minmax(160px,1fr)_minmax(160px,1fr)_minmax(150px,0.8fr)_auto]">
+    <form method="get" className="grid gap-2 rounded-lg border bg-card/70 p-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.4fr)_minmax(160px,1fr)_minmax(160px,1fr)_minmax(150px,0.8fr)_auto]">
       <label className="grid gap-1 text-xs font-medium">
         Conversation
         <select name="conversationId" defaultValue={filters.conversationId} className="h-8 rounded-md border bg-background px-2 text-sm font-normal">
@@ -188,11 +188,11 @@ function AuditFilterForm({
           className="h-8 rounded-md border bg-background px-2 text-sm font-normal"
         />
       </label>
-      <div className="flex items-end gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <button type="submit" className="h-8 rounded-md border bg-primary px-3 text-sm font-medium text-primary-foreground">
           Apply
         </button>
-        <Link href="/audit" className="inline-flex h-8 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
+        <Link href="/audit" className="inline-flex h-8 items-center justify-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
           Clear
         </Link>
       </div>
@@ -218,21 +218,25 @@ function ConversationAudit({
   const latest = events[events.length - 1]
 
   return (
-    <section className="overflow-hidden rounded-xl border bg-background shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/30 px-4 py-3">
+    <details className="group overflow-hidden rounded-xl border bg-background shadow-sm">
+      <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 border-b bg-muted/30 px-4 py-3 outline-none transition hover:bg-muted/40 group-open:border-b">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold">{conversation?.title ?? conversationId}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="truncate text-base font-semibold">{conversation?.title ?? conversationId}</h2>
+            <span className="rounded-full border bg-background px-2 py-0.5 text-[11px] text-muted-foreground">
+              {events.length} events
+            </span>
+          </div>
           <p className="mt-1 font-mono text-[11px] text-muted-foreground">{conversationId}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="rounded-full border bg-background px-2 py-1">{events.length} events</span>
           <span className="rounded-full border bg-background px-2 py-1">latest #{latest.eventOrdinal}</span>
           <span>{formatTime(latest.createdAt)}</span>
         </div>
-      </div>
+      </summary>
 
-      <div className="grid gap-0 xl:grid-cols-[340px_minmax(0,1fr)]">
-        <aside className="border-b bg-muted/10 p-3 xl:border-b-0 xl:border-r">
+      <div className="grid gap-0 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <aside className="border-b bg-muted/10 p-3 lg:border-b-0 lg:border-r">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-medium">Agents</h3>
             <span className="text-[11px] text-muted-foreground">{byAgent.length} active</span>
@@ -319,7 +323,7 @@ function ConversationAudit({
           })}
         </section>
       </div>
-    </section>
+    </details>
   )
 }
 

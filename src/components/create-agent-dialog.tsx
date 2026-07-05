@@ -407,7 +407,7 @@ export function CreateAgentDialog({
             onValueChange={(v) => setActiveTab(v as AgentTab)}
             className="flex min-h-0 flex-1 flex-col gap-3"
           >
-            <TabsList className="self-start">
+            <TabsList className="flex h-auto w-full flex-wrap gap-1 self-stretch sm:inline-flex sm:h-9 sm:w-auto sm:flex-nowrap sm:self-start">
               <TabsTrigger value="basic">
                 <User className="size-3.5" />
                 基本信息

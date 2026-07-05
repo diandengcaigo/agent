@@ -646,15 +646,15 @@ function ManagementPageContent() {
 
   return (
     <main className="h-screen overflow-y-auto bg-background">
-      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-6 py-6">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-normal">AgentHub 2.0 Management</h1>
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <header className="flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-normal sm:text-3xl">AgentHub 2.0 Management</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Automation, profiles, notifications, reviews, memory, skills, and instances.
             </p>
           </div>
-          <Link href="/" className="rounded-md border px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
+          <Link href="/" className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
             Back to AgentHub
           </Link>
         </header>
@@ -662,7 +662,7 @@ function ManagementPageContent() {
         {error ? <Banner tone="error">{error}</Banner> : null}
         {notice ? <Banner tone="info">{notice}</Banner> : null}
 
-        <section className="grid gap-2 sm:grid-cols-4">
+        <section className="grid gap-3 grid-cols-2 sm:grid-cols-4">
           <Metric label="Enabled automations" value={enabledCronJobs} total={data.cronJobs.length} />
           <Metric label="Active profiles" value={activeProfiles} total={data.profiles.length} />
           <Metric label="Enabled channels" value={enabledChannels} total={data.notificationChannels.length} />
@@ -670,12 +670,16 @@ function ManagementPageContent() {
         </section>
 
         {loading ? (
-          <div className="flex h-40 items-center justify-center rounded-lg border">
+          <div className="flex h-40 items-center justify-center rounded-xl border bg-card">
             <Loader2 className="size-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="grid gap-4 xl:grid-cols-2">
-            <Panel icon={<FolderKanban className="size-4 text-muted-foreground" />} title="Projects" description="Create PAAC projects, manage task leases, approvals, and event history.">
+          <div className="grid gap-5 xl:grid-cols-2">
+            <Panel
+              icon={<FolderKanban className="size-4 text-muted-foreground" />}
+              title="Projects"
+              description="Create PAAC projects, manage task leases, approvals, and event history."
+            >
               <form onSubmit={(event) => void handleCreateProject(event)} className="grid gap-2 rounded-md border bg-background p-3">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Project name" value={forms.projectName} onChange={(value) => updateForm('projectName', value)} required />
@@ -766,7 +770,11 @@ function ManagementPageContent() {
               />
             </Panel>
 
-            <Panel icon={<Wrench className="size-4 text-muted-foreground" />} title="Skill editor" description="Create, update, bind, and tune trigger keywords.">
+            <Panel
+              icon={<Wrench className="size-4 text-muted-foreground" />}
+              title="Skill editor"
+              description="Create, update, bind, and tune trigger keywords."
+            >
               <div className="flex flex-wrap gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-accent">
                   <Upload className="size-3.5" />
@@ -818,7 +826,11 @@ function ManagementPageContent() {
               />
             </Panel>
 
-            <Panel icon={<Search className="size-4 text-muted-foreground" />} title="Project memory" description="Search scoped memories and archive stale entries.">
+            <Panel
+              icon={<Search className="size-4 text-muted-foreground" />}
+              title="Project memory"
+              description="Search scoped memories and archive stale entries."
+            >
               <form onSubmit={(event) => void handleMemorySearch(event)} className="grid gap-2 rounded-md border bg-background p-3">
                 <div className="grid gap-2 md:grid-cols-3">
                   <TextField label="Project filter" value={forms.memoryProjectId} onChange={(value) => updateForm('memoryProjectId', value)} />
@@ -1056,18 +1068,33 @@ function ManagementPageContent() {
   )
 }
 
-function Panel({ icon, title, description, children }: { icon: React.ReactNode; title: string; description: string; children: React.ReactNode }) {
+function Panel({
+  icon,
+  title,
+  description,
+  children,
+  defaultOpen = false,
+}: {
+  icon: React.ReactNode
+  title: string
+  description: string
+  children: React.ReactNode
+  defaultOpen?: boolean
+}) {
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
-      <div className="flex items-start gap-2">
-        <div className="mt-0.5">{icon}</div>
-        <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
+    <details className="group rounded-xl border bg-card p-3 shadow-sm" open={defaultOpen}>
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-lg px-2 py-1.5 outline-none transition hover:bg-muted/50 group-open:mb-3">
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="mt-0.5">{icon}</div>
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold">{title}</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
+          </div>
         </div>
-      </div>
-      {children}
-    </section>
+        <div className="mt-0.5 shrink-0 text-xs text-muted-foreground transition group-open:rotate-180">⌄</div>
+      </summary>
+      <div className="space-y-3 px-2 pb-2">{children}</div>
+    </details>
   )
 }
 
@@ -1127,9 +1154,9 @@ function ItemList({
             </div>
             <span className="shrink-0 rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">{item.meta}</span>
           </div>
-          <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <code className="min-w-0 truncate text-[10px] text-muted-foreground">{item.id}</code>
-            <div className="flex shrink-0 gap-1">
+            <div className="flex flex-wrap gap-1 sm:justify-end">
               {item.actionLabel && item.onAction ? (
                 <Button type="button" variant="outline" size="sm" onClick={item.onAction}>
                   {item.actionIcon}
