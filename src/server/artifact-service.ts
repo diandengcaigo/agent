@@ -5,6 +5,8 @@ import type { ArtifactRow } from '@/db/schema'
 import { buildArtifactContent, describeArtifactContentError } from '@/server/artifact-content'
 import { newArtifactId } from '@/server/ids'
 import { recordArtifactProvenance } from '@/server/artifact-provenance-service'
+import type { ArtifactContent } from '@/shared/types'
+import { eventBus } from '@/server/event-bus'
 
 /**
  * Artifact 全局服务。
@@ -139,6 +141,15 @@ export async function createArtifactVersion(
       receipt: { parentArtifactId, version: artifact.version },
     })
   }
+
+  // Notify frontend that the artifact was updated with a new version
+  eventBus.publish({
+    type: 'artifact.update',
+    artifactId: parentArtifactId,
+    conversationId: parent.conversationId,
+    timestamp: Date.now(),
+    patch: content as Partial<ArtifactContent>,
+  })
 
   return artifact
 }

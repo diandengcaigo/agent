@@ -14,7 +14,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import type { ArtifactRow } from '@/db/schema'
 import { createArtifactVersion, fetchArtifactVersions, workspaceReadFile, workspaceWriteFile } from '@/lib/api'
 import { artifactPreviewPath } from '@/lib/artifact-preview'
-import { normalizeLang } from '@/lib/highlighter'
+import { highlightToHtml, normalizeLang } from '@/lib/highlighter'
 import { cn } from '@/lib/utils'
 import { buildArtifactVersionDiff } from '@/shared/artifact-version-diff'
 import { formatMermaidError } from '@/shared/mermaid-normalize'
@@ -323,7 +323,7 @@ function WebAppView({
   content: Extract<ArtifactContent, { type: 'web_app' }>
   onSaveVersion: SaveVersionFn
 }) {
-  const [view, setView] = useState<'render' | 'edit'>('render')
+  const [view, setView] = useState<'render' | 'source' | 'edit'>('render')
   const [activeFile, setActiveFile] = useState<string>(content.entry)
   const [draftFiles, setDraftFiles] = useState<Record<string, string>>(content.files)
   const [saving, setSaving] = useState(false)
@@ -357,7 +357,7 @@ function WebAppView({
     }
   }
 
-  const showFilePicker = view === 'edit' && fileNames.length > 1
+  const showFilePicker = view !== 'render' && fileNames.length > 1
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -366,6 +366,10 @@ function WebAppView({
           <ViewTab active={view === 'render'} onClick={() => setView('render')}>
             <Eye className="size-3.5" />
             预览
+          </ViewTab>
+          <ViewTab active={view === 'source'} onClick={() => setView('source')}>
+            <FileCode className="size-3.5" />
+            源码
           </ViewTab>
           <ViewTab active={view === 'edit'} onClick={() => setView('edit')}>
             <Pencil className="size-3.5" />
@@ -397,6 +401,7 @@ function WebAppView({
             title="Artifact preview"
           />
         )}
+        {view === 'source' && <SourceView code={draftFiles[activeFile] ?? ''} filename={activeFile} />}
         {view === 'edit' && (
           <ArtifactCodeEditor
             value={draftFiles[activeFile] ?? ''}
@@ -419,6 +424,35 @@ function WebAppView({
             setError(null)
           }}
         />
+      )}
+    </div>
+  )
+}
+
+// ─── 源码 tab：shiki 高亮 ─────────────────────────
+function SourceView({ code, filename }: { code: string; filename: string }) {
+  const [html, setHtml] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const lang = normalizeLang(filename.split('.').pop())
+    highlightToHtml(code, lang).then((out) => {
+      if (!cancelled) setHtml(out)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [code, filename])
+
+  return (
+    <div className="size-full overflow-auto p-4 text-sm">
+      {html ? (
+        <div
+          className="[&_pre]:!bg-transparent [&_pre]:!p-0"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      ) : (
+        <pre className="text-muted-foreground"><code>{code}</code></pre>
       )}
     </div>
   )
