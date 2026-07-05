@@ -7,7 +7,6 @@ import gsap from 'gsap'
 
 import { AddAgentDialog } from '@/components/add-agent-dialog'
 import { AgentInfoPopover } from '@/components/agent-info-popover'
-import { AttentionBudgetSummary } from '@/components/attention-budget'
 import { AskUserQuestionDialog } from '@/components/ask-user-question-dialog'
 import { ArtifactLibrary } from '@/components/artifact-library'
 import { ConversationOutline } from '@/components/conversation-outline'
@@ -320,9 +319,6 @@ export function ChatPanel() {
           </Badge>
         </div>
       </header>
-      <div className="border-b border-border/70 bg-background/20 px-3 py-2">
-        <AttentionBudgetSummary conversationId={conv.id} />
-      </div>
 
       {/* Tab bar：仅在有打开的文件 / diff 时显示（避免单 chat tab 时浪费空间） */}
       {openFiles.length > 0 && (
