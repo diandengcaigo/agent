@@ -153,6 +153,7 @@ export function Sidebar() {
           'max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-72',
           mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full',
         )}
+        data-motion-surface="sidebar"
       >
       {/* Header */}
       <div

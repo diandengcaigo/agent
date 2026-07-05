@@ -15,6 +15,13 @@ That architecture is sound. The redesign should not flatten it into a generic Sa
 - subtle motion for hero-like headers, section transitions, and focus states
 - card and surface compositions with more character than standard admin UI patterns
 
+For the actual implementation, use the installed GSAP skills:
+
+- `gsap-react` for client-only React animation setup, refs, and cleanup-safe hooks
+- `gsap-timeline` for sequencing shell entry, panel reveal, and state transitions
+
+This keeps the motion layer explicit and maintainable while still matching the expressive feel implied by `react-bits`.
+
 It is not a good fit as a direct replacement for AgentHub's interaction primitives, because AgentHub depends on local collaboration workflows, approval queues, artifact editing, and stream-driven state.
 
 ## Goals / Non-Goals
@@ -90,6 +97,8 @@ Motion should help users orient, not decorate every interaction. Good candidates
 - section reveal or selection emphasis
 - active tab / active surface transitions
 - background shimmer or gradient drift that stays subtle
+
+The implementation should favor scoped GSAP timelines over ad hoc CSS animation when the motion involves multiple surfaces or staged reveals.
 
 Avoid noisy or repetitive animation on every icon or button.
 

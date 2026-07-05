@@ -11,6 +11,7 @@ The user wants to use `DavidHDev/react-bits` as a design reference. That library
 - Keep the existing business structure intact: conversation list, chat surface, file explorer, artifact preview, and approval surfaces remain the same functional areas.
 - Introduce a clearer dashboard-style header and surface system so the workspace feels less like raw tooling and more like a polished collaboration product.
 - Update the existing UI primitives and shared styling tokens first, then refit the major panels to the new visual language.
+- Use GSAP React and GSAP Timeline for the motion layer so the implementation stays scoped, cleanup-safe, and sequenced instead of hand-rolled.
 - Preserve responsive behavior and the current artifact/chat separation contract.
 
 ## Out Of Scope
