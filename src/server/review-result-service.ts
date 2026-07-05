@@ -160,3 +160,32 @@ export async function requestRetry(id: string, by: string) {
 
   return getReview(id)
 }
+
+export async function mergeReview(id: string, by: string) {
+  const review = await getReview(id)
+
+  if (review.status === 'merged') {
+    return review
+  }
+
+  if (review.status !== 'approved') {
+    throw new ReviewResultServiceError(
+      `Review ${id} is ${review.status}, only approved reviews can be merged`,
+      'REVIEW_INVALID_STATUS',
+    )
+  }
+
+  const now = Date.now()
+
+  await db
+    .update(schema.reviewResults)
+    .set({
+      status: 'merged',
+      decidedAt: now,
+      decidedBy: by,
+    })
+    .where(eq(schema.reviewResults.id, id))
+    .run()
+
+  return getReview(id)
+}

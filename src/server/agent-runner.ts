@@ -7,7 +7,6 @@ import type {
   AgentTaskStatusToolReport,
   ArtifactContent,
   HandoffDecision,
-  MessagePart,
   StreamEvent,
   TaskEvent,
   TaskEventPayloadMap,
@@ -35,8 +34,6 @@ import { appendTaskEvent, appendTaskEventInTransaction, claimQueuedDispatchTask 
 import { REPORT_TASK_STATUS_TOOL_NAME } from './task-status-report'
 
 import { getEffectiveCwd } from './workspace-utils'
-import { generateRetro } from './retro-service'
-import { broadcastToMatchingChannels } from './notify-service'
 import { ensureIncludes, extractTextFromParts } from './agent-runner-helpers'
 import { buildHandoffRiskContext, materializeHandoffRequest, resolveBlockedReport, resolveHandoffTargetOutcome } from './agent-runner-handoff'
 export { buildHandoffRiskContext, materializeHandoffRequest, resolveBlockedReport, resolveHandoffTargetOutcome } from './agent-runner-handoff'
@@ -45,6 +42,15 @@ import { executeOrchestratorRun as executeOrchestratorRunImpl } from './agent-ru
 import { buildAdapterInput, consumeStream } from './agent-runner-runtime'
 export { normalizeRemediationPlanItem } from './agent-runner-execution'
 import type { ChildTaskContext, RunArgs, RunExecutionResult, RunResult } from './agent-runner-types'
+import {
+  createRun,
+  publishRunStart,
+  finalizeRun,
+  completeRun,
+  failRun,
+  abortRun as serviceAbortRun,
+  getRun,
+} from './run-service'
 
 export type {
   AgentTargetResolution,
@@ -116,14 +122,14 @@ async function executeRun(runId: string, signal: AbortSignal, args: RunArgs): Pr
     where: eq(schema.agents.id, args.agentId),
   })
   if (!agent) {
-    return finalizeFailed(runId, args, `Agent not found: ${args.agentId}`)
+    return failRun(runId, args, `Agent not found: ${args.agentId}`)
   }
 
   const workspace = await db.query.workspaces.findFirst({
     where: eq(schema.workspaces.conversationId, args.conversationId),
   })
   if (!workspace) {
-    return finalizeFailed(runId, args, `Workspace not found for conversation: ${args.conversationId}`)
+    return failRun(runId, args, `Workspace not found for conversation: ${args.conversationId}`)
   }
 
   const triggerMessage = await db.query.messages.findFirst({
@@ -133,7 +139,7 @@ async function executeRun(runId: string, signal: AbortSignal, args: RunArgs): Pr
     ),
   })
   if (!triggerMessage) {
-    return finalizeFailed(runId, args, `Trigger message not found: ${args.triggerMessageId}`)
+    return failRun(runId, args, `Trigger message not found: ${args.triggerMessageId}`)
   }
 
   const prompt = args.overridePrompt ?? extractTextFromParts(triggerMessage.parts)
@@ -158,31 +164,23 @@ async function executeRun(runId: string, signal: AbortSignal, args: RunArgs): Pr
   }
 
   // 写 run 记录 + 发 run.start
-  await insertRun(runId, args, agent.id)
-  publish({
-    type: 'run.start',
-    conversationId: args.conversationId,
-    timestamp: Date.now(),
-    runId,
-    agentId: agent.id,
-    triggerMessageId: args.triggerMessageId,
-    parentRunId: args.parentRunId,
-  })
+  await createRun(runId, args, agent.id)
+  publishRunStart(runId, args, agent.id)
 
   try {
     const result = agent.isOrchestrator
       ? await executeOrchestratorRun(runId, signal, args, agent, workspace, prompt, attachments)
       : await executeSimpleRun(runId, signal, args, agent, workspace, prompt, attachments)
     if (signal.aborted) {
-      return await finalize(runId, args, 'aborted', result)
+      return await serviceAbortRun(runId, args, result)
     }
-    return await finalizeOk(runId, args, result)
+    return await completeRun(runId, args, result)
   } catch (err) {
     if (signal.aborted) {
-      return finalize(runId, args, 'aborted', emptyRunExecutionResult())
+      return failRun(runId, args, 'Aborted by signal')
     }
     const msg = err instanceof Error ? err.message : String(err)
-    return finalize(runId, args, 'failed', emptyRunExecutionResult(), msg)
+    return failRun(runId, args, msg)
   }
 }
 
@@ -709,248 +707,7 @@ function emitPersistedHandoffResult(result: PersistedHandoffResult): void {
 }
 
 
-// ─── DB / 事件辅助 ─────────────────────────────────────────
-async function insertRun(runId: string, args: RunArgs, agentId: string) {
-  await db.insert(schema.agentRuns).values({
-    id: runId,
-    conversationId: args.conversationId,
-    agentId,
-    triggerMessageId: args.triggerMessageId,
-    status: 'running',
-    parentRunId: args.parentRunId,
-    startedAt: Date.now(),
-  })
-}
-
-// Phase 1 helper: resolve conversation's projectId and trigger retro
-async function triggerRetroForRun(conversationId: string): Promise<void> {
-  const conv = await db.query.conversations.findFirst({
-    where: eq(schema.conversations.id, conversationId),
-    columns: { projectId: true, autoRetroEnabled: true },
-  })
-  if (conv?.projectId && conv.autoRetroEnabled !== false) {
-    await generateRetro(conversationId, conv.projectId)
-  }
-}
-
-async function finalize(
-  runId: string,
-  args: RunArgs,
-  status: 'complete' | 'failed' | 'aborted',
-  result: RunExecutionResult,
-  error?: string,
-): Promise<RunResult> {
-  const finishedAt = Date.now()
-
-  if (status === 'failed' || status === 'aborted') {
-    await persistUnresolvedToolFailures(runId, args.conversationId, status, error, finishedAt)
-  }
-
-  await db
-    .update(schema.agentRuns)
-    .set({ status, finishedAt, error: error ?? null })
-    .where(eq(schema.agentRuns.id, runId))
-
-  await db
-    .update(schema.messages)
-    .set({
-      status: status === 'complete' ? 'complete' : status === 'aborted' ? 'aborted' : 'error',
-    })
-    .where(and(eq(schema.messages.runId, runId), eq(schema.messages.status, 'streaming')))
-
-  // 失败 / 中止时把错误信息暴露给用户：如果该 run 已有 streaming message，把
-  // 错误作为新 text part 追加；否则新建一条 system message 显示错误。
-  if (status === 'failed' || status === 'aborted') {
-    await emitErrorVisualisation(runId, args, status, error, result.outputMessageIds)
-  }
-
-  await db
-    .update(schema.conversations)
-    .set({ updatedAt: finishedAt })
-    .where(eq(schema.conversations.id, args.conversationId))
-
-  publish({
-    type: 'run.end',
-    conversationId: args.conversationId,
-    timestamp: finishedAt,
-    runId,
-    status,
-    error,
-  })
-
-  // Phase 1: ...
-  if (status === 'complete') {
-    void triggerRetroForRun(args.conversationId).catch((err) => {
-      console.warn('[agent-runner] retro trigger failed', err)
-    })
-    // Phase 5: notify completion
-    void broadcastToMatchingChannels(
-      ['run.complete'],
-      { title: 'Agent 运行完成', body: `会话 ${args.conversationId} 运行完成`, conversationId: args.conversationId, runId },
-    ).catch(() => undefined)
-  }
-
-  if (status === 'failed' || status === 'aborted') {
-    void broadcastToMatchingChannels(
-      ['run.failed'],
-      { title: 'Agent 运行失败', body: `会话 ${args.conversationId} 运行${status}`, conversationId: args.conversationId, runId },
-    ).catch(() => undefined)
-  }
-
-  return {
-    runId,
-    status,
-    error,
-    artifactIds: result.artifactIds,
-    outputMessageIds: result.outputMessageIds,
-    outputArtifacts: result.outputArtifacts,
-    ...(result.taskReport ? { taskReport: result.taskReport } : {}),
-    ...(result.taskStatusReport ? { taskStatusReport: result.taskStatusReport } : {}),
-  }
-}
-
-async function emitErrorVisualisation(
-  runId: string,
-  args: RunArgs,
-  status: 'failed' | 'aborted',
-  error: string | undefined,
-  outputMessageIds: string[],
-): Promise<void> {
-  const errorText = status === 'aborted' ? '[已中止]' : `[失败] ${error ?? '未知错误'}`
-  const now = Date.now()
-
-  // 优先：把错误追加到该 run 最近的 agent message（如果存在）
-  const lastMessageId = outputMessageIds[outputMessageIds.length - 1]
-  if (lastMessageId) {
-    const msg = await db.query.messages.findFirst({
-      where: eq(schema.messages.id, lastMessageId),
-    })
-    if (msg) {
-      const parts: MessagePart[] = [...msg.parts, { type: 'text', content: errorText }]
-      await db.update(schema.messages).set({ parts }).where(eq(schema.messages.id, lastMessageId))
-      publish({
-        type: 'part.start',
-        conversationId: args.conversationId,
-        timestamp: now,
-        messageId: lastMessageId,
-        partIndex: parts.length - 1,
-        part: { type: 'text', content: errorText },
-      })
-      return
-    }
-  }
-
-  // 否则：新建一条 error message
-  const errorMessageId = `msg_err_${runId}`
-  await db.insert(schema.messages).values({
-    id: errorMessageId,
-    conversationId: args.conversationId,
-    role: 'agent',
-    agentId: args.agentId,
-    parts: [{ type: 'text', content: errorText }],
-    status: 'error',
-    mentionedAgentIds: [],
-    runId,
-    createdAt: now,
-  })
-  publish({
-    type: 'message.start',
-    conversationId: args.conversationId,
-    timestamp: now,
-    messageId: errorMessageId,
-    agentId: args.agentId,
-    runId,
-  })
-  publish({
-    type: 'part.start',
-    conversationId: args.conversationId,
-    timestamp: now,
-    messageId: errorMessageId,
-    partIndex: 0,
-    part: { type: 'text', content: errorText },
-  })
-  publish({
-    type: 'message.end',
-    conversationId: args.conversationId,
-    timestamp: now,
-    messageId: errorMessageId,
-  })
-}
-
-async function persistUnresolvedToolFailures(
-  runId: string,
-  conversationId: string,
-  status: 'failed' | 'aborted',
-  error: string | undefined,
-  timestamp: number,
-): Promise<void> {
-  const messages = await db.query.messages.findMany({
-    where: eq(schema.messages.runId, runId),
-  })
-  const result = buildUnresolvedToolFailureResult(status, error)
-
-  for (const message of messages) {
-    const nextParts = [...message.parts]
-    const completedCallIds = new Set<string>()
-    for (const part of nextParts) {
-      if (part.type === 'tool_result') completedCallIds.add(part.callId)
-    }
-
-    const missingCallIds: string[] = []
-    for (const part of nextParts) {
-      if (part.type !== 'tool_use' || completedCallIds.has(part.callId)) continue
-      nextParts.push({
-        type: 'tool_result',
-        callId: part.callId,
-        result,
-        isError: true,
-      })
-      completedCallIds.add(part.callId)
-      missingCallIds.push(part.callId)
-    }
-
-    if (missingCallIds.length === 0) continue
-
-    await db
-      .update(schema.messages)
-      .set({ parts: nextParts })
-      .where(eq(schema.messages.id, message.id))
-    for (const callId of missingCallIds) {
-      publish({
-        type: 'tool.result',
-        conversationId,
-        timestamp,
-        messageId: message.id,
-        callId,
-        result,
-        isError: true,
-      })
-    }
-  }
-}
-
-function buildUnresolvedToolFailureResult(
-  status: 'failed' | 'aborted',
-  error: string | undefined,
-): string {
-  if (status === 'aborted') return '工具调用未完成：本次运行已中止。'
-  return error
-    ? `工具调用未完成：本次运行失败。${error}`
-    : '工具调用未完成：本次运行失败。'
-}
-
-function finalizeOk(
-  runId: string,
-  args: RunArgs,
-  result: RunExecutionResult,
-) {
-  return finalize(runId, args, 'complete', result)
-}
-
-function finalizeFailed(runId: string, args: RunArgs, error: string) {
-  return finalize(runId, args, 'failed', emptyRunExecutionResult(), error)
-}
-
+// ─── Event helpers (still local) ────────────────────────────
 function publish(event: StreamEvent): void {
   eventBus.publish(event)
 }

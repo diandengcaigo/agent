@@ -60,7 +60,6 @@ export function HumanControlBar({
   function endpointForAction(action: ControlAction): string {
     switch (action) {
       case 'approve':
-      case 'merge':
         return 'approve'
       case 'reject':
         return 'reject'
@@ -77,8 +76,20 @@ export function HumanControlBar({
     try {
       const endpoint = endpointForAction(action)
 
-      if (endpoint) {
-        // Real API call for approve / reject / retry / merge
+      if (action === 'merge') {
+        // Call the create-pr endpoint with branch name
+        const branchName = `review/${runId}`
+        const res = await fetch(`/api/reviews/${runId}/create-pr`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ branchName }),
+        })
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}))
+          throw new Error(data.error || `${action} failed: ${res.status}`)
+        }
+      } else if (endpoint) {
+        // Real API call for approve / reject / retry
         const res = await fetch(`/api/reviews/${runId}/${endpoint}`, { method: 'POST' })
         if (!res.ok) {
           throw new Error(`${action} failed: ${res.status}`)
