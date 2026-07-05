@@ -7,7 +7,6 @@ import {
   handleDeployCommand,
   listDeployCandidates,
 } from '@/server/deploy-command-service'
-import { getConversationById } from '@/server/conversation-service'
 
 interface RouteContext {
   params: Promise<{ id: string }>
