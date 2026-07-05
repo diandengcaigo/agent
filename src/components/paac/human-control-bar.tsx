@@ -54,13 +54,48 @@ export function HumanControlBar({
   disabled = false,
 }: HumanControlBarProps) {
   const [busy, setBusy] = useState<ControlAction | null>(null)
+  const [internalPaused, setInternalPaused] = useState(paused)
+
+  /** Map action to API endpoint segment */
+  function endpointForAction(action: ControlAction): string {
+    switch (action) {
+      case 'approve':
+      case 'merge':
+        return 'approve'
+      case 'reject':
+        return 'reject'
+      case 'retry':
+        return 'retry'
+      default:
+        return ''
+    }
+  }
 
   async function handleAction(action: ControlAction) {
     setBusy(action)
+
     try {
+      const endpoint = endpointForAction(action)
+
+      if (endpoint) {
+        // Real API call for approve / reject / retry / merge
+        const res = await fetch(`/api/reviews/${runId}/${endpoint}`, { method: 'POST' })
+        if (!res.ok) {
+          throw new Error(`${action} failed: ${res.status}`)
+        }
+      } else if (action === 'pause' || action === 'resume') {
+        // Pause/Resume: toggle local state, no API yet
+        setInternalPaused(action === 'pause')
+      } else if (action === 'take_over') {
+        // Take Over: console.log for now
+        console.log('[HumanControlBar] Take Over', runId)
+      }
+
+      // Notify parent via callback if provided
       if (onAction) {
         await onAction(action)
       }
+
       console.log(
         `[HumanControlBar] ${action} — runId=${runId}, taskId=${taskId ?? 'n/a'}, projectId=${projectId ?? 'n/a'}`,
       )
@@ -70,6 +105,8 @@ export function HumanControlBar({
       setBusy(null)
     }
   }
+
+  const effectivePaused = internalPaused
 
   return (
     <div
@@ -113,12 +150,12 @@ export function HumanControlBar({
 
       {/* Pause / Resume */}
       <ControlButton
-        label={paused ? 'Resume' : 'Pause'}
-        icon={paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-        action={paused ? 'resume' : 'pause'}
+        label={effectivePaused ? 'Resume' : 'Pause'}
+        icon={effectivePaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+        action={effectivePaused ? 'resume' : 'pause'}
         busy={busy}
         disabled={disabled}
-        onClick={() => void handleAction(paused ? 'resume' : 'pause')}
+        onClick={() => void handleAction(effectivePaused ? 'resume' : 'pause')}
         className="border-zinc-500/40 bg-zinc-500/10 text-zinc-700 hover:bg-zinc-500/20 dark:text-zinc-300 dark:hover:bg-zinc-500/20"
       />
 

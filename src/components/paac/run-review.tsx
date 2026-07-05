@@ -10,24 +10,24 @@ import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 
-import { GitDiffReviewPanel, type ChangedFile, type ReviewStatus } from './git-diff-review-panel'
+import { GitDiffReviewPanel } from './git-diff-review-panel'
 import { HumanControlBar, type ControlAction } from './human-control-bar'
-import { RunConsole, type RunMetadata, type RunStatus, type ToolCall } from './run-console'
+import { RunConsole, type RunMetadata, type ToolCall } from './run-console'
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
 export interface RunReviewProps {
-  run: RunMetadata
+  /** runId for API-driven children (GitDiffReviewPanel, HumanControlBar, RunConsole) */
+  runId: string
+  projectId?: string
+  /** Legacy pass-through data — if provided, RunConsole skips fetching */
+  run?: RunMetadata
   toolCalls?: ToolCall[]
   outputLog?: string
-  changedFiles?: ChangedFile[]
-  reviewStatus?: ReviewStatus
-  diffSummary?: string
   className?: string
   /** If true, control bar is hidden. */
   readonly?: boolean
@@ -38,12 +38,11 @@ export interface RunReviewProps {
 /* ------------------------------------------------------------------ */
 
 export function RunReview({
+  runId,
+  projectId,
   run,
   toolCalls = [],
   outputLog,
-  changedFiles = [],
-  reviewStatus = 'pending',
-  diffSummary,
   className,
   readonly = false,
 }: RunReviewProps) {
@@ -52,7 +51,7 @@ export function RunReview({
   async function handleControlAction(action: ControlAction) {
     console.log(
       `[RunReview] Control action: ${action}`,
-      { runId: run.id, projectId: run.projectId, taskId: run.conversationId },
+      { runId, projectId, taskId: run?.conversationId },
     )
 
     // Simulate pause/resume locally (in a real app this would update server state)
@@ -60,10 +59,10 @@ export function RunReview({
     if (action === 'resume') setPaused(false)
 
     try {
-      const res = await fetch(`/api/runs/${encodeURIComponent(run.id)}/control`, {
+      const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/control`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, projectId: run.projectId, conversationId: run.conversationId }),
+        body: JSON.stringify({ action, projectId, conversationId: run?.conversationId }),
       })
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string }
@@ -80,16 +79,17 @@ export function RunReview({
       {/* Human Control Bar */}
       {!readonly && (
         <HumanControlBar
-          runId={run.id}
-          taskId={run.conversationId}
-          projectId={run.projectId}
+          runId={runId}
+          taskId={run?.conversationId}
+          projectId={projectId}
           paused={paused}
           onAction={handleControlAction}
         />
       )}
 
       {/* Run metadata strip */}
-      <Card className="border-border/70 bg-card/95 shadow-sm">
+      {run && (
+        <Card className="border-border/70 bg-card/95 shadow-sm">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
             <Cpu className="size-4 text-muted-foreground" />
@@ -121,45 +121,19 @@ export function RunReview({
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Diff Review Panel */}
-      {changedFiles.length > 0 && (
-        <GitDiffReviewPanel
-          files={changedFiles}
-          diffSummary={diffSummary}
-          status={reviewStatus}
-          runId={run.id}
-          taskId={run.conversationId}
-          projectId={run.projectId}
-          onApprove={async (reason) => {
-            console.log(`[RunReview] Approved — reason: ${reason ?? 'none'}`)
-            await fetch(`/api/runs/${encodeURIComponent(run.id)}/review`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'approved', reason, projectId: run.projectId }),
-            })
-          }}
-          onReject={async (reason) => {
-            console.log(`[RunReview] Rejected — reason: ${reason ?? 'none'}`)
-            await fetch(`/api/runs/${encodeURIComponent(run.id)}/review`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'rejected', reason, projectId: run.projectId }),
-            })
-          }}
-          onRequestRetry={async (reason) => {
-            console.log(`[RunReview] Retry requested — reason: ${reason ?? 'none'}`)
-            await fetch(`/api/runs/${encodeURIComponent(run.id)}/review`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'retry', reason, projectId: run.projectId }),
-            })
-          }}
-        />
-      )}
+      <GitDiffReviewPanel
+        runId={runId}
+        taskId={run?.conversationId}
+        projectId={projectId}
+      />
 
       {/* Run console (tool calls + output) */}
       <RunConsole
+        runId={runId}
+        projectId={projectId}
         run={run}
         toolCalls={toolCalls}
         outputLog={outputLog}

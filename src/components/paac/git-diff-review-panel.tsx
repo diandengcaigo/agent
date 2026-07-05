@@ -8,7 +8,7 @@ import {
   RefreshCw,
   XCircle,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-export type ReviewStatus = 'pending' | 'approved' | 'rejected' | 'retry'
+export type ReviewStatus = 'pending' | 'approved' | 'rejected' | 'retry' | 'retry_requested'
 
 export interface ChangedFile {
   path: string
@@ -31,16 +31,21 @@ export interface ChangedFile {
   diff?: string
 }
 
-export interface GitDiffReviewPanelProps {
+export interface ReviewData {
+  id: string
+  runId: string
+  status: ReviewStatus
   files: ChangedFile[]
   diffSummary?: string
-  status: ReviewStatus
+  feedback?: string
+  createdAt?: string
+}
+
+export interface GitDiffReviewPanelProps {
+  /** runId to fetch review data from the API */
   runId: string
   taskId?: string
   projectId?: string
-  onApprove?: (reason?: string) => Promise<void>
-  onReject?: (reason?: string) => Promise<void>
-  onRequestRetry?: (reason?: string) => Promise<void>
   className?: string
 }
 
@@ -49,44 +54,130 @@ export interface GitDiffReviewPanelProps {
 /* ------------------------------------------------------------------ */
 
 export function GitDiffReviewPanel({
-  files,
-  diffSummary,
-  status,
   runId,
   taskId,
   projectId,
-  onApprove,
-  onReject,
-  onRequestRetry,
   className,
 }: GitDiffReviewPanelProps) {
+  const [review, setReview] = useState<ReviewData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
 
-  const totalAdditions = files.reduce((acc, f) => acc + f.additions, 0)
-  const totalDeletions = files.reduce((acc, f) => acc + f.deletions, 0)
+  /* Fetch review data on mount */
+  useEffect(() => {
+    let cancelled = false
 
-  async function handleAction(action: 'approve' | 'reject' | 'retry') {
-    setBusy(action)
+    async function load() {
+      try {
+        setLoading(true)
+        setFetchError(null)
+        const res = await fetch(`/api/reviews?runId=${runId}`)
+        if (!res.ok) throw new Error(`Failed to fetch reviews: ${res.status}`)
+        const data = await res.json()
+        if (cancelled) return
+
+        if (data.reviews?.length > 0) {
+          setReview(data.reviews[0] as ReviewData)
+        } else {
+          // If no reviews exist yet, still keep the component ready
+          setReview(null)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setFetchError(err instanceof Error ? err.message : String(err))
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    void load()
+    return () => { cancelled = true }
+  }, [runId])
+
+  /* ---- API actions ---- */
+
+  async function handleApprove() {
+    if (!review) return
+    setBusy('approve')
     setError(null)
     try {
-      if (action === 'approve' && onApprove) {
-        await onApprove(reason || undefined)
-      } else if (action === 'reject' && onReject) {
-        await onReject(reason || undefined)
-      } else if (action === 'retry' && onRequestRetry) {
-        await onRequestRetry(reason || undefined)
-      } else {
-        console.log(`[GitDiffReviewPanel] ${action} — runId=${runId}, taskId=${taskId}, projectId=${projectId}, reason=${reason}`)
-      }
+      const res = await fetch(`/api/reviews/${review.id}/approve`, { method: 'POST' })
+      if (!res.ok) throw new Error(`Approve failed: ${res.status}`)
+      setReview((prev) => (prev ? { ...prev, status: 'approved' as ReviewStatus } : prev))
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(null)
     }
   }
+
+  async function handleReject() {
+    if (!review) return
+    setBusy('reject')
+    setError(null)
+    try {
+      const res = await fetch(`/api/reviews/${review.id}/reject`, { method: 'POST' })
+      if (!res.ok) throw new Error(`Reject failed: ${res.status}`)
+      setReview((prev) => (prev ? { ...prev, status: 'rejected' as ReviewStatus } : prev))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function handleRetry() {
+    if (!review) return
+    setBusy('retry')
+    setError(null)
+    try {
+      const res = await fetch(`/api/reviews/${review.id}/retry`, { method: 'POST' })
+      if (!res.ok) throw new Error(`Retry failed: ${res.status}`)
+      setReview((prev) => (prev ? { ...prev, status: 'retry_requested' as ReviewStatus } : prev))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /* ---- Derive effective values ---- */
+
+  const files: ChangedFile[] = review?.files ?? []
+  const status: ReviewStatus = review?.status ?? 'pending'
+  const totalAdditions = files.reduce((acc, f) => acc + f.additions, 0)
+  const totalDeletions = files.reduce((acc, f) => acc + f.deletions, 0)
+
+  /* ---- Loading / Error / Empty states ---- */
+
+  if (loading) {
+    return (
+      <Card className={cn('border-border/70 bg-card/95 shadow-sm', className)}>
+        <CardContent className="flex items-center justify-center py-12">
+          <RefreshCw className="size-5 animate-spin text-muted-foreground" />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (fetchError) {
+    return (
+      <Card className={cn('border-border/70 bg-card/95 shadow-sm', className)}>
+        <CardContent className="py-6">
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            Failed to load review: {fetchError}
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  /* ---- Normal render ---- */
 
   return (
     <Card className={cn('border-border/70 bg-card/95 shadow-sm', className)}>
@@ -174,6 +265,16 @@ export function GitDiffReviewPanel({
         })()}
 
         {/* Diff summary text area */}
+        {review?.diffSummary && (
+          <div className="rounded-xl border bg-muted/20 px-3 py-2">
+            <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              Summary
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">{review.diffSummary}</p>
+          </div>
+        )}
+
+        {/* Review comment / reason */}
         <div>
           <label className="mb-1 block text-xs font-medium text-muted-foreground">
             Review comment / reason
@@ -199,8 +300,8 @@ export function GitDiffReviewPanel({
           <Button
             size="sm"
             variant="default"
-            disabled={busy !== null || status === 'approved' || status === 'rejected'}
-            onClick={() => void handleAction('approve')}
+            disabled={busy !== null || status === 'approved' || status === 'rejected' || !review}
+            onClick={() => void handleApprove()}
             className="bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600"
           >
             {busy === 'approve' ? <RefreshCw className="mr-1 size-3 animate-spin" /> : <CheckCircle2 className="mr-1 size-3.5" />}
@@ -209,8 +310,8 @@ export function GitDiffReviewPanel({
           <Button
             size="sm"
             variant="outline"
-            disabled={busy !== null || status === 'approved' || status === 'rejected'}
-            onClick={() => void handleAction('reject')}
+            disabled={busy !== null || status === 'approved' || status === 'rejected' || !review}
+            onClick={() => void handleReject()}
             className="border-red-500/40 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
           >
             <XCircle className="mr-1 size-3.5" />
@@ -219,8 +320,8 @@ export function GitDiffReviewPanel({
           <Button
             size="sm"
             variant="outline"
-            disabled={busy !== null || status === 'approved' || status === 'rejected'}
-            onClick={() => void handleAction('retry')}
+            disabled={busy !== null || status === 'approved' || status === 'rejected' || !review}
+            onClick={() => void handleRetry()}
             className="border-amber-500/40 text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/30"
           >
             <RefreshCw className="mr-1 size-3.5" />
@@ -242,6 +343,7 @@ function ReviewStatusBadge({ status }: { status: ReviewStatus }) {
     approved: { label: 'Approved', className: 'bg-green-500/15 text-green-600 dark:text-green-400 border-green-500/30' },
     rejected: { label: 'Rejected', className: 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30' },
     retry: { label: 'Retry', className: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30' },
+    retry_requested: { label: 'Retry Requested', className: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30' },
   }
   const { label, className } = config[status]
   return <Badge variant="outline" className={className}>{label}</Badge>

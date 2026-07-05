@@ -1,6 +1,6 @@
 'use client'
 
-import { Archive, ArchiveRestore, BarChart3, Bot, ChevronDown, ChevronRight, ClipboardList, FolderKanban, Layers, MessageSquare, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Settings2, Trash2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, BarChart3, Bot, ChevronDown, ChevronRight, ClipboardList, FolderKanban, Layers, MessageSquare, Monitor, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, Search, Settings2, Trash2, X } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -265,6 +265,28 @@ export function Sidebar() {
         >
           <FolderKanban className="size-4" />
           {!collapsed && <span>项目</span>}
+        </Link>
+        <Link
+          href="/workers"
+          className={cn(
+            'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground',
+            collapsed && 'justify-center px-2',
+          )}
+          title="Workers"
+        >
+          <Layers className="size-4" />
+          {!collapsed && <span>Workers</span>}
+        </Link>
+        <Link
+          href="/console"
+          className={cn(
+            'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground',
+            collapsed && 'justify-center px-2',
+          )}
+          title="Console"
+        >
+          <Monitor className="size-4" />
+          {!collapsed && <span>Console</span>}
         </Link>
       </div>
 

@@ -7,7 +7,7 @@ import {
   Terminal,
   XCircle,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -46,7 +46,11 @@ export interface RunMetadata {
 }
 
 export interface RunConsoleProps {
-  run: RunMetadata
+  /** Accept runId + projectId for real API wiring */
+  runId: string
+  projectId?: string
+  /** Legacy prop — kept for backward compat; if provided takes precedence */
+  run?: RunMetadata
   toolCalls?: ToolCall[]
   outputLog?: string
   className?: string
@@ -56,8 +60,85 @@ export interface RunConsoleProps {
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-export function RunConsole({ run, toolCalls = [], outputLog, className }: RunConsoleProps) {
+export function RunConsole({
+  runId,
+  projectId,
+  run: runProp,
+  toolCalls: toolCallsProp,
+  outputLog: outputLogProp,
+  className,
+}: RunConsoleProps) {
   const [expandedCall, setExpandedCall] = useState<string | null>(null)
+
+  /* --- API-driven data (when runId is given and no run prop) --- */
+  const [fetchedRun, setFetchedRun] = useState<RunMetadata | null>(null)
+  const [fetchedToolCalls, setFetchedToolCalls] = useState<ToolCall[]>([])
+  const [fetchedOutputLog, setFetchedOutputLog] = useState<string | undefined>(undefined)
+  const [fetchError, setFetchError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (runProp) return // legacy mode — skip fetching
+
+    let cancelled = false
+
+    async function load() {
+      try {
+        const [runRes, invocationsRes] = await Promise.all([
+          fetch(`/api/runs/${runId}`),
+          fetch(`/api/tool-invocations?runId=${runId}`),
+        ])
+
+        if (!runRes.ok) throw new Error(`Failed to fetch run: ${runRes.status}`)
+        const runData: RunMetadata = await runRes.json()
+
+        let toolData: ToolCall[] = []
+        if (invocationsRes.ok) {
+          toolData = (await invocationsRes.json()) as ToolCall[]
+        }
+
+        if (!cancelled) {
+          setFetchedRun(runData)
+          setFetchedToolCalls(toolData)
+          // Some backends return outputLog directly on the run response
+          if ('outputLog' in runData) {
+            setFetchedOutputLog((runData as unknown as { outputLog: string }).outputLog)
+          }
+          setFetchError(null)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setFetchError(err instanceof Error ? err.message : String(err))
+        }
+      }
+    }
+
+    void load()
+    return () => { cancelled = true }
+  }, [runId, runProp])
+
+  /* Resolve effective data — legacy props win */
+  const run = runProp ?? fetchedRun
+  const toolCalls = toolCallsProp ?? fetchedToolCalls
+  const outputLog = outputLogProp ?? fetchedOutputLog
+
+  /* --- Render --- */
+  if (!run && !fetchError && !runProp) {
+    return (
+      <div className={cn('flex items-center justify-center py-12', className)}>
+        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  if (fetchError && !run) {
+    return (
+      <div className={cn('rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs text-destructive', className)}>
+        Failed to load run: {fetchError}
+      </div>
+    )
+  }
+
+  if (!run) return null
 
   const duration = run.durationMs ?? (run.completedAt ? run.completedAt - run.startedAt : undefined)
 
