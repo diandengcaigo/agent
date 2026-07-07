@@ -1,0 +1,12 @@
+{
+  "name": "Todo Web App",
+  "description": "A full-stack todo application with CRUD operations.",
+  "type": "fullstack",
+  "defaultTasks": [
+    { "title": "Setup project structure", "kind": "setup", "role": "developer" },
+    { "title": "Create database schema", "kind": "database", "role": "developer" },
+    { "title": "Implement API routes", "kind": "implementation", "role": "developer" },
+    { "title": "Build UI components", "kind": "implementation", "role": "developer" },
+    { "title": "Add tests", "kind": "testing", "role": "qa" }
+  ]
+}

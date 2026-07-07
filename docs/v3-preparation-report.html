@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentHub V3 准备报告</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --surface: #1a1f29;
+    --surface2: #242b3a;
+    --accent: #58a6ff;
+    --accent2: #3fb950;
+    --warn: #d29922;
+    --danger: #f85149;
+    --text: #e6edf3;
+    --text2: #8b949e;
+    --border: #30363d;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 0;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 40px 24px; }
+  h1 { font-size: 2rem; font-weight: 700; margin-bottom: 8px; }
+  h2 { font-size: 1.5rem; font-weight: 600; margin: 32px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 1.15rem; font-weight: 600; margin: 24px 0 12px; }
+  p, li { color: var(--text2); margin-bottom: 8px; }
+  ul, ol { padding-left: 20px; margin-bottom: 16px; }
+  li { margin-bottom: 4px; }
+  strong { color: var(--text); }
+  code {
+    background: var(--surface2);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    color: var(--accent);
+  }
+  pre {
+    background: var(--surface);
+    padding: 16px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+    font-size: 0.875rem;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .badge-green { background: #1b3d1f; color: var(--accent2); }
+  .badge-yellow { background: #3d2e00; color: var(--warn); }
+  .badge-red { background: #3d1214; color: var(--danger); }
+  .badge-blue { background: #0c2d6b; color: var(--accent); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card h3 { margin-top: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+  .risk-high { border-left: 4px solid var(--danger); }
+  .risk-med { border-left: 4px solid var(--warn); }
+  .risk-low { border-left: 4px solid var(--accent2); }
+  .meta { color: var(--text2); font-size: 0.875rem; margin-bottom: 24px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface); color: var(--text); font-weight: 600; }
+  .toc { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 32px; }
+  .toc li { margin-bottom: 6px; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>🔮 AgentHub V3 准备报告</h1>
+<p class="meta">
+  版本: v2.7 → v3.0 预研 | 生成日期: 2026-07-07<br>
+  状态: <span class="badge badge-yellow">预研阶段 / 待立项</span>
+</p>
+
+<div class="toc">
+<h3>目录</h3>
+<ol>
+  <li><a href="#scope">V3 Scope 定义</a></li>
+  <li><a href="#datamodel">数据模型差距分析</a></li>
+  <li><a href="#security">安全差距分析</a></li>
+  <li><a href="#architecture">架构预研</a></li>
+  <li><a href="#risk">风险评估</a></li>
+  <li><a href="#suggestion">建议与路线</a></li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="scope">1. V3 Scope 定义</h2>
+
+<p>V3 是 AgentHub 从单机/团队工具向企业级多租户平台的演进。以下是 V3 的核心功能范围：</p>
+
+<div class="grid-2">
+
+<div class="card">
+<h3>👥 团队协作</h3>
+<ul>
+  <li>多用户实时协作编辑 Agent 配置</li>
+  <li>会话共享与@提及</li>
+  <li>工作空间级通知与活动 Feed</li>
+  <li>评论/审批流集成</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>☁️ 云端 Runtime</h3>
+<ul>
+  <li>Agent 在云端 Worker 中执行</li>
+  <li>弹性伸缩运行实例</li>
+  <li>分布式任务队列</li>
+  <li>日志统一采集与查询</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>🔐 RBAC &amp; 组织空间</h3>
+<ul>
+  <li>基于角色的访问控制（Admin / Editor / Viewer）</li>
+  <li>多组织 / 多空间隔离</li>
+  <li>跨空间资源分享策略</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>🧩 模板 / 插件市场</h3>
+<ul>
+  <li>Agent 模板市场（官方 + 社区）</li>
+  <li>MCP Server 插件商店</li>
+  <li>Skill 包发布 &amp; 版本管理</li>
+  <li>一键安装 / 更新 / 卸载</li>
+</ul>
+</div>
+
+<div class="card">
+<h3>📋 企业审计</h3>
+<ul>
+  <li>全量操作审计日志</li>
+  <li>不可变日志溯源</li>
+  <li>合规报表导出</li>
+  <li>SOC2 / ISO27001 就绪</li>
+</ul>
+</div>
+
+<div class="card risk-med">
+<h3>⚠️ 延后至 V4</h3>
+<ul>
+  <li>自定义计费 / 用量计量</li>
+  <li>SSO 联邦（SAML）</li>
+  <li>数据驻留 / 区域合规</li>
+  <li>自有 VPC 部署</li>
+</ul>
+</div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="datamodel">2. 数据模型差距分析</h2>
+
+<h3>当前状态 (V2): SQLite (better-sqlite3)</h3>
+<table>
+  <tr><th>特性</th><th>当前能力</th><th>V3 需求</th></tr>
+  <tr><td>数据库</td><td>SQLite (better-sqlite3)</td><td>PostgreSQL 15+</td></tr>
+  <tr><td>多租户</td><td>❌ 单机单用户</td><td>✅ 必须支持 <code>org_id</code> / <code>tenant_id</code></td></tr>
+  <tr><td>并发控制</td><td>WAL mode, 单机 OK</td><td>连接池 (pgBouncer) + 乐观锁</td></tr>
+  <tr><td>全文检索</td><td>SQLite FTS5</td><td>PostgreSQL tsvector / ElasticSearch</td></tr>
+  <tr><td>JSON 支持</td><td>JSON functions</td><td>PostgreSQL JSONB (索引更优)</td></tr>
+  <tr><td>迁移工具</td><td>Drizzle Kit (SQLite)</td><td>Drizzle Kit (PostgreSQL) + 迁移脚本</td></tr>
+</table>
+
+<h3>多租户改造清单</h3>
+<p>以下表需要新增 <code>org_id</code> 列并调整查询路径：</p>
+<ul>
+  <li><strong>agents</strong> — 组织级 Agent 库，需 <code>org_id</code> + 可见性策略</li>
+  <li><strong>conversations</strong> — 会话归属需带上组织上下文</li>
+  <li><strong>projects</strong> — 项目已有组织雏形，需正式化</li>
+  <li><strong>app_settings</strong> — 改为组织级配置，取代单例模式</li>
+  <li><strong>mcp_servers</strong> — 共享 MCP 服务器管理</li>
+  <li><strong>audit_events</strong> — 审计日志必须关联组织</li>
+</ul>
+
+<div class="card risk-med">
+<h3>数据迁移风险</h3>
+<p>从 SQLite 迁移到 PostgreSQL 需要：</p>
+<ul>
+  <li>完整的数据导出/导入脚本（SQLite → PostgreSQL）</li>
+  <li>所有 Drizzle schema 从 <code>sqliteTable</code> 切换为 <code>pgTable</code></li>
+  <li>JSON 字段模式兼容性验证</li>
+  <li>现有用户升级路径 / 回滚方案</li>
+  <li>建议：提供 <code>pg_migrate</code> CLI 工具，支持一键迁移</li>
+</ul>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="security">3. 安全差距分析</h2>
+
+<table>
+  <tr><th>安全领域</th><th>V2 (当前)</th><th>V3 (目标)</th><th>差距</th></tr>
+  <tr>
+    <td>密钥管理</td>
+    <td>单机 SecretStore (SQLite 加密)</td>
+    <td>组织级 SecretVault + HSM 集成</td>
+    <td><span class="badge badge-yellow">中</span></td>
+  </tr>
+  <tr>
+    <td>访问控制</td>
+    <td>无 (单机)</td>
+    <td>RBAC (Admin/Editor/Viewer)</td>
+    <td><span class="badge badge-red">高</span></td>
+  </tr>
+  <tr>
+    <td>审计日志</td>
+    <td>基础 audit_events 表</td>
+    <td>不可变日志 + 审计策略中心</td>
+    <td><span class="badge badge-yellow">中</span></td>
+  </tr>
+  <tr>
+    <td>策略引擎</td>
+    <td>ToolPolicy / PAAC</td>
+    <td>组织级策略中心 (OPA/Rego)</td>
+    <td><span class="badge badge-yellow">中</span></td>
+  </tr>
+  <tr>
+    <td>网络隔离</td>
+    <td>本地回环</td>
+    <td>TLS 双向认证, mTLS</td>
+    <td><span class="badge badge-yellow">中</span></td>
+  </tr>
+  <tr>
+    <td>数据传输</td>
+    <td>localhost</td>
+    <td>端到端加密 (TLS 1.3)</td>
+    <td><span class="badge badge-green">低</span></td>
+  </tr>
+</table>
+
+<h3>SecretVault 设计</h3>
+<ul>
+  <li><strong>存储</strong>: PostgreSQL 加密列 + 应用层 AEGIS-256 加密</li>
+  <li><strong>轮换</strong>: 支持定时密钥轮换，自动解耦旧密钥</li>
+  <li><strong>审计</strong>: 每次 Secret 访问写入审计日志</li>
+  <li><strong>兼容</strong>: 保留 <code>secret-store.ts</code> 接口，后端可切换</li>
+</ul>
+
+<h3>策略中心设计</h3>
+<ul>
+  <li><strong>引擎</strong>: OPA (Open Policy Agent) 或内置 Rego 解释器</li>
+  <li><strong>范围</strong>: 工具调用策略 / 会话创建 / 文件访问 / 部署审批</li>
+  <li><strong>继承</strong>: 组织级策略 → 空间级策略 → 项目级策略（覆盖）</li>
+  <li><strong>评估</strong>: 缓存策略决策，减少评估开销</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="architecture">4. 架构预研</h2>
+
+<h3>推荐架构组件</h3>
+
+<table>
+  <tr><th>组件</th><th>技术选型</th><th>用途</th></tr>
+  <tr><td>消息队列</td><td><strong>BullMQ + Redis</strong></td><td>分布式任务队列、事件总线、延迟任务</td></tr>
+  <tr><td>主数据库</td><td><strong>PostgreSQL 15+</strong></td><td>多租户数据存储、JSONB、全文检索</td></tr>
+  <tr><td>对象存储</td><td><strong>S3 / MinIO</strong></td><td>大型日志、Screenshot、附件持久化</td></tr>
+  <tr><td>云端 Worker</td><td><strong>Docker + K8s Job</strong></td><td>Agent 执行环境隔离与弹性伸缩</td></tr>
+  <tr><td>认证</td><td><strong>SSO / OIDC</strong></td><td>统一身份认证 (Google, GitHub, 企业 IdP)</td></tr>
+  <tr><td>缓存</td><td><strong>Redis</strong></td><td>会话缓存、策略决策缓存、Rate Limiter</td></tr>
+</table>
+
+<h3>架构迁移路径</h3>
+
+<pre>
+V2 (单机)                    V3 (分布式)
+┌─────────────────┐         ┌─────────────────────────┐
+│  Next.js Server │         │   API Gateway (Kong)     │
+│  SQLite (本地)   │   →    │   ├── Web App (Next.js)  │
+│  File System     │         │   ├── Worker Pool (K8s) │
+│  Electron        │         │   ├── PostgreSQL        │
+└─────────────────┘         │   ├── Redis / BullMQ    │
+                             │   ├── MinIO (S3)        │
+                             │   └── OIDC Provider     │
+                             └─────────────────────────┘
+</pre>
+
+<h3>BullMQ/Redis 设计方案</h3>
+<ul>
+  <li><strong>队列</strong>: <code>agent.run</code> — Agent 执行任务；<code>webhook.deliver</code> — Webhook 投递；<code>cron.trigger</code> — 定时任务</li>
+  <li><strong>延迟</strong>: 基于 Redis 的延迟任务，无需额外轮询</li>
+  <li><strong>重试</strong>: 指数退避重试，最大 5 次</li>
+  <li><strong>监控</strong>: Bull Board UI 查看队列状态</li>
+  <li><strong>持久化</strong>: 任务结果写 PostgreSQL，Redis 仅做队列</li>
+</ul>
+
+<h3>云端 Worker 设计方案</h3>
+<ul>
+  <li><strong>执行单元</strong>: Docker 容器，每个 Agent 任务分配一个 Pod</li>
+  <li><strong>超时控制</strong>: Job 级别超时 (默认 30min, 可配置)</li>
+  <li><strong>输出收集</strong>: 日志 → stdout → Collector → S3 + PostgreSQL</li>
+  <li><strong>存储挂载</strong>: 临时卷 (emptyDir) + S3 备份工作区</li>
+  <li><strong>安全隔离</strong>: Pod Security Policy, 网络策略</li>
+</ul>
+
+<h3>SSO / OIDC 集成方案</h3>
+<ul>
+  <li><strong>协议</strong>: OpenID Connect (OIDC) 授权码模式</li>
+  <li><strong>提供商</strong>: 内置支持 Google, GitHub, GitLab, Azure AD</li>
+  <li><strong>JWT</strong>: 自签发 JWT + 公钥验证 (RS256)</li>
+  <li><strong>会话</strong>: HttpOnly Secure Cookie + CSRF Token</li>
+  <li><strong>API 鉴权</strong>: Bearer Token (JWT) 中间件</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="risk">5. 风险评估</h2>
+
+<div class="grid-2">
+
+<div class="card risk-high">
+<h3>💰 成本风险 <span class="badge badge-red">高</span></h3>
+<ul>
+  <li>PostgreSQL + Redis + MinIO 需要运维投入</li>
+  <li>云端 Worker 的 GPU 实例费用</li>
+  <li>对象存储流量成本随用量增长</li>
+  <li>建议: 先做好成本预估和限额控制</li>
+</ul>
+</div>
+
+<div class="card risk-high">
+<h3>🔑 权限风险 <span class="badge badge-red">高</span></h3>
+<ul>
+  <li>多租户的数据隔离复杂度高</li>
+  <li>RBAC 设计遗漏可能导致越权</li>
+  <li>跨空间资源分享的权限继承难</li>
+  <li>建议: 早期引入安全审计 + 渗透测试</li>
+</ul>
+</div>
+
+<div class="card risk-med">
+<h3>🛡️ 隐私风险 <span class="badge badge-yellow">中</span></h3>
+<ul>
+  <li>用户对话数据存储在云端</li>
+  <li>日志采集包含潜在敏感信息</li>
+  <li>需要明确的 DPA + 数据分类</li>
+  <li>建议: 内置数据脱敏, 可配置保留期</li>
+</ul>
+</div>
+
+<div class="card risk-med">
+<h3>📜 合规风险 <span class="badge badge-yellow">中</span></h3>
+<ul>
+  <li>GDPR / SOC2 / ISO27001 合规要求</li>
+  <li>审计日志不可变存储</li>
+  <li>数据导出/删除权 (GDPR Art. 17)</li>
+  <li>建议: 预留合规接口, 先对标 SOC2</li>
+</ul>
+</div>
+
+<div class="card risk-med">
+<h3>🚀 部署复杂度 <span class="badge badge-yellow">中</span></h3>
+<ul>
+  <li>从 CLI 安装到 Helm Chart 部署</li>
+  <li>Kubernetes 学习曲线</li>
+  <li>多组件运维 (PostgreSQL, Redis, MinIO)</li>
+  <li>建议: 提供 Docker Compose + Helm Chart</li>
+</ul>
+</div>
+
+<div class="card risk-low">
+<h3>⚡ 性能风险 <span class="badge badge-green">低</span></h3>
+<ul>
+  <li>BullMQ 处理 1000+ 并发任务 OK</li>
+  <li>PostgreSQL 连接池应对 200+ 并发</li>
+  <li>主要瓶颈在 LLM API 调用</li>
+  <li>建议: 引入请求合并和缓存策略</li>
+</ul>
+</div>
+
+</div>
+
+<!-- ============================================================ -->
+<h2 id="suggestion">6. 建议与路线</h2>
+
+<div class="card risk-high" style="border-left-color: var(--accent); border-left-width: 6px;">
+<h3>📌 核心建议: 不直接进入 V3 开发</h3>
+<p><strong>建议先完成 V2 全部稳定后再立项。</strong> 理由如下：</p>
+<ol>
+  <li><strong>V2 仍有未闭环功能</strong>: 反馈服务、遥测、Recovery 测试覆盖等 V2.6-2.8 版本需要先稳定</li>
+  <li><strong>基础数据积累不足</strong>: 需要至少 2-4 周的 V2 实际使用数据来指导 V3 架构决策</li>
+  <li><strong>技术债务</strong>: 从 SQLite 迁移到 PostgreSQL 的脚本和工具需要提前验证</li>
+  <li><strong>团队能力</strong>: K8s / OIDC / 分布式系统开发需要预研时间</li>
+  <li><strong>用户体验</strong>: V2 用户反馈闭环尚未建立，无法确认 V3 功能优先级</li>
+</ol>
+</div>
+
+<h3>推荐路线图</h3>
+
+<table>
+  <tr><th>阶段</th><th>时间线</th><th>工作内容</th></tr>
+  <tr>
+    <td>V2 稳定期</td>
+    <td>4-6 周</td>
+    <td>
+      - 完成 V2.7 反馈闭环 + V2.8 文档<br>
+      - 修复已知问题 (known-issues.md)<br>
+      - 完善测试覆盖（单元 + E2E）<br>
+      - 收集用户反馈
+    </td>
+  </tr>
+  <tr>
+    <td>V3 预研期</td>
+    <td>2-4 周</td>
+    <td>
+      - PostgreSQL 迁移工具 POC<br>
+      - BullMQ/Redis 集成原型<br>
+      - OIDC 认证 Demo<br>
+      - Docker Compose 部署方案
+    </td>
+  </tr>
+  <tr>
+    <td>V3.1 MVP</td>
+    <td>8-10 周</td>
+    <td>
+      - 多租户数据模型落地<br>
+      - RBAC 基础框架<br>
+      - 云端 Worker (单机模式)<br>
+      - 组织空间管理
+    </td>
+  </tr>
+  <tr>
+    <td>V3.2 完整版</td>
+    <td>6-8 周</td>
+    <td>
+      - 模板/插件市场<br>
+      - 企业审计<br>
+      - 策略中心<br>
+      - SSO/OIDC 集成
+    </td>
+  </tr>
+</table>
+
+<h3>预研阶段的 POC 清单</h3>
+<ul>
+  <li><strong>POC-1</strong>: PostgreSQL 迁移工具 — 将现有 SQLite 数据迁移到 PostgreSQL</li>
+  <li><strong>POC-2</strong>: BullMQ 任务队列 — 集成到现有 Agent Runner</li>
+  <li><strong>POC-3</strong>: OIDC 认证 — 接入 GitHub OAuth + JWT 会话管理</li>
+  <li><strong>POC-4</strong>: 组织级数据隔离 — <code>org_id</code> 行级安全策略</li>
+  <li><strong>POC-5</strong>: Docker Compose — 一键部署 PostgreSQL + Redis + MinIO</li>
+</ul>
+
+<hr style="border: none; border-top: 1px solid var(--border); margin: 40px 0;">
+
+<p style="text-align: center; color: var(--text2); font-size: 0.875rem;">
+  AgentHub V3 准备报告 · 生成于 2026-07-07 · 版本 0.1.0-draft<br>
+  本文档为内部预研材料，不构成产品承诺。
+</p>
+
+</div>
+</body>
+</html>
