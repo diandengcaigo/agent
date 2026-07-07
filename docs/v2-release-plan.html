@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AgentHub V2 验收与灰度发布计划</title>
+<style>
+:root{--bg:#070a10;--panel:#121824;--text:#edf3fb;--muted:#9ba8b8;--gold:#d8a84d;--gold2:#f2d184;--blue:#66baff;--green:#70d99c;--red:#ff7b7b;--orange:#ffbb6e;--purple:#c89bff;--line:rgba(255,255,255,.09);--lineGold:rgba(216,168,77,.25);--radius:20px;--mono:"Cascadia Code","SFMono-Regular",Consolas,monospace;--sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif;--max:1280px}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}
+body{font-family:var(--sans);color:var(--text);background:radial-gradient(circle at 12% -8%,rgba(216,168,77,.23),transparent 34%),radial-gradient(circle at 88% 0,rgba(102,186,255,.16),transparent 31%),var(--bg);line-height:1.72}
+a{color:var(--gold2)}.container{max-width:var(--max);margin:0 auto;padding:0 28px}
+.nav{position:sticky;top:0;z-index:80;background:rgba(7,10,16,.78);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.nav-inner{max-width:var(--max);padding:14px 28px;display:flex;align-items:center;gap:20px}.logo{display:flex;align-items:center;gap:10px;font-weight:950;color:var(--gold2)}.logo-mark{width:36px;height:36px;border-radius:13px;background:linear-gradient(135deg,var(--gold2),#8b631f);display:grid;place-items:center;color:#071018;font-weight:950}
+.nav-links{display:flex;gap:16px;flex-wrap:wrap;font-size:13px}.nav-links a{color:var(--muted)}
+.hero{padding:86px 0 60px;border-bottom:1px solid var(--line)}.eyebrow{display:inline-flex;padding:7px 13px;border:1px solid var(--lineGold);border-radius:999px;background:rgba(216,168,77,.10);color:var(--gold2);font-size:13px;font-weight:900;margin-bottom:18px}
+h1{font-size:52px;line-height:1.06;letter-spacing:-1.6px;margin-bottom:18px}.hero-sub{font-size:18px;color:#cbd5e2;max-width:960px;margin-bottom:22px}.badges{display:flex;gap:9px;flex-wrap:wrap;margin-top:22px}.badge{font-size:12px;color:#d6dde8;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+section{padding:56px 0;border-bottom:1px solid var(--line)}h2{font-size:32px;letter-spacing:-.6px;line-height:1.18;margin-bottom:8px}.lead{color:var(--muted);font-size:16px;max-width:940px}
+h3{font-size:20px;margin:24px 0 10px;color:#fff}h4{font-size:16px;margin:14px 0 6px;color:var(--gold2)}p{color:#cbd5e2;margin:8px 0}ul,ol{padding-left:20px;color:#cbd5e2;margin:10px 0}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.032));border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:0 14px 42px rgba(0,0,0,.16)}
+.card.gold{border-color:var(--lineGold);background:linear-gradient(180deg,rgba(216,168,77,.11),rgba(255,255,255,.032))}
+.card.green{border-color:rgba(112,217,156,.25)}.card.blue{border-color:rgba(102,186,255,.25)}.card.orange{border-color:rgba(255,187,110,.25)}.card.purple{border-color:rgba(200,155,255,.25)}.card.red{border-color:rgba(255,123,123,.25)}
+.kicker{font-size:12px;color:var(--gold2);font-weight:950;text-transform:uppercase;letter-spacing:.7px;margin-bottom:7px}.card-title{font-size:18px;color:#fff;font-weight:950;margin-bottom:7px}.card p{font-size:14px;color:var(--muted)}
+.tag{display:inline-flex;border-radius:999px;padding:4px 9px;font-size:12px;margin:2px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:#d5dce7}
+.tag.green{background:rgba(112,217,156,.1);border-color:rgba(112,217,156,.25);color:var(--green)}
+.tag.blue{background:rgba(102,186,255,.1);border-color:rgba(102,186,255,.25);color:var(--blue)}
+.tag.orange{background:rgba(255,187,110,.1);border-color:rgba(255,187,110,.25);color:var(--orange)}
+.tag.red{background:rgba(255,123,123,.1);border-color:rgba(255,123,123,.25);color:var(--red)}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.024);margin:18px 0}
+table{width:100%;border-collapse:collapse;min-width:860px;font-size:14px}th{background:rgba(216,168,77,.12);color:var(--gold2);padding:13px 14px;text-align:left;font-weight:950;border-bottom:1px solid var(--lineGold)}td{padding:12px 14px;border-bottom:1px solid var(--line);color:#ccd6e3;vertical-align:top}tr:last-child td{border-bottom:0}
+code{font-family:var(--mono);background:rgba(255,255,255,.075);border:1px solid var(--line);padding:2px 6px;border-radius:7px;color:#f7dc91;font-size:.93em}pre{font-family:var(--mono);background:#060910;border:1px solid var(--line);border-radius:18px;padding:18px;overflow:auto;color:#dbe5f2;font-size:13px;line-height:1.62;margin:16px 0}
+.callout{border:1px solid rgba(102,186,255,.24);background:rgba(102,186,255,.08);border-radius:18px;padding:16px 18px;color:#dceeff;margin:18px 0}
+.callout.gold{border-color:var(--lineGold);background:rgba(216,168,77,.10)}
+.callout.green{border-color:rgba(112,217,156,.28);background:rgba(112,217,156,.09)}.callout.red{border-color:rgba(255,123,123,.28);background:rgba(255,123,123,.08)}
+.footer{padding:36px 0 56px;color:var(--muted);text-align:center}
+@media(max-width:980px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}.nav-links{display:none}h1{font-size:38px}}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner"><div class="logo"><div class="logo-mark">V2</div><span>V2 Release Plan</span></div><div class="nav-links"><a href="#branches">分支</a><a href="#flags">Flag</a><a href="#v21">V2.1</a><a href="#v22">V2.2</a><a href="#v23">V2.3</a><a href="#v24">V2.4</a><a href="#v25">V2.5</a><a href="#rollout">发布</a><a href="#gates">门禁</a></div></div></nav>
+
+<header class="hero"><div class="container"><div class="eyebrow">V2 验收与灰度发布计划 · 2026-07-07</div><h1>AgentHub V2 验收与灰度发布计划</h1><p class="hero-sub">V2 已完成 9 个模块开发，但不能整体发布。按分阶段灰度流程：先验收→再灰度→再开放→最后合并 v2.0.0。每个阶段有一票否决项、验收用例和回滚策略。</p><div class="badges"><span class="badge">5 批灰度</span><span class="badge">9 Feature Flag</span><span class="badge">7 一票否决/模块</span><span class="badge">6 回归测试</span><span class="badge">10 V3 前置条件</span></div></div></header>
+
+<main>
+<section id="branches"><div class="container"><h2>1. 版本与分支策略</h2><div class="grid-3"><div class="card green"><div class="kicker">稳定</div><b>main</b><p>V1 RC 稳定版本。只合并经过灰度验证的 V2 模块。</p></div><div class="card blue"><div class="kicker">仅修bug</div><b>v1-maintenance</b><p>基于 V1 RC 的分支。只修 bug，不添加 V2 功能。</p></div><div class="card orange"><div class="kicker">开发</div><b>v2-dev</b><p>V2 功能开发和验收。所有 V2 模块默认 Feature Flag = false。</p></div></div><table><thead><tr><th>版本标签</th><th>内容</th><th>Flag 状态</th></tr></thead><tbody><tr><td>v1.0.0-rc.1</td><td>V1 RC 稳定版</td><td>V1 Stable = true, P2 = false</td></tr><tr><td>v2.1-mobile-approval</td><td>移动审批灰度版</td><td>mobileApproval = true</td></tr><tr><td>v2.2-github-pr</td><td>GitHub PR 灰度版</td><td>githubPrWorkflow = true</td></tr><tr><td>v2.3-mcp-controlled</td><td>MCP 受控扩展版</td><td>mcpControlledTools = true</td></tr><tr><td>v2.4-automation</td><td>通知/Webhook/Cron版</td><td>notificationCenter+webhook+cron = true</td></tr><tr><td>v2.5-worker-export-feedback</td><td>Worker+导出+反馈版</td><td>workerLite+export+feedback = true</td></tr><tr><td>v2.0.0</td><td>V2 全量稳定版</td><td>全部 V2 Stable = true</td></tr></tbody></table></div></section>
+
+<section id="flags"><div class="container"><h2>2. Feature Flag 开放顺序</h2><div class="callout gold"><strong>原则：</strong>每次只开一个能力组，每组完成验收和回滚测试。出现安全问题立即关闭 flag。</div><table><thead><tr><th>批次</th><th>Flag</th><th>默认</th><th>开放条件</th></tr></thead><tbody>
+<tr><td>第1批</td><td>mobileApproval</td><td>false</td><td>配对+审批+Timeline 验收通过</td></tr>
+<tr><td>第2批</td><td>githubPrWorkflow</td><td>false</td><td>branch+commit+PR 全链路验收通过</td></tr>
+<tr><td>第3批</td><td>mcpControlledTools</td><td>false</td><td>MCP 高风险审批+审计验收通过</td></tr>
+<tr><td>第4批</td><td>notificationCenter, webhookAutomation, cronScheduler</td><td>false</td><td>Cron 不绕过审批+Webhook 签名验收通过</td></tr>
+<tr><td>第5批</td><td>workerLite, projectExport, feedbackTelemetry</td><td>false</td><td>Worker 去重+Export 脱敏+Feedback 隐私验收通过</td></tr>
+</tbody></table></div></section>
+
+<section id="v21"><div class="container"><h2>3. V2.1 移动审批 — 验收计划</h2><div class="grid-2"><div class="card green"><div class="kicker">验收用例</div><ol><li>电脑端启动 Agent 任务 → Agent 触发 fs.write_patch → 手机端收到审批</li><li>手机上点击批准 → 桌面端 Run 继续执行 → Artifact 更新 → audit_events 记录 mobile_approval</li><li>手机拒绝 → Run 进入 Recovery → 桌面端不执行危险操作</li><li>手机端查看项目列表、Run Timeline</li><li>Token 过期后手机端提示重新配对</li></ol></div><div class="card red"><div class="kicker">一票否决</div><ul><li>Token 长期有效 → ❌ 必须有过期时间</li><li>审批重复提交 → ❌ 幂等性检查</li><li>手机拒绝后桌面继续执行 → ❌ 必须阻断</li><li>手机批准后 audit_events 无记录 → ❌ 必须审计</li><li>手机丢线后 Run 状态卡死 → ❌ 必须有超时机制</li></ul></div></div></div></section>
+
+<section id="v22"><div class="container"><h2>4. V2.2 GitHub PR — 验收计划</h2><div class="grid-2"><div class="card green"><div class="kicker">验收用例</div><ol><li>Agent 修改文件 → 用户在 Artifact Diff 中审批</li><li>系统创建 branch → 生成 commit → 创建 GitHub PR</li><li>PR body 包含 Task Summary、Changed Files、测试结果、风险说明</li><li>PR 创建成功后 github_prs 表记录状态和 PR URL</li><li>Release Manifest 关联 PR URL</li></ol></div><div class="card red"><div class="kicker">一票否决</div><ul><li>GitHub token 明文入库 → ❌ 必须 SecretStore</li><li>直接推送 main 分支 → ❌ 必须 feature branch</li><li>PR 创建失败却标记 completed → ❌ 必须 failed</li><li>未经审批的 diff 进入 PR → ❌ 必须用户确认</li></ul></div></div></div></section>
+
+<section id="v23"><div class="container"><h2>5. V2.3 MCP 受控扩展 — 验收计划</h2><div class="grid-2"><div class="card green"><div class="kicker">验收用例</div><ol><li>用户添加 GitHub MCP Server</li><li>Agent 请求调用 MCP Tool → 系统识别风险等级</li><li>高风险调用进入 Approval Center</li><li>用户拒绝 → Agent 收到拒绝结果并改用备用方案</li><li>MCP 调用写入 tool_invocations 和 audit_events</li></ol></div><div class="card red"><div class="kicker">一票否决</div><ul><li>MCP 绕过 ToolGateway → ❌ 必须经过网关</li><li>MCP 读取 .env / secrets → ❌ 必须阻断</li><li>MCP 默认自动执行高风险 → ❌ 必须审批</li><li>MCP 调用不可追溯 → ❌ 必须关联 Project/Run</li></ul></div></div></div></section>
+
+<section id="v24"><div class="container"><h2>6. V2.4 自动化 — 验收计划</h2><div class="grid-2"><div class="card green"><div class="kicker">验收用例</div><ol><li>配置 Cron 每日生成报告 → Cron 触发 Project Task → 进入 Run</li><li>高风险 ToolCall 仍需审批（Cron 不绕过 Approval Center）</li><li>Webhook 接收端验证 HMAC 签名 → 无签名请求被拒绝</li><li>Webhook 投递失败自动重试（上限3次）→ notification_events 记录</li><li>通知去重：同一事件不重复推送</li></ol></div><div class="card red"><div class="kicker">一票否决</div><ul><li>Webhook 无签名触发高风险任务 → ❌ 必须验证</li><li>Cron 绕过 Approval Center → ❌ 必须审批</li><li>Webhook 重试生成重复 Run → ❌ 幂等性</li><li>通知泄露 secret/token → ❌ 必须脱敏</li></ul></div></div></div></section>
+
+<section id="v25"><div class="container"><h2>7. V2.5 Worker+Export+Feedback — 验收计划</h2><div class="grid-3"><div class="card green"><div class="kicker">Worker Lite</div><p>验收：启动 Worker → 领取任务 → 断线 → lease 超时释放 → 新 Worker 接管 → Run 状态正确恢复</p><p>否决：重复执行、掉线不释放、执行未授权 ToolCall、破坏 Run 状态机</p></div><div class="card blue"><div class="kicker">模板与导出</div><p>验收：完成项目 → 导出 Artifact Bundle → 导出 Audit Log → 确认无 secrets/.env/token</p><p>否决：导出包含明文 API Key、含 .env、含 token、无脱敏检查</p></div><div class="card orange"><div class="kicker">反馈与遥测</div><p>验收：Run 失败 → 用户反馈 → 自动附带版本号+环境 → 不包含源码和密钥</p><p>否决：默认上传项目源码、上传 secrets、用户不知情、不能关闭遥测</p></div></div></div></section>
+
+<section id="rollout"><div class="container"><h2>8. 灰度发布流程</h2><div class="grid-2"><div class="card gold"><div class="kicker">灰度步骤（每批）</div><ol><li>在 v2-dev 上打开对应 Feature Flag</li><li>运行该模块验收用例 + 全量回归测试</li><li>标记灰度版本标签（如 v2.1-mobile-approval）</li><li>灰度用户范围：内部 → 早期测试者</li><li>收集 7 天运行数据</li><li>一票否决项为 0 → 合并到 main</li><li>出现否决项 → 关闭 Flag → 修复 → 重回步骤 1</li></ol></div><div class="card red"><div class="kicker">回滚策略</div><ul><li>关闭 Feature Flag = 回滚该模块所有用户可见变化</li><li>V1 主链路代码不受影响（v1-maintenance 分支不受 V2 开发干扰）</li><li>DB 新增表：只写不读 → 回滚后数据残留由 V2 迁移脚本清理</li><li>V1 Golden Path 在每次合并前必须全部通过</li></ul></div></div></div></section>
+
+<section id="gates"><div class="container"><h2>9. 完整回归测试清单</h2><div class="grid-2"><div class="card green"><div class="kicker">V1 回归（每次灰度前必跑）</div><ul><li>Todo App Golden Path</li><li>Landing Page Golden Path</li><li>拒绝审批链路</li><li>失败恢复链路</li><li>Artifact 预览链路</li><li>ToolGateway 安全链路（零绕过确认）</li></ul></div><div class="card blue"><div class="kicker">V2 验收（每批跑对应模块）</div><ul><li>V2.1 手机审批链路</li><li>V2.2 GitHub PR 链路</li><li>V2.3 MCP 审批链路</li><li>V2.4 Cron 自动触发链路</li><li>V2.5 Worker 掉线恢复链路</li><li>V2.6 Export 脱敏导出链路</li><li>V2.7 Feedback 隐私链路</li></ul></div></div><div class="card gold"><div class="kicker">命令门禁</div><pre>pnpm typecheck    → V1+V2 全部通过
+pnpm lint         → 0 errors
+pnpm test         → V1 回归 + V2 验收全部通过
+pnpm e2e          → 4 Golden Path + V2 验收 E2E
+pnpm electron:build → 安装包可构建
+pnpm test:security  → 安全测试全部通过</pre></div></div></section>
+
+<section id="v3" style="border-bottom:2px solid rgba(112,217,156,.3)"><div class="container"><h2>10. V3 启动前置条件</h2><div class="callout red"><strong>V3 禁止在 V2 未完成前启动。</strong>以下 10 项全部满足后才能进入 V3 立项。</div><div class="grid-2"><div><div class="card green"><div class="kicker">必须满足</div><ol><li>移动审批连续 30 天无事故</li><li>GitHub PR 成功创建率 ≥ 90%</li><li>MCP 零安全绕过</li><li>Webhook/Cron 不重复触发</li><li>Worker 无重复领取任务</li><li>Export 零 secrets 泄露</li><li>Feedback 隐私边界清楚</li><li>V1 主链路未被破坏</li><li>真实用户完成 5–10 个 V2 项目</li><li>收集到明确 V3 需求</li></ol></div></div><div><div class="card gold"><div class="kicker">V3 准备产出</div><ul><li>agenthub-v3-scope.html — 团队空间+RBAC+云端Runtime</li><li>agenthub-v3-data-migration-plan.html — SQLite→Postgres</li><li>agenthub-v3-security-gap-report.html — 组织级安全</li><li>agenthub-v3-cloud-runtime-prestudy.html — 云端 Worker</li><li>agenthub-v3-enterprise-checklist.html — 企业就绪清单</li></ul></div></div></div></div></section>
+</main>
+
+<footer class="footer"><div class="container">AgentHub V2 验收与灰度发布计划 · 5批灰度 · 9模块 · 7否决/模块 · 10 V3条件</div></footer>
+</body>
+</html>

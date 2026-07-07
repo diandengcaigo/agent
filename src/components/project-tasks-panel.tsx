@@ -12,9 +12,12 @@ import { Textarea } from '@/components/ui/textarea'
 import type { ProjectTaskRow } from '@/db/schema'
 
 const STATUS_TONE: Record<ProjectTaskRow['status'], 'default' | 'secondary' | 'outline'> = {
+  DRAFT: 'outline',
   READY: 'default',
   WAITING_DEPENDENCY: 'outline',
+  BLOCKED: 'outline',
   RUNNING: 'secondary',
+  REVIEW_REQUIRED: 'secondary',
   COMPLETED: 'secondary',
   FAILED: 'outline',
   CANCELLED: 'outline',

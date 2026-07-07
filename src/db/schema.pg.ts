@@ -1,0 +1,1285 @@
+// V3 POC: PostgreSQL schema
+// PostgreSQL version of the SQLite Drizzle schema — mirrors src/db/schema.ts
+
+import { isNotNull, sql } from 'drizzle-orm'
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  serial,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
+import type {
+  AdapterName,
+  AgentHandoffRequest,
+  ArtifactContent,
+  ArtifactType,
+  DispatchPlanItem,
+  DispatchTaskState,
+  MessagePart,
+  ModelProvider,
+  PendingHandoff,
+  RiskLevel,
+  RiskReason,
+  TaskEvent,
+} from '@/shared/types'
+
+// ─── Agents ──────────────────────────────────────────────────
+export const agents = pgTable('agents', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  avatar: text('avatar').notNull(),
+  description: text('description').notNull(),
+  capabilities: jsonb('capabilities').$type<string[]>().notNull(),
+
+  systemPrompt: text('system_prompt').notNull(),
+  adapterName: text('adapter_name').$type<AdapterName>().notNull(),
+
+  modelProvider: text('model_provider').$type<ModelProvider>(),
+  modelId: text('model_id'),
+  apiKey: text('api_key'),
+  apiBaseUrl: text('api_base_url'),
+
+  toolNames: jsonb('tool_names').$type<string[]>().notNull(),
+  workspacePathAllowlist: jsonb('workspace_path_allowlist')
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+
+  isBuiltin: boolean('is_builtin').notNull().default(false),
+  isOrchestrator: boolean('is_orchestrator').notNull().default(false),
+  supportsVision: boolean('supports_vision').notNull().default(false),
+
+  /** 启用的外部 MCP server ID 列表（JSON string array）。与 toolNames 语义一致。 */
+  mcpServerIds: jsonb('mcp_server_ids')
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+
+  /** Agent 绑定的 skill ID 列表（JSON string array）。null/空数组 = 不使用 skill。 */
+  skillIds: jsonb('skill_ids')
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+
+  // ── V3 生产化字段 ──────────────────────────────────────
+  /** 所属组织 ID（多租户隔离用，null = 个人/单租户模式） */
+  orgId: text('org_id'),
+  /** 创建者用户 ID */
+  createdBy: text('created_by'),
+  /** 最后更新者用户 ID */
+  updatedBy: text('updated_by'),
+
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+// ─── MCP Servers ────────────────────────────────────────────
+export const mcpServers = pgTable('mcp_servers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  transport: text('transport', { enum: ['stdio', 'sse'] }).$type<'stdio' | 'sse'>().notNull(),
+  command: text('command'),
+  args: jsonb('args').$type<string[]>(),
+  env: jsonb('env').$type<Record<string, string>>(),
+  url: text('url'),
+  headers: jsonb('headers').$type<Record<string, string>>(),
+  authType: text('auth_type', { enum: ['none', 'oauth_client_credentials', 'oauth_authorization_code'] })
+    .$type<'none' | 'oauth_client_credentials' | 'oauth_authorization_code'>()
+    .notNull()
+    .default('none'),
+  oauthClientId: text('oauth_client_id'),
+  oauthClientSecret: text('oauth_client_secret'),
+  oauthScope: text('oauth_scope'),
+  oauthRedirectUri: text('oauth_redirect_uri'),
+  oauthState: text('oauth_state'),
+  oauthCodeVerifier: text('oauth_code_verifier'),
+  oauthTokens: jsonb('oauth_tokens').$type<Record<string, unknown>>(),
+  oauthDiscoveryState: jsonb('oauth_discovery_state').$type<Record<string, unknown>>(),
+  trust: text('trust', { enum: ['always', 'ask'] }).$type<'always' | 'ask'>().notNull().default('ask'),
+  enabled: boolean('enabled').notNull().default(true),
+
+  // ── V3 生产化字段 ──────────────────────────────────────
+  /** 所属组织 ID（多租户隔离用） */
+  orgId: text('org_id'),
+  /** 创建者用户 ID */
+  createdBy: text('created_by'),
+  /** 最后更新者用户 ID */
+  updatedBy: text('updated_by'),
+
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+// ─── Conversations ───────────────────────────────────────────
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    mode: text('mode', { enum: ['single', 'group'] }).notNull(),
+    agentIds: jsonb('agent_ids').$type<string[]>().notNull(),
+    /** 注入 LLM 长期上下文的重要消息（agent-runner 用，UI 暂未暴露入口）。 */
+    pinnedMessageIds: jsonb('pinned_message_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** 用户的 UI 书签 —— 仅用于 outline 导航定位 / 高亮，不影响 LLM 上下文。 */
+    bookmarkedMessageIds: jsonb('bookmarked_message_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    archived: boolean('archived').notNull().default(false),
+    /** 置顶时间戳；NULL 表示未置顶。排序时 pinned 永远在前，相互按 pinnedAt desc。 */
+    pinnedAt: integer('pinned_at'),
+
+    /**
+     * Agent 通过 fs_write 改文件时的审批策略：
+     * 'review' — 写入前推送 fs_write.pending，让前端弹审批 dialog（默认）
+     * 'auto'   — 直接写
+     * 仅影响 agent；用户手动在 FileTab 编辑保存不走审批。
+     */
+    fsWriteApprovalMode: text('fs_write_approval_mode', { enum: ['auto', 'review'] })
+      .notNull()
+      .default('review'),
+
+    /** 关联的 project ID。null 表示不属于任何 project（行为与 1.0 一致）。 */
+    projectId: text('project_id'),
+    /** 会话结束时是否自动生成复盘。默认启用。 */
+    autoRetroEnabled: boolean('auto_retro_enabled').notNull().default(true),
+
+    // ── V3 生产化字段 ──────────────────────────────────────
+    /** 所属组织 ID（多租户隔离用） */
+    orgId: text('org_id'),
+    /** 创建者用户 ID */
+    createdBy: text('created_by'),
+    /** 最后更新者用户 ID */
+    updatedBy: text('updated_by'),
+
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [index('idx_conv_updated').on(t.updatedAt)],
+)
+
+// ─── Messages ────────────────────────────────────────────────
+export const messages = pgTable(
+  'messages',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+
+    role: text('role', { enum: ['user', 'agent', 'system'] }).notNull(),
+    agentId: text('agent_id').references(() => agents.id),
+
+    parts: jsonb('parts').$type<MessagePart[]>().notNull(),
+
+    status: text('status', { enum: ['streaming', 'complete', 'error', 'aborted'] }).notNull(),
+    parentMessageId: text('parent_message_id'),
+    mentionedAgentIds: jsonb('mentioned_agent_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+
+    runId: text('run_id'),
+
+    /** 这条消息（单 LLM 响应）的 token 用量。null 表示 user 消息 / 不上报的 mock / 旧数据 */
+    usage: jsonb('usage').$type<MessageUsage>(),
+
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_messages_conv_created').on(t.conversationId, t.createdAt)],
+)
+
+/** Per-message token usage —— 比 RunUsage 略简，单条 LLM 响应级别。 */
+export interface MessageUsage {
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+}
+
+// ─── Artifacts ───────────────────────────────────────────────
+export const artifacts = pgTable(
+  'artifacts',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+
+    type: text('type').$type<ArtifactType>().notNull(),
+    title: text('title').notNull(),
+    content: jsonb('content').$type<ArtifactContent>().notNull(),
+
+    version: integer('version').notNull().default(1),
+    parentArtifactId: text('parent_artifact_id'),
+
+    createdByAgentId: text('created_by_agent_id')
+      .notNull()
+      .references(() => agents.id),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_artifacts_conv').on(t.conversationId)],
+)
+
+// ─── Workspaces ──────────────────────────────────────────────
+export const workspaces = pgTable('workspaces', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id')
+    .notNull()
+    .unique()
+    .references(() => conversations.id, { onDelete: 'cascade' }),
+  rootPath: text('root_path').notNull(),
+  /**
+   * 'sandbox' — 隔离目录（.agenthub-data/workspaces/<convId>），默认
+   * 'local'   — 绑定用户机器上的真实目录
+   */
+  mode: text('mode', { enum: ['sandbox', 'local'] }).notNull().default('sandbox'),
+  /** mode='local' 时填，绝对路径；sandbox 时为 null */
+  boundPath: text('bound_path'),
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── Attachments (会话文件库) ─────────────────────────────────
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+
+    kind: text('kind', { enum: ['image', 'file'] }).notNull(),
+    fileName: text('file_name').notNull(),
+    filePath: text('file_path').notNull(),    // 相对 workspace.rootPath
+    size: integer('size').notNull(),
+    mimeType: text('mime_type').notNull(),
+
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_attachments_conv').on(t.conversationId)],
+)
+
+// ─── AgentRuns ───────────────────────────────────────────────
+export const agentRuns = pgTable(
+  'agent_runs',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    agentId: text('agent_id')
+      .notNull()
+      .references(() => agents.id),
+    triggerMessageId: text('trigger_message_id'),
+
+    status: text('status', { enum: ['created', 'queued', 'running', 'waiting_approval', 'complete', 'failed', 'aborted', 'cancelled', 'finalized'] }).notNull(),
+    error: text('error'),
+
+    parentRunId: text('parent_run_id'),
+
+    /** Token 使用量。run 完成时由 adapter 报告并由 AgentRunner 落库。null = 该 run 未上报（如 mock / 失败）。 */
+    usage: jsonb('usage').$type<RunUsage>(),
+
+    startedAt: integer('started_at').notNull(),
+    finishedAt: integer('finished_at'),
+  },
+  (t) => [index('idx_runs_parent').on(t.parentRunId)],
+)
+
+// ─── Tool Invocations ─────────────────────────────────────────
+export const toolInvocations = pgTable(
+  'tool_invocations',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull(),
+    agentId: text('agent_id')
+      .notNull()
+      .references(() => agents.id),
+    toolName: text('tool_name').notNull(),
+    status: text('status', { enum: ['running', 'complete', 'failed', 'aborted'] }).notNull(),
+    riskLevel: text('risk_level', { enum: ['low', 'medium', 'high'] }).notNull(),
+    approvalId: text('approval_id').references(() => projectApprovals.id, {
+      onDelete: 'set null',
+    }),
+    input: jsonb('input').$type<unknown>().notNull(),
+    inputHash: text('input_hash').notNull(),
+    receipt: jsonb('receipt').$type<Record<string, unknown> | null>(),
+    output: jsonb('output').$type<unknown>(),
+    outputHash: text('output_hash'),
+    errorJson: jsonb('error_json').$type<Record<string, unknown> | null>(),
+    createdAt: integer('created_at').notNull(),
+    startedAt: integer('started_at').notNull(),
+    finishedAt: integer('finished_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_tool_invocations_project_started').on(t.projectId, t.startedAt),
+    index('idx_tool_invocations_conv_started').on(t.conversationId, t.startedAt),
+    index('idx_tool_invocations_run_started').on(t.runId, t.startedAt),
+    index('idx_tool_invocations_tool_started').on(t.toolName, t.startedAt),
+    index('idx_tool_invocations_status_started').on(t.status, t.startedAt),
+  ],
+)
+
+// ─── Dispatch Tasks ───────────────────────────────────────────
+export const dispatchTasks = pgTable(
+  'dispatch_tasks',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    parentRunId: text('parent_run_id').notNull(),
+    childRunId: text('child_run_id'),
+    taskId: text('task_id').notNull(),
+    agentId: text('agent_id').references(() => agents.id),
+    planItem: jsonb('plan_item').$type<DispatchPlanItem>().notNull(),
+    currentState: text('current_state').$type<DispatchTaskState>().notNull(),
+    stateVersion: integer('state_version').notNull().default(0),
+    lastEventSequence: integer('last_event_sequence').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_dispatch_tasks_conv').on(t.conversationId),
+    index('idx_dispatch_tasks_parent').on(t.parentRunId),
+    uniqueIndex('uq_dispatch_tasks_parent_task').on(t.parentRunId, t.taskId),
+  ],
+)
+
+// ─── Task Events ──────────────────────────────────────────────
+export const taskEvents = pgTable(
+  'task_events',
+  {
+    eventOrdinal: serial('event_ordinal').primaryKey(),
+    id: text('id').notNull().unique(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    dispatchTaskRowId: text('dispatch_task_row_id')
+      .notNull()
+      .references(() => dispatchTasks.id, { onDelete: 'cascade' }),
+    runId: text('run_id').notNull(),
+    taskId: text('task_id').notNull(),
+    agentId: text('agent_id').references(() => agents.id),
+    sequence: integer('sequence').notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    type: text('type').notNull(),
+    actorType: text('actor_type').notNull(),
+    actorId: text('actor_id'),
+    correlationId: text('correlation_id').notNull(),
+    causationId: text('causation_id'),
+    idempotencyKey: text('idempotency_key'),
+    payload: jsonb('payload').$type<TaskEvent['payload']>().notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('uq_task_events_task_sequence').on(t.dispatchTaskRowId, t.sequence),
+    uniqueIndex('uq_task_events_task_idempotency')
+      .on(t.dispatchTaskRowId, t.idempotencyKey)
+      .where(isNotNull(t.idempotencyKey)),
+    index('idx_task_events_conv_created').on(t.conversationId, t.createdAt),
+    index('idx_task_events_conv_ordinal').on(t.conversationId, t.eventOrdinal),
+  ],
+)
+
+// ─── Pending Handoffs ─────────────────────────────────────────
+export const pendingHandoffs = pgTable(
+  'pending_handoffs',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    parentRunId: text('parent_run_id').notNull(),
+    sourceTaskId: text('source_task_id').notNull(),
+    fromAgentId: text('from_agent_id')
+      .notNull()
+      .references(() => agents.id),
+    suggestedToAgentId: text('suggested_to_agent_id').references(() => agents.id),
+    resolvedToAgentId: text('resolved_to_agent_id').references(() => agents.id),
+    originalRequest: jsonb('original_request').$type<AgentHandoffRequest>().notNull(),
+    editableDraft: jsonb('editable_draft')
+      .$type<PendingHandoff['editableDraft']>()
+      .notNull(),
+    agentSuggestedRisk: text('agent_suggested_risk').$type<PendingHandoff['agentSuggestedRisk']>(),
+    systemRiskLevel: text('system_risk_level').$type<RiskLevel>().notNull(),
+    systemRiskReasons: jsonb('system_risk_reasons').$type<RiskReason[]>().notNull(),
+    lineage: jsonb('lineage').$type<string[]>().notNull(),
+    handoffDepth: integer('handoff_depth').notNull(),
+    requestKey: text('request_key').notNull(),
+    dispatchKey: text('dispatch_key'),
+    requestedEventId: text('requested_event_id').notNull(),
+    pendingApprovalEventId: text('pending_approval_event_id'),
+    status: text('status', { enum: ['pending', 'approved', 'rejected', 'dispatched'] }).notNull(),
+    version: integer('version').notNull().default(0),
+    resolvedBy: text('resolved_by'),
+    dispatchedTaskId: text('dispatched_task_id'),
+    dispatchAttemptedAt: integer('dispatch_attempted_at'),
+    createdAt: integer('created_at').notNull(),
+    resolvedAt: integer('resolved_at'),
+  },
+  (t) => [
+    index('idx_pending_handoffs_conv_status').on(t.conversationId, t.status),
+    uniqueIndex('uq_pending_handoffs_request_key').on(t.requestKey),
+    uniqueIndex('uq_pending_handoffs_dispatch_key')
+      .on(t.dispatchKey)
+      .where(isNotNull(t.dispatchKey)),
+  ],
+)
+
+/** RunUsage —— 一次 run 累计的 token 用量。所有字段 0+ 整数；不返回的字段 0 不是 null（聚合好处理）。 */
+export interface RunUsage {
+  inputTokens: number
+  outputTokens: number
+  /** Anthropic prompt caching: 写入缓存的 tokens（贵） */
+  cacheCreationTokens: number
+  /** Anthropic prompt caching: 命中缓存的 tokens（便宜）；DeepSeek 的 prompt_cache_hit_tokens 也映射到这里 */
+  cacheReadTokens: number
+  /** 用于上下文窗口仪表的最近一次「input prompt 长度」（不是累计），方便 UI 显示 ctx X/200k */
+  lastInputTokens?: number
+  /** 实际使用的模型 id；不同 run 可能不同（agent 配置改过 / 第三方网关动态路由），用来归类 */
+  model?: string
+}
+
+// ─── Conversation context summaries ────────────────────────────────────────
+export const contextSummaries = pgTable(
+  'conversation_context_summaries',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    summary: text('summary').notNull(),
+    coveredUntilMessageId: text('covered_until_message_id').notNull(),
+    coveredUntilCreatedAt: integer('covered_until_created_at').notNull(),
+    sourceMessageCount: integer('source_message_count').notNull(),
+    tokenEstimate: integer('token_estimate').notNull(),
+    modelProvider: text('model_provider').$type<ModelProvider>(),
+    modelId: text('model_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_context_summaries_conv_created').on(t.conversationId, t.createdAt)],
+)
+
+// ─── AppSettings (全局 API key / endpoint) ──────────────────
+export const appSettings = pgTable('app_settings', {
+  id: text('id').primaryKey(),                      // 永远 = 'singleton'
+  anthropicApiKey: text('anthropic_api_key'),
+  anthropicBaseUrl: text('anthropic_base_url'),
+  openaiApiKey: text('openai_api_key'),
+  deepseekApiKey: text('deepseek_api_key'),
+  arkApiKey: text('ark_api_key'),
+  companionMode: text('companion_mode', { enum: ['off', 'lan', 'tailnet'] }).notNull().default('off'),
+  mobileDeviceToken: text('mobile_device_token'),
+  deploymentPublishEnabled: boolean('deployment_publish_enabled')
+    .notNull()
+    .default(false),
+  deploymentPublishDir: text('deployment_publish_dir'),
+  deploymentPublicBaseUrl: text('deployment_public_base_url'),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export type AppSettingsRow = typeof appSettings.$inferSelect
+export type AppSettingsInsert = typeof appSettings.$inferInsert
+
+// ─── Agent Skills (Phase 1: Skill system) ───────────────────
+export const agentSkills = pgTable(
+  'agent_skills',
+  {
+    id: text('id').primaryKey(),
+    agentId: text('agent_id').references(() => agents.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    content: text('content').notNull(),
+    triggerKeywords: jsonb('trigger_keywords')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    tags: jsonb('tags').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    useCount: integer('use_count').notNull().default(0),
+    successRate: real('success_rate').notNull().default(0),
+    lastUsedAt: integer('last_used_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_agent_skills_agent').on(t.agentId),
+    index('idx_agent_skills_name').on(t.name),
+  ],
+)
+
+// ─── PAAC Projects ───────────────────────────────────────────
+export const projects = pgTable(
+  'projects',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    goal: text('goal').notNull(),
+    status: text('status', {
+      enum: [
+        'DRAFT',
+        'DISCOVERY',
+        'PLANNING',
+        'EXECUTING',
+        'VERIFYING',
+        'AWAITING_APPROVAL',
+        'DEPLOYING',
+        'COMPLETED',
+        'PAUSED',
+        'FAILED',
+        'TERMINATED',
+      ],
+    }).notNull(),
+    statusReason: text('status_reason'),
+    primaryConversationId: text('primary_conversation_id').references(() => conversations.id, {
+      onDelete: 'set null',
+    }),
+    workspaceId: text('workspace_id'),
+    ownerId: text('owner_id').notNull().default('local-user'),
+    autonomyLevel: integer('autonomy_level').notNull().default(1),
+    budgetTokens: integer('budget_tokens'),
+    budgetCostMicros: integer('budget_cost_micros'),
+    spentTokens: integer('spent_tokens').notNull().default(0),
+    spentCostMicros: integer('spent_cost_micros').notNull().default(0),
+    version: integer('version').notNull().default(1),
+
+    // ── V3 生产化字段 ──────────────────────────────────────
+    /** 所属组织 ID（多租户隔离用） */
+    orgId: text('org_id'),
+    /** 创建者用户 ID */
+    createdBy: text('created_by'),
+    /** 最后更新者用户 ID */
+    updatedBy: text('updated_by'),
+
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_projects_status_updated').on(t.status, t.updatedAt),
+    index('idx_projects_owner_updated').on(t.ownerId, t.updatedAt),
+  ],
+)
+
+// ─── PAAC Project Tasks ──────────────────────────────────────
+export const projectTasks = pgTable(
+  'project_tasks',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description'),
+    status: text('status', {
+      enum: ['DRAFT', 'READY', 'WAITING_DEPENDENCY', 'BLOCKED', 'RUNNING', 'REVIEW_REQUIRED', 'COMPLETED', 'FAILED', 'CANCELLED'],
+    }).notNull(),
+    kind: text('kind').notNull().default('implementation'),
+    assigneeAgentId: text('assignee_agent_id').references(() => agents.id),
+    role: text('role', { enum: ['pm', 'architect', 'developer', 'reviewer', 'qa'] }).notNull().default('developer'),
+    acceptanceCriteria: text('acceptance_criteria').notNull().default('[]'),
+    expectedArtifacts: text('expected_artifacts').notNull().default('[]'),
+    leaseOwner: text('lease_owner'),
+    leaseExpiresAt: integer('lease_expires_at'),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    completedAt: integer('completed_at'),
+  },
+  (t) => [
+    index('idx_project_tasks_project_status').on(t.projectId, t.status, t.updatedAt),
+    index('idx_project_tasks_lease').on(t.status, t.leaseExpiresAt),
+  ],
+)
+
+export const projectTaskDependencies = pgTable(
+  'project_task_dependencies',
+  {
+    taskId: text('task_id')
+      .notNull()
+      .references(() => projectTasks.id, { onDelete: 'cascade' }),
+    dependsOnTaskId: text('depends_on_task_id')
+      .notNull()
+      .references(() => projectTasks.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('uq_project_task_dependencies').on(t.taskId, t.dependsOnTaskId),
+    index('idx_project_task_dependencies_depends_on').on(t.dependsOnTaskId),
+  ],
+)
+
+// ─── PAAC Project Events And Approvals ───────────────────────
+export const projectEvents = pgTable(
+  'project_events',
+  {
+    eventOrdinal: serial('event_ordinal').primaryKey(),
+    id: text('id').notNull().unique(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    taskId: text('task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
+    type: text('type').notNull(),
+    actorType: text('actor_type', { enum: ['system', 'user', 'agent', 'tool'] }).notNull(),
+    actorId: text('actor_id'),
+    idempotencyKey: text('idempotency_key'),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_project_events_project_ordinal').on(t.projectId, t.eventOrdinal),
+    uniqueIndex('uq_project_events_idempotency')
+      .on(t.projectId, t.idempotencyKey)
+      .where(isNotNull(t.idempotencyKey)),
+  ],
+)
+
+export const projectEventOutbox = pgTable(
+  'project_event_outbox',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => projectEvents.id, { onDelete: 'cascade' })
+      .unique(),
+    eventOrdinal: integer('event_ordinal').notNull(),
+    consumerKey: text('consumer_key').notNull().default('project_replay'),
+    status: text('status', { enum: ['pending', 'dispatched', 'failed'] }).notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    availableAt: integer('available_at').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    lastError: text('last_error'),
+    createdAt: integer('created_at').notNull(),
+    dispatchedAt: integer('dispatched_at'),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_project_event_outbox_project_status').on(t.projectId, t.status, t.availableAt),
+    index('idx_project_event_outbox_project_ordinal').on(t.projectId, t.eventOrdinal),
+  ],
+)
+
+export const projectApprovals = pgTable(
+  'project_approvals',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    taskId: text('task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
+    status: text('status', { enum: ['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED'] }).notNull(),
+    riskLevel: text('risk_level', { enum: ['low', 'medium', 'high'] }).notNull(),
+    request: jsonb('request').$type<Record<string, unknown>>().notNull(),
+    resolvedBy: text('resolved_by'),
+    decisionReason: text('decision_reason'),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    resolvedAt: integer('resolved_at'),
+  },
+  (t) => [index('idx_project_approvals_project_status').on(t.projectId, t.status, t.createdAt)],
+)
+
+export const projectCheckpoints = pgTable(
+  'project_checkpoints',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    summary: text('summary'),
+    snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_project_checkpoints_project_created').on(t.projectId, t.createdAt)],
+)
+
+export const projectRecoveryDecisions = pgTable(
+  'project_recovery_decisions',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    checkpointId: text('checkpoint_id').references(() => projectCheckpoints.id, { onDelete: 'set null' }),
+    action: text('action', {
+      enum: ['create_checkpoint', 'release_expired_leases', 'requeue_failed_tasks'],
+    }).notNull(),
+    status: text('status', { enum: ['applied', 'noop', 'failed'] }).notNull(),
+    actorId: text('actor_id').notNull(),
+    reason: text('reason'),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_project_recovery_decisions_project_created').on(t.projectId, t.createdAt),
+    index('idx_project_recovery_decisions_project_action').on(t.projectId, t.action, t.createdAt),
+  ],
+)
+
+export const artifactProvenance = pgTable(
+  'artifact_provenance',
+  {
+    id: text('id').primaryKey(),
+    artifactId: text('artifact_id')
+      .notNull()
+      .references(() => artifacts.id, { onDelete: 'cascade' })
+      .unique(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    sourceKind: text('source_kind', { enum: ['agent_tool', 'user_edit', 'system_generated'] }).notNull(),
+    agentId: text('agent_id').references(() => agents.id),
+    runId: text('run_id'),
+    taskId: text('task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
+    toolInvocationId: text('tool_invocation_id').references(() => toolInvocations.id, {
+      onDelete: 'set null',
+    }),
+    receipt: jsonb('receipt').$type<Record<string, unknown> | null>(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_artifact_provenance_project_created').on(t.projectId, t.createdAt),
+    index('idx_artifact_provenance_artifact').on(t.artifactId),
+  ],
+)
+
+export const projectReleaseManifests = pgTable(
+  'project_release_manifests',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('idx_project_release_manifests_project_created').on(t.projectId, t.createdAt)],
+)
+
+// ─── Project Memory (Phase 1: Cross-session memory) ─────────
+export const projectMemories = pgTable(
+  'project_memories',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    type: text('type', { enum: ['fact', 'decision', 'lesson', 'convention'] }).notNull(),
+    content: text('content').notNull(),
+    source: text('source', { enum: ['agent', 'user', 'retro'] }).notNull(),
+    sourceSessionId: text('source_session_id'),
+    relevanceScore: integer('relevance_score').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [index('idx_project_memories_project').on(t.projectId, t.type)],
+)
+
+// ─── Session Retros (Phase 1: Conversation retrospectives) ───
+export const sessionRetros = pgTable(
+  'session_retros',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').notNull(),
+    summary: text('summary').notNull().default(''),
+    keyDecisions: jsonb('key_decisions')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    artifactIds: jsonb('artifact_ids')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    pitfalls: jsonb('pitfalls').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    lessonsLearned: jsonb('lessons_learned')
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    agentPerformance: jsonb('agent_performance')
+      .$type<Record<string, number>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    createdAt: integer('created_at').notNull(),
+    modelUsed: text('model_used'),
+    tokenUsage: integer('token_usage'),
+  },
+  (t) => [index('idx_session_retros_project').on(t.projectId, t.createdAt)],
+)
+
+// ─── Worker / Workspace ──────────────────────────────────────
+export const workerNodes = pgTable('worker_nodes', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  kind: text('kind', {
+    enum: ['local', 'cloud_vm', 'team_machine', 'home_server'],
+  })
+    .$type<'local' | 'cloud_vm' | 'team_machine' | 'home_server'>()
+    .notNull()
+    .default('local'),
+  status: text('status', {
+    enum: ['online', 'busy', 'standby', 'offline', 'private'],
+  })
+    .$type<'online' | 'busy' | 'standby' | 'offline' | 'private'>()
+    .notNull()
+    .default('offline'),
+  endpoint: text('endpoint'),
+  cpuPercent: integer('cpu_percent'),
+  memoryUsedMb: integer('memory_used_mb'),
+  memoryTotalMb: integer('memory_total_mb'),
+  capabilities: text('capabilities').notNull().default('[]'),
+  currentTaskId: text('current_task_id'),
+  lastHeartbeatAt: integer('last_heartbeat_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export const workerLeases = pgTable('worker_leases', {
+  id: text('id').primaryKey(),
+  workerId: text('worker_id')
+    .notNull()
+    .references(() => workerNodes.id),
+  taskId: text('task_id').notNull(),
+  projectId: text('project_id').notNull(),
+  status: text('status', {
+    enum: ['active', 'released', 'expired', 'failed'],
+  })
+    .$type<'active' | 'released' | 'expired' | 'failed'>()
+    .notNull()
+    .default('active'),
+  acquiredAt: integer('acquired_at').notNull(),
+  expiresAt: integer('expires_at'),
+  releasedAt: integer('released_at'),
+  createdAt: integer('created_at').notNull(),
+})
+
+export const reviewResults = pgTable('review_results', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id').notNull(),
+  taskId: text('task_id').notNull(),
+  runId: text('run_id'),
+  workspaceId: text('workspace_id'),
+  branchName: text('branch_name'),
+  commitSha: text('commit_sha'),
+  changedFilesJson: text('changed_files_json').notNull().default('[]'),
+  diffSummary: text('diff_summary'),
+  testResultArtifactId: text('test_result_artifact_id'),
+  riskNotes: text('risk_notes'),
+  status: text('status', {
+    enum: ['pending', 'approved', 'rejected', 'retry_requested', 'merged'],
+  })
+    .$type<'pending' | 'approved' | 'rejected' | 'retry_requested' | 'merged'>()
+    .notNull()
+    .default('pending'),
+  createdAt: integer('created_at').notNull(),
+  decidedAt: integer('decided_at'),
+  decidedBy: text('decided_by'),
+})
+
+// ─── 类型导出（推断行类型）─────────────────────────────────
+export type AgentRow = typeof agents.$inferSelect
+export type AgentInsert = typeof agents.$inferInsert
+
+export type ConversationRow = typeof conversations.$inferSelect
+export type ConversationInsert = typeof conversations.$inferInsert
+
+export type ProjectRow = typeof projects.$inferSelect
+export type ProjectInsert = typeof projects.$inferInsert
+export type ProjectTaskRow = typeof projectTasks.$inferSelect
+export type ProjectTaskInsert = typeof projectTasks.$inferInsert
+export type ProjectTaskDependencyRow = typeof projectTaskDependencies.$inferSelect
+export type ProjectTaskDependencyInsert = typeof projectTaskDependencies.$inferInsert
+export type ProjectEventRow = typeof projectEvents.$inferSelect
+export type ProjectEventInsert = typeof projectEvents.$inferInsert
+export type ProjectEventOutboxRow = typeof projectEventOutbox.$inferSelect
+export type ProjectEventOutboxInsert = typeof projectEventOutbox.$inferInsert
+export type ProjectApprovalRow = typeof projectApprovals.$inferSelect
+export type ProjectApprovalInsert = typeof projectApprovals.$inferInsert
+export type ProjectCheckpointRow = typeof projectCheckpoints.$inferSelect
+export type ProjectCheckpointInsert = typeof projectCheckpoints.$inferInsert
+export type ProjectRecoveryDecisionRow = typeof projectRecoveryDecisions.$inferSelect
+export type ProjectRecoveryDecisionInsert = typeof projectRecoveryDecisions.$inferInsert
+export type ArtifactProvenanceRow = typeof artifactProvenance.$inferSelect
+export type ArtifactProvenanceInsert = typeof artifactProvenance.$inferInsert
+export type ProjectReleaseManifestRow = typeof projectReleaseManifests.$inferSelect
+export type ProjectReleaseManifestInsert = typeof projectReleaseManifests.$inferInsert
+
+export interface ConversationWithMeta extends ConversationRow {
+  workspaceMode: 'sandbox' | 'local'
+  workspaceBoundPath: string | null
+}
+
+export type MessageRow = typeof messages.$inferSelect
+export type MessageInsert = typeof messages.$inferInsert
+
+export type ArtifactRow = typeof artifacts.$inferSelect
+export type ArtifactInsert = typeof artifacts.$inferInsert
+
+export type WorkspaceRow = typeof workspaces.$inferSelect
+export type WorkspaceInsert = typeof workspaces.$inferInsert
+
+export type AttachmentRow = typeof attachments.$inferSelect
+export type AttachmentInsert = typeof attachments.$inferInsert
+
+export type AgentRunRow = typeof agentRuns.$inferSelect
+export type AgentRunInsert = typeof agentRuns.$inferInsert
+export type ToolInvocationRow = typeof toolInvocations.$inferSelect
+export type ToolInvocationInsert = typeof toolInvocations.$inferInsert
+
+export type DispatchTaskRow = typeof dispatchTasks.$inferSelect
+export type DispatchTaskInsert = typeof dispatchTasks.$inferInsert
+
+export type TaskEventRow = typeof taskEvents.$inferSelect
+export type TaskEventInsert = typeof taskEvents.$inferInsert
+
+export type PendingHandoffRow = typeof pendingHandoffs.$inferSelect
+export type PendingHandoffInsert = typeof pendingHandoffs.$inferInsert
+
+export type ContextSummaryRow = typeof contextSummaries.$inferSelect
+export type ContextSummaryInsert = typeof contextSummaries.$inferInsert
+
+export type McpServerRow = typeof mcpServers.$inferSelect
+export type McpServerInsert = typeof mcpServers.$inferInsert
+
+export type AgentSkillRow = typeof agentSkills.$inferSelect
+export type AgentSkillInsert = typeof agentSkills.$inferInsert
+
+export type ProjectMemoryRow = typeof projectMemories.$inferSelect
+export type ProjectMemoryInsert = typeof projectMemories.$inferInsert
+
+export type SessionRetroRow = typeof sessionRetros.$inferSelect
+export type SessionRetroInsert = typeof sessionRetros.$inferInsert
+
+export type WorkerNodeRow = typeof workerNodes.$inferSelect
+export type WorkerNodeInsert = typeof workerNodes.$inferInsert
+export type WorkerLeaseRow = typeof workerLeases.$inferSelect
+export type WorkerLeaseInsert = typeof workerLeases.$inferInsert
+export type ReviewResultRow = typeof reviewResults.$inferSelect
+export type ReviewResultInsert = typeof reviewResults.$inferInsert
+
+// ─── Cron Jobs ────────────────────────────────────────────────
+export const cronJobs = pgTable('cron_jobs', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  schedule: text('schedule').notNull(),
+  prompt: text('prompt').notNull(),
+  skillIds: jsonb('skill_ids').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  agentId: text('agent_id')
+    .notNull()
+    .references(() => agents.id),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  enabled: boolean('enabled').notNull().default(true),
+  lastRunAt: integer('last_run_at'),
+  lastRunStatus: text('last_run_status', { enum: ['success', 'failed'] }),
+  nextRunAt: integer('next_run_at').notNull(),
+
+  // ── V3 生产化字段 ──────────────────────────────────────
+  /** 所属组织 ID（多租户隔离用） */
+  orgId: text('org_id'),
+  /** 创建者用户 ID */
+  createdBy: text('created_by'),
+  /** 最后更新者用户 ID */
+  updatedBy: text('updated_by'),
+
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+// ─── Webhook Subscriptions ────────────────────────────────────
+export const webhookSubscriptions = pgTable('webhook_subscriptions', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  path: text('path').notNull().unique(),
+  secret: text('secret').notNull(),
+  prompt: text('prompt').notNull(),
+  skillIds: jsonb('skill_ids').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  agentId: text('agent_id')
+    .notNull()
+    .references(() => agents.id),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => conversations.id),
+  enabled: boolean('enabled').notNull().default(true),
+
+  // ── V3 生产化字段 ──────────────────────────────────────
+  /** 所属组织 ID（多租户隔离用） */
+  orgId: text('org_id'),
+  /** 创建者用户 ID */
+  createdBy: text('created_by'),
+  /** 最后更新者用户 ID */
+  updatedBy: text('updated_by'),
+
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+// ─── Webhook Events ───────────────────────────────────────────
+export const webhookEvents = pgTable('webhook_events', {
+  id: text('id').primaryKey(),
+  subscriptionId: text('subscription_id')
+    .notNull()
+    .references(() => webhookSubscriptions.id),
+  payload: text('payload').notNull(),
+  status: text('status', { enum: ['received', 'processing', 'completed', 'failed'] })
+    .notNull()
+    .default('received'),
+  runId: text('run_id'),
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── Review Cycles ─────────────────────────────────────────
+export const reviewCycles = pgTable('review_cycles', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => conversations.id, { onDelete: 'cascade' }),
+  reviewerAgentId: text('reviewer_agent_id').references(() => agents.id),
+  revieweeAgentId: text('reviewee_agent_id')
+    .notNull()
+    .references(() => agents.id),
+  trigger: text('trigger', { enum: ['auto', 'manual'] }).notNull(),
+  status: text('status', { enum: ['pending', 'in_progress', 'completed', 'rejected'] }).notNull(),
+  reviewPrompt: text('review_prompt'),
+  feedback: text('feedback'),
+  strengths: jsonb('strengths').$type<string[]>(),
+  improvements: jsonb('improvements').$type<string[]>(),
+  createdAt: integer('created_at').notNull(),
+  completedAt: integer('completed_at'),
+})
+
+// ─── Audit Events ────────────────────────────────────────────
+export const auditEvents = pgTable(
+  'audit_events',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id'),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    action: text('action').notNull(),
+    actorId: text('actor_id'),
+    metadata: text('metadata'),
+    eventOrdinal: integer('event_ordinal').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_audit_events_project_ordinal').on(t.projectId, t.eventOrdinal),
+    index('idx_audit_events_entity').on(t.entityType, t.entityId, t.eventOrdinal),
+    index('idx_audit_events_action').on(t.action, t.createdAt),
+  ],
+)
+
+// ─── Cron/Webhook 类型导出 ────────────────────────────────────
+export type CronJobRow = typeof cronJobs.$inferSelect
+export type CronJobInsert = typeof cronJobs.$inferInsert
+
+export type WebhookSubscriptionRow = typeof webhookSubscriptions.$inferSelect
+export type WebhookSubscriptionInsert = typeof webhookSubscriptions.$inferInsert
+
+// ─── Profiles (Phase 4: Multi-Profile) ─────────────────────────
+export const profiles = pgTable('profiles', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  description: text('description').notNull().default(''),
+  config: jsonb('config')
+    .$type<{
+      defaultModel?: string
+      defaultProvider?: string
+      defaultAgentId?: string
+      theme?: 'light' | 'dark' | 'system'
+      locale?: string
+    }>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  isActive: boolean('is_active').notNull().default(false),
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── Notification Channels (Phase 5: Notifications) ────────────
+export const notificationChannels = pgTable('notification_channels', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  type: text('type', { enum: ['webhook', 'email', 'feishu', 'telegram'] }).notNull(),
+  config: jsonb('config')
+    .$type<{
+      url?: string
+      secret?: string
+      email?: string
+      chat_id?: string
+      token?: string
+      enabledEvents?: string[]
+    }>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  enabled: boolean('enabled').notNull().default(true),
+  createdAt: integer('created_at').notNull(),
+})
+
+// ─── Phase 4-5 类型导出 ────────────────────────────────────────
+export type ProfileRow = typeof profiles.$inferSelect
+export type ProfileInsert = typeof profiles.$inferInsert
+
+export type NotificationChannelRow = typeof notificationChannels.$inferSelect
+export type NotificationChannelInsert = typeof notificationChannels.$inferInsert
+
+export type WebhookEventRow = typeof webhookEvents.$inferSelect
+export type WebhookEventInsert = typeof webhookEvents.$inferInsert
+
+export type ReviewCycleRow = typeof reviewCycles.$inferSelect
+export type ReviewCycleInsert = typeof reviewCycles.$inferInsert
+
+export type GitHubConnectionRow = typeof githubConnections.$inferSelect
+export type GitHubConnectionInsert = typeof githubConnections.$inferInsert
+export type GitHubPrRow = typeof githubPrs.$inferSelect
+export type GitHubPrInsert = typeof githubPrs.$inferInsert
+
+export type AuditEventRow = typeof auditEvents.$inferSelect
+export type AuditEventInsert = typeof auditEvents.$inferInsert
+
+// ─── V2.3/2.4 type exports ──────────────────────────────────────
+export type McpServerConfigRow = typeof mcpServerConfigs.$inferSelect
+export type McpServerConfigInsert = typeof mcpServerConfigs.$inferInsert
+export type NotificationEventRow = typeof notificationEvents.$inferSelect
+export type NotificationEventInsert = typeof notificationEvents.$inferInsert
+export type WebhookDeliveryRow = typeof webhookDeliveries.$inferSelect
+export type WebhookDeliveryInsert = typeof webhookDeliveries.$inferInsert
+export type CronRunRow = typeof cronRuns.$inferSelect
+export type CronRunInsert = typeof cronRuns.$inferInsert
+export type ExportJobRow = typeof exportJobs.$inferSelect
+export type ExportJobInsert = typeof exportJobs.$inferInsert
+
+// ─── MCP Server Configs (V2.3) ─────────────────────────────────
+export const mcpServerConfigs = pgTable('mcp_server_configs', {
+  id: text('id').primaryKey(),
+  mcp_server_id: text('mcp_server_id').notNull().references(() => mcpServers.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  value: text('value').notNull(),
+  created_at: integer('created_at').notNull(),
+  updated_at: integer('updated_at').notNull(),
+})
+
+// ─── V2 Tables ──────────────────────────────────────────────────
+export const mobileSessions = pgTable('mobile_sessions', {
+  id: text('id').primaryKey(),
+  device_name: text('device_name').notNull(),
+  device_type: text('device_type'),
+  pairing_token_hash: text('pairing_token_hash').notNull(),
+  expires_at: integer('expires_at').notNull(),
+  last_seen_at: integer('last_seen_at'),
+  revoked_at: integer('revoked_at'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const githubConnections = pgTable('github_connections', {
+  id: text('id').primaryKey(),
+  project_id: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  owner: text('owner').notNull(),
+  repo: text('repo').notNull(),
+  default_branch: text('default_branch').notNull().default('main'),
+  token_secret_ref: text('token_secret_ref'),
+  status: text('status').notNull().default('pending'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const githubPrs = pgTable('github_prs', {
+  id: text('id').primaryKey(),
+  project_id: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  run_id: text('run_id'),
+  branch: text('branch').notNull(),
+  commit_sha: text('commit_sha'),
+  pr_url: text('pr_url'),
+  pr_number: integer('pr_number'),
+  status: text('status').notNull().default('draft'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const notificationEvents = pgTable('notification_events', {
+  id: text('id').primaryKey(),
+  project_id: text('project_id'),
+  event_type: text('event_type').notNull(),
+  channel: text('channel').notNull(),
+  title: text('title').notNull(),
+  body: text('body'),
+  status: text('status').notNull().default('pending'),
+  delivered_at: integer('delivered_at'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const webhookDeliveries = pgTable('webhook_deliveries', {
+  id: text('id').primaryKey(),
+  subscription_id: text('subscription_id').notNull().references(() => webhookSubscriptions.id, { onDelete: 'cascade' }),
+  event_id: text('event_id').notNull(),
+  payload_hash: text('payload_hash'),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  last_error: text('last_error'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const cronRuns = pgTable('cron_runs', {
+  id: text('id').primaryKey(),
+  cron_job_id: text('cron_job_id').notNull().references(() => cronJobs.id, { onDelete: 'cascade' }),
+  run_id: text('run_id'),
+  trigger_time: integer('trigger_time').notNull(),
+  status: text('status').notNull().default('running'),
+  error: text('error'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const exportJobs = pgTable('export_jobs', {
+  id: text('id').primaryKey(),
+  project_id: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  export_type: text('export_type').notNull(),
+  status: text('status').notNull().default('pending'),
+  file_path: text('file_path'),
+  file_size: integer('file_size'),
+  redaction_level: text('redaction_level').notNull().default('full'),
+  error: text('error'),
+  created_at: integer('created_at').notNull(),
+  completed_at: integer('completed_at'),
+})
+
+// ─── V2.7 Feedback Events ───────────────────────────────────────
+export const feedbackEvents = pgTable(
+  'feedback_events',
+  {
+    id: text('id').primaryKey(),
+    type: text('type', { enum: ['bug', 'feature', 'improvement', 'other'] }).notNull(),
+    description: text('description').notNull(),
+    logSummary: text('log_summary'),
+    screenshot: text('screenshot'),
+    status: text('status').notNull().default('new'),
+    source: text('source').notNull().default('web'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_feedback_events_type').on(t.type),
+    index('idx_feedback_events_created').on(t.createdAt),
+  ],
+)
+
+export type FeedbackEventRow = typeof feedbackEvents.$inferSelect
+export type FeedbackEventInsert = typeof feedbackEvents.$inferInsert

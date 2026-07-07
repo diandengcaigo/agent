@@ -24,7 +24,7 @@ export default function Home() {
 
   return (
     <WorkspaceFrame>
-      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-[28px]">
+      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <Sidebar />
         <ChatPanel />
         <FileExplorerPanel />

@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
@@ -44,13 +44,34 @@ export function isPathWithin(child: string, parent: string): boolean {
 }
 
 /**
- * 把 target（可相对、可绝对）解析为绝对路径，并强制落在 workspace 的 effective cwd 子树内。
- * 越权返回 null（调用方决定怎么响应）。
+ * 检查路径是否存在 symlink 逃逸 —— 解析 realpath 后确认仍在 workspace 子树内。
+ * 如果路径不存在（ENOENT），静默通过（不存在即无逃逸风险）。
  */
+export function assertNoSymlinkEscape(absPath: string, workspaceRoot: string): void {
+  let realPath: string
+  try {
+    realPath = realpathSync(absPath)
+  } catch {
+    // 路径不存在 —— 无 symlink 逃逸风险
+    return
+  }
+  if (!isPathWithin(realPath, workspaceRoot)) {
+    throw new WorkspacePathError(
+      `Symlink escape detected: symlink at "${absPath}" resolves to "${realPath}" which is outside workspace`,
+      'PATH_OUTSIDE_WORKSPACE',
+    )
+  }
+}
+
 export function resolveSafePath(workspace: WorkspaceRow, target: string): string | null {
   const cwd = getEffectiveCwd(workspace)
   const abs = path.isAbsolute(target) ? path.resolve(target) : path.resolve(cwd, target)
   if (!isPathWithin(abs, cwd)) return null
+  try {
+    assertNoSymlinkEscape(abs, cwd)
+  } catch {
+    return null
+  }
   return abs
 }
 
@@ -59,6 +80,8 @@ export function assertPathWithinWorkspace(workspace: WorkspaceRow, target: strin
   if (!resolved) {
     throw new WorkspacePathError(`Path "${target}" is outside workspace`, 'PATH_OUTSIDE_WORKSPACE')
   }
+  // 额外显式调用 assertNoSymlinkEscape，覆盖 resolveSafePath 不做逃逸检测的场景
+  assertNoSymlinkEscape(resolved, getEffectiveCwd(workspace))
   return resolved
 }
 
@@ -159,7 +182,7 @@ function getSystemRoots(): string[] {
 }
 
 function getSensitiveSegments(): string[] {
-  const shared = ['.ssh', '.aws', '.gcloud', '.kube', '.gnupg', '.docker', '.azure']
+  const shared = ['.ssh', '.aws', '.gcloud', '.kube', '.gnupg', '.docker', '.azure', '.env', '.env.local', '.env.production', '.env.development']
   if (IS_WIN) {
     return [
       ...shared,
@@ -179,16 +202,27 @@ function getSensitiveSegments(): string[] {
 }
 
 /**
+ * 检查文件名是否以 .env 开头。
+ * 匹配 .env, .env.local, .env.production, .env.development 等。
+ */
+export function isDotEnvFile(absPath: string): boolean {
+  return path.basename(absPath).startsWith('.env')
+}
+
+/**
  * 拒绝几类明显敏感的目录：
  *  - 用户的 ssh / aws / gcloud / Windows 凭证等
- *  - 系统级目录（POSIX: /etc, /System, /usr...; Windows: 每盘符的 \Windows, \Program Files, \$Recycle.Bin... + \ProgramData）
- *  - UNC 设备路径（\\?\ / \\.\）一律拒
+ *  - .env 文件（含 .env.local, .env.production 等）
+ *  - 系统级目录（POSIX: /etc, /System, /usr...; Windows: 每盘符的 \\Windows, \\Program Files, \\$Recycle.Bin... + \\ProgramData）
+ *  - UNC 设备路径（\\\\?\\ / \\\\.\\）一律拒
  *  - 用户 home 本身（让用户至少进一层）
  *
  * 这是「软安全」—— 不阻止恶意路径（用户都能直接编辑 DB 绕过），只是把
  * 「随手填错」的坑挡掉。
  */
 export function isPathSafe(absPath: string): boolean {
+  // .env 文件直接拒（通常位于项目根目录，不应被读取）
+  if (isDotEnvFile(absPath)) return false
   const home = path.resolve(homedir())
   const normalized = path.resolve(absPath)
 

@@ -63,14 +63,14 @@ export async function getProjectRecoverySnapshot(projectId: string): Promise<Pro
   const now = Date.now()
   return {
     generatedAt: now,
-    taskCounts: countBy(tasks, ['READY', 'WAITING_DEPENDENCY', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED']),
-    approvalCounts: countBy(approvals, ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']),
+    taskCounts: countBy(tasks, ['DRAFT', 'READY', 'WAITING_DEPENDENCY', 'BLOCKED', 'RUNNING', 'REVIEW_REQUIRED', 'COMPLETED', 'FAILED', 'CANCELLED']),
+    approvalCounts: countBy(approvals, ['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED']),
     outboxCounts: countBy(outbox, ['pending', 'dispatched', 'failed']),
     expiredLeaseTaskIds: tasks
       .filter((task) => task.status === 'RUNNING' && task.leaseExpiresAt !== null && task.leaseExpiresAt < now)
       .map((task) => task.id),
     failedTaskIds: tasks.filter((task) => task.status === 'FAILED').map((task) => task.id),
-    pendingApprovalIds: approvals.filter((approval) => approval.status === 'PENDING').map((approval) => approval.id),
+    pendingApprovalIds: approvals.filter((approval) => approval.status === 'REQUESTED').map((approval) => approval.id),
     latestEventOrdinal: events[0]?.eventOrdinal ?? null,
   }
 }

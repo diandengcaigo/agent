@@ -1,12 +1,10 @@
 'use client'
 
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock, Copy, Download, ExternalLink, Eye, FileCode, FileText, FolderGit2, FolderTree, GitCompare, History, Image as ImageIcon, Layers, Loader2, Maximize, Pencil, Presentation, RefreshCw, RotateCcw, Save, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Eye, FileCode, FolderGit2, FolderTree, GitCompare, History, Loader2, Maximize, Pencil, RefreshCw, X, ZoomIn, ZoomOut } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useTheme } from 'next-themes'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import ReactDiffViewer, { DiffMethod } from 'react-diff-viewer-continued'
 
-import { buildDiffStyles } from '@/components/diff-viewer-styles'
 import { getFileIcon } from '@/components/file-explorer-panel'
 import { Markdown } from '@/components/markdown'
 import { Button } from '@/components/ui/button'
@@ -14,15 +12,21 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import type { ArtifactRow } from '@/db/schema'
 import { createArtifactVersion, fetchArtifactVersions, workspaceReadFile, workspaceWriteFile } from '@/lib/api'
 import { artifactPreviewPath } from '@/lib/artifact-preview'
-import { highlightToHtml, normalizeLang } from '@/lib/highlighter'
+import { normalizeLang } from '@/lib/highlighter'
 import { cn } from '@/lib/utils'
-import { buildArtifactVersionDiff } from '@/shared/artifact-version-diff'
 import { formatMermaidError } from '@/shared/mermaid-normalize'
 import { normalizePptDeck, toEditablePptContent } from '@/shared/ppt-normalize'
 import { detectBulletTone, resolvePptTheme } from '@/shared/ppt-theme'
-import type { ArtifactContent, DiffHunk, PptBlock, PptColumnBlock, PptTheme, PptTone } from '@/shared/types'
+import type { ArtifactContent, PptBlock, PptColumnBlock, PptTheme, PptTone } from '@/shared/types'
 import type { NormalizedPptSlide } from '@/shared/ppt-normalize'
 import { useAppStore } from '@/stores/app-store'
+
+// ─── 子组件（从 artifact/ 目录拆分） ─────────────────
+import { VersionCompareView, DiffArtifactView } from './artifact/diff-viewer'
+import { VersionTimeline } from './artifact/version-timeline'
+import { WebAppView } from './artifact/web-preview'
+import { ProvenancePanel } from './artifact/provenance-panel'
+import { EditFooter, ViewTab, Empty, formatBytes, openPreviewInNewTab, copyPreviewUrl } from './artifact/shared'
 
 // 编辑器仅在用户点「编辑」时懒加载（重型 client 库；CodeMirror 无 worker、离线 OK）
 const ArtifactCodeEditor = dynamic(() => import('./artifact-code-editor'), {
@@ -126,18 +130,12 @@ export function ArtifactPreviewPanel() {
       data-motion-surface="artifact-preview"
     >
       <header className="flex shrink-0 items-center justify-between border-b border-border/70 bg-background/20 px-4 py-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <TypeIcon type={artifact.type} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium" title={artifact.title}>
-              {artifact.title}
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {artifact.type} · v{artifact.version}
-              {hasMultiple && ` / ${versionCount}`}
-            </div>
-          </div>
-        </div>
+        <ProvenancePanel
+          type={artifact.type}
+          version={artifact.version}
+          title={artifact.title}
+          totalVersions={versionCount}
+        />
         <div className="flex shrink-0 items-center gap-1">
           {hasMultiple && (
             <>
@@ -208,43 +206,12 @@ export function ArtifactPreviewPanel() {
 
       {/* 版本切换条：展开时显示所有版本，点击切换 */}
       {showVersions && versions && versions.length > 0 && (
-        <div className="shrink-0 border-b bg-muted/20 px-3 py-2">
-          <div className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
-            版本历史
-          </div>
-          <div className="flex flex-wrap gap-1">
-            {versions.map((v) => {
-              const isCurrent = v.id === id
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => switchVersion(v.id)}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] transition',
-                    isCurrent
-                      ? 'border-primary bg-primary/10 text-foreground'
-                      : 'border-transparent hover:border-foreground/20 hover:bg-accent',
-                  )}
-                  title={`v${v.version} · ${new Date(v.createdAt).toLocaleString('zh-CN')}`}
-                >
-                  <span className="font-mono">v{v.version}</span>
-                  <span className="text-muted-foreground">·</span>
-                  <Clock className="size-2.5" />
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    {new Date(v.createdAt).toLocaleTimeString('zh-CN', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-          {versionsLoading && (
-            <div className="mt-1 text-[10px] text-muted-foreground">加载中…</div>
-          )}
-        </div>
+        <VersionTimeline
+          versions={versions}
+          currentId={id}
+          loading={versionsLoading}
+          onSwitchVersion={switchVersion}
+        />
       )}
 
       {showCompare && versions && compareBaseId && compareTargetId ? (
@@ -311,151 +278,6 @@ function ArtifactView({
     default:
       return <Empty>该类型暂不支持预览</Empty>
   }
-}
-
-// ─── web_app: iframe + 源码 + 编辑 ─────────────────────
-function WebAppView({
-  artifactId,
-  content,
-  onSaveVersion,
-}: {
-  artifactId: string
-  content: Extract<ArtifactContent, { type: 'web_app' }>
-  onSaveVersion: SaveVersionFn
-}) {
-  const [view, setView] = useState<'render' | 'source' | 'edit'>('render')
-  const [activeFile, setActiveFile] = useState<string>(content.entry)
-  const [draftFiles, setDraftFiles] = useState<Record<string, string>>(content.files)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const fileNames = Object.keys(content.files)
-
-  // 切版本/产物（content 每行是新对象）时重置编辑态
-  useEffect(() => {
-    setDraftFiles(content.files)
-    setActiveFile(content.entry)
-    setView('render')
-    setSaving(false)
-    setError(null)
-  }, [content])
-
-  const dirty = useMemo(
-    () => JSON.stringify(draftFiles) !== JSON.stringify(content.files),
-    [draftFiles, content.files],
-  )
-
-  const save = async () => {
-    setSaving(true)
-    setError(null)
-    try {
-      await onSaveVersion({ files: draftFiles, entry: content.entry })
-      // 成功后面板切到新版本，本视图随 content 变化自动重置
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '提交失败')
-      setSaving(false)
-    }
-  }
-
-  const showFilePicker = view !== 'render' && fileNames.length > 1
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between border-b px-2">
-        <div className="flex">
-          <ViewTab active={view === 'render'} onClick={() => setView('render')}>
-            <Eye className="size-3.5" />
-            预览
-          </ViewTab>
-          <ViewTab active={view === 'source'} onClick={() => setView('source')}>
-            <FileCode className="size-3.5" />
-            源码
-          </ViewTab>
-          <ViewTab active={view === 'edit'} onClick={() => setView('edit')}>
-            <Pencil className="size-3.5" />
-            编辑
-          </ViewTab>
-        </div>
-        {showFilePicker && (
-          <select
-            value={activeFile}
-            onChange={(e) => setActiveFile(e.target.value)}
-            className="rounded border bg-background px-2 py-0.5 text-xs"
-          >
-            {fileNames.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-
-      <div className="min-h-0 flex-1">
-        {view === 'render' && (
-          <iframe
-            key={artifactId}
-            src={artifactPreviewPath(artifactId)}
-            sandbox="allow-scripts"
-            className="size-full border-0 bg-white"
-            title="Artifact preview"
-          />
-        )}
-        {view === 'source' && <SourceView code={draftFiles[activeFile] ?? ''} filename={activeFile} />}
-        {view === 'edit' && (
-          <ArtifactCodeEditor
-            value={draftFiles[activeFile] ?? ''}
-            onChange={(next) => setDraftFiles((d) => ({ ...d, [activeFile]: next }))}
-            filename={activeFile}
-            type="web_app"
-          />
-        )}
-      </div>
-
-      {view === 'edit' && (
-        <EditFooter
-          dirty={dirty}
-          saving={saving}
-          error={error}
-          onSave={save}
-          onReset={() => {
-            setDraftFiles(content.files)
-            setActiveFile(content.entry)
-            setError(null)
-          }}
-        />
-      )}
-    </div>
-  )
-}
-
-// ─── 源码 tab：shiki 高亮 ─────────────────────────
-function SourceView({ code, filename }: { code: string; filename: string }) {
-  const [html, setHtml] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    const lang = normalizeLang(filename.split('.').pop())
-    highlightToHtml(code, lang).then((out) => {
-      if (!cancelled) setHtml(out)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [code, filename])
-
-  return (
-    <div className="size-full overflow-auto p-4 text-sm">
-      {html ? (
-        <div
-          className="[&_pre]:!bg-transparent [&_pre]:!p-0"
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
-      ) : (
-        <pre className="text-muted-foreground"><code>{code}</code></pre>
-      )}
-    </div>
-  )
 }
 
 // ─── document: 预览 + 编辑 ─────────────────────────────
@@ -1610,279 +1432,6 @@ function sortProjectTree(node: ProjectTreeNode): void {
     return a.name.localeCompare(b.name)
   })
   for (const child of node.children) sortProjectTree(child)
-}
-
-// ─── version compare ──────────────────────────────────
-function VersionCompareView({
-  versions,
-  baseId,
-  targetId,
-  onBaseChange,
-  onTargetChange,
-}: {
-  versions: ArtifactRow[]
-  baseId: string
-  targetId: string
-  onBaseChange: (id: string) => void
-  onTargetChange: (id: string) => void
-}) {
-  const { resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === 'dark'
-  const diffStyles = useMemo(() => buildDiffStyles(isDark), [isDark])
-  const base = versions.find((v) => v.id === baseId) ?? versions[0]
-  const target = versions.find((v) => v.id === targetId) ?? versions[versions.length - 1]
-  const diff = useMemo(() => {
-    if (!base || !target) return null
-    return buildArtifactVersionDiff(base.content as ArtifactContent, target.content as ArtifactContent)
-  }, [base, target])
-
-  if (!base || !target || !diff) {
-    return <Empty>无法加载版本对比</Empty>
-  }
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/20 px-3 py-2 text-xs">
-        <GitCompare className="size-3.5 shrink-0 text-muted-foreground" />
-        <label className="flex min-w-0 items-center gap-1">
-          <span className="shrink-0 text-muted-foreground">基准</span>
-          <VersionSelect versions={versions} value={base.id} onChange={onBaseChange} />
-        </label>
-        <span className="shrink-0 text-muted-foreground">→</span>
-        <label className="flex min-w-0 items-center gap-1">
-          <span className="shrink-0 text-muted-foreground">目标</span>
-          <VersionSelect versions={versions} value={target.id} onChange={onTargetChange} />
-        </label>
-      </div>
-
-      {diff.status === 'unsupported' ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
-          {diff.reason}
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-auto bg-background pending-diff-body">
-          {diff.sections.map((section) => (
-            <section key={section.key} className="border-b last:border-b-0">
-              <div className="flex items-center justify-between gap-3 border-b bg-muted/20 px-4 py-2 text-xs">
-                <code className="min-w-0 truncate font-mono">{section.title}</code>
-                <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                  v{base.version} → v{target.version}
-                </span>
-              </div>
-              <ReactDiffViewer
-                oldValue={section.oldText}
-                newValue={section.newText}
-                splitView={true}
-                useDarkTheme={isDark}
-                compareMethod={DiffMethod.WORDS_WITH_SPACE}
-                leftTitle={`v${base.version}`}
-                rightTitle={`v${target.version}`}
-                styles={diffStyles}
-              />
-            </section>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function VersionSelect({
-  versions,
-  value,
-  onChange,
-}: {
-  versions: ArtifactRow[]
-  value: string
-  onChange: (id: string) => void
-}) {
-  return (
-    <select
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="max-w-36 rounded border bg-background px-2 py-1 text-xs"
-    >
-      {versions.map((version) => (
-        <option key={version.id} value={version.id}>
-          v{version.version} · {version.title}
-        </option>
-      ))}
-    </select>
-  )
-}
-
-// ─── diff ───────────────────────────────────────────────
-function DiffArtifactView({ content }: { content: Extract<ArtifactContent, { type: 'diff' }> }) {
-  const { resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === 'dark'
-  const diffStyles = useMemo(() => buildDiffStyles(isDark), [isDark])
-  const pair = useMemo(() => diffHunksToTextPair(content.hunks), [content.hunks])
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 border-b bg-muted/20 px-4 py-2 text-xs">
-        <GitCompare className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground">
-          历史 diff · 只读
-        </span>
-        <span className="text-muted-foreground">目标产物</span>
-        <code className="min-w-0 flex-1 truncate font-mono">{content.targetArtifactId}</code>
-        <span
-          className={cn(
-            'rounded border px-1.5 py-0.5 text-[10px]',
-            content.applied
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-          )}
-        >
-          {content.applied ? '已应用' : '未应用'}
-        </span>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto bg-background pending-diff-body">
-        <ReactDiffViewer
-          oldValue={pair.oldText}
-          newValue={pair.newText}
-          splitView={true}
-          useDarkTheme={isDark}
-          compareMethod={DiffMethod.WORDS_WITH_SPACE}
-          leftTitle="修改前"
-          rightTitle="修改后"
-          styles={diffStyles}
-        />
-      </div>
-    </div>
-  )
-}
-
-// ─── 共享小组件 ───────────────────────────────────────
-function EditFooter({
-  dirty,
-  saving,
-  error,
-  onSave,
-  onReset,
-}: {
-  dirty: boolean
-  saving: boolean
-  error: string | null
-  onSave: () => void
-  onReset: () => void
-}) {
-  return (
-    <div className="flex shrink-0 items-center gap-2 border-t px-3 py-2">
-      <Button size="sm" disabled={!dirty || saving} onClick={onSave}>
-        <Save className="size-3.5" />
-        {saving ? '提交中…' : '提交为新版本'}
-      </Button>
-      <Button size="sm" variant="ghost" disabled={!dirty || saving} onClick={onReset}>
-        <RotateCcw className="size-3.5" />
-        重置
-      </Button>
-      {error ? (
-        <span className="truncate text-xs text-red-600 dark:text-red-400">{error}</span>
-      ) : (
-        <span className="text-xs text-muted-foreground">
-          {dirty ? '已修改 · 提交将创建新版本' : '编辑后提交为新版本'}
-        </span>
-      )}
-    </div>
-  )
-}
-
-function ViewTab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs transition',
-        active
-          ? 'border-primary text-foreground'
-          : 'border-transparent text-muted-foreground hover:text-foreground',
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-0 flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
-      <div className="flex flex-col items-center gap-2">
-        <ChevronRight className="size-5" />
-        <div>{children}</div>
-      </div>
-    </div>
-  )
-}
-
-function TypeIcon({ type }: { type: string }) {
-  if (type === 'image') return <ImageIcon className="size-4 text-muted-foreground" />
-  if (type === 'document') return <FileText className="size-4 text-muted-foreground" />
-  if (type === 'code_file') return <FileCode className="size-4 text-muted-foreground" />
-  if (type === 'diff') return <GitCompare className="size-4 text-muted-foreground" />
-  if (type === 'ppt') return <Presentation className="size-4 text-muted-foreground" />
-  if (type === 'project') return <FolderGit2 className="size-4 text-muted-foreground" />
-  return <Layers className="size-4 text-muted-foreground" />
-}
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let value = bytes
-  let unitIndex = 0
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024
-    unitIndex += 1
-  }
-  return `${value >= 10 || unitIndex === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[unitIndex]}`
-}
-
-function openPreviewInNewTab(artifactId: string): void {
-  window.open(artifactPreviewPath(artifactId), '_blank', 'noopener,noreferrer')
-}
-
-function copyPreviewUrl(artifactId: string): void {
-  const url = new URL(artifactPreviewPath(artifactId), window.location.origin).toString()
-  navigator.clipboard?.writeText(url).catch(() => {})
-}
-
-function diffHunksToTextPair(hunks: DiffHunk[]): { oldText: string; newText: string } {
-  const oldLines: string[] = []
-  const newLines: string[] = []
-
-  for (const hunk of hunks) {
-    for (const line of hunk.lines) {
-      if (line.startsWith('\\ No newline') || isUnifiedDiffMetadataLine(line)) continue
-      if (line.startsWith('+')) {
-        newLines.push(line.slice(1))
-      } else if (line.startsWith('-')) {
-        oldLines.push(line.slice(1))
-      } else if (line.startsWith(' ')) {
-        const text = line.slice(1)
-        oldLines.push(text)
-        newLines.push(text)
-      } else {
-        oldLines.push(line)
-        newLines.push(line)
-      }
-    }
-  }
-
-  return { oldText: oldLines.join('\n'), newText: newLines.join('\n') }
-}
-
-function isUnifiedDiffMetadataLine(line: string): boolean {
-  return /^@@\s+-\d+(?:,\d+)?\s+\+\d+(?:,\d+)?\s+@@/.test(line)
 }
 
 function guessLanguage(filePath: string): string {

@@ -256,7 +256,7 @@ export const agentRuns = sqliteTable(
       .references(() => agents.id),
     triggerMessageId: text('trigger_message_id'),
 
-    status: text('status', { enum: ['queued', 'running', 'complete', 'failed', 'aborted'] }).notNull(),
+    status: text('status', { enum: ['created', 'queued', 'running', 'waiting_approval', 'complete', 'failed', 'aborted', 'cancelled', 'finalized'] }).notNull(),
     error: text('error'),
 
     parentRunId: text('parent_run_id'),
@@ -553,10 +553,13 @@ export const projectTasks = sqliteTable(
     title: text('title').notNull(),
     description: text('description'),
     status: text('status', {
-      enum: ['READY', 'WAITING_DEPENDENCY', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'],
+      enum: ['DRAFT', 'READY', 'WAITING_DEPENDENCY', 'BLOCKED', 'RUNNING', 'REVIEW_REQUIRED', 'COMPLETED', 'FAILED', 'CANCELLED'],
     }).notNull(),
     kind: text('kind').notNull().default('implementation'),
     assigneeAgentId: text('assignee_agent_id').references(() => agents.id),
+    role: text('role', { enum: ['pm', 'architect', 'developer', 'reviewer', 'qa'] }).notNull().default('developer'),
+    acceptanceCriteria: text('acceptance_criteria').notNull().default('[]'),
+    expectedArtifacts: text('expected_artifacts').notNull().default('[]'),
     leaseOwner: text('lease_owner'),
     leaseExpiresAt: integer('lease_expires_at'),
     version: integer('version').notNull().default(1),
@@ -648,7 +651,7 @@ export const projectApprovals = sqliteTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     taskId: text('task_id').references(() => projectTasks.id, { onDelete: 'set null' }),
-    status: text('status', { enum: ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] }).notNull(),
+    status: text('status', { enum: ['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED'] }).notNull(),
     riskLevel: text('risk_level', { enum: ['low', 'medium', 'high'] }).notNull(),
     request: text('request', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
     resolvedBy: text('resolved_by'),
@@ -1102,5 +1105,136 @@ export type WebhookEventInsert = typeof webhookEvents.$inferInsert
 export type ReviewCycleRow = typeof reviewCycles.$inferSelect
 export type ReviewCycleInsert = typeof reviewCycles.$inferInsert
 
+export type GitHubConnectionRow = typeof githubConnections.$inferSelect
+export type GitHubConnectionInsert = typeof githubConnections.$inferInsert
+export type GitHubPrRow = typeof githubPrs.$inferSelect
+export type GitHubPrInsert = typeof githubPrs.$inferInsert
+
 export type AuditEventRow = typeof auditEvents.$inferSelect
 export type AuditEventInsert = typeof auditEvents.$inferInsert
+
+// ─── V2.3/2.4 type exports ──────────────────────────────────────
+export type McpServerConfigRow = typeof mcpServerConfigs.$inferSelect
+export type McpServerConfigInsert = typeof mcpServerConfigs.$inferInsert
+export type NotificationEventRow = typeof notificationEvents.$inferSelect
+export type NotificationEventInsert = typeof notificationEvents.$inferInsert
+export type WebhookDeliveryRow = typeof webhookDeliveries.$inferSelect
+export type WebhookDeliveryInsert = typeof webhookDeliveries.$inferInsert
+export type CronRunRow = typeof cronRuns.$inferSelect
+export type CronRunInsert = typeof cronRuns.$inferInsert
+export type ExportJobRow = typeof exportJobs.$inferSelect
+export type ExportJobInsert = typeof exportJobs.$inferInsert
+
+// ─── MCP Server Configs (V2.3) ─────────────────────────────────
+export const mcpServerConfigs = sqliteTable('mcp_server_configs', {
+  id: text('id').primaryKey(),
+  mcp_server_id: text('mcp_server_id').notNull().references(() => mcpServers.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  value: text('value').notNull(),
+  created_at: integer('created_at').notNull(),
+  updated_at: integer('updated_at').notNull(),
+})
+
+// ─── V2 Tables ──────────────────────────────────────────────────
+export const mobileSessions = sqliteTable('mobile_sessions', {
+  id: text('id').primaryKey(),
+  device_name: text('device_name').notNull(),
+  device_type: text('device_type'),
+  pairing_token_hash: text('pairing_token_hash').notNull(),
+  expires_at: integer('expires_at').notNull(),
+  last_seen_at: integer('last_seen_at'),
+  revoked_at: integer('revoked_at'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const githubConnections = sqliteTable('github_connections', {
+  id: text('id').primaryKey(),
+  project_id: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  owner: text('owner').notNull(),
+  repo: text('repo').notNull(),
+  default_branch: text('default_branch').notNull().default('main'),
+  token_secret_ref: text('token_secret_ref'),
+  status: text('status').notNull().default('pending'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const githubPrs = sqliteTable('github_prs', {
+  id: text('id').primaryKey(),
+  project_id: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  run_id: text('run_id'),
+  branch: text('branch').notNull(),
+  commit_sha: text('commit_sha'),
+  pr_url: text('pr_url'),
+  pr_number: integer('pr_number'),
+  status: text('status').notNull().default('draft'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const notificationEvents = sqliteTable('notification_events', {
+  id: text('id').primaryKey(),
+  project_id: text('project_id'),
+  event_type: text('event_type').notNull(),
+  channel: text('channel').notNull(),
+  title: text('title').notNull(),
+  body: text('body'),
+  status: text('status').notNull().default('pending'),
+  delivered_at: integer('delivered_at'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const webhookDeliveries = sqliteTable('webhook_deliveries', {
+  id: text('id').primaryKey(),
+  subscription_id: text('subscription_id').notNull().references(() => webhookSubscriptions.id, { onDelete: 'cascade' }),
+  event_id: text('event_id').notNull(),
+  payload_hash: text('payload_hash'),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  last_error: text('last_error'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const cronRuns = sqliteTable('cron_runs', {
+  id: text('id').primaryKey(),
+  cron_job_id: text('cron_job_id').notNull().references(() => cronJobs.id, { onDelete: 'cascade' }),
+  run_id: text('run_id'),
+  trigger_time: integer('trigger_time').notNull(),
+  status: text('status').notNull().default('running'),
+  error: text('error'),
+  created_at: integer('created_at').notNull(),
+})
+
+export const exportJobs = sqliteTable('export_jobs', {
+  id: text('id').primaryKey(),
+  project_id: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  export_type: text('export_type').notNull(),
+  status: text('status').notNull().default('pending'),
+  file_path: text('file_path'),
+  file_size: integer('file_size'),
+  redaction_level: text('redaction_level').notNull().default('full'),
+  error: text('error'),
+  created_at: integer('created_at').notNull(),
+  completed_at: integer('completed_at'),
+})
+
+// ─── V2.7 Feedback Events ───────────────────────────────────────
+export const feedbackEvents = sqliteTable(
+  'feedback_events',
+  {
+    id: text('id').primaryKey(),
+    type: text('type', { enum: ['bug', 'feature', 'improvement', 'other'] }).notNull(),
+    description: text('description').notNull(),
+    logSummary: text('log_summary'),
+    screenshot: text('screenshot'),
+    status: text('status').notNull().default('new'),
+    source: text('source').notNull().default('web'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_feedback_events_type').on(t.type),
+    index('idx_feedback_events_created').on(t.createdAt),
+  ],
+)
+
+export type FeedbackEventRow = typeof feedbackEvents.$inferSelect
+export type FeedbackEventInsert = typeof feedbackEvents.$inferInsert

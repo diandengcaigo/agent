@@ -36,6 +36,16 @@ export interface ResolveProjectApprovalInput {
   decisionReason?: string | null
 }
 
+export interface ExecuteApprovalInput {
+  expectedVersion: number
+  executedBy: string
+}
+
+export interface ExpireApprovalInput {
+  expectedVersion: number
+  reason?: string | null
+}
+
 export async function listProjectApprovals(projectId: string): Promise<ProjectApprovalRow[]> {
   return db.query.projectApprovals.findMany({
     where: eq(schema.projectApprovals.projectId, projectId),
@@ -73,7 +83,7 @@ export async function createProjectApproval(
         id,
         projectId: input.projectId,
         taskId: input.taskId ?? null,
-        status: 'PENDING',
+        status: 'REQUESTED',
         riskLevel: input.riskLevel,
         request: input.request,
         resolvedBy: null,
@@ -101,6 +111,83 @@ export async function createProjectApproval(
   return requireApproval(id)
 }
 
+export async function executeApproval(
+  id: string,
+  input: ExecuteApprovalInput,
+): Promise<ProjectApprovalRow> {
+  const current = await requireApproval(id)
+  if (!Number.isInteger(input.expectedVersion) || input.expectedVersion !== current.version) {
+    throw new PaacApprovalServiceError('PAAC_APPROVAL_VERSION_CONFLICT', 'PAAC_APPROVAL_VERSION_CONFLICT')
+  }
+  if (current.status !== 'APPROVED') {
+    throw new PaacApprovalServiceError('Only an APPROVED approval can be executed', 'PAAC_APPROVAL_INVALID_INPUT')
+  }
+
+  await db
+    .update(schema.projectApprovals)
+    .set({
+      status: 'EXECUTED',
+      resolvedBy: input.executedBy,
+      version: current.version + 1,
+      resolvedAt: Date.now(),
+    })
+    .where(eq(schema.projectApprovals.id, id))
+
+  // Fire-and-forget audit event
+  recordAuditEvent({
+    projectId: current.projectId,
+    entityType: 'approval',
+    entityId: id,
+    action: 'executed',
+    actorId: input.executedBy,
+    metadata: {
+      previousStatus: current.status,
+      newStatus: 'EXECUTED',
+    },
+  }).catch(() => {})
+
+  return requireApproval(id)
+}
+
+export async function expireApproval(
+  id: string,
+  input: ExpireApprovalInput,
+): Promise<ProjectApprovalRow> {
+  const current = await requireApproval(id)
+  if (!Number.isInteger(input.expectedVersion) || input.expectedVersion !== current.version) {
+    throw new PaacApprovalServiceError('PAAC_APPROVAL_VERSION_CONFLICT', 'PAAC_APPROVAL_VERSION_CONFLICT')
+  }
+  if (current.status !== 'REQUESTED') {
+    throw new PaacApprovalServiceError('Only a REQUESTED approval can be expired', 'PAAC_APPROVAL_INVALID_INPUT')
+  }
+
+  await db
+    .update(schema.projectApprovals)
+    .set({
+      status: 'EXPIRED',
+      decisionReason: input.reason?.trim() || null,
+      version: current.version + 1,
+      resolvedAt: Date.now(),
+    })
+    .where(eq(schema.projectApprovals.id, id))
+
+  // Fire-and-forget audit event
+  recordAuditEvent({
+    projectId: current.projectId,
+    entityType: 'approval',
+    entityId: id,
+    action: 'expired',
+    actorId: null,
+    metadata: {
+      previousStatus: current.status,
+      newStatus: 'EXPIRED',
+      reason: input.reason?.trim() || null,
+    },
+  }).catch(() => {})
+
+  return requireApproval(id)
+}
+
 export async function resolveProjectApproval(
   id: string,
   input: ResolveProjectApprovalInput,
@@ -109,8 +196,8 @@ export async function resolveProjectApproval(
   if (!Number.isInteger(input.expectedVersion) || input.expectedVersion !== current.version) {
     throw new PaacApprovalServiceError('PAAC_APPROVAL_VERSION_CONFLICT', 'PAAC_APPROVAL_VERSION_CONFLICT')
   }
-  if (current.status !== 'PENDING') {
-    throw new PaacApprovalServiceError('Approval is not pending', 'PAAC_APPROVAL_INVALID_INPUT')
+  if (current.status !== 'REQUESTED') {
+    throw new PaacApprovalServiceError('Approval is not in REQUESTED status', 'PAAC_APPROVAL_INVALID_INPUT')
   }
   const resolvedBy = input.resolvedBy.trim()
   if (!resolvedBy) throw new PaacApprovalServiceError('resolvedBy is required', 'PAAC_APPROVAL_INVALID_INPUT')

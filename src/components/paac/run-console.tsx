@@ -3,6 +3,10 @@
 import {
   CheckCircle2,
   Clock,
+  ChevronDown,
+  ChevronRight,
+  Code,
+  FileCode,
   Loader2,
   Terminal,
   XCircle,
@@ -57,12 +61,24 @@ export interface RunConsoleProps {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Run status config                                                  */
+/* ------------------------------------------------------------------ */
+
+const RUN_STATUS_CONFIG: Record<RunStatus, { label: string; variant: 'default' | 'secondary' | 'outline' | 'destructive'; className: string }> = {
+  running: { label: '运行中', variant: 'default', className: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30' },
+  success: { label: '成功', variant: 'secondary', className: 'bg-green-500/15 text-green-600 dark:text-green-400 border-green-500/30' },
+  failed: { label: '失败', variant: 'destructive', className: '' },
+  review: { label: '待审核', variant: 'outline', className: 'border-purple-500/30 text-purple-600 dark:text-purple-400' },
+  pending: { label: '等待中', variant: 'outline', className: '' },
+  cancelled: { label: '已取消', variant: 'outline', className: '' },
+}
+
+/* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
 export function RunConsole({
   runId,
-  projectId,
   run: runProp,
   toolCalls: toolCallsProp,
   outputLog: outputLogProp,
@@ -133,7 +149,7 @@ export function RunConsole({
   if (fetchError && !run) {
     return (
       <div className={cn('rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs text-destructive', className)}>
-        Failed to load run: {fetchError}
+        加载 Run 失败: {fetchError}
       </div>
     )
   }
@@ -154,26 +170,41 @@ export function RunConsole({
                 Run {run.id.slice(0, 8)}
                 <RunStatusBadge status={run.status} />
               </CardTitle>
-              <CardDescription className="mt-1 text-xs">
-                Agent <span className="font-medium text-foreground">{run.agent}</span>
-                {run.model && <> · model <span className="font-medium text-foreground">{run.model}</span></>}
+              <CardDescription className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span>
+                  执行者 <span className="font-medium text-foreground">{run.agent}</span>
+                </span>
+                {run.model && (
+                  <span>
+                    模型 <span className="font-medium text-foreground">{run.model}</span>
+                  </span>
+                )}
+                <span>
+                  开始于 <span className="font-medium text-foreground">{formatTime(run.startedAt)}</span>
+                </span>
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
               {duration !== undefined && (
-                <span className="flex items-center gap-1">
+                <span className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1">
                   <Clock className="size-3" />
                   {formatDuration(duration)}
                 </span>
               )}
               {run.inputTokens !== undefined && (
-                <span className="tabular-nums">↗ {run.inputTokens} tok</span>
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <span className="text-blue-500">↗</span> {run.inputTokens} tok
+                </span>
               )}
               {run.outputTokens !== undefined && (
-                <span className="tabular-nums">↘ {run.outputTokens} tok</span>
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <span className="text-green-500">↘</span> {run.outputTokens} tok
+                </span>
               )}
               {run.totalTokens !== undefined && (
-                <span className="tabular-nums">∑ {run.totalTokens} tok</span>
+                <span className="inline-flex items-center gap-1 tabular-nums font-medium text-foreground">
+                  ∑ {run.totalTokens} tok
+                </span>
               )}
             </div>
           </div>
@@ -186,65 +217,92 @@ export function RunConsole({
           <CardHeader className="border-b border-border/50 pb-3">
             <CardTitle className="flex items-center gap-2 text-sm font-medium">
               <Terminal className="size-3.5 text-muted-foreground" />
-              Tool Invocations
-              <span className="text-xs text-muted-foreground">({toolCalls.length})</span>
+              工具调用
+              <Badge variant="secondary" className="text-xs">{toolCalls.length} 个</Badge>
             </CardTitle>
+            <CardDescription>执行过程中调用的工具列表，点击可查看详情。</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
-            <ScrollArea className="max-h-[320px]">
+            <ScrollArea className="max-h-[400px]">
               <ol className="divide-y divide-border/40">
-                {toolCalls.map((call, idx) => (
-                  <li key={call.id}>
-                    <button
-                      type="button"
-                      className="flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/20"
-                      onClick={() => setExpandedCall(expandedCall === call.id ? null : call.id)}
-                    >
-                      <span className={cn(
-                        'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium',
-                        'border border-border/60 bg-background text-muted-foreground',
-                      )}>
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium">{call.name}</span>
-                          <ToolCallStatusBadge status={call.status} />
-                        </div>
-                        <div className="mt-0.5 flex gap-2 text-[11px] text-muted-foreground">
-                          <span>{formatRelativeTime(call.startedAt)}</span>
-                          {call.durationMs !== undefined && (
-                            <span>· {formatDuration(call.durationMs)}</span>
+                {toolCalls.map((call, idx) => {
+                  const isExpanded = expandedCall === call.id
+                  return (
+                    <li key={call.id}>
+                      <button
+                        type="button"
+                        className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/20"
+                        onClick={() => setExpandedCall(isExpanded ? null : call.id)}
+                      >
+                        {/* Step number */}
+                        <span
+                          className={cn(
+                            'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-medium',
+                            isExpanded
+                              ? 'border-2 border-primary/40 bg-primary/5 text-primary'
+                              : 'border border-border/60 bg-background text-muted-foreground',
                           )}
-                        </div>
-                        {expandedCall === call.id && (
-                          <div className="mt-2 space-y-2">
-                            {call.input && (
-                              <div>
-                                <div className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                                  Input
-                                </div>
-                                <pre className="overflow-x-auto rounded-lg border bg-muted/20 p-2 text-[11px] leading-relaxed text-muted-foreground">
-                                  {call.input}
-                                </pre>
-                              </div>
-                            )}
-                            {call.output && (
-                              <div>
-                                <div className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                                  Output
-                                </div>
-                                <pre className="overflow-x-auto rounded-lg border bg-muted/20 p-2 text-[11px] leading-relaxed text-muted-foreground">
-                                  {call.output}
-                                </pre>
-                              </div>
+                        >
+                          {idx + 1}
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          {/* Title row */}
+                          <div className="flex items-center gap-2">
+                            <span className={cn('text-sm font-medium', isExpanded && 'text-primary')}>
+                              {call.name}
+                            </span>
+                            <ToolCallStatusBadge status={call.status} />
+                            {isExpanded ? (
+                              <ChevronDown className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <ChevronRight className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
                             )}
                           </div>
-                        )}
-                      </div>
-                    </button>
-                  </li>
-                ))}
+
+                          {/* Meta row */}
+                          <div className="mt-0.5 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                            <span>{formatRelativeTime(call.startedAt)}</span>
+                            {call.durationMs !== undefined && (
+                              <span className="inline-flex items-center gap-0.5">
+                                <Clock className="size-3" />
+                                {formatDuration(call.durationMs)}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Expanded content */}
+                          {isExpanded && (
+                            <div className="mt-3 space-y-3">
+                              {call.input && (
+                                <div className="rounded-lg border bg-muted/20">
+                                  <div className="flex items-center gap-1.5 border-b border-border/40 px-3 py-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                    <Code className="size-3" />
+                                    输入
+                                  </div>
+                                  <pre className="overflow-x-auto p-3 text-[11px] leading-relaxed text-muted-foreground">
+                                    {call.input}
+                                  </pre>
+                                </div>
+                              )}
+                              {call.output && (
+                                <div className="rounded-lg border bg-muted/20">
+                                  <div className="flex items-center gap-1.5 border-b border-border/40 px-3 py-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                    <FileCode className="size-3" />
+                                    输出
+                                  </div>
+                                  <pre className="overflow-x-auto p-3 text-[11px] leading-relaxed text-muted-foreground">
+                                    {call.output}
+                                  </pre>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    </li>
+                  )
+                })}
               </ol>
             </ScrollArea>
           </CardContent>
@@ -257,11 +315,12 @@ export function RunConsole({
           <CardHeader className="border-b border-border/50 pb-3">
             <CardTitle className="flex items-center gap-2 text-sm font-medium">
               <Terminal className="size-3.5 text-muted-foreground" />
-              Output Log
+              输出日志
             </CardTitle>
+            <CardDescription>运行过程中的完整输出。</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
-            <ScrollArea className="max-h-[400px]">
+            <ScrollArea className="max-h-[500px]">
               <pre className="whitespace-pre-wrap break-all p-4 font-mono text-[12px] leading-relaxed text-muted-foreground">
                 {outputLog}
               </pre>
@@ -278,15 +337,7 @@ export function RunConsole({
 /* ------------------------------------------------------------------ */
 
 export function RunStatusBadge({ status }: { status: RunStatus }) {
-  const config: Record<RunStatus, { label: string; variant: 'default' | 'secondary' | 'outline' | 'destructive'; className: string }> = {
-    running: { label: 'Running', variant: 'default', className: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30' },
-    success: { label: 'Success', variant: 'secondary', className: 'bg-green-500/15 text-green-600 dark:text-green-400 border-green-500/30' },
-    failed: { label: 'Failed', variant: 'destructive', className: '' },
-    review: { label: 'Review', variant: 'outline', className: 'border-purple-500/30 text-purple-600 dark:text-purple-400' },
-    pending: { label: 'Pending', variant: 'outline', className: '' },
-    cancelled: { label: 'Cancelled', variant: 'outline', className: '' },
-  }
-  const c = config[status]
+  const c = RUN_STATUS_CONFIG[status]
   return (
     <Badge variant={c.variant} className={c.className}>
       {status === 'running' && <Loader2 className="mr-1 size-2.5 animate-spin" />}
@@ -299,10 +350,10 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
 
 function ToolCallStatusBadge({ status }: { status: ToolCall['status'] }) {
   const config: Record<ToolCall['status'], { label: string; dot: string }> = {
-    pending: { label: 'Pending', dot: 'bg-zinc-400' },
-    running: { label: 'Running', dot: 'bg-blue-500' },
-    success: { label: 'Success', dot: 'bg-green-500' },
-    error: { label: 'Error', dot: 'bg-red-500' },
+    pending: { label: '等待中', dot: 'bg-zinc-400' },
+    running: { label: '运行中', dot: 'bg-blue-500' },
+    success: { label: '成功', dot: 'bg-green-500' },
+    error: { label: '失败', dot: 'bg-red-500' },
   }
   const { label, dot } = config[status]
   return (
@@ -324,9 +375,13 @@ function formatDuration(ms: number): string {
 function formatRelativeTime(ts: number): string {
   const diff = Date.now() - ts
   const mins = Math.floor(diff / 60_000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
+  if (mins < 1) return '刚刚'
+  if (mins < 60) return `${mins} 分钟前`
   const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  return `${Math.floor(hrs / 24)}d ago`
+  if (hrs < 24) return `${hrs} 小时前`
+  return `${Math.floor(hrs / 24)} 天前`
+}
+
+function formatTime(ts: number): string {
+  return new Date(ts).toLocaleString('zh-CN')
 }

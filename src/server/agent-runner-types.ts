@@ -22,7 +22,7 @@ export interface RunArgs {
 
 export interface RunResult {
   runId: string
-  status: 'complete' | 'failed' | 'aborted'
+  status: 'complete' | 'failed' | 'aborted' | 'cancelled' | 'finalized'
   error?: string
   artifactIds: string[]
   outputMessageIds: string[]

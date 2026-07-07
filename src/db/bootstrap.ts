@@ -561,6 +561,29 @@ const DDL: string[] = [
     completed_at INTEGER
   )`,
 
+  // ─── GitHub connections ───────────────────────
+  `CREATE TABLE IF NOT EXISTS github_connections (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    owner TEXT NOT NULL,
+    repo TEXT NOT NULL,
+    default_branch TEXT NOT NULL DEFAULT 'main',
+    token_secret_ref TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS github_prs (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    run_id TEXT,
+    branch TEXT NOT NULL,
+    commit_sha TEXT,
+    pr_url TEXT,
+    pr_number INTEGER,
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_at INTEGER NOT NULL
+  )`,
+
   // ─── profiles / notifications ─────────────────
   `CREATE TABLE IF NOT EXISTS profiles (
     id TEXT PRIMARY KEY,
@@ -578,6 +601,73 @@ const DDL: string[] = [
     enabled INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL
   )`,
+
+  // ─── V2.3 MCP / Notifications / Webhook / Cron tables ─
+  `CREATE TABLE IF NOT EXISTS mcp_server_configs (
+    id TEXT PRIMARY KEY,
+    mcp_server_id TEXT NOT NULL REFERENCES mcp_servers(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS notification_events (
+    id TEXT PRIMARY KEY,
+    project_id TEXT,
+    event_type TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    delivered_at INTEGER,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS webhook_deliveries (
+    id TEXT PRIMARY KEY,
+    subscription_id TEXT NOT NULL REFERENCES webhook_subscriptions(id) ON DELETE CASCADE,
+    event_id TEXT NOT NULL,
+    payload_hash TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS cron_runs (
+    id TEXT PRIMARY KEY,
+    cron_job_id TEXT NOT NULL REFERENCES cron_jobs(id) ON DELETE CASCADE,
+    run_id TEXT,
+    trigger_time INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'running',
+    error TEXT,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS export_jobs (
+    id TEXT PRIMARY KEY,
+    project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+    export_type TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    file_path TEXT,
+    file_size INTEGER,
+    redaction_level TEXT NOT NULL DEFAULT 'full',
+    error TEXT,
+    created_at INTEGER NOT NULL,
+    completed_at INTEGER
+  )`,
+
+  // ─── V2.7 feedback_events ────────────────────
+  `CREATE TABLE IF NOT EXISTS feedback_events (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL,
+    description TEXT NOT NULL,
+    log_summary TEXT,
+    screenshot TEXT,
+    status TEXT NOT NULL DEFAULT 'new',
+    source TEXT NOT NULL DEFAULT 'web',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_events_type ON feedback_events(type)`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_events_created ON feedback_events(created_at)`,
 ]
 
 /** 建表 / 建索引（幂等）。 */

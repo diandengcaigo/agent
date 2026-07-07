@@ -1,11 +1,13 @@
-import { homedir } from 'node:os'
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { WorkspaceRow } from '@/db/schema'
 
 import {
+  assertNoSymlinkEscape,
   assertPathWithinWorkspace,
   assertPathWithinWorkspaceAllowlist,
   getEffectiveCwd,
@@ -13,6 +15,7 @@ import {
   isPathWithin,
   resolveAllowedWorkspacePath,
   resolveSafePath,
+  WorkspacePathError,
 } from './workspace-utils'
 
 function workspace(overrides: Partial<WorkspaceRow> = {}): WorkspaceRow {
@@ -99,6 +102,69 @@ describe('assertPathWithinWorkspace', () => {
     expect(() => assertPathWithinWorkspace(ws, '../outside.txt')).toThrow(
       'Path "../outside.txt" is outside workspace',
     )
+  })
+})
+
+describe('symlink escape detection', () => {
+  const tmpDir = path.resolve(tmpdir(), 'hermes-ws-symlink-test')
+  const wsDir = path.join(tmpDir, 'workspace')
+  const outsideDir = path.join(tmpDir, 'outside')
+  const outsideFile = path.join(outsideDir, 'secret.txt')
+  const symlinkPath = path.join(wsDir, 'evil-link')
+  const symlinkDir = path.join(wsDir, 'evil-dir')
+
+  beforeAll(() => {
+    // 清理并重建临时目录结构
+    mkdirSync(wsDir, { recursive: true })
+    mkdirSync(outsideDir, { recursive: true })
+    writeFileSync(outsideFile, 'secret content')
+    // 创建指向 workspace 外部的 symlink
+    try {
+      symlinkSync(outsideFile, symlinkPath)
+      symlinkSync(outsideDir, symlinkDir)
+    } catch {
+      // skip — symlink creation may fail on some Windows configs
+    }
+  })
+
+  afterAll(() => {
+    try {
+      rmSync(tmpDir, { recursive: true, force: true })
+    } catch {
+      // cleanup best-effort
+    }
+  })
+
+  const runIf = (symlinkExists: boolean) =>
+    existsSync(symlinkPath) && existsSync(symlinkDir) ? it : it.skip
+
+  runIf(true)('assertNoSymlinkEscape throws for file symlink pointing outside', () => {
+    expect(() => assertNoSymlinkEscape(symlinkPath, wsDir)).toThrow(WorkspacePathError)
+    expect(() => assertNoSymlinkEscape(symlinkPath, wsDir)).toThrow(/Symlink escape detected/)
+  })
+
+  runIf(true)('assertNoSymlinkEscape throws for directory symlink pointing outside', () => {
+    expect(() => assertNoSymlinkEscape(symlinkDir, wsDir)).toThrow(WorkspacePathError)
+  })
+
+  runIf(true)('resolveSafePath returns null for symlink escape paths', () => {
+    const ws = workspace({ rootPath: wsDir, mode: 'local', boundPath: wsDir })
+    expect(resolveSafePath(ws, symlinkPath)).toBeNull()
+    expect(resolveSafePath(ws, symlinkDir)).toBeNull()
+  })
+
+  runIf(true)('assertPathWithinWorkspace throws for symlink escape paths', () => {
+    const ws = workspace({ rootPath: wsDir, mode: 'local', boundPath: wsDir })
+    expect(() => assertPathWithinWorkspace(ws, symlinkPath)).toThrow(WorkspacePathError)
+    expect(() => assertPathWithinWorkspace(ws, symlinkDir)).toThrow(WorkspacePathError)
+  })
+
+  runIf(true)('normal path inside workspace still works', () => {
+    const normalFile = path.join(wsDir, 'normal.txt')
+    writeFileSync(normalFile, 'ok')
+    const ws = workspace({ rootPath: wsDir, mode: 'local', boundPath: wsDir })
+    expect(resolveSafePath(ws, 'normal.txt')).toBe(normalFile)
+    expect(assertPathWithinWorkspace(ws, 'normal.txt')).toBe(normalFile)
   })
 })
 
