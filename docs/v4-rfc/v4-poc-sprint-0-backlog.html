@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V4 POC Sprint 0 Backlog — 6 POC 验证计划</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 1100px; margin: 0 auto; padding: 2rem; line-height: 1.6; color: #1f2937; }
+h1 { border-bottom: 3px solid #7c3aed; padding-bottom: .5rem; color: #4c1d95; }
+h2 { color: #5b21b6; margin-top: 2.5rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .95em; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #f5f3ff; font-weight: 600; color: #4c1d95; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-purple { background: #ede9fe; color: #5b21b6; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.badge-amber { background: #fde68a; color: #92400e; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.poc-card { background: #faf5ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 1.25rem; margin: 1.25rem 0; }
+.poc-card h3 { margin-top: 0; color: #5b21b6; border-bottom: 1px solid #e9d5ff; padding-bottom: .5rem; }
+.poc-id { font-family: monospace; font-weight: 700; color: #6d28d9; }
+.success { color: #065f46; background: #d1fae5; padding: .15rem .4rem; border-radius: 4px; font-weight: 600; }
+.fail { color: #991b1b; background: #fee2e2; padding: .15rem .4rem; border-radius: 4px; font-weight: 600; }
+.warn { color: #92400e; background: #fde68a; padding: .15rem .4rem; border-radius: 4px; font-weight: 600; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.summary-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; }
+.summary-card h4 { margin: 0 0 .5rem 0; color: #1e40af; }
+</style>
+</head>
+<body>
+
+<h1>V4 POC Sprint 0 Backlog</h1>
+<p>
+  <span class="badge badge-purple">Sprint 0</span>
+  <span class="badge badge-blue">6 POC 验证计划</span>
+  <span class="badge badge-green">版本: v1.0</span>
+  <span>最后更新: 2026-07-07</span>
+</p>
+
+<p>本文档定义 V4 阶段 Sprint 0 需要完成的 6 个 POC（概念验证）项。每个 POC 聚焦 V4 核心架构的某一块技术可行性验证，包含明确的目标、复用方案、验收标准和 Go/No-Go 决策准则。</p>
+
+<p>Sprint 0 为期 <strong>2 周</strong>，6 个 POC 并行推进。全部 POC 通过后进入 V4 Pre-Alpha 开发阶段。</p>
+
+<hr>
+
+<h2>POC 总览</h2>
+
+<table>
+<thead><tr><th>#</th><th>POC ID</th><th>名称</th><th>V4 RFC 对应</th><th>技术风险</th><th>预估人天</th><th>优先级</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><span class="poc-id">POC-1</span></td><td>Plugin Marketplace</td><td>V4-02: Plugin SDK &amp; Marketplace Spec</td><td>低</td><td>4</td><td>P0</td></tr>
+<tr><td>2</td><td><span class="poc-id">POC-2</span></td><td>Cloud Multi-Tenant</td><td>V4-03: Cloud Control Plane Spec</td><td>中</td><td>5</td><td>P0</td></tr>
+<tr><td>3</td><td><span class="poc-id">POC-3</span></td><td>Distributed Worker</td><td>V4-04: Distributed Worker Fabric</td><td>中</td><td>5</td><td>P0</td></tr>
+<tr><td>4</td><td><span class="poc-id">POC-4</span></td><td>Enterprise Policy</td><td>V4-05: Enterprise Policy &amp; Audit</td><td>中</td><td>4</td><td>P0</td></tr>
+<tr><td>5</td><td><span class="poc-id">POC-5</span></td><td>Quota / Billing</td><td>V4-06: Quota / Billing / Cost Guard</td><td>低</td><td>4</td><td>P1</td></tr>
+<tr><td>6</td><td><span class="poc-id">POC-6</span></td><td>Collaboration</td><td>V4-07: Collaborative Workspace</td><td>中</td><td>5</td><td>P1</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<!-- ======================================================================== -->
+<!-- POC-1 -->
+<!-- ======================================================================== -->
+<div class="poc-card">
+<h3><span class="poc-id">POC-1</span>: Plugin Marketplace — 插件 manifest 注册验证</h3>
+
+<table>
+<tr><td style="width:140px;font-weight:600;">V4 方向</td><td>Plugin SDK &amp; Marketplace</td></tr>
+<tr><td style="font-weight:600;">对应 RFC</td><td>V4-02: Plugin SDK &amp; Marketplace Spec</td></tr>
+<tr><td style="font-weight:600;">优先级</td><td><span class="badge badge-purple">P0</span></td></tr>
+<tr><td style="font-weight:600;">预估人天</td><td>4 人天</td></tr>
+</table>
+
+<h4>目标</h4>
+<p>验证插件 manifest 注册流程的端到端可行性。实现一个 CLI + API 原型，支持第三方插件通过 YAML manifest 向 AgentHub 注册，验证 manifest 格式、版本兼容性和依赖解析。</p>
+
+<h4>复用方案</h4>
+<table>
+<thead><tr><th>资产</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>js-yaml / Ajv</td><td>YAML 解析 + JSON Schema 验证，复用 V3 已有的结构化数据验证模式</td></tr>
+<tr><td>V3 Drizzle ORM Schema</td><td>在现有 DB schema 基础上扩展 `plugins` 和 `plugin_versions` 表</td></tr>
+<tr><td>V3 API Route 模式</td><td>复用 V3 的 Next.js API Route 模式 (src/app/api/...)</td></tr>
+<tr><td>npm registry 规范</td><td>参考 npm package.json 的 version range / dependency resolution 语义</td></tr>
+</tbody>
+</table>
+
+<h4>验收标准 (Acceptance Criteria)</h4>
+<ol>
+<li>✅ 能解析符合规范的 plugin.yaml manifest（含 name、version、description、dependencies、hooks、permissions）</li>
+<li>✅ Schema 验证：不符合规范的 manifest 返回明确错误信息（字段缺失、类型错误、版本格式错误）</li>
+<li>✅ 注册 API：POST /api/plugins/register 接收 manifest，持久化到数据库并返回 plugin_id</li>
+<li>✅ 依赖解析：manifest 中声明的依赖可被递归解析，检测循环依赖和版本冲突</li>
+<li>✅ 版本兼容性：支持 semver range（^1.0.0、~2.0.0、>=3.0.0 <4.0.0）</li>
+<li>✅ CLI 注册：支持 `agenthub plugin register ./plugin.yaml` 命令</li>
+<li>✅ 测试覆盖率：单元测试覆盖 manifest 解析、验证、依赖解析 3 个核心路径</li>
+</ol>
+
+<h4>Go / No-Go 决策</h4>
+<table>
+<thead><tr><th>判定</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td><span class="success">GO</span></td><td>全部 7 项 AC 通过；注册 + 查询端到端延迟 &lt; 200ms</td></tr>
+<tr><td><span class="warn">CONDITIONAL</span></td><td>依赖解析仅支持精确版本（不支持 semver range），需在 Pre-Alpha 完善</td></tr>
+<tr><td><span class="fail">NO-GO</span></td><td>manifest schema 无法覆盖 80% 的常见插件场景；或依赖解析时间 &gt; 5s（10 级深度）</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ======================================================================== -->
+<!-- POC-2 -->
+<!-- ======================================================================== -->
+<div class="poc-card">
+<h3><span class="poc-id">POC-2</span>: Cloud Multi-Tenant — 组织隔离边界验证</h3>
+
+<table>
+<tr><td style="width:140px;font-weight:600;">V4 方向</td><td>Cloud Control Plane</td></tr>
+<tr><td style="font-weight:600;">对应 RFC</td><td>V4-03: Cloud Control Plane Spec</td></tr>
+<tr><td style="font-weight:600;">优先级</td><td><span class="badge badge-purple">P0</span></td></tr>
+<tr><td style="font-weight:600;">预估人天</td><td>5 人天</td></tr>
+</table>
+
+<h4>目标</h4>
+<p>验证 V4 多租户模型的组织隔离边界可行性。实现一个包含 Org、Project、Member 关系的原型数据库层，验证 Row-Level Security (RLS) + API 层过滤双保险机制，确保不同组织间的数据完全隔离。</p>
+
+<h4>复用方案</h4>
+<table>
+<thead><tr><th>资产</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>PostgreSQL RLS</td><td>PostgreSQL 16 原生行级安全策略，复用 docker-compose.v3.yml 中的 PostgreSQL 服务</td></tr>
+<tr><td>Drizzle ORM</td><td>复用 V3 的 Drizzle ORM schema 定义 + migration 模式</td></tr>
+<tr><td>V3 RBAC 租户模型</td><td>V3 已有 `organizations`、`org_members` 表，V4 在此基础扩展</td></tr>
+<tr><td>Next.js API Route Middleware</td><td>复用 V3 的 auth middleware 模式进行租户上下文注入</td></tr>
+</tbody>
+</table>
+
+<h4>验收标准</h4>
+<ol>
+<li>✅ PostgreSQL RLS 策略生效：Org-A 的用户查询不到 Org-B 的数据（直接在 SQL 层验证）</li>
+<li>✅ API 层过滤：API Route 通过 `req.orgId` 上下文自动过滤，不依赖客户端传参</li>
+<li>✅ 跨租户安全测试：尝试使用 Org-A token 访问 Org-B 资源返回 403</li>
+<li>✅ 租户上下文传播：auth middleware → API handler → service layer → DB query，全局透传 orgId</li>
+<li>✅ 超级管理员模式：支持跨租户查询（系统管理用途），需独立权限标识</li>
+<li>✅ 性能基线：RLS 策略对查询延迟影响 &lt; 5%</li>
+</ol>
+
+<h4>Go / No-Go 决策</h4>
+<table>
+<thead><tr><th>判定</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td><span class="success">GO</span></td><td>全部 6 项 AC 通过；RLS 性能影响 &lt; 5%</td></tr>
+<tr><td><span class="warn">CONDITIONAL</span></td><td>RLS 策略影响 5-10%，但在可接受范围（通过应用层缓存补偿）</td></tr>
+<tr><td><span class="fail">NO-GO</span></td><td>RLS 导致查询延迟增加 &gt; 20%；或租户上下文传播存在漏传路径</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ======================================================================== -->
+<!-- POC-3 -->
+<!-- ======================================================================== -->
+<div class="poc-card">
+<h3><span class="poc-id">POC-3</span>: Distributed Worker — 多节点注册与调度验证</h3>
+
+<table>
+<tr><td style="width:140px;font-weight:600;">V4 方向</td><td>Distributed Worker Fabric</td></tr>
+<tr><td style="font-weight:600;">对应 RFC</td><td>V4-04: Distributed Worker Fabric</td></tr>
+<tr><td style="font-weight:600;">优先级</td><td><span class="badge badge-purple">P0</span></td></tr>
+<tr><td style="font-weight:600;">预估人天</td><td>5 人天</td></tr>
+</table>
+
+<h4>目标</h4>
+<p>验证分布式 Worker 多节点注册、心跳、任务分发的可行性。搭建一个原型系统：一个 Control Plane + 两个 Worker 节点，Worker 注册后通过心跳维持活性，Control Plane 根据 Worker 能力标签分发任务。</p>
+
+<h4>复用方案</h4>
+<table>
+<thead><tr><th>资产</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>BullMQ (Redis)</td><td>复用 V3 已有的 BullMQ + Redis 队列系统作为任务分发通道</td></tr>
+<tr><td>Redis</td><td>复用 docker-compose.v3.yml 中的 Redis 7 服务，Worker 注册信息存入 Redis</td></tr>
+<tr><td>V3 Worker 模式</td><td>V3 已有基础 Worker 概念（src/server/worker/），在此基础上扩展分布式能力</td></tr>
+<tr><td>Docker</td><td>Worker 节点以 Docker 容器运行，通过 docker-compose 管理多 Worker 实例</td></tr>
+</tbody>
+</table>
+
+<h4>验收标准</h4>
+<ol>
+<li>✅ Worker 注册：Worker 启动时向 Control Plane 注册（含 nodeId、capabilities、version）</li>
+<li>✅ 心跳机制：Worker 每 15s 发送心跳，Control Plane 30s 无心跳标记为 OFFLINE</li>
+<li>✅ 能力标签路由：根据 Worker 注册的 capabilities（如 `gpu:true`, `provider:anthropic`）分发匹配任务</li>
+<li>✅ 多 Worker 并行执行：2 个 Worker 同时注册，各自领取不同任务并行执行</li>
+<li>✅ Worker 故障容错：Worker 崩溃后，其未完成任务在 60s 内被其他 Worker 重新领取</li>
+<li>✅ 任务结果回传：Worker 执行完成后将结果写回 Control Plane，支持同步和异步两种模式</li>
+</ol>
+
+<h4>Go / No-Go 决策</h4>
+<table>
+<thead><tr><th>判定</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td><span class="success">GO</span></td><td>全部 6 项 AC 通过；故障转移时间 &lt; 60s</td></tr>
+<tr><td><span class="warn">CONDITIONAL</span></td><td>能力标签路由支持精确匹配但不支持表达式匹配（如 `gpu:>=8GB`），Pre-Alpha 完善</td></tr>
+<tr><td><span class="fail">NO-GO</span></td><td>心跳机制不可靠（频繁误判 OFFLINE）；或故障转移后任务状态丢失</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ======================================================================== -->
+<!-- POC-4 -->
+<!-- ======================================================================== -->
+<div class="poc-card">
+<h3><span class="poc-id">POC-4</span>: Enterprise Policy — Casbin 策略引擎验证</h3>
+
+<table>
+<tr><td style="width:140px;font-weight:600;">V4 方向</td><td>Enterprise Policy &amp; Audit</td></tr>
+<tr><td style="font-weight:600;">对应 RFC</td><td>V4-05: Enterprise Policy &amp; Audit</td></tr>
+<tr><td style="font-weight:600;">优先级</td><td><span class="badge badge-purple">P0</span></td></tr>
+<tr><td style="font-weight:600;">预估人天</td><td>4 人天</td></tr>
+</table>
+
+<h4>目标</h4>
+<p>验证 Casbin (<a href="https://casbin.org">casbin.org</a>) 作为 V4 企业策略引擎的可行性。实现 Casbin 与现有审批流程的集成原型，验证 RBAC + ABAC 混合策略模型的执行效率、热加载能力和策略冲突检测。</p>
+
+<h4>复用方案</h4>
+<table>
+<thead><tr><th>资产</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>node-casbin (casbin.js)</td><td>Node.js 原生 Casbin 库，支持多种模型 (RBAC, ABAC, RESTful)</td></tr>
+<tr><td>V3 ToolGateway 审批模型</td><td>复用 V3 的审批模型（src/server/tool-gateway.ts），用 Casbin 替代硬编码的风险分类逻辑</td></tr>
+<tr><td>PostgreSQL Adapter</td><td>Casbin 的 PostgreSQL adapter 用于持久化策略规则</td></tr>
+<tr><td>V3 组织 RBAC</td><td>V3 已有的 `organizations`、`org_members`、`roles` 表可作为 Casbin 的用户/角色源</td></tr>
+</tbody>
+</table>
+
+<h4>验收标准</h4>
+<ol>
+<li>✅ RBAC 策略：定义 `admin`、`editor`、`viewer` 三个角色，验证权限矩阵正确</li>
+<li>✅ ABAC 策略：支持基于属性的条件规则（如 `resource.risk_level == "high" → require_admin_approval`）</li>
+<li>✅ 策略热加载：修改策略后无需重启服务，新策略在 30s 内生效</li>
+<li>✅ 审批集成：Casbin 策略决策结果正确映射到 V3 审批流程的 Approve/Reject</li>
+<li>✅ 策略冲突检测：两条规则同时匹配时，按优先级（deny-override 或 allow-override）正确裁决</li>
+<li>✅ 执行性能：单次策略评估 &lt; 10ms（1000 条策略规模下）</li>
+</ol>
+
+<h4>Go / No-Go 决策</h4>
+<table>
+<thead><tr><th>判定</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td><span class="success">GO</span></td><td>全部 6 项 AC 通过；策略评估 &lt; 10ms</td></tr>
+<tr><td><span class="warn">CONDITIONAL</span></td><td>ABAC 属性匹配仅支持简单路径（不支持嵌套 JSON path），Pre-Alpha 扩展</td></tr>
+<tr><td><span class="fail">NO-GO</span></td><td>Casbin 策略评估 &gt; 50ms；或无法与 V3 审批流程正确集成</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ======================================================================== -->
+<!-- POC-5 -->
+<!-- ======================================================================== -->
+<div class="poc-card">
+<h3><span class="poc-id">POC-5</span>: Quota / Billing — 成本归因与配额控制验证</h3>
+
+<table>
+<tr><td style="width:140px;font-weight:600;">V4 方向</td><td>Cost Guard</td></tr>
+<tr><td style="font-weight:600;">对应 RFC</td><td>V4-06: Quota / Billing / Cost Guard</td></tr>
+<tr><td style="font-weight:600;">优先级</td><td><span class="badge badge-amber">P1</span></td></tr>
+<tr><td style="font-weight:600;">预估人天</td><td>4 人天</td></tr>
+</table>
+
+<h4>目标</h4>
+<p>验证基于用量的成本归因与配额控制可行性。实现 Token 用量跟踪、成本归因到项目/用户维度、以及基于配额的执行拦截原型。</p>
+
+<h4>复用方案</h4>
+<table>
+<thead><tr><th>资产</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>V3 Token 用量跟踪</td><td>V3 已有的 token 计数字段（src/server/adapters/），在此基础上扩展成本模型</td></tr>
+<tr><td>Prisma/Drizzle Migration</td><td>在现有 DB schema 上扩展 `usage_records`、`quotas`、`billing_plans` 表</td></tr>
+<tr><td>LLM Provider 定价表</td><td>内置 Anthropic / OpenAI / DeepSeek 的标准定价模型（按 model + input/output 分别计价）</td></tr>
+<tr><td>BullMQ 队列</td><td>复用 Redis 队列进行异步的用量聚合和计费结算</td></tr>
+</tbody>
+</table>
+
+<h4>验收标准</h4>
+<ol>
+<li>✅ Token 用量记录：每次 LLM 调用记录 model、input_tokens、output_tokens 并关联到 project_id 和 user_id</li>
+<li>✅ 成本计算：根据内置定价表将 token 用量换算为预估成本（美元），精度 ±1%</li>
+<li>✅ 配额配置 API：支持对项目级别设置月配额（如 $100/月），支持硬限制和软限制（告警）</li>
+<li>✅ 配额拦截：超过硬限制时 API 返回 429（QuotaExceeded），Run 被阻止启动</li>
+<li>✅ 成本归因查询：支持按项目、用户、时间范围查询累计成本</li>
+<li>✅ 异步聚合：用量记录实时写入，成本聚合每分钟异步计算一次，不影响主流程延迟</li>
+</ol>
+
+<h4>Go / No-Go 决策</h4>
+<table>
+<thead><tr><th>判定</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td><span class="success">GO</span></td><td>全部 6 项 AC 通过；用量记录不影响主请求延迟（异步写入）</td></tr>
+<tr><td><span class="warn">CONDITIONAL</span></td><td>内置定价表覆盖主要模型但非全部，需 Pre-Alpha 补充长尾模型</td></tr>
+<tr><td><span class="fail">NO-GO</span></td><td>用量记录导致主请求延迟增加 &gt; 50ms；或配额拦截有竞态条件导致超额</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ======================================================================== -->
+<!-- POC-6 -->
+<!-- ======================================================================== -->
+<div class="poc-card">
+<h3><span class="poc-id">POC-6</span>: Collaboration — Yjs 协同编辑验证</h3>
+
+<table>
+<tr><td style="width:140px;font-weight:600;">V4 方向</td><td>Collaborative Workspace</td></tr>
+<tr><td style="font-weight:600;">对应 RFC</td><td>V4-07: Collaborative Workspace</td></tr>
+<tr><td style="font-weight:600;">优先级</td><td><span class="badge badge-amber">P1</span></td></tr>
+<tr><td style="font-weight:600;">预估人天</td><td>5 人天</td></tr>
+</table>
+
+<h4>目标</h4>
+<p>验证 Yjs CRDT 在多用户实时协作场景中的可行性。搭建一个 WebSocket + Yjs 协同编辑原型，验证两个客户端同时编辑同一文档时的冲突自动合并、状态同步和 Awareness（光标位置感知）。</p>
+
+<h4>复用方案</h4>
+<table>
+<thead><tr><th>资产</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>Yjs (y-websocket)</td><td>y-websocket 作为 Yjs 同步服务端，处理 CRDT 同步和 Awareness 广播</td></tr>
+<tr><td>y-monaco / y-codemirror.next</td><td>Monaco Editor 或 CodeMirror 6 的 Yjs 绑定，用于编辑器协同</td></tr>
+<tr><td>V3 WebSocket 模式</td><td>V3 已有 WebSocket 支持（EventBus/SSE），Yjs WebSocket provider 可复用同一通道</td></tr>
+<tr><td>lib0 编码</td><td>Yjs 使用的 lib0 高效二进制编码，降低同步带宽</td></tr>
+</tbody>
+</table>
+
+<h4>验收标准</h4>
+<ol>
+<li>✅ 双客户端同步：两个浏览器窗口打开同一文档，任何一方的编辑实时同步到另一方（延迟 &lt; 200ms）</li>
+<li>✅ 冲突自动解决：两人同时编辑同一行/同一位置，CRDT 自动合并，无数据丢失</li>
+<li>✅ Awareness 光标：显示协作者的远程光标位置和选中范围</li>
+<li>✅ 离线恢复：客户端断线重连后，增量同步缺失的变更，最终状态一致</li>
+<li>✅ 服务端持久化：Yjs 文档状态定期持久化到 PostgreSQL，服务重启后恢复</li>
+<li>✅ 状态膨胀控制：单文档变更 1000 次后的 Yjs 状态大小 &lt; 5MB</li>
+</ol>
+
+<h4>Go / No-Go 决策</h4>
+<table>
+<thead><tr><th>判定</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td><span class="success">GO</span></td><td>全部 6 项 AC 通过；同步延迟 &lt; 200ms；状态膨胀可控</td></tr>
+<tr><td><span class="warn">CONDITIONAL</span></td><td>Awareness 光标暂时不支持富文本（仅纯文本），Pre-Alpha 完善</td></tr>
+<tr><td><span class="fail">NO-GO</span></td><td>CRDT 状态膨胀导致 &gt; 20MB/文档；或同步延迟 &gt; 500ms 频繁出现</td></tr>
+</tbody>
+</table>
+</div>
+
+<hr>
+
+<h2>执行计划</h2>
+
+<h3>Sprint 0 时间线（2 周）</h3>
+
+<table>
+<thead><tr><th>周次</th><th>Day</th><th>POC-1 插件</th><th>POC-2 多租户</th><th>POC-3 分布式</th><th>POC-4 策略</th><th>POC-5 配额</th><th>POC-6 协同</th></tr></thead>
+<tbody>
+<tr><td rowspan="5">W1</td><td>D1</td><td>Manifest Schema 定义</td><td>租户模型设计</td><td>Worker 注册协议</td><td>Casbin 模型选型</td><td>用量表 schema</td><td>Yjs 环境搭建</td></tr>
+<tr><td>D2</td><td>Json Schema 编写</td><td>RLS 策略实现</td><td>心跳机制实现</td><td>RBAC 模型实现</td><td>Token 拦截实现</td><td>WebSocket 服务搭建</td></tr>
+<tr><td>D3</td><td>注册 API 实现</td><td>Auth 中间件扩展</td><td>能力标签路由</td><td>ABAC 扩展测试</td><td>成本计算引擎</td><td>双客户端同步</td></tr>
+<tr><td>D4</td><td>依赖解析实现</td><td>跨租户安全测试</td><td>多 Worker 并行</td><td>策略热加载</td><td>配额 API 实现</td><td>冲突解决测试</td></tr>
+<tr><td>D5</td><td>CLI 注册实现</td><td>性能基线测试</td><td>故障容错测试</td><td>审批集成测试</td><td>异步聚合实现</td><td>Awareness 实现</td></tr>
+<tr><td rowspan="5">W2</td><td>D6</td><td>单元测试</td><td>文档编写</td><td>端到端测试</td><td>性能基准测试</td><td>配额拦截测试</td><td>离线恢复测试</td></tr>
+<tr><td>D7</td><td>边缘案例测试</td><td>Go/No-Go 评审</td><td>Go/No-Go 评审</td><td>边缘案例测试</td><td>成本归因查询</td><td>状态膨胀测试</td></tr>
+<tr><td>D8</td><td>Go/No-Go 评审</td><td>—</td><td>—</td><td>Go/No-Go 评审</td><td>Go/No-Go 评审</td><td>Go/No-Go 评审</td></tr>
+<tr><td>D9</td><td colspan="6" style="text-align:center;"><strong>POC 结果汇总 + Sprint 0 Retro</strong></td></tr>
+<tr><td>D10</td><td colspan="6" style="text-align:center;"><strong>V4 Pre-Alpha 启动 Gate Review</strong></td></tr>
+</tbody>
+</table>
+
+<h2>资源分配</h2>
+
+<table>
+<thead><tr><th>角色</th><th>负责 POC</th><th>人数</th></tr></thead>
+<tbody>
+<tr><td>Plugin SDK 工程师</td><td>POC-1 + POC-2 支持</td><td>1</td></tr>
+<tr><td>Infra / 分布式工程师</td><td>POC-3 + POC-2</td><td>1</td></tr>
+<tr><td>安全 / 策略工程师</td><td>POC-4 + POC-5</td><td>1</td></tr>
+<tr><td>前端 / 协作工程师</td><td>POC-6</td><td>1</td></tr>
+<tr><td>Tech Lead</td><td>全局协调 + Go/No-Go 决策</td><td>1</td></tr>
+</tbody>
+</table>
+
+<h2>结果决策树</h2>
+
+<p>每个 POC 完成后，根据结果决定正式 V4 开发范围：</p>
+<ul>
+<li><span class="success">GO</span> — 纳入 V4 Pre-Alpha，进入正式开发</li>
+<li><span class="warn">CONDITIONAL</span> — 缩小范围纳入 Pre-Alpha，剩余功能推迟至 Beta</li>
+<li><span class="fail">NO-GO</span> — 对应方向推迟至 V5，或更换技术方案重新 POC</li>
+</ul>
+
+<p>所有 POC 通过 <span class="success">GO</span> 后，触发 V4 Pre-Alpha Gate，进入 V4-08 发布计划的 Pre-Alpha 阶段。</p>
+
+<h2>关联文档</h2>
+<ul>
+<li>V4-01: <a href="v4-01-architecture-rfc.html">V4 平台架构 RFC</a></li>
+<li>V4-02: <a href="v4-02-plugin-sdk-marketplace-spec.html">Plugin SDK &amp; Marketplace Spec</a></li>
+<li>V4-03: <a href="v4-03-cloud-control-plane-spec.html">Cloud Control Plane Spec</a></li>
+<li>V4-04: <a href="v4-04-distributed-worker-fabric.html">Distributed Worker Fabric</a></li>
+<li>V4-05: <a href="v4-05-enterprise-policy-audit.html">Enterprise Policy &amp; Audit</a></li>
+<li>V4-06: <a href="v4-06-quota-billing-cost-guard.html">Quota / Billing / Cost Guard</a></li>
+<li>V4-07: <a href="v4-07-collaborative-workspace.html">Collaborative Workspace</a></li>
+<li>V4-08: <a href="v4-08-alpha-release-plan.html">V4 发布与验证计划</a></li>
+<li>V4-09: <a href="v4-09-open-source-reuse-matrix.html">V4 开源复用矩阵</a></li>
+</ul>
+
+<hr>
+<p><em>AgentHub V4 POC Sprint 0 Backlog · 2026-07-07 · v1.0</em></p>
+</body>
+</html>
