@@ -1057,7 +1057,7 @@ async function runChildTaskAttempt(
   return { rawResult: normalizedRaw, result, evidence, verificationResults }
 }
 
-function normalizeStatusControlledDispatchResult(result: DispatchTaskResult): DispatchTaskResult {
+function normalizeStatusControlledDispatchResult(result: DispatchTaskResult | RunResult): DispatchTaskResult {
   if (result.taskStatusReport?.type === 'blocked') {
     return {
       ...result,
@@ -1083,7 +1083,7 @@ function normalizeStatusControlledDispatchResult(result: DispatchTaskResult): Di
     }
   }
 
-  return result
+  return result as DispatchTaskResult
 }
 
 function evaluateChildTaskResult(

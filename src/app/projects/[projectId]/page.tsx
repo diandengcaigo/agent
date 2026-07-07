@@ -177,7 +177,7 @@ function ApprovalRow({ approval }: { approval: Awaited<ReturnType<typeof listPro
     <div className="rounded-xl border bg-background px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{approval.id}</span>
-        <Badge variant={approval.status === 'PENDING' ? 'default' : 'secondary'}>{approval.status}</Badge>
+        <Badge variant={approval.status === 'REQUESTED' ? 'default' : 'secondary'}>{approval.status}</Badge>
       </div>
       <div className="mt-1 text-xs text-muted-foreground">
         {approval.riskLevel} · task {approval.taskId ?? 'none'}

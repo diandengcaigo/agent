@@ -58,6 +58,7 @@ import {
   isMcpCommandRiskAcknowledgementRequired,
   type McpCommandRisk,
 } from '@/shared/mcp-command-risk'
+import { isEnabled } from '@/config/features'
 
 interface SettingsForm {
   anthropicApiKey: string
@@ -983,18 +984,22 @@ export function SettingsDialog({
                   <KeyRound className="size-3.5" />
                   供应商 Key
                 </TabsTrigger>
-                <TabsTrigger value="companion">
-                  <Smartphone className="size-3.5" />
-                  同伴连接
-                </TabsTrigger>
+                {isEnabled('mobileApi') && (
+                  <TabsTrigger value="companion">
+                    <Smartphone className="size-3.5" />
+                    同伴连接
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="publish">
                   <FolderUp className="size-3.5" />
                   发布
                 </TabsTrigger>
-                <TabsTrigger value="mcp">
-                  <Server className="size-3.5" />
-                  MCP
-                </TabsTrigger>
+                {isEnabled('mcpExternalTools') && (
+                  <TabsTrigger value="mcp">
+                    <Server className="size-3.5" />
+                    MCP
+                  </TabsTrigger>
+                )}
               </TabsList>
               {tab === 'keys' && (
                 <TooltipProvider>

@@ -1,4 +1,4 @@
-# AgentHub
+# AgentHub V1 RC
 
 <p align="center">
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white">
@@ -7,426 +7,254 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white">
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-local--first-044A64?logo=sqlite&logoColor=white">
   <img alt="pnpm" src="https://img.shields.io/badge/pnpm-workspace-F69220?logo=pnpm&logoColor=white">
+  <img alt="Status" src="https://img.shields.io/badge/status-V1%20RC-green">
 </p>
 
 <p align="center">
   <b>English</b> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
-AgentHub is a local-first multi-agent workspace that turns AI collaboration into an IM-style experience.
+> **本地优先 · 多 Agent 项目执行工作台**  
+> 把多 Agent 协作做成 IM 群聊体验 —— Agent 是「联系人」，对话是「工作空间」，Orchestrator 是「群里的项目经理」。
 
-Instead of treating every agent run as an isolated terminal transcript, AgentHub organizes work around conversations: agents are contacts, a conversation is a workspace, files and artifacts are shared context, and the Orchestrator can split work across multiple agents.
+AgentHub V1 RC is a **local-first multi-agent project execution workbench**. Instead of treating every agent run as an isolated terminal transcript, AgentHub organizes work around conversations: agents are contacts, a conversation is a workspace, files and artifacts are shared context, and the Orchestrator can split work across multiple agents.
 
-<p align="center">
-    <img src="docs/images/agenthub-preview.png" alt="AgentHub multi-agent collaboration and artifact preview" width="100%" />
-</p>
+---
 
-> Current status: active local development. The app is usable as a web app and Electron desktop app; the mobile companion app is under development.
+## Table of Contents
 
-## Contents
-
-- [Why AgentHub](#why-agenthub)
-- [Features](#features)
-  - [IM-style agent workspace](#im-style-agent-workspace)
-  - [Multi-agent support](#multi-agent-support)
-  - [Native Multi-Agent v1](#native-multi-agent-v1)
-  - [AgentHub 2.0](#agenthub-20)
-  - [Orchestrator and task dispatch](#orchestrator-and-task-dispatch)
-  - [Artifacts and deployment previews](#artifacts-and-deployment-previews)
-- [Tech Stack](#tech-stack)
-- [Requirements](#requirements)
-- [Quick Start](#quick-start)
-- [Desktop App](#desktop-app)
-  - [Specify Electron build platform](#specify-electron-build-platform)
-  - [SQLite ABI notes](#sqlite-abi-notes)
-- [Mobile Companion](#mobile-companion)
-- [Common Commands](#common-commands)
-- [Architecture](#architecture)
+- [Product Positioning](#product-positioning)
+- [V1 Scope & Boundaries](#v1-scope--boundaries)
+- [Quick Install](#quick-install)
+- [Core Pipeline](#core-pipeline)
 - [Security Model](#security-model)
-- [Known Limits](#known-limits)
-- [Contributing](#contributing)
+- [Feature Flags](#feature-flags)
+- [Directory Structure](#directory-structure)
+- [Documentation](#documentation)
 
 ---
 
-## Why AgentHub
+## Product Positioning
 
-Modern coding agents are powerful, but real work often needs more than one prompt:
+AgentHub is a **local-first** developer tool for multi-agent collaboration:
 
-- keep multiple conversations and workspaces alive
-- route work to different agents and models
-- inspect reasoning, tool calls, file writes, command output, and artifacts
-- approve risky changes before they touch the workspace
-- continue from desktop, and eventually monitor from a phone
+| Property | Value |
+|---|---|
+| Runtime | Local machine (no cloud dependency) |
+| Data Store | SQLite file database (`.agenthub-data/agenthub.db`) |
+| Desktop | Electron 33 (DMG / EXE packaging) |
+| Mobile | Capacitor companion app (LAN/Tailscale pairing) |
+| Architecture | Five-layer: UI → State/Transport → Services → Adapters → Persistence |
+| License | AGPL-3.0-only |
 
-AgentHub is built for that workflow. It is local by default, uses SQLite, and keeps agent execution on your own machine.
-
----
-
-## Features
-
-### IM-style agent workspace
-
-- Conversation list, group chats, mentions, unread state, bookmarks, pins, reply quoting, edit-and-resend, withdraw, and regenerate.
-- Messages are structured parts, not one raw markdown blob: text, code, thinking, tool calls, tool results, attachments, artifact refs, deployment cards, and dispatch plans render differently.
-- Tool calls are visible in the chat stream, including long bash commands and command output.
-
-### Multi-agent support
-
-| Adapter | Use case |
-| --- | --- |
-| Claude Code | Uses `@anthropic-ai/claude-agent-sdk`, with Claude Code tools and session continuation. |
-| Codex | Uses `@openai/codex-sdk`, with isolated AgentHub `CODEX_HOME` / `CODEX_SQLITE_HOME`. |
-| Custom Agent | OpenAI Chat Completions-compatible providers such as OpenAI, DeepSeek, Volcano Ark, OpenRouter, SiliconFlow, and other compatible endpoints, with opt-in external MCP tools. |
-| Mock | Local development without spending tokens. |
-
-You can create custom agents in the UI with their own model, provider, system prompt, base URL, API key, and tool set.
-External MCP servers can be managed globally in Settings, previewed with listTools, and enabled per agent. They run outside AgentHub's workspace sandbox, so only opt in servers you trust; custom and Claude Code agents can require per-tool approval with `trust='ask'`, while Codex exposes only `trust='always'` stdio servers. Risky stdio commands require an explicit save-time acknowledgement, custom SSE servers use bounded connection pooling, and SSE servers support either static headers, OAuth `client_credentials`, or browser Authorization Code + PKCE flow.
-
-### Native Multi-Agent v1
-
-AgentHub supports a native multi-agent workflow:
-
-1. Orchestrator creates a dispatch plan.
-2. User reviews and approves the plan.
-3. Child agents execute assigned tasks.
-4. Agents report progress, blockers, or handoff requests through structured tools.
-5. High-risk handoffs create editable approval cards.
-6. Approved handoffs become downstream tasks.
-7. Durable task events provide the execution timeline.
-
-Validated flows:
-
-- editable handoff approve/reject
-- low-risk handoff auto dispatch
-- `user_input` blocker
-- `unrecoverable` blocker
-- `missing_capability -> replan`
-- `missing_tool -> redispatch`
-
-Runbooks:
-
-- Real-agent smoke validation: `docs/runbooks/real-agent-smoke.md`
-- Local development and validation: `docs/runbooks/local-dev-server.md`
-- Current v1 acceptance record: `docs/validation/native-multi-agent-v1-acceptance.md`
-
-### AgentHub 2.0
-
-AgentHub 2.0 team-autonomy features are fully delivered across 5 phases (14 commits):
-
-- **持久 Skill** — Structured agent skills replace string-based capability tags
-- **项目记忆** — Cross-session project memory with FTS5 search
-- **会话复盘** — Automatic session retrospectives upon conversation close
-- **定时任务 (Cron)** — Scheduled task execution with configurable intervals
-- **Webhook 触发** — External webhook triggers with HMAC signature verification
-- **Agent 同行评审 (Review)** — Multi-round peer review cycles for code artifacts
-- **Multi-Profile** — Per-project agent and skill configuration profiles
-- **多渠道通知** — Multi-channel notifications (webhook, Feishu, DingTalk, WeChat Work, email)
-
-SQLite schema/bootstrap self-creates all 2.0 tables and columns on first startup. The management UI at `/management` provides full operator coverage for all 7 systems.
-
-The v2.1 ecosystem pass adds local specialist agents on top of the same runtime shell: ETF backtesting through `etf_lab`, and FDS/PyroSim fire simulation through `fds_sim` plus the built-in `ag_fds_engineer` agent and `sk_fds_simulation` skill.
-
-The standalone `/audit` page is grouped by conversation, task, and agent id, with filters for conversation, agent, task id, and event type. It has already been reviewed against the current real-provider smoke data stored in the local DB, and the existing shape is sufficient for that dataset.
-
-Formal Native Multi-Agent v1.0 now has provider smoke evidence from an `openai-compatible` DeepSeek configuration (`e2e/native-real-provider-smoke.spec.ts` passed on 2026-06-27). Browser OAuth for external MCP is implemented for SSE Authorization Code + PKCE servers and does not block the v1 provider gate.
-
-### Orchestrator and task dispatch
-
-The Orchestrator is a normal agent with extra tools. It can:
-
-- ask structured clarification questions
-- create a task plan
-- wait for plan approval or revision
-- dispatch tasks to child agents
-- track child task completion, failures, blockers, and artifacts
-- aggregate the final answer back into the conversation
-
-### Workspace, files, and approvals
-
-- Each conversation has a workspace.
-- Sandbox mode stores files under `.agenthub-data/workspaces/<conversationId>`.
-- Local mode binds a conversation to a real local project directory.
-- `fs_read`, `fs_write`, and `bash` are constrained to the effective workspace directory.
-- Review mode can require approval before file writes.
-- High-risk bash commands can require approval before execution.
-
-### Artifacts and deployment previews
-
-Agents can create and reference structured artifacts:
-
-- `web_app`: sandboxed iframe preview
-- `document`: markdown rendering
-- `image`: image preview
-- `ppt`: slide preview and real `.pptx` export
-- `code_file`: workspace file reference
-- `diff`: version comparison
-
-For local frontend projects, agents can deploy static output directories such as `dist`, `build`, `out`, or `client/dist` into a local preview card.
-
-### Desktop and mobile
-
-- Electron desktop packaging is supported.
-- A Capacitor mobile companion app lives in `apps/mobile`.
-- The intended mobile workflow is companion-client style: phone connects to the desktop AgentHub host over LAN or Tailscale, then observes runs, sends messages, and handles approvals.
+**Why local-first?**  
+Keep agent execution on your own machine. No hosted service, no data egress. Works with your existing API keys and local files.
 
 ---
 
-## Tech Stack
+## V1 Scope & Boundaries
 
-- Next.js 16 App Router + React 19
-- TypeScript strict mode
-- Tailwind CSS v4 + shadcn/ui
-- Zustand + Immer
-- SQLite + Drizzle + `better-sqlite3`
-- SSE for live updates
-- Electron 33 for desktop packaging
-- Capacitor for the mobile companion app
-- pnpm workspaces
+### In Scope (V1 Stable)
 
-Next.js is pinned to `16.2.6`. If you modify framework-level behavior, read the local Next docs in `node_modules/next/dist/docs/` first.
+- IM-style conversations (single/group chat, @mentions, bookmarks, pins)
+- Multi-agent support: Claude Code, Codex, Custom (OpenAI-compatible), Mock
+- Orchestrator with task planning, DAG dispatch, conflict detection
+- Artifact types: `web_app`, `document`, `image`, `ppt`, `code_file`, `diff`
+- Workspace sandbox + review-mode file write approval
+- Bash command approval & security blacklist
+- Artifact versions and preview
+- Local deployment preview for static projects
+- Electron desktop packaging
+- Token usage tracking
+
+### Out of Scope (V1 Hard Freeze)
+
+The following features are **implemented but hidden behind P2 feature flags** and will not be exposed in V1:
+
+| Feature | Status | Flag |
+|---|---|---|
+| MCP External Tools | Hidden (P2) | `mcpExternalTools` |
+| GitHub PR Integration | Hidden (P2) | `githubPr` |
+| Worker/Distributed Execution | Hidden (P2) | `workerDistributed` |
+| Webhook Subscriptions | Hidden (P2) | `webhook` |
+| Cron Schedules | Hidden (P2) | `cron` |
+| Notification Channels | Hidden (P2) | `notification` |
+| PWA | Hidden (P2) | `pwa` |
+| Mobile API | Hidden (P2) | `mobileApi` |
+
+All P2 features are fully implemented in code but disabled by default. They will be enabled in subsequent releases. See [src/config/features.ts](src/config/features.ts) for the complete list and override mechanism (`AGENTHUB_FEATURES` env var).
 
 ---
 
-## Requirements
+## Quick Install
 
-- Node.js 20+
-- pnpm
-- macOS or Windows for the desktop app path
-- Xcode and CocoaPods only if you work on the iOS companion app
+### Requirements
 
-Optional provider setup:
-
-- Claude Code login for Claude Code adapter OAuth usage
-- API keys for Anthropic, OpenAI, DeepSeek, Volcano Ark, or custom OpenAI-compatible providers
-
----
-
-## Quick Start
+- **Node.js** v22+ (Node.js 20 is the minimum; v22+ recommended)
+- **pnpm** 9+ (enable via [corepack](https://nodejs.org/api/corepack.html))
+- macOS or Windows for the desktop app
 
 ```bash
-pnpm install
+# 1. Clone and enter the repo
+git clone <repo-url> agenthub
+cd agenthub
 
-# Optional
+# 2. Enable corepack and install dependencies
+corepack enable
+corepack pnpm install
+
+# 3. (Optional) Configure API keys
 cp .env.example .env.local
+# Edit .env.local with your keys: ANTHROPIC_API_KEY, OPENAI_API_KEY, etc.
 
-# Run dev
-pnpm dev
+# 4. Start development server
+corepack pnpm dev
 ```
 
-Open:
+Open [http://localhost:3000](http://localhost:3000). The app auto-creates the SQLite database and seeds built-in agents on first startup.
 
-```text
-http://localhost:3000
-```
-
-The app auto-creates the SQLite database and seeds the built-in agents on first startup.
-
-You can configure API keys either in `.env.local` or in the app settings panel. Agent-specific keys override global settings.
-
-For Windows local development and validation commands, see `docs/runbooks/local-dev-server.md`.
-
-Common env vars:
+### Desktop Development Mode
 
 ```bash
-ANTHROPIC_API_KEY=...
-OPENAI_API_KEY=...
-DEEPSEEK_API_KEY=...
-ARK_API_KEY=...
+corepack pnpm electron:dev
 ```
 
-Claude Code can also work from an existing local Claude Code login without a separate Anthropic API key.
-
----
-
-## Desktop App
-
-Development mode:
+### Production Build
 
 ```bash
-pnpm electron:dev
-```
-
-Default package command:
-
-```bash
-pnpm electron:build
-```
-
-Output goes to:
-
-```text
-release/
-```
-
-The current `package.json#build` config targets:
-
-- macOS: `dmg`, `arm64`
-- Windows: `nsis`, `x64`
-
-### Specify Electron build platform
-
-`pnpm electron:build` is a convenience script. If you want to choose the exact platform/arch, run the same prebuild pipeline and call `electron-builder` with platform flags:
-
-```bash
-# macOS arm64 DMG
-pnpm build && pnpm electron:prebuild && pnpm electron:tsc && pnpm exec electron-builder --mac dmg --arm64
-
-# macOS x64 DMG
-pnpm build && pnpm electron:prebuild && pnpm electron:tsc && pnpm exec electron-builder --mac dmg --x64
-
-# Windows x64 NSIS installer
-pnpm build && pnpm electron:prebuild && pnpm electron:tsc && pnpm exec electron-builder --win nsis --x64
-```
-
-Short forms also work when you are calling `electron-builder` directly:
-
-```bash
-pnpm exec electron-builder -m --arm64
-pnpm exec electron-builder -w --x64
-```
-
-Native modules matter here. `better-sqlite3` is compiled for a specific Node/Electron ABI and CPU architecture. For reliable releases, build on the target OS/architecture or use a CI matrix. Cross-building Windows from macOS may require extra toolchain support such as Wine, and cross-building native modules across CPU architectures is not always reliable.
-
-### SQLite ABI notes
-
-This project flips `better-sqlite3` between Node ABI and Electron ABI depending on the command:
-
-- `pnpm dev`, `pnpm test`, `pnpm e2e`: Node ABI
-- `pnpm build`, `pnpm start`, `pnpm db:*`, packaged Electron app: Electron ABI
-
-The package scripts try to check and rebuild automatically. If you see a native module version error, run one of:
-
-```bash
-pnpm rebuild better-sqlite3
-pnpm electron:rebuild
-```
-
-Then rerun the failed command.
-
----
-
-## Mobile Companion
-
-Mobile app workspace:
-
-```bash
-apps/mobile
-```
-
-Useful commands:
-
-```bash
-pnpm mobile:dev
-pnpm mobile:build
-pnpm mobile:sync
-pnpm mobile:open:ios
-pnpm mobile:open:android
-```
-
-The mobile app is designed to connect to a desktop AgentHub host over LAN or Tailscale. Agent execution, file writes, command execution, and workspace state remain on the desktop side.
-
----
-
-## Common Commands
-
-```bash
-pnpm dev                 # Web dev server
-pnpm typecheck           # TypeScript check
-pnpm lint                # ESLint
-pnpm test                # Vitest
-pnpm e2e                 # Playwright E2E
-pnpm build               # Next production build under Electron Node ABI
-pnpm start               # Start production server
-pnpm db:push             # Apply Drizzle schema
-pnpm db:seed             # Re-seed built-in agents
-pnpm electron:dev        # Desktop development mode
-pnpm electron:build      # Desktop package
-```
-
-Local data:
-
-```text
-.agenthub-data/agenthub.db
-.agenthub-data/workspaces/
-```
-
-Packaged desktop data:
-
-```text
-macOS:   ~/Library/Application Support/AgentHub/data
-Windows: %APPDATA%/AgentHub/data
+corepack pnpm build
+corepack pnpm start
 ```
 
 ---
 
-## Architecture
+## Core Pipeline
 
-AgentHub follows a five-layer structure:
+The primary execution pipeline follows this flow:
 
-```text
-L5 UI
-  React components, shadcn/ui, message/artifact rendering
-
-L4 State + Transport
-  Zustand store, SSE client, reducers for StreamEvent
-
-L3 Application Services
-  AgentRunner, ConversationService, EventBus, ToolExecutor
-
-L2 Agent Platform Adapters
-  Claude Code, Codex, Custom OpenAI-compatible adapter, Mock
-
-L1 Persistence
-  SQLite, Drizzle, workspace filesystem
+```
+Project → Task Graph → Run → Approval → Artifact → Preview → Recovery
 ```
 
-The central contract is `StreamEvent`. Adapter output, tool activity, artifact creation, pending approvals, dispatch state, and usage updates flow through this event model before reaching the UI.
+1. **Project** — Create or open a conversation (workspace)
+2. **Task Graph** — Orchestrator produces a dispatch plan (DAG of tasks)
+3. **Run** — AgentRunner executes each task through the appropriate adapter
+4. **Approval** — High-risk actions (file writes, destructive bash) pause for user review
+5. **Artifact** — Agents produce structured artifacts (code, web apps, docs, PPTs)
+6. **Preview** — Artifacts render inline: iframe sandbox, markdown, slide viewer
+7. **Recovery** — Runs can be aborted mid-execution; pending actions are cleaned up
 
-Key docs:
+### Data Flow (Single Turn)
 
-- [CLAUDE.md](./CLAUDE.md): project rules for AI collaborators
-- [OVERVIEW.md](./OVERVIEW.md): codebase map and current implementation status
-- [openspec/project.md](./openspec/project.md): OpenSpec capability index
-- [specs/](./specs): detailed numbered specs
+```
+User message → API Route → AgentRunner → Adapter → StreamEvent → EventBus → SSE → UI Store → Render
+```
 
 ---
 
 ## Security Model
 
-AgentHub assumes LLM output is untrusted.
+AgentHub assumes **LLM output is untrusted**. All side-effect operations are gated through a multi-layer security model:
 
-- File tools resolve paths under the conversation effective workspace.
-- Bash commands run inside the workspace cwd.
-- Dangerous bash patterns are blocked.
-- Risky commands can require approval.
-- Generated web app artifacts render in sandboxed iframes.
-- API keys are local settings or environment variables; there is no hosted key service.
+| Layer | Mechanism | Description |
+|---|---|---|
+| **ToolGateway** | Centralized dispatcher | All tool invocations routed through `src/server/tool-gateway.ts` with risk classification, audit, and persistence |
+| **Risk Levels** | Low / Medium / High | Low = auto-execute; Medium = user approval; High = approval + risk explanation |
+| **File Write Approval** | Pending-writes store | `fs_write` in 'review' mode generates a diff and waits for approve/reject |
+| **Bash Approval** | Classify + Wait | `classifyBashApproval()` checks for risky patterns (pkg install, git reset, rm -rf); `waitForBashApproval()` blocks until user decides |
+| **Bash Blacklist** | Find + Deny | `findBannedPattern()` matches against POSIX/Windows banned pattern lists — `sudo`, `rm -rf /`, fork bombs, `curl|sh`, etc. are blocked unconditionally |
+| **Workspace Sandbox** | Path confinement | All `fs_read`/`fs_write`/`bash` tools must resolve inside the workspace effective CWD. Symlink escape detection, `.env` blocking, UNC path rejection, sensitive directory protection |
+| **SecretStore** | AES-256-GCM | API keys can be encrypted with AES-256-GCM. Key from `SECRET_STORE_KEY` env var or auto-generated local file `~/.bitdance-agenthub/secret-store.key` |
+| **Audit Trail** | Full invocation records | Every tool invocation is recorded with timestamp, risk level, input hash, approval status, and result. Artifact provenance chain tracks every version's parent |
 
-This is a local single-user app, not a multi-tenant hosted service.
+### Veto Rules (Cannot be bypassed)
+
+- `sudo` execution → blocked
+- Filesystem write outside workspace → blocked
+- Symlink escape → blocked
+- `.env` file read/write → blocked
+- System directories (`/etc`, `C:\Windows`, `~/.ssh`, etc.) → blocked
+- Direct database access bypassing tool layer → architectural constraint
+
+See [docs/security-and-approval.md](docs/security-and-approval.md) for the full security model.
 
 ---
 
-## Known Limits
+## Feature Flags
 
-- Linux desktop packaging is not configured yet.
-- Cross-platform Electron builds with native modules should be handled through target-platform machines or CI.
-- Claude Code SDK can write files through its own tool layer; sandbox quota enforcement only applies to AgentHub-managed file tools.
-- Some SDK-level command/file approval bridges depend on what the underlying adapter exposes.
-- The mobile app is a companion client, not a standalone agent runtime.
-- Browser OAuth for remote MCP is implemented for SSE Authorization Code + PKCE servers; SSE `client_credentials` is implemented separately.
-- FDS/PyroSim integration requires local cases under `FDS_CASE_DIR` or `EV_FIRE_PROJECT_DIR`; `validate` and `run` also require `FDS_BINARY` or `fds` on `PATH`.
+Feature flags are managed in [src/config/features.ts](src/config/features.ts).
+
+**V1 Stable** (auto-enabled): `projectWizard`, `taskGraph`, `approvalCenter`, `artifactStudio`, `recoveryCenter`, `goldenPath`, `electron`, `audit`
+
+**P2 Ahead** (auto-disabled): `mobileApi`, `pwa`, `githubPr`, `mcpExternalTools`, `workerDistributed`, `webhook`, `cron`, `notification`
+
+**Override via environment variable:**
+```bash
+AGENTHUB_FEATURES="mcpExternalTools=true,githubPr=true"
+```
 
 ---
 
-## Contributing
+## Directory Structure
 
-Before making code changes, read:
+```
+├── apps/
+│   └── mobile/              # Capacitor mobile companion app (@agenthub/mobile)
+├── docs/                    # Documentation
+│   ├── quick-start.md       # 10-minute startup guide
+│   ├── security-and-approval.md  # Security & approval model
+│   ├── v1-feature-guide.md  # V1 feature list & P2 hidden features
+│   ├── known-issues.md      # Known limitations & workarounds
+│   ├── runbooks/            # Operation runbooks
+│   ├── security/            # Security-related docs
+│   └── validation/          # Validation & acceptance records
+├── e2e/                     # Playwright E2E tests
+├── electron/                # Electron main process (main.ts, paths, server bootstrap)
+├── packages/
+│   └── shared/              # Shared types and utilities across packages
+├── public/                  # Static assets
+├── scripts/                 # Build & utility scripts
+├── specs/                   # Detailed numbered specifications (01–18)
+├── src/
+│   ├── app/                 # Next.js App Router pages & API routes
+│   ├── components/          # React UI components (shadcn/ui)
+│   ├── config/              # Feature flags, constants
+│   ├── db/                  # Drizzle ORM schema, client, bootstrap, migrations
+│   ├── lib/                 # Client-side utilities
+│   ├── server/              # Application services & core logic
+│   │   ├── adapters/        # Agent platform adapters (Claude Code, Codex, Custom, Mock)
+│   │   ├── tools/           # Tool implementations (fs_read, fs_write, bash, etc.)
+│   │   ├── security.ts      # Bash blacklist patterns
+│   │   ├── tool-gateway.ts  # Centralized tool execution & audit
+│   │   ├── secret-store.ts  # AES-256-GCM encryption for API keys
+│   │   ├── workspace-utils.ts # Path confinement & sandbox logic
+│   │   ├── pending-writes.ts # File write approval store
+│   │   ├── bash-command-approval.ts # Bash risk classification
+│   │   └── event-bus.ts     # HMR-safe SSE event publisher
+│   ├── shared/              # Cross-layer types (StreamEvent, MessagePart, etc.)
+│   ├── stores/              # Zustand state stores
+│   └── types/               # TypeScript type definitions
+├── .env.example             # Environment variable template
+├── package.json             # Project manifest & scripts
+├── pnpm-workspace.yaml      # pnpm workspace config
+├── next.config.ts           # Next.js configuration
+├── tsconfig.json            # TypeScript configuration
+└── drizzle.config.ts        # Drizzle ORM config
+```
 
-1. [CLAUDE.md](./CLAUDE.md)
-2. [openspec/project.md](./openspec/project.md)
-3. Relevant files under [openspec/specs](./openspec/specs) and [specs](./specs)
+---
 
-When changing entities, stream events, tools, adapters, persistence, platform behavior, or security rules, update code and specs together.
+## Documentation
+
+| Document | Description |
+|---|---|
+| [docs/quick-start.md](docs/quick-start.md) | 10-minute startup guide with installation steps, DB init, first project creation, and common error troubleshooting |
+| [docs/security-and-approval.md](docs/security-and-approval.md) | Complete security model: ToolGateway, risk levels, file write review, bash approval, workspace sandbox, SecretStore, audit trail |
+| [docs/v1-feature-guide.md](docs/v1-feature-guide.md) | V1 Stable features list, P2 hidden features, and main pipeline flow |
+| [docs/known-issues.md](docs/known-issues.md) | Known limitations and workarounds |
+| [OVERVIEW.md](OVERVIEW.md) | Codebase map and current implementation status |
+| [CLAUDE.md](CLAUDE.md) | AI collaboration rules and conventions |
+| [specs/](specs/) | Detailed numbered specifications (core entities, events, tools, security) |
 
 ---
 

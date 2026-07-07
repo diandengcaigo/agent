@@ -56,7 +56,7 @@ export interface MobileRun {
   id: string
   conversationId: string
   agentId: string
-  status: 'queued' | 'running' | 'complete' | 'failed' | 'aborted'
+  status: 'created' | 'queued' | 'running' | 'waiting_approval' | 'complete' | 'failed' | 'aborted' | 'cancelled' | 'finalized'
   startedAt: number
 }
 
