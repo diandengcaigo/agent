@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V3 to V4 演进计划 — Transition Plan</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #059669; padding-bottom: .5rem; }
+h2 { color: #065f46; margin-top: 2rem; }
+h3 { color: #374151; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #ecfdf5; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.flag-on { background: #d1fae5; color: #065f46; padding: .2rem .5rem; border-radius: 4px; }
+.flag-off { background: #fee2e2; color: #991b1b; padding: .2rem .5rem; border-radius: 4px; }
+.principle { background: #f0fdf4; border-left: 4px solid #059669; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.warning { background: #fef3c7; border-left: 4px solid #f59e0b; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>V3 to V4 演进计划</h1>
+<p>状态: <span class="badge badge-green">P2 - 规划阶段</span> | 版本: v0.1-draft | 最后更新: 2026-07-07</p>
+<p>本文档定义从 AgentHub V3 到 V4 的无缝演进策略，确保 V3 用户业务不中断、API 兼容、数据安全迁移。</p>
+
+<div class="principle"><strong>核心原则：</strong>V3→V4 演进是增量不是重写。V3 的 v3.0.x 线继续维护 bugfix，V4 的所有改动必须经过 feature flag 且不破坏现有 API 和数据库 schema。</div>
+
+<h2>兼容策略</h2>
+<ul>
+<li><strong>API 向前兼容</strong>：现有 REST API 端点不删除、不改签名、不改响应结构；新增 V4 端点独立路由。</li>
+<li><strong>DB Schema 兼容</strong>：V4 只在 V3 表上做 ADD COLUMN（可空/有默认值），不 RENAME、不 DROP、不改数据类型。</li>
+<li><strong>Feature Flag 隔离</strong>：所有 V4 能力默认关闭，通过 <code>AGENTHUB_FEATURES</code> 环境变量逐项开放。</li>
+<li><strong>Dual Mode</strong>：SQLite / PostgreSQL 双模式继续保留，V4 不强制任何用户升级数据库后端。</li>
+</ul>
+
+<h2>数据迁移</h2>
+<ul>
+<li>V4 新增的 schema 通过 <code>drizzle-kit push</code> 增量应用，不要求全量迁移。</li>
+<li>现有 V3 用户的 SQLite/PostgreSQL 数据无需导出重导，V4 直接读写。</li>
+<li>V4 引入的新表与 V3 表无外键约束破坏风险。</li>
+</ul>
+
+<h2>Feature Flag 灰度顺序</h2>
+<table>
+<tr><th>阶段</th><th>Flag</th><th>默认</th><th>说明</th></tr>
+<tr><td>1</td><td><code>v4SkillRegistry</code></td><td><span class="flag-off">OFF</span></td><td>Agent 技能注册表（只读浏览）</td></tr>
+<tr><td>2</td><td><code>v4EvaluationCenter</code></td><td><span class="flag-off">OFF</span></td><td>评估中心（Run 后可复盘）</td></tr>
+<tr><td>3</td><td><code>v4SecureSandbox</code></td><td><span class="flag-off">OFF</span></td><td>安全执行沙箱（可选容器执行）</td></tr>
+<tr><td>4</td><td><code>v4Collaboration</code></td><td><span class="flag-off">OFF</span></td><td>多人实时协作</td></tr>
+<tr><td>5</td><td><code>v4Governance</code></td><td><span class="flag-off">OFF</span></td><td>成本/配额/策略治理</td></tr>
+</table>
+
+<h2>版本节奏</h2>
+<table>
+<tr><th>版本</th><th>时间</th><th>内容</th></tr>
+<tr><td>v3.0.x</td><td>持续</td><td>bugfix + 安全修复，不引入 V4 功能</td></tr>
+<tr><td>v3.1.0</td><td>T+60天</td><td>V4 POC 验证通过的功能以可选方式并入（默认关闭）</td></tr>
+<tr><td>v4.0.0-alpha</td><td>T+120天</td><td>V4 基线：Skill Registry + Evaluation Center</td></tr>
+<tr><td>v4.0.0</td><td>T+180天</td><td>V4 全量稳定版</td></tr>
+</table>
+
+<div class="warning"><strong>弃用策略：</strong>V3 的任何功能被 V4 替代后，会先在 Release Notes 标记 <code>deprecated</code>，保留至少 2 个 minor 版本（约 4 个月）后再移除。</div>
+
+<hr>
+<p><em>AgentHub V3 to V4 演进计划 · 2026-07-07 · v0.1-draft</em></p>
+</body></html>

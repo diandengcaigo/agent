@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V4-03: 云管控面规范 — Cloud Control Plane Spec</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #2563eb; padding-bottom: .5rem; }
+h2 { color: #1e40af; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #eff6ff; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-purple { background: #ede9fe; color: #5b21b6; }
+</style>
+</head>
+<body>
+
+<h1>V4-03: 云管控面规范</h1>
+<p>
+  <span class="badge badge-blue">RFC</span>
+  <span class="badge badge-green">状态: 待审</span>
+  <span>版本: v1.0 | 最后更新: 2026-07-07</span>
+</p>
+
+<p>本文档定义 V4 SaaS 云管控面（Cloud Control Plane）的规范，涵盖组织管理、成员和项目模型、配额体系、Admin Console 功能以及 SaaS 多租户部署架构。</p>
+
+<h2>1. 多租户模型</h2>
+
+<h3>1.1 层级结构</h3>
+<div class="diagram" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:1rem;margin:1rem 0;font-family:monospace;white-space:pre;">
+Platform (Super Admin)
+  │
+  ├── Organization A (org_admin: Alice)
+  │     ├── Project A-1 (project_admin: Bob)
+  │     │     ├── Run 001
+  │     │     ├── Run 002
+  │     │     └── Skill: code-reviewer
+  │     ├── Project A-2
+  │     └── Members: Alice(admin), Bob(member), Charlie(member)
+  │
+  ├── Organization B (org_admin: Dave)
+  │     ├── Project B-1
+  │     └── Members: Dave(admin), Eve(member)
+  │
+  └── System-level: Billing, Support, Audit
+</div>
+
+<h3>1.2 组织模型</h3>
+<table>
+<thead><tr><th>属性</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>id</td><td>UUID</td><td>唯一标识</td></tr>
+<tr><td>name</td><td>string</td><td>组织名称（唯一）</td></tr>
+<tr><td>slug</td><td>string</td><td>URL 友好标识</td></tr>
+<tr><td>plan</td><td>enum</td><td>free / pro / enterprise</td></tr>
+<tr><td>quota</td><td>jsonb</td><td>配额配置（见第 3 节）</td></tr>
+<tr><td>settings</td><td>jsonb</td><td>组织级设置（SSO、策略、通知）</td></tr>
+<tr><td>createdAt</td><td>timestamp</td><td>创建时间</td></tr>
+<tr><td>billingAccountId</td><td>UUID</td><td>关联计费账户（企业版）</td></tr>
+</tbody>
+</table>
+
+<h2>2. 成员管理</h2>
+
+<h3>2.1 角色矩阵</h3>
+<table>
+<thead><tr><th>角色</th><th>范围</th><th>创建项目</th><th>管理成员</th><th>配置策略</th><th>查看审计</th><th>管理计费</th></tr></thead>
+<tbody>
+<tr><td>super_admin</td><td>Platform</td><td>—</td><td>所有</td><td>全局</td><td>全局</td><td>是</td></tr>
+<tr><td>org_admin</td><td>Organization</td><td>是</td><td>本组织</td><td>本组织</td><td>本组织</td><td>是</td></tr>
+<tr><td>org_member</td><td>Organization</td><td>是</td><td>否</td><td>否</td><td>否</td><td>否</td></tr>
+<tr><td>project_admin</td><td>Project</td><td>—</td><td>本项目</td><td>否</td><td>本项目</td><td>否</td></tr>
+<tr><td>project_editor</td><td>Project</td><td>—</td><td>否</td><td>否</td><td>否</td><td>否</td></tr>
+<tr><td>project_viewer</td><td>Project</td><td>—</td><td>否</td><td>否</td><td>否</td><td>否</td></tr>
+</tbody>
+</table>
+
+<h3>2.2 成员邀请流程</h3>
+<ol>
+<li><strong>发起邀请</strong>：Org Admin 通过 Admin Console 或 API 发送邀请</li>
+<li><strong>用户注册</strong>：受邀用户注册/登录后自动加入组织</li>
+<li><strong>角色分配</strong>：邀请时可指定初始角色（默认 org_member）</li>
+<li><strong>SSO 集成</strong>：企业版支持 SAML/OIDC 自动映射角色</li>
+<li><strong>邀请过期</strong>：未接受邀请 7 天后自动过期</li>
+</ol>
+
+<h2>3. 配额体系</h2>
+
+<h3>3.1 配额维度</h3>
+<table>
+<thead><tr><th>维度</th><th>粒度</th><th>Free</th><th>Pro</th><th>Enterprise</th></tr></thead>
+<tbody>
+<tr><td>并发 Run</td><td>Organization</td><td>5</td><td>50</td><td>自定义</td></tr>
+<tr><td>成员数</td><td>Organization</td><td>3</td><td>25</td><td>无限</td></tr>
+<tr><td>项目数</td><td>Organization</td><td>5</td><td>50</td><td>无限</td></tr>
+<tr><td>Run 超时</td><td>Run</td><td>300s</td><td>1800s</td><td>自定义</td></tr>
+<tr><td>存储空间</td><td>Organization</td><td>1 GB</td><td>50 GB</td><td>自定义</td></tr>
+<tr><td>API 速率</td><td>User</td><td>100/h</td><td>1000/h</td><td>自定义</td></tr>
+</tbody>
+</table>
+
+<h3>3.2 配额检查流程</h3>
+<pre>
+Run 提交 → Orchestrator
+            │
+            ▼
+    ┌───────────────┐
+    │ 配额检查中间件   │ ← 从 Redis 读取当前用量计数器
+    │                │
+    │ 1. 并发 Run 数  │
+    │ 2. 本月 Run 总量 │
+    │ 3. 存储用量      │
+    └───────┬───────┘
+            │
+     ┌──────▼──────┐
+     │ 配额充足?    ├──否──→ 429 Too Many Requests
+     └──────┬──────┘           + 错误码 QUOTA_EXCEEDED
+            │ 是
+            ▼
+        执行 Run
+</pre>
+
+<h3>3.3 配额告警</h3>
+<ul>
+<li><strong>软限制</strong>：用量达到 80% 时发送告警通知</li>
+<li><strong>硬限制</strong>：达到 100% 时拒绝请求</li>
+<li><strong>自动扩容</strong>：Enterprise 版支持自动提升配额（需预先设置上限）</li>
+</ul>
+
+<h2>4. Admin Console</h2>
+
+<h3>4.1 功能清单</h3>
+<table>
+<thead><tr><th>模块</th><th>功能</th><th>访问角色</th></tr></thead>
+<tbody>
+<tr><td>Dashboard</td><td>组织概览、用量图表、活跃 Run</td><td>org_admin, super_admin</td></tr>
+<tr><td>Members</td><td>成员列表、邀请、角色管理</td><td>org_admin</td></tr>
+<tr><td>Projects</td><td>项目列表、创建、归档</td><td>org_admin</td></tr>
+<tr><td>Quota &amp; Billing</td><td>配额查看、用量明细、账单、额度调整</td><td>org_admin, super_admin</td></tr>
+<tr><td>Policies</td><td>策略配置（审批规则、合规策略）</td><td>org_admin</td></tr>
+<tr><td>Audit</td><td>审计日志、操作追溯、导出</td><td>org_admin, super_admin</td></tr>
+<tr><td>Skills</td><td>已安装技能管理、企业私有技能</td><td>org_admin</td></tr>
+<tr><td>Settings</td><td>SSO、Webhook、通知配置</td><td>org_admin</td></tr>
+</tbody>
+</table>
+
+<h3>4.2 API 端点</h3>
+<table>
+<thead><tr><th>端点</th><th>方法</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>/api/v1/admin/orgs</td><td>GET</td><td>列出组织（super_admin）</td></tr>
+<tr><td>/api/v1/admin/orgs/:id</td><td>GET</td><td>组织详情</td></tr>
+<tr><td>/api/v1/admin/orgs/:id/quota</td><td>PUT</td><td>更新配额</td></tr>
+<tr><td>/api/v1/admin/orgs/:id/members</td><td>GET/POST</td><td>成员管理</td></tr>
+<tr><td>/api/v1/admin/orgs/:id/audit</td><td>GET</td><td>审计日志查询</td></tr>
+</tbody>
+</table>
+
+<h2>5. SaaS 部署架构</h2>
+
+<h3>5.1 多租户数据隔离</h3>
+<table>
+<thead><tr><th>方案</th><th>隔离级别</th><th>复杂度</th><th>V4 选择</th></tr></thead>
+<tbody>
+<tr><td>Database per Tenant</td><td>最高</td><td>高</td><td>Enterprise 可选</td></tr>
+<tr><td>Schema per Tenant</td><td>高</td><td>中</td><td>—</td></tr>
+<tr><td><strong>Row-Level Security (RLS)</strong></td><td>中</td><td>低</td><td><strong>✅ 默认方案</strong></td></tr>
+</tbody>
+</table>
+
+<p>V4 默认使用 <strong>Row-Level Security (RLS)</strong> + orgId 列实现多租户隔离。所有表添加 <code>org_id</code> 列，PostgreSQL RLS 策略自动过滤。</p>
+
+<pre>
+-- RLS 策略示例
+CREATE POLICY org_isolation ON runs
+  USING (org_id = current_setting('app.current_org_id')::UUID);
+</pre>
+
+<h3>5.2 部署组件</h3>
+<table>
+<thead><tr><th>组件</th><th>用途</th><th>副本数</th></tr></thead>
+<tbody>
+<tr><td>Next.js (API + UI)</td><td>前端 + API Gateway</td><td>2+ (水平扩展)</td></tr>
+<tr><td>Orchestrator</td><td>Run 编排</td><td>2+</td></tr>
+<tr><td>Worker Fabric</td><td>分布式执行</td><td>按需 (Auto Scale)</td></tr>
+<tr><td>OPA Sidecar</td><td>策略引擎</td><td>2+</td></tr>
+<tr><td>PostgreSQL</td><td>主数据库</td><td>HA (Primary + Replica)</td></tr>
+<tr><td>Redis</td><td>缓存 + 队列</td><td>Sentinel/Cluster</td></tr>
+<tr><td>S3 (MinIO)</td><td>对象存储</td><td>HA (3+ nodes)</td></tr>
+</tbody>
+</table>
+
+<h3>5.3 部署变体</h3>
+<ul>
+<li><strong>SaaS (公共云)</strong>：K8s 部署，水平自动扩缩</li>
+<li><strong>VPC 部署</strong>：在客户 VPC 内部署 Control Plane 和 Worker</li>
+<li><strong>单机部署</strong>：Docker Compose，适用于开发/小团队</li>
+</ul>
+
+<h2>6. 关联文档</h2>
+<ul>
+<li>V4-01: 平台架构 RFC</li>
+<li>V4-05: 企业策略与审计</li>
+<li>V4-06: 配额、计费与成本防护</li>
+<li>V4-08: 发布与验证计划</li>
+</ul>
+
+<hr>
+<p><em>AgentHub V4 云管控面规范 · V4-03 · 2026-07-07 · v1.0</em></p>
+</body>
+</html>

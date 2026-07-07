@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V4-06: 配额、计费与成本防护 — Quota, Billing & Cost Guard</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #d97706; padding-bottom: .5rem; }
+h2 { color: #92400e; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #fffbeb; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-amber { background: #fde68a; color: #92400e; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+</style>
+</head>
+<body>
+
+<h1>V4-06: 配额、计费与成本防护规范</h1>
+<p>
+  <span class="badge badge-amber">RFC</span>
+  <span class="badge badge-green">状态: 待审</span>
+  <span>版本: v1.0 | 最后更新: 2026-07-07</span>
+</p>
+
+<p>本文档定义 V4 的用量计量、预算管理、配额控制和成本归因机制，统称为 Cost Guard（成本防护）体系。</p>
+
+<h2>1. 用量计量</h2>
+
+<h3>1.1 计量维度</h3>
+<table>
+<thead><tr><th>维度</th><th>单位</th><th>计量方式</th><th>精度</th></tr></thead>
+<tbody>
+<tr><td>Run 执行时间</td><td>秒 (CPU/GPU)</td><td>Worker 上报耗时</td><td>秒级</td></tr>
+<tr><td>API 调用次数</td><td>次</td><td>API Gateway 计数</td><td>即时</td></tr>
+<tr><td>存储用量</td><td>GB·月</td><td>定时扫描 Object Store</td><td>小时级</td></tr>
+<tr><td>网络出站流量</td><td>GB</td><td>Sandbox 网络代理统计</td><td>分钟级</td></tr>
+<tr><td>并发 Worker 数</td><td>个·小时</td><td>Worker Registry 统计</td><td>小时级</td></tr>
+</tbody>
+</table>
+
+<h3>1.2 计量数据流</h3>
+<div class="diagram" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:1rem;margin:1rem 0;font-family:monospace;white-space:pre;">
+Worker / API Gateway / Sandbox
+        │
+        ▼
+  ┌─────────────┐
+  │ Metering    │  ← 上报原始计量事件
+  │ Collector   │     { orgId, projectId, metric, value, timestamp }
+  └──────┬──────┘
+         │
+  ┌──────▼──────┐
+  │ Aggregator  │  ← 按小时/日汇总
+  │ (定时任务)   │     INSERT INTO metering_hourly
+  └──────┬──────┘
+         │
+  ┌──────▼──────┐
+  │ Cost Guard  │  ← 费用计算 + 配额检查
+  │ Engine      │
+  └──────┬──────┘
+         │
+    ┌────┴────┐
+    │  Billing │  ┌ Quota API
+    │  Service │  │ Budget Alert
+    └─────────┘  └──
+</div>
+
+<h2>2. 预算管理</h2>
+
+<h3>2.1 预算层级</h3>
+<table>
+<thead><tr><th>层级</th><th>设置者</th><th>范围</th><th>示例</th></tr></thead>
+<tbody>
+<tr><td>平台预算</td><td>Super Admin</td><td>全局</td><td>平台总成本限额 $10,000/月</td></tr>
+<tr><td>组织预算</td><td>Org Admin</td><td>组织</td><td>Engineering 组织 $5,000/月</td></tr>
+<tr><td>项目预算</td><td>Project Admin</td><td>项目</td><td>AI Training 项目 $2,000/月</td></tr>
+<tr><td>Run 预算</td><td>用户</td><td>单次 Run</td><td>最大 $50/Run</td></tr>
+</tbody>
+</table>
+
+<h3>2.2 预算告警阈值</h3>
+<table>
+<thead><tr><th>阈值</th><th>动作</th><th>通知方式</th></tr></thead>
+<tbody>
+<tr><td>50%</td><td>发送提醒</td><td>站内信 + Email</td></tr>
+<tr><td>80%</td><td>再次提醒 + 建议降配</td><td>站内信 + Email + Webhook</td></tr>
+<tr><td>100%</td><td><strong>软限制</strong>：新 Run 需要审批</td><td>阻塞 + 通知 Org Admin</td></tr>
+<tr><td>120%</td><td><strong>硬限制</strong>：拒绝新 Run</td><td>返回 429 + 配额超出错误</td></tr>
+</tbody>
+</table>
+
+<h2>3. 配额控制</h2>
+
+<h3>3.1 配额类型</h3>
+<table>
+<thead><tr><th>配额类型</th><th>粒度</th><th>检查时机</th><th>超额处理</th></tr></thead>
+<tbody>
+<tr><td>并发 Run</td><td>Organization</td><td>Run 提交时</td><td>排队等待或拒绝</td></tr>
+<tr><td>月度 Run 总量</td><td>Organization</td><td>Run 提交时</td><td>需审批升级</td></tr>
+<tr><td>存储上限</td><td>Organization</td><td>Artifact 上传时</td><td>拒绝写入</td></tr>
+<tr><td>API 速率</td><td>User</td><td>每次请求</td><td>429 Too Many Requests</td></tr>
+<tr><td>技能安装数</td><td>Organization</td><td>安装时</td><td>需审批</td></tr>
+</tbody>
+</table>
+
+<h3>3.2 配额提升流程</h3>
+<ol>
+<li>用户触发配额限制 → 页面显示 "提升配额" 按钮</li>
+<li>提交提升请求（选择目标级别 + 理由）</li>
+<li>Org Admin 审批或自动处理（如升级套餐）</li>
+<li>配额即时生效（无需重启服务）</li>
+</ol>
+
+<h2>4. 成本归因</h2>
+
+<h3>4.1 成本模型</h3>
+<pre>
+RunCost = Σ(ExecutionCost) + Σ(StorageCost) + Σ(NetworkCost)
+
+ExecutionCost = CPU_seconds × cpu_rate + GPU_seconds × gpu_rate
+StorageCost  = Storage_GB × storage_rate_per_GB_month
+NetworkCost  = Egress_GB × egress_rate
+</pre>
+
+<h3>4.2 归因标签</h3>
+<p>每个 Run 可以携带自定义标签用于成本归因：</p>
+<pre>
+{
+  "runId": "run-abc123",
+  "orgId": "org-eng",
+  "projectId": "proj-ai-training",
+  "labels": {
+    "department": "engineering",
+    "team": "ml-platform",
+    "cost-center": "cc-2026",
+    "environment": "staging",
+    "workload-type": "batch-inference"
+  },
+  "cost": {
+    "total": 12.50,
+    "breakdown": {
+      "execution": { "cpu": 5.00, "gpu": 5.00 },
+      "storage": 1.50,
+      "network": 1.00
+    }
+  }
+}
+</pre>
+
+<h3>4.3 成本报告</h3>
+<table>
+<thead><tr><th>报告类型</th><th>维度</th><th>频率</th><th>导出格式</th></tr></thead>
+<tbody>
+<tr><td>成本总览</td><td>组织 / 项目</td><td>每日</td><td>CSV, JSON</td></tr>
+<tr><td>按技能成本</td><td>Skill 名称</td><td>每周</td><td>CSV</td></tr>
+<tr><td>按用户成本</td><td>User</td><td>每月</td><td>CSV, PDF</td></tr>
+<tr><td>趋势分析</td><td>时间序列</td><td>自定义</td><td>图表 (Admin Console)</td></tr>
+</tbody>
+</table>
+
+<h2>5. Cost Guard 防护策略</h2>
+
+<h3>5.1 防护层级</h3>
+<div class="diagram" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:1rem;margin:1rem 0;font-family:monospace;white-space:pre;">
+L1: Run 级别             ← 单次 Run 预算检查（Run 提交时）
+L2: 项目级别             ← 项目月度预算检查（Run 提交时）
+L3: 组织级别             ← 组织月度配额检查（Run 提交时）
+L4: 平台级别             ← 全局资源池检查（资源分配时）
+L5: 事后分析             ← Run 完成后成本审计（合规检查）
+</div>
+
+<h3>5.2 异常检测</h3>
+<ul>
+<li><strong>成本突增检测</strong>：单 Run 成本超过该用户历史 P99 的 3 倍时告警</li>
+<li><strong>异常模式检测</strong>：短时间大量 Run 提交（可能是脚本失控）自动触发限流</li>
+<li><strong>幽灵 Run 检测</strong>：完成但无对应提交记录的 Run 标记为异常</li>
+<li><strong>跨项目成本漂移</strong>：错误标签导致的成本归集异常</li>
+</ul>
+
+<h2>6. 数据 Schema</h2>
+
+<pre>
+-- 计量事件表
+CREATE TABLE metering_events (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id      UUID NOT NULL,
+  project_id  UUID,
+  user_id     UUID NOT NULL,
+  run_id      UUID,
+  metric      TEXT NOT NULL,         -- run_seconds | api_calls | storage_gb
+  value       NUMERIC NOT NULL,
+  tags        JSONB DEFAULT '{}',
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 小时汇总表
+CREATE TABLE metering_hourly (
+  org_id      UUID NOT NULL,
+  hour        TIMESTAMPTZ NOT NULL,
+  metric      TEXT NOT NULL,
+  total_value NUMERIC NOT NULL,
+  run_count   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (org_id, hour, metric)
+);
+
+-- 预算表
+CREATE TABLE budgets (
+  id          UUID PRIMARY KEY,
+  org_id      UUID NOT NULL,
+  scope       TEXT NOT NULL,         -- org | project | run
+  scope_id    UUID,                  -- project_id or NULL for org
+  amount      NUMERIC NOT NULL,      -- 预算金额（美元）
+  alert_at    NUMERIC[] DEFAULT '{50,80,100,120}',  -- 告警百分比
+  period      TEXT NOT NULL DEFAULT 'monthly',       -- monthly | quarterly | yearly
+  active      BOOLEAN DEFAULT true
+);
+</pre>
+
+<h2>7. Billing 集成</h2>
+<table>
+<thead><tr><th>功能</th><th>Free</th><th>Pro</th><th>Enterprise</th></tr></thead>
+<tbody>
+<tr><td>用量查看</td><td>只读</td><td>详细报告</td><td>自定义报告</td></tr>
+<tr><td>预算告警</td><td>—</td><td>50/80/100%</td><td>自定义阈值</td></tr>
+<tr><td>成本归因标签</td><td>—</td><td>5 个标签</td><td>无限</td></tr>
+<tr><td>发票导出</td><td>—</td><td>月度 PDF</td><td>定制周期 + API</td></tr>
+<tr><td>预留实例</td><td>—</td><td>—</td><td>支持</td></tr>
+<tr><td>支付方式</td><td>—</td><td>信用卡</td><td>发票 + 信用卡</td></tr>
+</tbody>
+</table>
+
+<h2>8. 关联文档</h2>
+<ul>
+<li>V4-01: 平台架构 RFC</li>
+<li>V4-03: 云管控面规范</li>
+<li>V4-05: 企业策略与审计</li>
+<li>V4-08: 发布与验证计划</li>
+</ul>
+
+<hr>
+<p><em>AgentHub V4 配额、计费与成本防护规范 · V4-06 · 2026-07-07 · v1.0</em></p>
+</body>
+</html>

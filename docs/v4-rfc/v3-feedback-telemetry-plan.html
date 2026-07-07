@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V3 反馈遥测计划</title>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V3 反馈遥测计划</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; }
+h1 { border-bottom: 3px solid #3b82f6; }
+h2 { color: #1e40af; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #d1d5db; padding: .5rem; }
+th { background: #eff6ff; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>V3 反馈遥测计划</h1>
+<p>状态: P1 - 后GA阶段 | 版本: v1.0 | 最后更新: 2026-07-07</p>
+<h2>1. 概述</h2>
+<p>本计划定义了 AgentHub V3 的遥测与反馈收集体系，覆盖事件追踪、错误监控、用户反馈入口及公开路线图看板。目标是建立可视化的产品健康度仪表盘，为 V4 决策提供数据支撑。</p>
+<h2>2. 事件定义</h2>
+<p>以下事件通过 POST /api/telemetry/event 端点上送，默认采样率 100%（可调）。</p>
+<table><thead><tr><th>事件名称</th><th>分类</th><th>触发时机</th><th>Payload（脱敏）</th></tr></thead><tbody>
+<tr><td>project.created</td><td>创建项目</td><td>用户点击新建项目并成功创建</td><td>{ projectId, templateType, timestamp, orgId }</td></tr>
+<tr><td>run.completed</td><td>Run 完成</td><td>Agent Run 执行完毕（成功/失败/超时）</td><td>{ runId, duration, status, agentModel, taskCount }</td></tr>
+<tr><td>approval.resolved</td><td>审批</td><td>审批节点被 approve/reject/timeout</td><td>{ approvalId, action, duration, approverRole }</td></tr>
+<tr><td>webhook.delivered</td><td>Webhook</td><td>Webhook 投递成功或失败</td><td>{ webhookId, targetUrl(domain only), statusCode, latencyMs }</td></tr>
+<tr><td>cron.triggered</td><td>Cron 触发</td><td>Cron 调度器触发任务</td><td>{ cronJobId, schedule, triggeredAt }</td></tr>
+<tr><td>error.captured</td><td>错误追踪</td><td>前端/后端/Worker 未捕获异常</td><td>{ errorType, component, stackHash, count }</td></tr>
+</tbody></table>
+<h2>3. 隐私边界</h2><div class="warning"><p>核心原则：永远不上传敏感数据。</p></div><ul><li>不上传源码 - 事件 payload 不包含代码片段</li><li>不上传 secrets - API Key/Token/密码被截断为 ***</li><li>不上传项目内容 - Task/Prompt/Agent 输出均不上送</li><li>域名脱敏 - Webhook URL 仅保留 domain 部分</li><li>User ID 可配置匿名化 - 支持 hash(userId)</li><li>Opt-out 开关 - Settings - Privacy 中关闭遥测</li></ul>
+<h2>4. 错误追踪</h2><h3>4.1 前端错误捕获</h3><ul><li>window.onerror + onunhandledrejection 全局捕获</li><li>React Error Boundary 包裹页面级组件</li><li>捕获：Error Stack、Component Stack、Browser Info</li><li>不上送 DOM 快照或用户输入值</li></ul>
+<h3>4.2 后端错误捕获</h3><ul><li>Express/NestJS 全局异常过滤器</li><li>Worker (BullMQ) try/catch 包装</li><li>捕获：Error Type、Stack Hash、Request Path</li><li>不上送 Request Body 或 Query Params</li></ul>
+<h3>4.3 Worker 错误捕获</h3><ul><li>BullMQ failed 事件监听</li><li>队列名 + Job ID + 失败原因（截断至 200 字符）</li><li>自动重试 3 次后仍未成功则记录为 fatal</li></ul>
+<h2>5. Feedback 入口</h2><table><thead><tr><th>入口位置</th><th>类型</th><th>说明</th></tr></thead><tbody><tr><td>导航栏右侧图标</td><td>内联反馈</td><td>弹出浮层，Bug/Feature/Other</td></tr><tr><td>Settings - Feedback</td><td>内联反馈</td><td>完整表单，截图上传</td></tr><tr><td>POST /api/feedback</td><td>API 反馈</td><td>第三方/CLI 集成</td></tr></tbody></table>
+<h2>6. Roadmap 看板</h2><div class="info"><p>公开路线图托管在 GitHub Projects，链接在 footer。</p></div><ul><li>看板 URL: https://github.com/orgs/bitdance/projects/3（示例）</li><li>标签体系: P0, P1, P2, bug, feature, RFC, community</li><li>自动同步: GitHub Actions 定期推送</li></ul>
+<h2>7. 数据存储与保留</h2><table><thead><tr><th>数据类型</th><th>存储</th><th>保留期</th></tr></thead><tbody><tr><td>事件日志（原始）</td><td>PostgreSQL telemetry_events</td><td>90 天</td></tr><tr><td>聚合指标（每小时）</td><td>PostgreSQL telemetry_metrics_hourly</td><td>永久</td></tr><tr><td>错误快照</td><td>PostgreSQL telemetry_errors</td><td>180 天</td></tr><tr><td>反馈记录</td><td>PostgreSQL telemetry_feedback</td><td>永久</td></tr></tbody></table>
+<h2>8. 实施计划</h2><table><thead><tr><th>阶段</th><th>交付物</th><th>时间</th></tr></thead><tbody><tr><td>M1</td><td>事件采集 SDK + API endpoint</td><td>Week 1-2</td></tr><tr><td>M2</td><td>前端/后端/Worker 错误捕获集成</td><td>Week 3</td></tr><tr><td>M3</td><td>Feedback UI 入口 + API</td><td>Week 4</td></tr><tr><td>M4</td><td>GitHub Projects 看板 + 自动化</td><td>Week 5</td></tr><tr><td>M5</td><td>隐私合规审计 + 文档发布</td><td>Week 6</td></tr></tbody></table>
+</body></html>

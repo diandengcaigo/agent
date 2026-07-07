@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V4-02: 插件 SDK 与市场规范 — Plugin SDK & Marketplace Spec</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #0891b2; padding-bottom: .5rem; }
+h2 { color: #155e75; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #ecfeff; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-cyan { background: #cffafe; color: #155e75; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-orange { background: #fed7aa; color: #9a3412; }
+.example { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+</style>
+</head>
+<body>
+
+<h1>V4-02: 插件 SDK 与市场规范</h1>
+<p>
+  <span class="badge badge-cyan">RFC</span>
+  <span class="badge badge-green">状态: 待审</span>
+  <span>版本: v1.0 | 最后更新: 2026-07-07</span>
+</p>
+
+<p>本文档定义 V4 插件（Skill）生态的 Manifest 格式、SDK 接口、Registry 注册流程、权限声明机制和沙箱执行规范。</p>
+
+<h2>1. Plugin Manifest (skill.yaml)</h2>
+
+<p>每个插件/技能在根目录必须包含 <code>skill.yaml</code> 声明文件，格式如下：</p>
+
+<pre>
+# skill.yaml — V4 Plugin Manifest
+apiVersion: v4.agenthub.io/v1
+kind: Skill
+metadata:
+  name: code-reviewer            # 全局唯一名称
+  displayName: 代码审查 Agent     # 展示名称
+  version: 1.2.0                 # 语义版本
+  description: 自动审查 PR 代码质量
+  author:
+    name: BitDance
+    email: team@bitdance.com
+  tags: [code-review, static-analysis, pr]
+  icon: https://registry.agenthub.dev/icons/code-reviewer.svg
+  license: MIT
+
+runtime:
+  type: wasm                     # wasm | docker | host
+  entrypoint: dist/main.wasm     # 入口文件
+  permissions:                   # 权限声明
+    network:
+      - "api.github.com:443"
+      - "gitlab.com:443"
+    filesystem:
+      read: ["/tmp"]
+      write: []
+    env:
+      - GITHUB_TOKEN
+    capabilities:
+      - http_client
+      - fs_temp
+
+sandbox:
+  memory: 256                    # MB
+  cpu: 1                         # vCPU
+  timeout: 300                   # 秒
+
+hooks:
+  onInstall: npm ci              # 安装钩子
+  onUninstall: echo cleanup
+
+config:
+  schema:                        # JSON Schema 配置面板
+    type: object
+    properties:
+      strictMode:
+        type: boolean
+        default: false
+      rules:
+        type: array
+        items: { type: string }
+</pre>
+
+<h3>Manifest 字段说明</h3>
+<table>
+<thead><tr><th>字段</th><th>必填</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>apiVersion</td><td>是</td><td>string</td><td>Manifest 格式版本，当前为 v4.agenthub.io/v1</td></tr>
+<tr><td>metadata.name</td><td>是</td><td>string</td><td>全局唯一名称，采用 kebab-case，最长 64 字符</td></tr>
+<tr><td>metadata.version</td><td>是</td><td>semver</td><td>遵循 SemVer 2.0</td></tr>
+<tr><td>runtime.type</td><td>是</td><td>enum</td><td>wasm / docker / host</td></tr>
+<tr><td>runtime.permissions</td><td>否</td><td>object</td><td>最小权限声明，默认拒绝所有</td></tr>
+<tr><td>sandbox.timeout</td><td>是</td><td>int</td><td>最大执行秒数，上限 3600</td></tr>
+<tr><td>config.schema</td><td>否</td><td>JSON Schema</td><td>用户配置面板的 JSON Schema 定义</td></tr>
+</tbody>
+</table>
+
+<h2>2. SDK 接口</h2>
+
+<p>V4 提供 <code>@agenthub/skill-sdk</code> TypeScript SDK，封装插件与运行时的交互。</p>
+
+<h3>2.1 核心接口</h3>
+<pre>
+// === Agent 入口 ===
+export interface AgentContext {
+  // 运行时注入
+  config: Record&lt;string, unknown&gt;;        // 用户配置（来自 Config Schema）
+  inputs: Record&lt;string, unknown&gt;;        // Run 输入参数
+  env: Record&lt;string, string&gt;;            // 环境变量（仅 manifest 声明的）
+  logger: Logger;                          // 结构化日志
+  storage: Storage;                        // 临时文件系统
+  http: HttpClient;                        // 受限 HTTP 客户端
+
+  // 协作接口
+  emit(event: string, data: unknown): void;      // 发送事件到 Orchestrator
+  on(event: string, handler: Function): void;    // 监听事件
+  progress(percent: number, message?: string): void; // 进度上报
+}
+
+// 插件必须导出的入口函数
+export async function execute(ctx: AgentContext): Promise&lt;AgentResult&gt;;
+
+export interface AgentResult {
+  status: 'success' | 'failure' | 'partial';
+  output: Record&lt;string, unknown&gt;;
+  artifacts?: Artifact[];
+  summary?: string;
+}
+
+// === 工具注册 ===
+export function defineTool(meta: ToolMeta, handler: ToolHandler): void;
+</pre>
+
+<h3>2.2 生命周期钩子</h3>
+<table>
+<thead><tr><th>钩子</th><th>触发时机</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td>onInstall</td><td>插件安装时</td><td>下载依赖、编译 WASM</td></tr>
+<tr><td>onUninstall</td><td>插件卸载时</td><td>清理临时数据</td></tr>
+<tr><td>onUpgrade</td><td>版本升级时</td><td>数据迁移</td></tr>
+<tr><td>onActivate</td><td>Run 启动时</td><td>初始化连接池</td></tr>
+<tr><td>onDeactivate</td><td>Run 完成时</td><td>释放资源</td></tr>
+</tbody>
+</table>
+
+<h2>3. Registry 注册流程</h2>
+
+<div class="diagram" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:1rem;margin:1rem 0;font-family:monospace;white-space:pre;">
+开发者                                Registry                          Marketplace
+  │                                      │                                │
+  ├─ 1. 编写 skill.yaml ────────────────┤                                │
+  ├─ 2. npm pack / wasm build ──────────┤                                │
+  │                                      │                                │
+  ├─ 3. POST /api/v1/skills/publish ────┤                                │
+  │  { archive: .tgz, skill.yaml }      │                                │
+  │                                      │                                │
+  │                               ┌──────▼──────┐                        │
+  │                               │ 校验 Manifest │                       │
+  │                               │ 病毒扫描     │                       │
+  │                               │ 沙箱预执行   │                       │
+  │                               └──────┬──────┘                        │
+  │                                      │                                │
+  │                               ┌──────▼──────┐                        │
+  │                               │ 写入 Registry │                       │
+  │                               │ PostgreSQL    │                       │
+  │                               └──────┬──────┘                        │
+  │                                      │                                │
+  │  ←── 4. 返回 skillId + version ─────┤                                │
+  │                                      │                                │
+  │                                      ├─ 5. 同步至 Marketplace ──────►│
+  │                                      │                                │
+  │                                      │                         ┌──────▼──────┐
+  │                                      │                         │ 用户浏览/    │
+  │                                      │                         │ 安装插件     │
+  │                                      │                         └─────────────┘
+</div>
+
+<h3>3.1 注册 API</h3>
+<table>
+<thead><tr><th>端点</th><th>方法</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>/api/v1/skills</td><td>GET</td><td>搜索技能列表（分页）</td></tr>
+<tr><td>/api/v1/skills/:name</td><td>GET</td><td>获取技能详情</td></tr>
+<tr><td>/api/v1/skills/publish</td><td>POST</td><td>发布新版本（需认证 + 签名）</td></tr>
+<tr><td>/api/v1/skills/:name/versions</td><td>GET</td><td>列出所有版本</td></tr>
+<tr><td>/api/v1/skills/:name/download/:version</td><td>GET</td><td>下载技能包</td></tr>
+<tr><td>/api/v1/skills/:name/stats</td><td>GET</td><td>安装量/评分统计</td></tr>
+</tbody>
+</table>
+
+<h2>4. 权限声明</h2>
+
+<h3>4.1 权限模型</h3>
+<p>权限声明遵循最小权限原则。插件在 <code>skill.yaml</code> 中声明需要的权限，Registry 在执行时根据声明注入受限资源。</p>
+
+<table>
+<thead><tr><th>权限类型</th><th>声明方式</th><th>运行时实现</th></tr></thead>
+<tbody>
+<tr><td>network</td><td>域名:端口列表</td><td>Sandbox 网络策略 + 代理白名单</td></tr>
+<tr><td>filesystem</td><td>read/write 路径</td><td>容器 volume mount + 路径限制</td></tr>
+<tr><td>env</td><td>环境变量名列表</td><td>仅注入声明变量（脱敏敏感值）</td></tr>
+<tr><td>capabilities</td><td>能力名称列表</td><td>Capability 门控开关</td></tr>
+</tbody>
+</table>
+
+<h3>4.2 权限审批流程</h3>
+<ul>
+<li><strong>宽松模式</strong>（个人/小团队）：权限申请自动批准</li>
+<li><strong>严格模式</strong>（企业）：network + filesystem 权限申请需 Org Admin 审批</li>
+<li><strong>运行时降权</strong>：Sandbox 拒绝未声明的权限请求</li>
+</ul>
+
+<h2>5. 沙箱执行</h2>
+
+<table>
+<thead><tr><th>运行时类型</th><th>隔离级别</th><th>启动速度</th><th>适用场景</th></tr></thead>
+<tbody>
+<tr><td>WASM</td><td>进程级（sandbox）</td><td>&lt; 10ms</td><td>轻量脚本、数据处理</td></tr>
+<tr><td>Docker</td><td>容器级</td><td>&lt; 500ms</td><td>全功能 Agent、工具链</td></tr>
+<tr><td>Host</td><td>无隔离（仅限信任技能）</td><td>即时</td><td>预装系统技能</td></tr>
+</tbody>
+</table>
+
+<h2>6. 示例插件</h2>
+
+<div class="example">
+<h3>示例 1: 代码审查插件</h3>
+<table>
+<tr><td>名称</td><td>code-reviewer</td></tr>
+<tr><td>运行时</td><td>WASM</td></tr>
+<tr><td>权限</td><td>network: api.github.com:443</td></tr>
+<tr><td>入口</td><td>基于 Reviewdog 的静态分析 + GPT 总结</td></tr>
+<tr><td>配置</td><td>strictMode (boolean), rules (string[])</td></tr>
+</table>
+</div>
+
+<div class="example">
+<h3>示例 2: 数据 ETL 插件</h3>
+<table>
+<tr><td>名称</td><td>etl-pipeline</td></tr>
+<tr><td>运行时</td><td>Docker</td></tr>
+<tr><td>权限</td><td>network: *.s3.amazonaws.com:443; filesystem: read/write /data</td></tr>
+<tr><td>入口</td><td>基于 pandas 的数据抽取转换加载</td></tr>
+<tr><td>钩子</td><td>onInstall: pip install -r requirements.txt</td></tr>
+</table>
+</div>
+
+<div class="example">
+<h3>示例 3: 文档生成插件</h3>
+<table>
+<tr><td>名称</td><td>doc-generator</td></tr>
+<tr><td>运行时</td><td>Host（信任技能）</td></tr>
+<tr><td>权限</td><td>无网络；filesystem: read /project</td></tr>
+<tr><td>入口</td><td>基于 TypeScript AST 提取注释生成 Markdown</td></tr>
+</table>
+</div>
+
+<h2>7. 市场审核标准</h2>
+<ul>
+<li><strong>安全审核</strong>：自动扫描已知漏洞依赖、硬编码密钥</li>
+<li><strong>沙箱预执行</strong>：提交后自动在沙箱中执行，验证 manifest 声明与行为一致</li>
+<li><strong>许可证合规</strong>：禁止 GPL 传染性许可证，推荐 MIT / Apache-2.0</li>
+<li><strong>评分系统</strong>：安装量 + 用户评分 + 最近更新 + 安全评分 综合排名</li>
+</ul>
+
+<h2>8. 关联文档</h2>
+<ul>
+<li>V4-01: 平台架构 RFC</li>
+<li>V4-04: 分布式 Worker Fabric</li>
+<li>V4-05: 企业策略与审计</li>
+<li>V4-09: 开源复用矩阵</li>
+</ul>
+
+<hr>
+<p><em>AgentHub V4 插件 SDK 与市场规范 · V4-02 · 2026-07-07 · v1.0</em></p>
+</body>
+</html>

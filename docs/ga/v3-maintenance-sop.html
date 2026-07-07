@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>v3 维护线 SOP</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 960px; margin: 2em auto; padding: 0 1em; line-height: 1.6; }
+h1, h2, h3 { color: #1a1a2e; }
+code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+pre { background: #f8f8f8; padding: 1em; border-left: 4px solid #4361ee; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th { background: #4361ee; color: white; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 0.8em; font-weight: 600; }
+.tag-urgent { background: #e63946; color: white; }
+.tag-monthly { background: #457b9d; color: white; }
+.sla { background: #2a9d8f; color: white; padding: 2px 8px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<h1>📦 AgentHub v3 维护线 SOP</h1>
+<p><strong>分支:</strong> <code>maintenance/v3.0.x</code> &mdash; 最后更新: 2026-07-07</p>
+
+<h2>1. 分支策略</h2>
+<pre>
+main                        ← 主线开发
+  └── maintenance/v3.0.x    ← 维护分支 (长期)
+       └── hotfix/*          ← 临时 hotfix 分支
+       └── release/v3.0.x   ← 发布候选
+            └── v3.0.x       ← Git Tag
+</pre>
+<ul>
+  <li><strong>maintenance/v3.0.x</strong> — 长期维护分支，所有 v3.0.x 补丁在此开发</li>
+  <li><strong>release/v3.0.x</strong> — 发布候选分支，从 maintenance 创建，CI 通过后打 tag</li>
+  <li><strong>v3.0.x (tag)</strong> — 不可变发布版本 (x = 0, 1, 2...)</li>
+</ul>
+
+<h2>2. 版本格式</h2>
+<p><code>v3.0.x</code> where <code>x = 0, 1, 2...</code></p>
+<ul>
+  <li><code>v3.0.0</code> — 初始发布</li>
+  <li><code>v3.0.1</code> — 第一个补丁</li>
+  <li>...</li>
+</ul>
+
+<h2>3. Hotfix 流程</h2>
+<ol>
+  <li>从 <code>maintenance/v3.0.x</code> 创建 hotfix 分支: <code>git checkout -b hotfix/&lt;issue-description&gt;</code></li>
+  <li>修复代码并提交</li>
+  <li>运行 typecheck: <code>pnpm typecheck</code></li>
+  <li>运行测试: <code>pnpm test</code></li>
+  <li>合并回 <code>maintenance/v3.0.x</code>: <code>git checkout maintenance/v3.0.x && git merge --no-ff hotfix/&lt;description&gt;</code></li>
+  <li>创建 tag: <code>git tag v3.0.x</code></li>
+  <li>删除 hotfix 分支</li>
+</ol>
+
+<h2>4. Patch 频率</h2>
+<table>
+  <tr><th>类型</th><th>频率</th><th>SLA</th></tr>
+  <tr><td><span class="tag tag-urgent">紧急</span></td><td>按需 (7 天内)</td><td>7 天</td></tr>
+  <tr><td><span class="tag tag-monthly">月度</span></td><td>每月第一个工作日</td><td>—</td></tr>
+</table>
+
+<h2>5. 回归矩阵</h2>
+<p>每次发布前必须通过以下检查:</p>
+<table>
+  <tr><th>检查项</th><th>命令</th><th>最低要求</th></tr>
+  <tr><td>TypeScript 编译</td><td><code>pnpm typecheck</code></td><td>0 errors</td></tr>
+  <tr><td>Lint</td><td><code>pnpm lint</code></td><td>0 errors, 0 warnings</td></tr>
+  <tr><td>Smoke Test</td><td><code>node scripts/smoke-test-v3.mjs</code></td><td>全部 PASS</td></tr>
+  <tr><td>E2E</td><td><code>pnpm e2e</code></td><td>全部 PASS</td></tr>
+</table>
+
+<h2>6. 安全修复</h2>
+<ul>
+  <li>CVSS ≥ 7.0: <span class="sla">7 天 SLA</span></li>
+  <li>CVSS 4.0–6.9: 月度窗口</li>
+  <li>CVSS &lt; 4.0: 下个版本</li>
+  <li>安全 hotfix 需额外进行安全审计后再合并</li>
+</ul>
+
+<h2>7. 发布 Checklist</h2>
+<ol>
+  <li>☐ 确认 <code>package.json</code> 版本号已更新</li>
+  <li>☐ 运行完整回归矩阵</li>
+  <li>☐ 更新 CHANGELOG / 发布说明</li>
+  <li>☐ 从 <code>maintenance/v3.0.x</code> 创建 <code>release/v3.0.x</code> 分支</li>
+  <li>☐ 在 release 分支上运行 CI</li>
+  <li>☐ CI 通过后打 tag <code>v3.0.x</code></li>
+  <li>☐ 推送 tag: <code>git push origin v3.0.x</code></li>
+  <li>☐ 合并 maintenance 分支到 main（如有必要）</li>
+</ol>
+
+<hr>
+<p><em>Maintained by AgentHub DevOps &mdash; Nous Research</em></p>
+</body>
+</html>
