@@ -1,0 +1,11 @@
+{
+  "name": "Landing Page",
+  "description": "A single-page landing page with hero, features, and contact sections.",
+  "type": "static",
+  "defaultTasks": [
+    { "title": "Design hero section", "kind": "design", "role": "developer" },
+    { "title": "Build features section", "kind": "implementation", "role": "developer" },
+    { "title": "Create contact form", "kind": "implementation", "role": "developer" },
+    { "title": "Responsive styling", "kind": "styling", "role": "developer" }
+  ]
+}

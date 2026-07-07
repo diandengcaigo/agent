@@ -1,0 +1,10 @@
+{
+  "name": "AgentHub",
+  "short_name": "AgentHub",
+  "description": "Local-first Agent Project Execution Workbench",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#d7a84f",
+  "icons": []
+}

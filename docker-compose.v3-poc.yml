@@ -1,0 +1,87 @@
+# ============================================================================
+# POC-5 docker-compose.v3-poc.yml — Three-service deployment
+# Services: app (Next.js), postgres (16-alpine), redis (7-alpine)
+# ============================================================================
+
+services:
+  # --------------------------------------------------------------------------
+  # app — AgentHub Next.js application
+  # --------------------------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - DB_TYPE=postgres
+      - DATABASE_URL=${DATABASE_URL:-postgresql://agenthub:agenthub@postgres:5432/agenthub}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - AUTH_SECRET=${AUTH_SECRET:-change-me-in-production}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      # AI Provider API Keys (optional, set in .env)
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - ARK_API_KEY=${ARK_API_KEY:-}
+    volumes:
+      - agenthub-data:/app/.agenthub-data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/api/console/health 2>&1 | grep -q '200 OK' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # --------------------------------------------------------------------------
+  # postgres — PostgreSQL 16 (Alpine)
+  # --------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "${PG_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${PG_USER:-agenthub}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-agenthub}
+      POSTGRES_DB: ${PG_DATABASE:-agenthub}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-agenthub} -d ${PG_DATABASE:-agenthub}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # --------------------------------------------------------------------------
+  # redis — Redis 7 (Alpine)
+  # --------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  agenthub-data:
+  postgres-data:
+  redis-data:
