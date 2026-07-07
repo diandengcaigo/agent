@@ -20,6 +20,8 @@ export type AuditAction =
   | 'deleted'
   | 'approved'
   | 'rejected'
+  | 'executed'
+  | 'expired'
   | 'completed'
   | 'failed'
 

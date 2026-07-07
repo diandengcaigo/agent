@@ -23,16 +23,16 @@ describe('/api/projects/[id]/approvals', () => {
   })
 
   it('lists project approvals', async () => {
-    service.listProjectApprovals.mockResolvedValue([{ id: 'papr_1', status: 'PENDING' }])
+    service.listProjectApprovals.mockResolvedValue([{ id: 'papr_1', status: 'REQUESTED' }])
 
     const response = await GET(new Request('http://localhost'), { params: Promise.resolve({ id: 'prj_1' }) })
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ approvals: [{ id: 'papr_1', status: 'PENDING' }] })
+    expect(await response.json()).toEqual({ approvals: [{ id: 'papr_1', status: 'REQUESTED' }] })
   })
 
   it('creates an approval request', async () => {
-    service.createProjectApproval.mockResolvedValue({ id: 'papr_1', status: 'PENDING' })
+    service.createProjectApproval.mockResolvedValue({ id: 'papr_1', status: 'REQUESTED' })
 
     const response = await POST(
       jsonRequest({ riskLevel: 'high', request: { action: 'write_file' } }),

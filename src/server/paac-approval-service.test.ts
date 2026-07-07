@@ -46,7 +46,7 @@ describe('paac-approval-service', () => {
     })
 
     expect(approval.id).toMatch(/^papr_/)
-    expect(approval.status).toBe('PENDING')
+    expect(approval.status).toBe('REQUESTED')
     expect(approval.version).toBe(1)
     expect(await listProjectApprovals(project.id)).toMatchObject([{ id: approval.id }])
   })

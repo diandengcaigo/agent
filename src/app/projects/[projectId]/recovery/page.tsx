@@ -32,7 +32,7 @@ export default async function ProjectRecoveryPage({
   const expiredLeases = tasks.filter(
     (task) => task.status === 'RUNNING' && task.leaseExpiresAt !== null && task.leaseExpiresAt < snapshot.generatedAt,
   )
-  const pendingApprovals = approvals.filter((approval) => approval.status === 'PENDING')
+  const pendingApprovals = approvals.filter((approval) => approval.status === 'REQUESTED')
   const failedTasks = tasks.filter((task) => task.status === 'FAILED')
 
   return (

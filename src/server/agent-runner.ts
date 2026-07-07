@@ -6,6 +6,7 @@ import type {
   AgentTaskStatusReport,
   AgentTaskStatusToolReport,
   ArtifactContent,
+  DispatchTaskEndStatus,
   HandoffDecision,
   StreamEvent,
   TaskEvent,
@@ -435,7 +436,7 @@ async function executeQueuedNativeDispatchTask(dispatchTaskRowId: string): Promi
     parentRunId: task.parentRunId,
     childRunId,
     taskId: task.taskId,
-    status: result.taskStatusReport?.type === 'handoff_requested' ? 'complete' : result.status,
+    status: result.taskStatusReport?.type === 'handoff_requested' ? 'complete' : result.status as DispatchTaskEndStatus,
     error: result.error,
   })
 }

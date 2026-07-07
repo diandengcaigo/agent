@@ -35,3 +35,5 @@ export const newWorkerNodeId = () => `worker_${nano()}`
 export const newWorkerLeaseId = () => `wl_${nano()}`
 export const newReviewResultId = () => `rr_${nano()}`
 export const newAuditEventId = () => `aev_${nano()}`
+export const newGitHubConnectionId = () => `ghc_${nano()}`
+export const newGitHubPrId = () => `ghpr_${nano()}`

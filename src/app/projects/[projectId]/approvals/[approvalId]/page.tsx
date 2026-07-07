@@ -43,7 +43,7 @@ export default async function ProjectApprovalDetailPage({
         <CardHeader className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle className="text-xl">Approval detail</CardTitle>
-            <Badge variant={approval.status === 'PENDING' ? 'default' : 'secondary'}>{approval.status}</Badge>
+            <Badge variant={approval.status === 'REQUESTED' ? 'default' : 'secondary'}>{approval.status}</Badge>
             <Badge variant="outline">{approval.riskLevel}</Badge>
           </div>
           <CardDescription>
@@ -67,7 +67,7 @@ export default async function ProjectApprovalDetailPage({
             <Meta label="Created" value={formatTime(approval.createdAt)} />
             <Meta label="Resolved" value={formatTime(approval.resolvedAt)} />
             <Meta label="Request hash" value={requestHash} />
-            <Meta label="Project snapshot" value={`pending ${snapshot.approvalCounts.PENDING} · outbox ${snapshot.outboxCounts.pending}`} />
+            <Meta label="Project snapshot" value={`pending ${snapshot.approvalCounts.REQUESTED} · outbox ${snapshot.outboxCounts.pending}`} />
           </section>
 
           <section className="space-y-2">

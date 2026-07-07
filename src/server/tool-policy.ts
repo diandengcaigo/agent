@@ -14,7 +14,37 @@ const WORKSPACE_WRITE_TOOLS = new Set(['fs_write'])
 const DEPLOY_TOOLS = new Set(['deploy_artifact', 'deploy_workspace'])
 const SHELL_TOOLS = new Set(['bash'])
 
-export function classifyToolPolicy(toolName: string): ToolPolicy {
+/**
+ * Regex patterns for dependency manifest / lockfile files.
+ * Matching files are considered high-risk on write operations.
+ */
+export const DEPENDENCY_FILE_PATTERNS: RegExp[] = [
+  /package\.json$/,
+  /pnpm-lock\.yaml$/,
+  /package-lock\.json$/,
+  /yarn\.lock$/,
+  /\.npmrc$/,
+]
+
+/**
+ * Check whether a file path matches one of the known dependency-manifest patterns.
+ * Returns a high-risk ToolPolicy if matched, or null otherwise.
+ */
+export function classifyDependencyFileRisk(fileName: string): ToolPolicy | null {
+  for (const pattern of DEPENDENCY_FILE_PATTERNS) {
+    if (pattern.test(fileName)) {
+      return {
+        riskLevel: 'high',
+        approvalRequired: true,
+        sideEffectClass: 'workspace_write',
+        reasons: ['Modifies dependency manifest — audit required'],
+      }
+    }
+  }
+  return null
+}
+
+export function classifyToolPolicy(toolName: string, args?: Record<string, unknown>): ToolPolicy {
   if (READ_ONLY_TOOLS.has(toolName)) {
     return {
       riskLevel: 'low',
@@ -40,6 +70,14 @@ export function classifyToolPolicy(toolName: string): ToolPolicy {
     }
   }
   if (WORKSPACE_WRITE_TOOLS.has(toolName)) {
+    // Check if the write target is a dependency manifest / lockfile — escalate to high risk
+    if (args) {
+      const filePath = args['path'] ?? args['filePath'] ?? args['file']
+      if (typeof filePath === 'string') {
+        const depRisk = classifyDependencyFileRisk(filePath)
+        if (depRisk) return depRisk
+      }
+    }
     return {
       riskLevel: 'medium',
       approvalRequired: true,

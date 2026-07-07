@@ -14,39 +14,46 @@ interface ConversationOption {
   title: string
 }
 
-const AUTONOMY_LABELS: Record<number, string> = {
-  0: '手动主导',
-  1: '建议后执行',
-  2: '受控自动化',
-  3: '高自动化',
+/** Project type presets */
+const PROJECT_TYPES = [
+  { value: 'todo-app', label: 'Todo App', description: '待办事项应用 — 创建、管理、跟踪日常任务，包含列表、过滤和排序等功能。' },
+  { value: 'landing-page', label: 'Landing Page', description: '落地页 — 产品介绍、品牌展示或营销推广页面，注重视觉设计和转化路径。' },
+] as const
+
+const AUTONOMY_LABELS: Record<number, { label: string; description: string }> = {
+  0: { label: '手动主导', description: '每个步骤都需要你手动确认，AI 只提供建议。' },
+  1: { label: '建议后执行', description: 'AI 给出建议方案，你确认后才执行。' },
+  2: { label: '受控自动化', description: 'AI 自动执行常规步骤，高风险操作仍需要你审批。' },
+  3: { label: '高自动化', description: 'AI 自动规划和执行，你只需关注最终结果和关键决策。' },
 }
 
 export function ProjectCreateWizard({ conversations }: { conversations: ConversationOption[] }) {
   const router = useRouter()
+
+  // --- Simplified form fields ---
   const [name, setName] = useState('')
+  const [projectType, setProjectType] = useState('todo-app')
   const [goal, setGoal] = useState('')
-  const [scope, setScope] = useState('')
-  const [technicalPreference, setTechnicalPreference] = useState('')
+  const [stylePreference, setStylePreference] = useState('')
+  const [acceptanceCriteria, setAcceptanceCriteria] = useState('')
   const [autonomyLevel, setAutonomyLevel] = useState(1)
-  const [budgetTokens, setBudgetTokens] = useState('')
-  const [budgetCostMicros, setBudgetCostMicros] = useState('')
   const [primaryConversationId, setPrimaryConversationId] = useState('')
   const [riskConfirmed, setRiskConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const intakeSummary = useMemo(() => {
+    const typeLabel = PROJECT_TYPES.find((t) => t.value === projectType)?.label ?? projectType
     const lines = [
+      `Type: ${typeLabel}`,
       `Goal: ${goal.trim() || '未填写'}`,
-      `Scope: ${scope.trim() || '未填写'}`,
-      `Technical preference: ${technicalPreference.trim() || '未填写'}`,
-      `Autonomy: ${AUTONOMY_LABELS[autonomyLevel] ?? String(autonomyLevel)}`,
-      `Budget tokens: ${budgetTokens.trim() || '未填写'}`,
-      `Budget cost micros: ${budgetCostMicros.trim() || '未填写'}`,
+      `Style: ${stylePreference.trim() || '未填写'}`,
+      `Acceptance: ${acceptanceCriteria.trim() || '未填写'}`,
+      `Autonomy (${autonomyLevel}): ${AUTONOMY_LABELS[autonomyLevel]?.label ?? String(autonomyLevel)}`,
       riskConfirmed ? 'Risk acknowledgement: confirmed' : 'Risk acknowledgement: pending',
     ]
     return lines.join('\n')
-  }, [autonomyLevel, budgetCostMicros, budgetTokens, goal, riskConfirmed, scope, technicalPreference])
+  }, [projectType, goal, stylePreference, acceptanceCriteria, autonomyLevel, riskConfirmed])
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -56,7 +63,7 @@ export function ProjectCreateWizard({ conversations }: { conversations: Conversa
       return
     }
     if (!goal.trim()) {
-      setError('请填写项目目标。')
+      setError('请填写项目目标描述。')
       return
     }
     if (!riskConfirmed) {
@@ -68,11 +75,9 @@ export function ProjectCreateWizard({ conversations }: { conversations: Conversa
     try {
       const payload = {
         name: name.trim(),
-        goal: buildGoalDocument(goal, scope, technicalPreference, intakeSummary),
+        goal: buildGoalDocument(goal, projectType, stylePreference, acceptanceCriteria, intakeSummary),
         primaryConversationId: primaryConversationId.trim() || null,
         autonomyLevel,
-        budgetTokens: parseOptionalInteger(budgetTokens),
-        budgetCostMicros: parseOptionalInteger(budgetCostMicros),
       }
       const response = await fetch('/api/projects', {
         method: 'POST',
@@ -132,22 +137,114 @@ export function ProjectCreateWizard({ conversations }: { conversations: Conversa
             Project intake
           </CardTitle>
           <CardDescription>
-            把项目目标、范围、技术偏好、自动化等级和预算一次性收口到可执行的项目记录里。
+            填写项目基本信息，AI 会根据你的描述自动规划项目结构和执行方案。
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+            {/* Row 1: Name + Type */}
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Project name" helper="例如：Todo Web App 重构">
-                <Input value={name} onChange={(event) => setName(event.currentTarget.value)} placeholder="Project name" />
+              <Field
+                label="项目名称"
+                helper="给你的项目起个名字，例如「个人博客系统」或「电商后台」。"
+              >
+                <Input
+                  value={name}
+                  onChange={(event) => setName(event.currentTarget.value)}
+                  placeholder="例如：个人博客系统"
+                />
               </Field>
-              <Field label="Primary conversation" helper="可选，关联现有会话作为默认上下文。">
+              <Field
+                label="项目类型"
+                helper="选择项目类型，AI 会根据类型预设合适的模板和工具链。"
+              >
+                <select
+                  value={projectType}
+                  onChange={(event) => setProjectType(event.currentTarget.value)}
+                  className="h-10 rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
+                >
+                  {PROJECT_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {PROJECT_TYPES.find((t) => t.value === projectType)?.description}
+                </p>
+              </Field>
+            </div>
+
+            {/* Row 2: Goal */}
+            <Field
+              label="目标描述"
+              helper="用一两句话说清楚这个项目要完成什么核心目标。描述越清晰，AI 生成的计划越精准。"
+            >
+              <Textarea
+                value={goal}
+                onChange={(event) => setGoal(event.currentTarget.value)}
+                placeholder="例如：构建一个支持 Markdown 编辑、标签分类和全文搜索的个人博客系统。"
+                className="min-h-28"
+              />
+            </Field>
+
+            {/* Row 3: Style + Acceptance */}
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field
+                label="风格偏好"
+                helper="你希望的 UI 风格、技术栈偏好或设计约束。留空则 AI 使用默认风格。"
+              >
+                <Textarea
+                  value={stylePreference}
+                  onChange={(event) => setStylePreference(event.currentTarget.value)}
+                  placeholder="例如：极简风格、Tailwind CSS、浅色主题、响应式设计。"
+                  className="min-h-24"
+                />
+              </Field>
+              <Field
+                label="验收标准"
+                helper="项目完成后需要满足哪些条件？列出关键功能和交付标准。"
+              >
+                <Textarea
+                  value={acceptanceCriteria}
+                  onChange={(event) => setAcceptanceCriteria(event.currentTarget.value)}
+                  placeholder={`例如：\n1. 用户可以注册和登录\n2. 支持文章的 CRUD 操作\n3. 响应式布局适配移动端`}
+                  className="min-h-24"
+                />
+              </Field>
+            </div>
+
+            {/* Row 4: Autonomy Level + Conversation */}
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field
+                label="自动化级别"
+                helper="控制 AI 在多大程度上可以自主执行操作，无需你逐一手动确认。"
+              >
+                <select
+                  value={autonomyLevel}
+                  onChange={(event) => setAutonomyLevel(Number(event.currentTarget.value))}
+                  className="h-10 rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
+                >
+                  {Object.entries(AUTONOMY_LABELS).map(([level, info]) => (
+                    <option key={level} value={level}>
+                      {level} · {info.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {AUTONOMY_LABELS[autonomyLevel]?.description}
+                </p>
+              </Field>
+              <Field
+                label="关联对话 (可选)"
+                helper="可选的，关联一个已有的会话作为项目的默认上下文。"
+              >
                 <select
                   value={primaryConversationId}
                   onChange={(event) => setPrimaryConversationId(event.currentTarget.value)}
                   className="h-10 rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
                 >
-                  <option value="">No linked conversation</option>
+                  <option value="">不关联对话</option>
                   {conversations.map((conversation) => (
                     <option key={conversation.id} value={conversation.id}>
                       {conversation.title}
@@ -157,60 +254,7 @@ export function ProjectCreateWizard({ conversations }: { conversations: Conversa
               </Field>
             </div>
 
-            <Field label="Project goal" helper="一句话说明这个项目要完成什么。">
-              <Textarea
-                value={goal}
-                onChange={(event) => setGoal(event.currentTarget.value)}
-                placeholder="Describe the desired outcome..."
-                className="min-h-28"
-              />
-            </Field>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Scope notes" helper="当前版本先记录范围，不强行拆成单独实体。">
-                <Textarea
-                  value={scope}
-                  onChange={(event) => setScope(event.currentTarget.value)}
-                  placeholder="In scope / out of scope / constraints"
-                  className="min-h-28"
-                />
-              </Field>
-              <Field label="Technical preferences" helper="例如：Next.js, SQLite, minimal client state, avoid SDK direct side effects.">
-                <Textarea
-                  value={technicalPreference}
-                  onChange={(event) => setTechnicalPreference(event.currentTarget.value)}
-                  placeholder="Preferred stack, constraints, integration style..."
-                  className="min-h-28"
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              <Field label="Autonomy level" helper="0-3">
-                <select
-                  value={autonomyLevel}
-                  onChange={(event) => setAutonomyLevel(Number(event.currentTarget.value))}
-                  className="h-10 rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
-                >
-                  <option value={0}>0 · 手动主导</option>
-                  <option value={1}>1 · 建议后执行</option>
-                  <option value={2}>2 · 受控自动化</option>
-                  <option value={3}>3 · 高自动化</option>
-                </select>
-              </Field>
-              <Field label="Budget tokens" helper="可选，整数。">
-                <Input value={budgetTokens} onChange={(event) => setBudgetTokens(event.currentTarget.value)} placeholder="50000" inputMode="numeric" />
-              </Field>
-              <Field label="Budget cost micros" helper="可选，整数。">
-                <Input
-                  value={budgetCostMicros}
-                  onChange={(event) => setBudgetCostMicros(event.currentTarget.value)}
-                  placeholder="1000000"
-                  inputMode="numeric"
-                />
-              </Field>
-            </div>
-
+            {/* Risk confirmation */}
             <label className="flex items-start gap-3 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-sm">
               <input
                 type="checkbox"
@@ -221,10 +265,10 @@ export function ProjectCreateWizard({ conversations }: { conversations: Conversa
               <span className="min-w-0">
                 <span className="flex items-center gap-2 font-medium text-amber-900 dark:text-amber-200">
                   <AlertTriangle className="size-4" />
-                  Budget and risk confirmation
+                  确认并创建项目
                 </span>
                 <span className="mt-1 block text-xs text-muted-foreground">
-                  我确认当前预算和风险可接受，并允许系统把这个项目作为后续执行入口。
+                  我确认上述信息准确，并允许系统根据项目描述自动规划和执行后续步骤。
                 </span>
               </span>
             </label>
@@ -238,14 +282,14 @@ export function ProjectCreateWizard({ conversations }: { conversations: Conversa
             <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" disabled={busy} className="min-w-32">
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
-                Create project
+                创建项目
               </Button>
               <Button type="button" variant="outline" onClick={() => void handleGoldenPathSeed()} disabled={busy}>
                 Seed golden path
               </Button>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="size-4" />
-                创建后会直接进入项目详情页。
+                创建后会直接进入项目详情页
               </div>
             </div>
           </form>
@@ -257,9 +301,9 @@ export function ProjectCreateWizard({ conversations }: { conversations: Conversa
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <LayoutTemplate className="size-4 text-primary" />
-              Intake summary
+              信息摘要
             </CardTitle>
-            <CardDescription>提交前会把这些信息打包写进项目目标记录。</CardDescription>
+            <CardDescription>提交前预览，确认信息无误。</CardDescription>
           </CardHeader>
           <CardContent>
             <pre className="overflow-x-auto rounded-lg border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">
@@ -272,16 +316,23 @@ export function ProjectCreateWizard({ conversations }: { conversations: Conversa
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Bot className="size-4 text-primary" />
-              Current contract
+              AI 将为你
             </CardTitle>
-            <CardDescription>当前版本先收口到可执行的核心字段，后续再拆分为独立实体。</CardDescription>
+            <CardDescription>创建项目后，AI 会根据你的描述自动执行以下流程：</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <CheckCircle2 className="size-4 text-emerald-600" />
-            <p>项目名称、目标、自动化等级、预算和风险确认会先进入 persisted project row。</p>
-            <p className="text-xs text-muted-foreground">
-              Scope / technical preference 会先作为结构化 intake summary 展示在详情页，避免丢失上下文。
-            </p>
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              <p>解析项目目标和类型，生成项目计划</p>
+            </div>
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              <p>根据风格偏好和验收标准定制技术方案</p>
+            </div>
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              <p>按照设定的自动化级别逐步执行任务</p>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -300,32 +351,40 @@ function Field({
 }) {
   return (
     <label className="grid gap-1.5 text-sm font-medium">
-      <span>{label}</span>
+      <span className="flex items-center gap-1">
+        {label}
+        {helper && (
+          <span className="text-xs font-normal text-muted-foreground opacity-70">ⓘ</span>
+        )}
+      </span>
       {children}
-      {helper ? <span className="text-xs font-normal text-muted-foreground">{helper}</span> : null}
+      {helper ? <span className="text-xs font-normal leading-relaxed text-muted-foreground">{helper}</span> : null}
     </label>
   )
 }
 
-function buildGoalDocument(goal: string, scope: string, technicalPreference: string, summary: string): string {
+function buildGoalDocument(
+  goal: string,
+  projectType: string,
+  stylePreference: string,
+  acceptanceCriteria: string,
+  summary: string,
+): string {
+  const typeLabel = PROJECT_TYPES.find((t) => t.value === projectType)?.label ?? projectType
   return [
     `# Project goal`,
     goal.trim(),
     '',
-    `## Scope notes`,
-    scope.trim() || 'Not provided.',
+    `## Project type`,
+    typeLabel,
     '',
-    `## Technical preferences`,
-    technicalPreference.trim() || 'Not provided.',
+    `## Style preferences`,
+    stylePreference.trim() || 'Not provided.',
+    '',
+    `## Acceptance criteria`,
+    acceptanceCriteria.trim() || 'Not provided.',
     '',
     `## Intake summary`,
     summary,
   ].join('\n')
-}
-
-function parseOptionalInteger(value: string): number | null {
-  const trimmed = value.trim()
-  if (!trimmed) return null
-  const parsed = Number(trimmed)
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : null
 }

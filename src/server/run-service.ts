@@ -36,7 +36,7 @@ export async function createRun(runId: string, args: RunArgs, agentId: string): 
     conversationId: args.conversationId,
     agentId,
     triggerMessageId: args.triggerMessageId,
-    status: 'running',
+    status: 'created',
     parentRunId: args.parentRunId,
     startedAt: Date.now(),
   })
@@ -90,7 +90,7 @@ export function publishRunStart(
 export function publishRunEnd(
   runId: string,
   args: RunArgs,
-  status: 'complete' | 'failed' | 'aborted',
+  status: 'complete' | 'failed' | 'aborted' | 'cancelled' | 'finalized',
   error: string | undefined,
 ): void {
   publish({
@@ -98,7 +98,7 @@ export function publishRunEnd(
     conversationId: args.conversationId,
     timestamp: Date.now(),
     runId,
-    status,
+    status: status as 'complete' | 'aborted' | 'failed',
     error,
   })
 }
@@ -110,13 +110,13 @@ export function publishRunEnd(
 export async function finalizeRun(
   runId: string,
   args: RunArgs,
-  status: 'complete' | 'failed' | 'aborted',
+  status: 'complete' | 'failed' | 'aborted' | 'cancelled' | 'finalized',
   result: RunExecutionResult,
   error?: string,
 ): Promise<RunResult> {
   const finishedAt = Date.now()
 
-  if (status === 'failed' || status === 'aborted') {
+  if (status === 'failed' || status === 'aborted' || status === 'cancelled') {
     await persistUnresolvedToolFailures(runId, args.conversationId, status, error, finishedAt)
   }
 
@@ -128,12 +128,17 @@ export async function finalizeRun(
   await db
     .update(schema.messages)
     .set({
-      status: status === 'complete' ? 'complete' : status === 'aborted' ? 'aborted' : 'error',
+      status:
+        status === 'complete' || status === 'finalized'
+          ? 'complete'
+          : status === 'aborted' || status === 'cancelled'
+            ? 'aborted'
+            : 'error',
     })
     .where(and(eq(schema.messages.runId, runId), eq(schema.messages.status, 'streaming')))
 
-  // 失败 / 中止时把错误信息暴露给用户
-  if (status === 'failed' || status === 'aborted') {
+  // 失败 / 中止 / 取消时把错误信息暴露给用户
+  if (status === 'failed' || status === 'aborted' || status === 'cancelled') {
     await emitErrorVisualisation(runId, args, status, error, result.outputMessageIds)
   }
 
@@ -144,8 +149,8 @@ export async function finalizeRun(
 
   publishRunEnd(runId, args, status, error)
 
-  // Phase 1: trigger retro on completion
-  if (status === 'complete') {
+  // Phase 1: trigger retro on completion (also for finalized runs)
+  if (status === 'complete' || status === 'finalized') {
     void triggerRetroForRun(args.conversationId).catch((err) => {
       console.warn('[run-service] retro trigger failed', err)
     })
@@ -156,7 +161,7 @@ export async function finalizeRun(
     ).catch(() => undefined)
   }
 
-  if (status === 'failed' || status === 'aborted') {
+  if (status === 'failed' || status === 'aborted' || status === 'cancelled') {
     void broadcastToMatchingChannels(
       ['run.failed'],
       { title: 'Agent 运行失败', body: `会话 ${args.conversationId} 运行${status}`, conversationId: args.conversationId, runId },
@@ -213,6 +218,52 @@ export async function abortRun(
   return finalizeRun(runId, args, 'aborted', result)
 }
 
+/**
+ * Pause a run: set status to 'waiting_approval' and publish run.pause event.
+ */
+export async function pauseRun(runId: string): Promise<void> {
+  const run = await db.query.agentRuns.findFirst({
+    where: eq(schema.agentRuns.id, runId),
+    columns: { conversationId: true },
+  })
+  if (!run) throw new RunServiceError(`Run ${runId} not found`, 'RUN_NOT_FOUND')
+
+  await db
+    .update(schema.agentRuns)
+    .set({ status: 'waiting_approval' })
+    .where(eq(schema.agentRuns.id, runId))
+
+  publish({
+    type: 'run.pause' as const,
+    conversationId: run.conversationId,
+    timestamp: Date.now(),
+    runId,
+  } as unknown as StreamEvent)
+}
+
+/**
+ * Resume a paused run: set status back to 'running' and publish run.resume event.
+ */
+export async function resumeRun(runId: string): Promise<void> {
+  const run = await db.query.agentRuns.findFirst({
+    where: eq(schema.agentRuns.id, runId),
+    columns: { conversationId: true },
+  })
+  if (!run) throw new RunServiceError(`Run ${runId} not found`, 'RUN_NOT_FOUND')
+
+  await db
+    .update(schema.agentRuns)
+    .set({ status: 'running' })
+    .where(eq(schema.agentRuns.id, runId))
+
+  publish({
+    type: 'run.resume' as const,
+    conversationId: run.conversationId,
+    timestamp: Date.now(),
+    runId,
+  } as unknown as StreamEvent)
+}
+
 // ─── Private helpers ────────────────────────────────────────
 
 /**
@@ -235,11 +286,16 @@ async function triggerRetroForRun(conversationId: string): Promise<void> {
 async function emitErrorVisualisation(
   runId: string,
   args: RunArgs,
-  status: 'failed' | 'aborted',
+  status: 'failed' | 'aborted' | 'cancelled',
   error: string | undefined,
   outputMessageIds: string[],
 ): Promise<void> {
-  const errorText = status === 'aborted' ? '[已中止]' : `[失败] ${error ?? '未知错误'}`
+  const errorText =
+    status === 'aborted'
+      ? '[已中止]'
+      : status === 'cancelled'
+        ? '[已取消]'
+        : `[失败] ${error ?? '未知错误'}`
   const now = Date.now()
 
   // 优先：把错误追加到该 run 最近的 agent message（如果存在）
@@ -307,7 +363,7 @@ async function emitErrorVisualisation(
 async function persistUnresolvedToolFailures(
   runId: string,
   conversationId: string,
-  status: 'failed' | 'aborted',
+  status: 'failed' | 'aborted' | 'cancelled',
   error: string | undefined,
   timestamp: number,
 ): Promise<void> {
@@ -357,10 +413,11 @@ async function persistUnresolvedToolFailures(
 }
 
 function buildUnresolvedToolFailureResult(
-  status: 'failed' | 'aborted',
+  status: 'failed' | 'aborted' | 'cancelled',
   error: string | undefined,
 ): string {
   if (status === 'aborted') return '工具调用未完成：本次运行已中止。'
+  if (status === 'cancelled') return '工具调用未完成：本次运行已取消。'
   return error
     ? `工具调用未完成：本次运行失败。${error}`
     : '工具调用未完成：本次运行失败。'

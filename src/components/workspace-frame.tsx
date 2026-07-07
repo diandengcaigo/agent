@@ -111,7 +111,7 @@ export function WorkspaceFrame({ children }: WorkspaceFrameProps) {
   }, [])
 
   return (
-    <div ref={rootRef} className="app-canvas h-dvh overflow-hidden bg-background p-3 text-foreground">
+    <div ref={rootRef} className="app-canvas flex h-screen flex-col overflow-hidden bg-background text-foreground">
       <div data-motion-glow className="workspace-glow" aria-hidden="true" />
       <div
         data-motion-orb="a"
@@ -123,7 +123,7 @@ export function WorkspaceFrame({ children }: WorkspaceFrameProps) {
         aria-hidden="true"
         className="pointer-events-none absolute right-[7%] top-[22%] h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(94,210,255,0.16),rgba(94,210,255,0)_70%)] blur-3xl"
       />
-      <div className="surface-panel-strong relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-[28px]">
+      <div className="surface-panel-strong relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {children}
       </div>
     </div>

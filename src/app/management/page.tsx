@@ -37,6 +37,7 @@ import type {
   ReviewCycleRow,
   WebhookSubscriptionRow,
 } from '@/db/schema'
+import { isEnabled } from '@/config/features'
 
 type CronJobsResponse = { jobs: CronJobRow[] } | { error: string }
 type ReviewCyclesResponse = { cycles: ReviewCycleRow[] } | { error: string }
@@ -753,10 +754,10 @@ function ManagementPageContent() {
                   title: JSON.stringify(approval.request),
                   meta: `${approval.status} · ${approval.riskLevel}`,
                   detail: approval.decisionReason ?? formatTime(approval.createdAt),
-                  actionLabel: approval.status === 'PENDING' ? 'Approve' : undefined,
-                  onAction: approval.status === 'PENDING' ? () => void resolveProjectApproval(approval, 'APPROVED') : undefined,
-                  secondaryActionLabel: approval.status === 'PENDING' ? 'Reject' : undefined,
-                  onSecondaryAction: approval.status === 'PENDING' ? () => void resolveProjectApproval(approval, 'REJECTED') : undefined,
+                  actionLabel: approval.status === 'REQUESTED' ? 'Approve' : undefined,
+                  onAction: approval.status === 'REQUESTED' ? () => void resolveProjectApproval(approval, 'APPROVED') : undefined,
+                  secondaryActionLabel: approval.status === 'REQUESTED' ? 'Reject' : undefined,
+                  onSecondaryAction: approval.status === 'REQUESTED' ? () => void resolveProjectApproval(approval, 'REJECTED') : undefined,
                 }))}
               />
               <ItemList
@@ -866,6 +867,7 @@ function ManagementPageContent() {
             </Panel>
 
             <Panel icon={<CalendarClock className="size-4 text-muted-foreground" />} title="Automation" description="Scheduled runs, failure status, and retry entrypoints.">
+            {isEnabled('cron') && (<>
               <form onSubmit={(event) => void handleCreateCronJob(event)} className="grid gap-2 rounded-md border bg-background p-3">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Name" value={forms.cronName} onChange={(value) => updateForm('cronName', value)} placeholder="daily-review" required />
@@ -891,6 +893,8 @@ function ManagementPageContent() {
                   onAction: () => void runAction(`/api/cron-jobs/${job.id}/run`, 'Retry cron'),
                 }))}
               />
+            </>)}
+            {isEnabled('webhook') && (<>
               <form onSubmit={(event) => void handleCreateWebhook(event)} className="grid gap-2 rounded-md border bg-background p-3">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Webhook name" value={forms.webhookName} onChange={(value) => updateForm('webhookName', value)} placeholder="github-pr-opened" required />
@@ -914,6 +918,7 @@ function ManagementPageContent() {
                   detail: `/api/webhooks/${sub.path}`,
                 }))}
               />
+            </>)}
             </Panel>
 
             <Panel icon={<ClipboardCheck className="size-4 text-muted-foreground" />} title="Review cycles" description="Create reviews, inspect details, and resolve completed cycles.">
@@ -968,6 +973,7 @@ function ManagementPageContent() {
               />
             </Panel>
 
+            {isEnabled('notification') && (
             <Panel
               icon={<Bell className="size-4 text-muted-foreground" />}
               title="Notifications"
@@ -1057,6 +1063,7 @@ function ManagementPageContent() {
                 }))}
               />
             </Panel>
+            )}
 
             <Panel icon={<Boxes className="size-4 text-muted-foreground" />} title="实例" description="查看实例信息，导出当前数据或从备份文件导入实例。">
               <InstancePanel />
