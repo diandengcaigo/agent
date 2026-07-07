@@ -1,0 +1,40 @@
+# ============================================================================
+# Dependabot 配置 — 每周 npm 依赖检查
+# ============================================================================
+# 版本: 1.0
+# 最后更新: 2026-07-07
+#
+# 此配置针对 maintenance/v3.0.x 分支，
+# 每周一检查 npm 依赖更新，自动创建 PR 并分配给维护者。
+# ============================================================================
+
+version: 2
+updates:
+  # ---------------------------------------------------------------------------
+  # npm / pnpm 依赖
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Shanghai"
+    # 标签
+    labels:
+      - "dependencies"
+    # 分配给维护者
+    reviewers:
+      - "maintainers"
+    # 同时更新 lockfile
+    versioning-strategy: increase-if-necessary
+    # 允许的更新类型
+    allow:
+      - dependency-type: "direct"
+      - dependency-type: "indirect"
+    # 忽略的更新 (按需添加)
+    ignore:
+      - dependency-name: "electron"
+        update-types: ["version-update:semver-major"]
+    # 同时更新开发依赖
+    open-pull-requests-limit: 10

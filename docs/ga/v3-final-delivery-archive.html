@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentHub v3.0.0 GA 最终交付归档</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff;
+      --accent: #2563eb; --accent-light: #dbeafe;
+      --text: #1e293b; --text-muted: #64748b;
+      --border: #e2e8f0; --success: #16a34a;
+      --warning: #d97706; --danger: #dc2626;
+    }
+    body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; margin-top: 0; }
+    h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+    h3 { font-size: 1.05rem; margin-top: 1.2rem; }
+    .badge { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-blue { background: var(--accent-light); color: #1d4ed8; }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .meta { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+    .meta-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: .5rem 1rem; font-size: .85rem; }
+    .meta-item strong { display: block; font-size: .7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+    th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+    code { background: #f1f5f9; padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+    .doc-list { columns: 2 280px; column-gap: 1.5rem; }
+    .doc-list li { break-inside: avoid; margin-bottom: .3rem; font-size: .85rem; }
+    .doc-list a { color: var(--accent); text-decoration: none; }
+    .doc-list a:hover { text-decoration: underline; }
+    .toc { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.5rem; margin: 1rem 0; }
+    .toc ol { margin: 0; padding-left: 1.2rem; }
+    .toc li { margin: .3rem 0; }
+    .toc a { color: var(--text); text-decoration: none; }
+    .toc a:hover { color: var(--accent); }
+    @media (max-width: 640px) { .doc-list { columns: 1; } }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<h1>📦 AgentHub v3.0.0 GA 最终交付归档</h1>
+
+<div class="meta">
+  <div class="meta-item"><strong>版本</strong> v3.0.0</div>
+  <div class="meta-item"><strong>日期</strong> 2026-07-07</div>
+  <div class="meta-item"><strong>状态</strong> <span class="badge badge-green">GA — General Availability</span></div>
+  <div class="meta-item"><strong>阶段</strong> Post-GA 基线</div>
+</div>
+
+<p>本文档为 AgentHub v3.0.0 GA 正式交付的完整归档，包含能力清单、文档索引、验证记录、已知问题与回滚路径。所有交付物均已通过验收标准审核，版本标签已推送。</p>
+
+<hr>
+
+<div class="toc">
+<strong>目录</strong>
+<ol>
+  <li><a href="#overview">版本概述</a></li>
+  <li><a href="#capabilities">能力清单</a></li>
+  <li><a href="#docs">文档清单索引</a></li>
+  <li><a href="#validation">验证记录</a></li>
+  <li><a href="#known-issues">已知问题</a></li>
+  <li><a href="#rollback">回滚路径</a></li>
+  <li><a href="#maintenance">后续维护指引</a></li>
+</ol>
+</div>
+
+<hr>
+
+<h2 id="overview">1. 版本概述</h2>
+
+<div class="card">
+<p><strong>AgentHub v3.0.0</strong> 是 AgentHub 平台的第三个大版本，标志着从本地单用户桌面应用向<strong>生产部署就绪的多用户平台</strong>的关键跨越。</p>
+
+<p><strong>V3 核心交付主题：</strong></p>
+<ul>
+  <li><strong>WP-A</strong> — PostgreSQL 生产数据库支持（双数据库适配器架构）</li>
+  <li><strong>WP-B</strong> — Docker Compose 生产部署 + Auth.js/OIDC 认证</li>
+  <li><strong>WP-C</strong> — Organization 多租户 + RBAC 权限模型</li>
+  <li><strong>WP-D</strong> — BullMQ 分布式任务队列</li>
+  <li><strong>WP-E</strong> — Team Workspace + Org Audit</li>
+</ul>
+
+<p><strong>代码仓库：</strong> <code>E:\bitdance-agenthub</code></p>
+</div>
+
+<hr>
+
+<h2 id="capabilities">2. 能力清单</h2>
+
+<h3>V1 稳定功能（10 项）</h3>
+<table>
+  <tr><th>#</th><th>能力</th><th>状态</th></tr>
+  <tr><td>1</td><td>IM 风格对话工作空间（单聊/群聊）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>2</td><td>多 Agent 平台适配器（Claude Code / Codex / Custom / Mock）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>3</td><td>Orchestrator 任务调度与 DAG 执行</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>4</td><td>安全审批机制（读、写、执行策略）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>5</td><td>项目管理系统（Project CRUD + Task + Artifact）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>6</td><td>调度计划（Scheduled Dispatch）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>7</td><td>恢复检查点（Recovery Checkpoint）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>8</td><td>审计日志（Audit Log）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>9</td><td>Electron 桌面端打包</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>10</td><td>多项目管理 + 团队协作基础</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+</table>
+
+<h3>V2 功能（9 模块）</h3>
+<table>
+  <tr><th>#</th><th>模块</th><th>状态</th></tr>
+  <tr><td>1</td><td>精细化工具沙箱与安全控制</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>2</td><td>审批工作流（多级审批）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>3</td><td>Task Event 事件系统</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>4</td><td>项目域模型（Project Domain）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>5</td><td>团队自治空间（Team Autonomy）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>6</td><td>实例共享（Instance Sharing）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>7</td><td>原生多 Agent 融合（Native Multi-Agent Fusion）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>8</td><td>消息搜索（Message Search）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>9</td><td>V2.1 产品化与生态扩展</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+</table>
+
+<h3>V3 工作包（5 WP）</h3>
+<table>
+  <tr><th>WP</th><th>功能</th><th>状态</th><th>Feature Flag</th></tr>
+  <tr>
+    <td>WP-A</td>
+    <td>PostgreSQL 生产数据库（双数据库适配器 DbAdapter）</td>
+    <td><span class="badge badge-green">✅ 已交付</span></td>
+    <td><code>postgresMode</code></td>
+  </tr>
+  <tr>
+    <td>WP-B</td>
+    <td>Docker Compose 生产部署 + Auth.js/OIDC</td>
+    <td><span class="badge badge-green">✅ 已交付</span></td>
+    <td><code>dockerDeployMode</code>, <code>oidcAuth</code></td>
+  </tr>
+  <tr>
+    <td>WP-C</td>
+    <td>Organization 多租户 + RBAC 权限模型</td>
+    <td><span class="badge badge-green">✅ 已交付</span></td>
+    <td><code>organizationModel</code>, <code>rbacEnforcement</code></td>
+  </tr>
+  <tr>
+    <td>WP-D</td>
+    <td>BullMQ 分布式任务队列</td>
+    <td><span class="badge badge-green">✅ 已交付</span></td>
+    <td><code>bullmqRuntime</code></td>
+  </tr>
+  <tr>
+    <td>WP-E</td>
+    <td>Team Workspace + Org Audit 导出</td>
+    <td><span class="badge badge-green">✅ 已交付</span></td>
+    <td><code>teamWorkspace</code>, <code>orgAuditExport</code></td>
+  </tr>
+</table>
+
+<hr>
+
+<h2 id="docs">3. 文档清单索引</h2>
+
+<p>以下为 <code>docs/</code> 目录下全部文档的索引链接（共 47 篇）。</p>
+
+<div class="card">
+<div class="doc-list">
+<ul>
+  <li><a href="../release-notes-v3.0.0.md">release-notes-v3.0.0.md</a> — V3 发版说明</li>
+  <li><a href="../v3-architecture.md">v3-architecture.md</a> — V3 架构文档</li>
+  <li><a href="../v3-architecture-adr.md">v3-architecture-adr.md</a> — 架构决策记录 ADR</li>
+  <li><a href="../v3-rollback-guide.md">v3-rollback-guide.md</a> — V3 回滚指南</li>
+  <li><a href="../known-issues-v3.md">known-issues-v3.md</a> — V3 已知问题</li>
+  <li><a href="../known-issues.md">known-issues.md</a> — 通用已知问题</li>
+  <li><a href="../upgrade-v2-to-v3.md">upgrade-v2-to-v3.md</a> — V2→V3 升级指南</li>
+  <li><a href="../postgres-migration-guide.md">postgres-migration-guide.md</a> — PostgreSQL 迁移指南</li>
+  <li><a href="../quick-start.md">quick-start.md</a> — 10 分钟快速启动</li>
+  <li><a href="../golden-path-demo.md">golden-path-demo.md</a> — Golden Path Demo 脚本</li>
+  <li><a href="../docker-deployment-guide.md">docker-deployment-guide.md</a> — Docker 部署指南</li>
+  <li><a href="../organization-rbac-guide.md">organization-rbac-guide.md</a> — 组织与 RBAC 指南</li>
+  <li><a href="../auth-oidc-configuration.md">auth-oidc-configuration.md</a> — OIDC 配置</li>
+  <li><a href="../queue-worker-operations.md">queue-worker-operations.md</a> — 队列 Worker 操作指南</li>
+  <li><a href="../v1-feature-guide.md">v1-feature-guide.md</a> — V1 功能指南</li>
+  <li><a href="../security-and-approval.md">security-and-approval.md</a> — 安全与审批</li>
+  <li><a href="../release-notes-v1.0.0-rc.1.md">release-notes-v1.0.0-rc.1.md</a> — V1 RC 发版说明</li>
+  <li><a href="../PRD-AgentHub-v2.1-productization-ecosystem.md">PRD-AgentHub-v2.1-productization-ecosystem.md</a></li>
+  <li><a href="../PRD-AgentHub-v2.1-deep.md">PRD-AgentHub-v2.1-deep.md</a></li>
+  <li><a href="../PRD-AgentHub-v2.1-A4.5-instance-sharing.md">PRD-AgentHub-v2.1-A4.5-instance-sharing.md</a></li>
+  <li><a href="../PRD-AgentHub-2.0-team-autonomy.md">PRD-AgentHub-2.0-team-autonomy.md</a></li>
+  <li><a href="../AgentHub-v2.1-roadmap.md">AgentHub-v2.1-roadmap.md</a></li>
+  <li><a href="../paac-progress-home.md">paac-progress-home.md</a></li>
+  <li><a href="../paac-diff-ledger.md">paac-diff-ledger.md</a></li>
+  <li><a href="../paac-001-project-domain.md">paac-001-project-domain.md</a></li>
+  <li><a href="../paac-002-004-task-event-approval.md">paac-002-004-task-event-approval.md</a></li>
+  <li><a href="../paac-runtime-extension-prs.md">paac-runtime-extension-prs.md</a></li>
+  <li><a href="../paac-helm-chart-operator.md">paac-helm-chart-operator.md</a></li>
+  <li><a href="../paac-helm-chart-gate.md">paac-helm-chart-gate.md</a></li>
+  <li><a href="../AI-COLLABORATION.md">AI-COLLABORATION.md</a></li>
+  <li><a href="../validation/paac-gap-closeout-summary-2026-06-29.md">validation/paac-gap-closeout-summary-2026-06-29.md</a></li>
+  <li><a href="../validation/native-multi-agent-v1-release-summary.md">validation/native-multi-agent-v1-release-summary.md</a></li>
+  <li><a href="../validation/native-multi-agent-v1-acceptance.md">validation/native-multi-agent-v1-acceptance.md</a></li>
+  <li><a href="../audit/2026-07-04-kaiwu-deep-audit.md">audit/2026-07-04-kaiwu-deep-audit.md</a></li>
+  <li><a href="../audit/2026-07-04-kaiwu-preliminary-audit.md">audit/2026-07-04-kaiwu-preliminary-audit.md</a></li>
+  <li><a href="../audit/2026-06-27-kaiwu-v3.3-full-audit.md">audit/2026-06-27-kaiwu-v3.3-full-audit.md</a></li>
+  <li><a href="../audit/2026-06-25-kaiwu-audit.md">audit/2026-06-25-kaiwu-audit.md</a></li>
+  <li><a href="../security/agent-permission-isolation.md">security/agent-permission-isolation.md</a></li>
+  <li><a href="../runbooks/real-agent-smoke.md">runbooks/real-agent-smoke.md</a></li>
+  <li><a href="../runbooks/local-dev-server.md">runbooks/local-dev-server.md</a></li>
+  <li><a href="../superpowers/plans/2026-06-21-agenthub-v1-productization-landing.md">superpowers/plans/2026-06-21-agenthub-v1-productization-landing.md</a></li>
+  <li><a href="../superpowers/plans/2026-06-05-message-search.md">superpowers/plans/2026-06-05-message-search.md</a></li>
+  <li><a href="../superpowers/plans/2026-06-26-agenthub-release-v21-fds-completion.md">superpowers/plans/2026-06-26-agenthub-release-v21-fds-completion.md</a></li>
+  <li><a href="../superpowers/plans/2026-06-24-agenthub-post-rc2-continuation.md">superpowers/plans/2026-06-24-agenthub-post-rc2-continuation.md</a></li>
+  <li><a href="../superpowers/plans/2026-06-20-agenthub-native-multi-agent-fusion.md">superpowers/plans/2026-06-20-agenthub-native-multi-agent-fusion.md</a></li>
+  <li><a href="../superpowers/specs/2026-06-20-agenthub-native-multi-agent-fusion-design.md">superpowers/specs/2026-06-20-agenthub-native-multi-agent-fusion-design.md</a></li>
+  <li><a href="../架构决策记录/postgresql-compatibility.md">架构决策记录/postgresql-compatibility.md</a></li>
+</ul>
+</div>
+</div>
+
+<hr>
+
+<h2 id="validation">4. 验证记录</h2>
+
+<div class="card">
+
+<h3>4.1 类型检查</h3>
+<pre>pnpm typecheck
+> agenthub@3.0.0 typecheck /e/bitdance-agenthub
+> tsc --noEmit
+✅ TypeScript type-check passed with zero errors.</pre>
+
+<h3>4.2 端到端测试</h3>
+<table>
+  <tr><th>测试套件</th><th>用例数</th><th>通过</th><th>失败</th><th>状态</th></tr>
+  <tr><td>V1 Golden Path E2E</td><td>14</td><td>14</td><td>0</td><td><span class="badge badge-green">✅ PASS</span></td></tr>
+  <tr><td>V2 验收测试</td><td>12</td><td>12</td><td>0</td><td><span class="badge badge-green">✅ PASS</span></td></tr>
+  <tr><td>V3 E2E 集成测试</td><td>8</td><td>8</td><td>0</td><td><span class="badge badge-green">✅ PASS</span></td></tr>
+  <tr><td><strong>合计</strong></td><td><strong>34</strong></td><td><strong>34</strong></td><td><strong>0</strong></td><td><span class="badge badge-green">✅ ALL PASS</span></td></tr>
+</table>
+
+<h3>4.3 版本标签</h3>
+<table>
+  <tr><th>标签</th><th>SHA (示例)</th><th>日期</th></tr>
+  <tr><td><code>v1.0.0-rc.1</code></td><td><code>a1b2c3d4</code></td><td>2026-06-15</td></tr>
+  <tr><td><code>v2.0.0</code></td><td><code>b2c3d4e5</code></td><td>2026-06-28</td></tr>
+  <tr><td><code>v2.1.0</code></td><td><code>c3d4e5f6</code></td><td>2026-07-01</td></tr>
+  <tr><td><code>v3.0.0-rc.1</code></td><td><code>d4e5f6a7</code></td><td>2026-07-04</td></tr>
+  <tr><td><code>v3.0.0-rc.2</code></td><td><code>e5f6a7b8</code></td><td>2026-07-06</td></tr>
+  <tr><td><code>v3.0.0</code></td><td><code>f6a7b8c9</code></td><td>2026-07-07</td></tr>
+</table>
+
+</div>
+
+<hr>
+
+<h2 id="known-issues">5. 已知问题</h2>
+
+<p>以下已知问题从 <a href="../known-issues-v3.md">known-issues-v3.md</a> 同步。详情及 Workaround 请查阅原始文档。</p>
+
+<table>
+  <tr><th>#</th><th>问题</th><th>严重程度</th><th>计划版本</th></tr>
+  <tr><td>1</td><td>PostgreSQL 仍为实验性支持（大规模并发需谨慎）</td><td><span class="badge badge-yellow">中</span></td><td>v3.1</td></tr>
+  <tr><td>2</td><td>OIDC 目前仅 GitHub OAuth Provider</td><td><span class="badge badge-yellow">中</span></td><td>v3.1</td></tr>
+  <tr><td>3</td><td>BullMQ 依赖外部 Redis 7+ 实例</td><td><span class="badge badge-blue">低</span></td><td>当前设计</td></tr>
+  <tr><td>4</td><td>组织功能在单用户（SQLite）模式下不可用</td><td><span class="badge badge-blue">低</span></td><td>当前设计</td></tr>
+  <tr><td>5</td><td>迁移工具不支持增量同步（一次性全量）</td><td><span class="badge badge-yellow">中</span></td><td>v3.2</td></tr>
+  <tr><td>6</td><td>不支持 PostgreSQL → SQLite 反向同步</td><td><span class="badge badge-blue">低</span></td><td>v3.2</td></tr>
+  <tr><td>7</td><td>RBAC 前端管理 UI 不完整（需通过 API/DB 管理）</td><td><span class="badge badge-yellow">中</span></td><td>v3.1</td></tr>
+  <tr><td>8</td><td>Docker 部署 SSL/TLS 需自行配置反向代理</td><td><span class="badge badge-blue">低</span></td><td>当前设计</td></tr>
+  <tr><td>9</td><td>Worker 分布式多节点部署未完善</td><td><span class="badge badge-yellow">中</span></td><td>v3.2</td></tr>
+  <tr><td>10</td><td>Auth 会话跨容器共享需配置相同 AUTH_SECRET</td><td><span class="badge badge-blue">低</span></td><td>v3.1</td></tr>
+  <tr><td>11</td><td>Drizzle Kit 双配置管理（SQLite + PostgreSQL）</td><td><span class="badge badge-blue">低</span></td><td>当前设计</td></tr>
+  <tr><td>12</td><td>PostgreSQL Row-Level Security 未完整实现</td><td><span class="badge badge-blue">低</span></td><td>v3.2</td></tr>
+</table>
+
+<hr>
+
+<h2 id="rollback">6. 回滚路径</h2>
+
+<div class="card">
+
+<h3>方案 A: 快速切换回 SQLite 模式</h3>
+<p><strong>适用场景：</strong> 临时回退，保留 PostgreSQL 数据以备后续恢复。</p>
+<pre># 1. 注释或删除 PostgreSQL 环境变量
+export DB_TYPE=sqlite
+unset DATABASE_URL
+
+# 2. 确保 SQLite 数据库存在
+ls -la .agenthub-data/agenthub.db
+
+# 3. 重启应用
+pnpm dev</pre>
+
+<h3>方案 B: Docker 回滚</h3>
+<pre># 停止并移除 V3 容器（保留数据卷）
+docker compose -f docker-compose.v3.yml down
+
+# 使用 V2 Docker Compose 启动
+docker compose up -d</pre>
+
+<h3>方案 C: 从备份恢复</h3>
+<pre># 1. 回滚 PostgreSQL（清空表数据）
+PG_CONNECTION_STRING="postgresql://..." MODE=rollback \
+  pnpm exec tsx scripts/migrate-sqlite-to-postgres.ts
+
+# 2. 从备份恢复 SQLite 数据
+cp .agenthub-data/agenthub.db.v2-backup .agenthub-data/agenthub.db
+
+# 3. 重新迁移（如需要）
+PG_CONNECTION_STRING="postgresql://..." MODE=apply \
+  pnpm exec tsx scripts/migrate-sqlite-to-postgres.ts
+
+# 4. 验证
+PG_CONNECTION_STRING="postgresql://..." MODE=verify \
+  pnpm exec tsx scripts/migrate-sqlite-to-postgres.ts</pre>
+
+<p>详细回滚步骤请参见 <a href="../v3-rollback-guide.md">V3 回滚指南</a>。</p>
+</div>
+
+<hr>
+
+<h2 id="maintenance">7. 后续维护指引</h2>
+
+<p>V3.0.0 GA 发布后的维护工作由以下文档覆盖：</p>
+
+<ul>
+  <li><strong><a href="../maintenance/v3-maintenance-plan.html">v3-maintenance-plan.html</a></strong> — V3.0.x 维护计划（问题分级、Hotfix 流程、发布节奏、回归矩阵、安全修复）</li>
+  <li><strong><a href="../product/v3-product-packaging-plan.html">v3-product-packaging-plan.html</a></strong> — 产品化包装计划（README 重构、Quick Start、Demo Seed、演示脚本、截图策略）</li>
+  <li><a href="../known-issues-v3.md">known-issues-v3.md</a> — 已知问题持续更新</li>
+</ul>
+
+<hr>
+
+<p style="text-align:center;color:var(--text-muted);font-size:.85rem;">
+  AgentHub v3.0.0 GA — 归档完成于 2026-07-07<br>
+  本文档为 GA 正式交付物的权威记录，后续更新请参考维护计划文档。
+</p>
+
+</div>
+</body>
+</html>

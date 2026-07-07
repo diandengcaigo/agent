@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V4-09: 开源复用矩阵 — Open Source Reuse Matrix</title>
+<style>
+body { font-family: sans-serif; max-width: 1100px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #059669; padding-bottom: .5rem; }
+h2 { color: #065f46; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #ecfdf5; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-amber { background: #fde68a; color: #92400e; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.reuse-keep { background: #d1fae5; }
+.reuse-adapt { background: #fef3c7; }
+.reuse-build { background: #fee2e2; }
+</style>
+</head>
+<body>
+
+<h1>V4-09: 开源复用矩阵</h1>
+<p>
+  <span class="badge badge-green">RFC</span>
+  <span class="badge badge-blue">状态: 待审</span>
+  <span>版本: v1.0 | 最后更新: 2026-07-07</span>
+</p>
+
+<p>本文档定义 V4 各模块的开源复用策略。每个模块评估三种策略：<span class="badge badge-green">Keep</span>（直接复用）、<span class="badge badge-amber">Adapt</span>（改造后复用）、<span class="badge badge-red">Build</span>（自建）。</p>
+
+<h2>1. 复用策略总结</h2>
+
+<table>
+<thead><tr><th>模块</th><th>V4 组件</th><th>优先复用方案</th><th>策略</th><th>许可证</th></tr></thead>
+<tbody>
+<tr class="reuse-keep"><td>队列</td><td>Worker Fabric / Orchestrator</td><td><strong>BullMQ</strong> (npm/taskforce.sh)</td><td>Keep</td><td>MIT</td></tr>
+<tr class="reuse-keep"><td>策略引擎</td><td>Policy Engine</td><td><strong>OPA</strong> (openpolicyagent.org)</td><td>Keep</td><td>Apache-2.0</td></tr>
+<tr class="reuse-keep"><td>CRDT 协作</td><td>Collaboration</td><td><strong>Yjs</strong> (github.com/yjs/yjs)</td><td>Keep</td><td>MIT</td></tr>
+<tr class="reuse-keep"><td>WASM 运行时</td><td>Sandbox</td><td><strong>wasmtime-go</strong> / <strong>wasmer</strong></td><td>Keep</td><td>Apache-2.0</td></tr>
+<tr class="reuse-adapt"><td>对象存储</td><td>Artifact Store</td><td><strong>MinIO</strong> (min.io)</td><td>Adapt</td><td>AGPLv3</td></tr>
+<tr class="reuse-adapt"><td>CDC 数据同步</td><td>审计导出</td><td><strong>Debezium</strong> (debezium.io)</td><td>Adapt</td><td>Apache-2.0</td></tr>
+<tr class="reuse-adapt"><td>API 文档</td><td>API Gateway</td><td><strong>Swagger/OpenAPI</strong> (swagger.io)</td><td>Adapt</td><td>Apache-2.0</td></tr>
+<tr class="reuse-adapt"><td>WebSocket</td><td>Collaboration 传输</td><td><strong>y-websocket</strong> (npm)</td><td>Adapt</td><td>MIT</td></tr>
+<tr class="reuse-build"><td>Skill Registry</td><td>Registry</td><td>—</td><td>Build</td><td>—</td></tr>
+<tr class="reuse-build"><td>Admin Console</td><td>管控面</td><td>—</td><td>Build</td><td>—</td></tr>
+<tr class="reuse-build"><td>Cost Guard</td><td>计量/计费</td><td>—</td><td>Build</td><td>—</td></tr>
+<tr class="reuse-build"><td>Skill SDK</td><td>SDK</td><td>—</td><td>Build</td><td>—</td></tr>
+</tbody>
+</table>
+
+<h2>2. 详细复用评估</h2>
+
+<h3>2.1 Keep — 直接复用</h3>
+
+<table>
+<thead><tr><th colspan="5">BullMQ — 任务队列</th></tr></thead>
+<tbody>
+<tr><td>来源</td><td colspan="4">npm: bullmq | GitHub: taskforcesh/bullmq</td></tr>
+<tr><td>许可证</td><td colspan="4">MIT ✅</td></tr>
+<tr><td>版本</td><td colspan="4">v5.x (latest)</td></tr>
+<tr><td>用途</td><td colspan="4">V3 已深度集成 BullMQ，V4 Worker Fabric 在其之上增加标签路由和容量调度抽象层</td></tr>
+<tr><td>替换方案</td><td colspan="4">无。BullMQ 已验证稳定，生态成熟（Redis-backed），是 V4 核心依赖</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">OPA (Open Policy Agent) — 策略引擎</th></tr></thead>
+<tbody>
+<tr><td>来源</td><td colspan="4">openpolicyagent.org | GitHub: open-policy-agent/opa</td></tr>
+<tr><td>许可证</td><td colspan="4">Apache-2.0 ✅</td></tr>
+<tr><td>版本</td><td colspan="4">v1.0+</td></tr>
+<tr><td>用途</td><td colspan="4">V4 Policy Engine 核心决策点。Rego 语言编写审批规则、合规策略和访问控制</td></tr>
+<tr><td>部署方式</td><td colspan="4">Sidecar 模式（REST API），支持热加载策略包</td></tr>
+<tr><td>替换方案</td><td colspan="4">若 OPA 性能不达标，备选：jsPolicy (JavaScript 策略引擎)</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">Yjs — CRDT 协作库</th></tr></thead>
+<tbody>
+<tr><td>来源</td><td colspan="4">GitHub: yjs/yjs | npm: yjs</td></tr>
+<tr><td>许可证</td><td colspan="4">MIT ✅</td></tr>
+<tr><td>版本</td><td colspan="4">v13.x</td></tr>
+<tr><td>用途</td><td colspan="4">多人实时协作的数据同步层，支持光标同步、编辑冲突自动解决</td></tr>
+<tr><td>替换方案</td><td colspan="4">若 Yjs 状态膨胀不可控，备选：Automerge (另一种 CRDT 实现)</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">wasmtime / wasmer — WASM 运行时</th></tr></thead>
+<tbody>
+<tr><td>来源</td><td colspan="4">GitHub: bytecodealliance/wasmtime | wasmerio/wasmer</td></tr>
+<tr><td>许可证</td><td colspan="4">Apache-2.0 ✅</td></tr>
+<tr><td>版本</td><td colspan="4">wasmtime v26+, wasmer v5+</td></tr>
+<tr><td>用途</td><td colspan="4">Sandbox 的 WASM 运行时执行 Agent 脚本，提供轻量级沙箱隔离</td></tr>
+<tr><td>替换方案</td><td colspan="4">若 WASM 不满足需求，Docker 容器作为主沙箱</td></tr>
+</tbody>
+</table>
+
+<h3>2.2 Adapt — 改造后复用</h3>
+
+<table>
+<thead><tr><th colspan="5">MinIO — 对象存储</th></tr></thead>
+<tbody>
+<tr><td>来源</td><td colspan="4">GitHub: minio/minio | min.io</td></tr>
+<tr><td>许可证</td><td colspan="4">AGPLv3 ⚠️（需要评估合规风险）</td></tr>
+<tr><td>版本</td><td colspan="4">RELEASE.2026-*</td></tr>
+<tr><td>用途</td><td colspan="4">Artifact Store 底层存储，兼容 S3 API</td></tr>
+<tr><td>改造点</td><td colspan="4">1) 对于 AGPL 合规问题，使用 MinIO 的 S3 Gateway 模式而非嵌入式 2) 封装一层抽象接口以便未来替换为 AWS S3 或 GCS</td></tr>
+<tr><td>替换方案</td><td colspan="4">AWS S3 / GCS / Azure Blob Storage（生产环境推荐使用这些商业服务）</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">Debezium — CDC 数据管道</th></tr></thead>
+<tbody>
+<tr><td>来源</td><td colspan="4">GitHub: debezium/debezium | debezium.io</td></tr>
+<tr><td>许可证</td><td colspan="4">Apache-2.0 ✅</td></tr>
+<tr><td>版本</td><td colspan="4">v3.x</td></tr>
+<tr><td>用途</td><td colspan="4">审计日志的 Change Data Capture，从 PostgreSQL 实时同步审计事件到 S3/ES</td></tr>
+<tr><td>改造点</td><td colspan="4">1) 自定义 Debezium 转换器过滤审计事件 2) 配置仅捕获 audit_events 表 3) 封装为内部审计导出服务</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">Swagger/OpenAPI — API 文档</th></tr></thead>
+<tbody>
+<tr><td>来源</td><td colspan="4">swagger.io | npm: @nestjs/swagger</td></tr>
+<tr><td>许可证</td><td colspan="4">Apache-2.0 ✅</td></tr>
+<tr><td>版本</td><td colspan="4">OpenAPI 3.1</td></tr>
+<tr><td>用途</td><td colspan="4">V4 API 文档自动生成 + Swagger UI</td></tr>
+<tr><td>改造点</td><td colspan="4">扩展 NestJS Swagger 插件以支持 V4 特有的 API 版本管理和多租户 headers</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">y-websocket — WebSocket 传输层</th></tr></thead>
+<tbody>
+<tr><td>来源</td><td colspan="4">npm: y-websocket</td></tr>
+<tr><td>许可证</td><td colspan="4">MIT ✅</td></tr>
+<tr><td>版本</td><td colspan="4">v2.x</td></tr>
+<tr><td>用途</td><td colspan="4">Yjs 文档的 WebSocket 同步通道</td></tr>
+<tr><td>改造点</td><td colspan="4">1) 增加 JWT 认证集成 2) 增加基于 Org/Project 的 Room 隔离 3) 增加连接数限制</td></tr>
+</tbody>
+</table>
+
+<h3>2.3 Build — 自建</h3>
+
+<table>
+<thead><tr><th colspan="5">Skill Registry — 自建注册中心</th></tr></thead>
+<tbody>
+<tr><td>原因</td><td colspan="4">npm/pypi 等通用包管理无法满足 Agent 技能的元数据结构和执行权限声明需求</td></tr>
+<tr><td>参考项目</td><td colspan="4">npm registry 的架构、OpenAPI Registry 的搜索索引设计</td></tr>
+<tr><td>接口</td><td colspan="4">npm-pack 兼容（plugin 打包为 .tgz）</td></tr>
+<tr><td>存储</td><td colspan="4">PostgreSQL（元数据）+ S3（包存储）</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">Admin Console — 自建管控面板</th></tr></thead>
+<tbody>
+<tr><td>原因</td><td colspan="4">与 AgentHub 现有 UI 架构（Next.js + Tailwind）深度绑定；通用后台模板（如 AdminJS）与 AgentHub 的数据模型耦合度低</td></tr>
+<tr><td>参考项目</td><td colspan="4">AdminJS UI 组件模式、Grafana 的仪表盘设计</td></tr>
+<tr><td>技术栈</td><td colspan="4">Next.js Pages + React Query + Tailwind</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">Cost Guard — 自建计量/计费</th></tr></thead>
+<tbody>
+<tr><td>原因</td><td colspan="4">AgentHub 的计量维度（Run 执行时间、沙箱类型、技能成本）与通用计费系统（如 Stripe）不匹配；需与配额、预算深度集成</td></tr>
+<tr><td>复用部分</td><td colspan="4">Stripe 用于支付处理（信用卡/发票）</td></tr>
+<tr><td>自建部分</td><td colspan="4">用量采集、汇总、成本计算、配额检查、预算告警</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead><tr><th colspan="5">Skill SDK — 自建 SDK</th></tr></thead>
+<tbody>
+<tr><td>原因</td><td colspan="4">MCP SDK 已在 V3 中使用，但 V4 需要增加权限声明、沙箱接口和生命周期管理</td></tr>
+<tr><td>基础</td><td colspan="4">基于 @modelcontextprotocol/sdk 扩展</td></tr>
+<tr><td>新增</td><td colspan="4">AgentContext 接口、权限检查、进度上报、artifact 回传</td></tr>
+</tbody>
+</table>
+
+<h2>3. npm 依赖清单摘要</h2>
+
+<table>
+<thead><tr><th>包名</th><th>用途</th><th>当前版本</th><th>是否新增</th></tr></thead>
+<tbody>
+<tr><td>bullmq</td><td>任务队列</td><td>^5.0.0</td><td>❌（已有）</td></tr>
+<tr><td>yjs</td><td>CRDT 协作</td><td>^13.6.0</td><td>✅ 新增</td></tr>
+<tr><td>y-websocket</td><td>WebSocket 同步</td><td>^2.0.0</td><td>✅ 新增</td></tr>
+<tr><td>y-leveldb</td><td>Yjs 持久化</td><td>^0.1.0</td><td>✅ 新增</td></tr>
+<tr><td>@opaprocessor/opa</td><td>OPA HTTP 客户端</td><td>^1.0.0</td><td>✅ 新增</td></tr>
+<tr><td>js-yaml</td><td>skill.yaml 解析</td><td>^4.1.0</td><td>✅ 新增</td></tr>
+<tr><td>ajv</td><td>JSON Schema 验证</td><td>^8.12.0</td><td>✅ 新增</td></tr>
+<tr><td>minio</td><td>S3 客户端</td><td>^8.0.0</td><td>❌（已有）</td></tr>
+<tr><td>@nestjs/swagger</td><td>API 文档</td><td>^8.0.0</td><td>❌（已有）</td></tr>
+</tbody>
+</table>
+
+<h2>4. GitHub 参考项目</h2>
+
+<table>
+<thead><tr><th>仓库</th><th>参考价值</th><th>复用方式</th></tr></thead>
+<tbody>
+<tr><td>taskforcesh/bullmq</td><td>Worker 队列架构</td><td>直接依赖</td></tr>
+<tr><td>open-policy-agent/opa</td><td>策略引擎</td><td>Sidecar 部署</td></tr>
+<tr><td>yjs/yjs</td><td>CRDT 数据结构</td><td>npm 依赖</td></tr>
+<tr><td>yjs/y-websocket</td><td>WebSocket provider</td><td>npm 依赖</td></tr>
+<tr><td>bytecodealliance/wasmtime</td><td>WASM 运行时</td><td>二进制嵌入</td></tr>
+<tr><td>debezium/debezium</td><td>CDC 数据管道</td><td>Docker 容器部署</td></tr>
+<tr><td>minio/minio</td><td>对象存储</td><td>Docker 部署</td></tr>
+<tr><td>nestjs/swagger</td><td>API 文档生成</td><td>npm 依赖</td></tr>
+<tr><td>vercel/next.js</td><td>UI 框架（已有）</td><td>继承 V3</td></tr>
+<tr><td>drizzle-team/drizzle-orm</td><td>ORM（已有）</td><td>继承 V3</td></tr>
+</tbody>
+</table>
+
+<h2>5. 许可证合规检查</h2>
+
+<table>
+<thead><tr><th>许可证</th><th>合规性</th><th>注意事项</th></tr></thead>
+<tbody>
+<tr><td>MIT ✅</td><td>安全</td><td>无限制</td></tr>
+<tr><td>Apache-2.0 ✅</td><td>安全</td><td>需保留版权声明</td></tr>
+<tr><td>AGPLv3 ⚠️</td><td>需评估</td><td>MinIO：使用 Gateway 模式规避传染性；或使用商业许可</td></tr>
+<tr><td>BSL (BSL 1.1) ✅</td><td>安全</td><td>部分项目使用 BSL（如 MinIO 旧版）</td></tr>
+</tbody>
+</table>
+
+<h2>6. 关联文档</h2>
+<ul>
+<li>V4-01: 平台架构 RFC</li>
+<li>V4-02: 插件 SDK 与市场规范</li>
+<li>V4-04: 分布式 Worker Fabric</li>
+<li>V4-05: 企业策略与审计</li>
+<li>V4-07: 协作工作空间规范</li>
+<li>v4-poc-backlog.html: POC 积压工作项</li>
+</ul>
+
+<hr>
+<p><em>AgentHub V4 开源复用矩阵 · V4-09 · 2026-07-07 · v1.0</em></p>
+</body>
+</html>

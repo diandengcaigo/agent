@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>v3 OIDC 调试指南 — auth-oidc-debug</title>
+<style>
+:root { --bg: #f8fafc; --card: #ffffff; --accent: #2563eb; --accent-light: #dbeafe; --text: #1e293b; --text-muted: #64748b; --border: #e2e8f0; --success: #16a34a; --warning: #d97706; --danger: #dc2626; }
+body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem 1rem; }
+.container { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 1.8rem; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; margin-top: 0; }
+h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+h3 { font-size: 1.05rem; margin-top: 1.2rem; }
+code { background: #f1f5f9; padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+th { background: #f1f5f9; font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+.tag { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+.tag-green { background: #dcfce7; color: #166534; }
+.tag-red { background: #fee2e2; color: #991b1b; }
+.tag-yellow { background: #fef3c7; color: #92400e; }
+.badge { display: inline-block; background: var(--accent-light); color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-size: .8em; }
+ul, ol { padding-left: 1.2rem; }
+li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>🔐 AgentHub v3 OIDC 调试指南</h1>
+<p><strong>组件:</strong> Auth.js (NextAuth v5) + GitHub OAuth + Credentials</p>
+<p><strong>分支:</strong> <code>maintenance/v3.0.x</code> &mdash; 最后更新: 2026-07-07</p>
+
+<hr>
+
+<h2>1. OIDC 调试页说明</h2>
+
+<div class="card">
+<p>AgentHub 提供了内置的 OIDC 调试页面，用于排查 OAuth 流程中的问题。</p>
+<p><strong>访问地址:</strong> <code>/api/auth/debug</code> (仅开发模式 / <code>NODE_ENV=development</code> 可用)</p>
+</div>
+
+<h3>1.1 调试页提供的信息</h3>
+<table>
+  <tr><th>信息项</th><th>说明</th></tr>
+  <tr><td>Provider 列表</td><td>当前注册的 Provider (GitHub / Credentials) 及其启用状态</td></tr>
+  <tr><td>Callback URL 映射</td><td>各 Provider 注册的回调 URL 与当前请求基地址的比对结果</td></tr>
+  <tr><td>Session 状态</td><td>当前请求的 session cookie 是否存在、有效、过期时间</td></tr>
+  <tr><td>JWT Token 解码</td><td>当前 JWT 认证 payload 的解码预览 (不含 secret)</td></tr>
+  <tr><td>环境变量检查</td><td><code>AUTH_SECRET</code>、<code>GITHUB_CLIENT_ID</code> 等变量是否存在</td></tr>
+  <tr><td>Redis 连接状态</td><td>若使用数据库 session，显示连接状态</td></tr>
+</table>
+
+<h3>1.2 启用调试页</h3>
+<pre>
+# .env.local
+AUTH_DEBUG=true             # 启用调试端点
+NODE_ENV=development        # 仅开发环境生效
+</pre>
+
+<p>生产环境默认禁用调试页。如确需在生产排查，可通过以下方式临时启用:</p>
+<pre>
+# ⚠️ 仅限紧急排查，排查完成后立即关闭
+AUTH_DEBUG=true
+# 限制特定 IP 访问
+</pre>
+
+<hr>
+
+<h2>2. Callback URL 校验</h2>
+
+<h3>2.1 回调 URL 匹配规则</h3>
+<p>GitHub OAuth 要求回调 URL <strong>完全匹配</strong>，包括 protocol、host、端口和路径。AgentHub 使用 <code>trustHost: true</code> 以兼容多种部署模式。</p>
+
+<pre>
+# 注册的回调 URL (GitHub OAuth App 设置)
+https://agenthub.example.com/api/auth/callback/github
+
+# 实际请求 URL 必须完全一致
+✅ https://agenthub.example.com/api/auth/callback/github
+❌ https://agenthub.example.com:8443/api/auth/callback/github  (端口不匹配)
+❌ http://agenthub.example.com/api/auth/callback/github       (协议不匹配)
+</pre>
+
+<h3>2.2 常见回调错误排查</h3>
+
+<table>
+  <tr><th>错误信息</th><th>原因</th><th>解决方案</th></tr>
+  <tr>
+    <td><code>redirect_uri_mismatch</code></td>
+    <td>GitHub 回调 URL 不匹配</td>
+    <td>在 GitHub OAuth App 设置中确认回调 URL 与 <code>NEXTAUTH_URL</code> / <code>AUTH_URL</code> 一致</td>
+  </tr>
+  <tr>
+    <td><code>invalid_request</code></td>
+    <td>缺少 state 参数或 state 不匹配</td>
+    <td>检查 session cookie 是否被拦截，确认浏览器允许第三方 cookie</td>
+  </tr>
+  <tr>
+    <td><code>access_denied</code></td>
+    <td>用户取消授权</td>
+    <td>用户侧操作，无需服务端修复</td>
+  </tr>
+  <tr>
+    <td><code>server_error</code></td>
+    <td>OAuth token 交换失败</td>
+    <td>检查 <code>GITHUB_CLIENT_SECRET</code> 是否正确，网络是否能访问 github.com</td>
+  </tr>
+</table>
+
+<h3>2.3 验证回调 URL 的实用命令</h3>
+<pre>
+# 查看当前 NEXTAUTH_URL
+grep -E '^(AUTH_URL|NEXTAUTH_URL)' .env.local .env 2>/dev/null || echo "未设置"
+
+# 测试回调 URL 可达性 (使用 curl 模拟)
+curl -v "https://agenthub.example.com/api/auth/callback/github" 2>&1 | grep -E "HTTP/|Location"
+
+# 查看当前导出的环境变量
+echo "AUTH_URL=$AUTH_URL"
+echo "AUTH_SECRET=${AUTH_SECRET:+已设置}"
+echo "GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:+已设置}"
+</pre>
+
+<hr>
+
+<h2>3. Session 过期提示与刷新</h2>
+
+<h3>3.1 Session 生命周期</h3>
+<table>
+  <tr><th>阶段</th><th>说明</th><th>超时行为</th></tr>
+  <tr><td>活跃 Session</td><td>JWT Token 未过期</td><td>正常访问</td></tr>
+  <tr><td>即将过期</td><td>剩余有效期 &lt; 5 分钟</td><td>前端显示 即将过期 提示</td></tr>
+  <tr><td>已过期</td><td>JWT Token 已过期</td><td>自动跳转登录页，携带 <code>?expired=true</code> 参数</td></tr>
+</table>
+
+<h3>3.2 JWT Token 结构</h3>
+<pre>
+{
+  "sub": "local-dev-user",
+  "role": "admin",
+  "orgId": "org_abc123",
+  "iat": 1720000000,
+  "exp": 1720086400
+}
+</pre>
+
+<h3>3.3 Session 过期处理逻辑</h3>
+<p>AgentHub 的 middleware 在每次页面请求时校验 JWT Token:</p>
+
+<pre>
+// src/middleware.ts
+export { auth as middleware } from '@/server/auth/auth-config'
+
+export const config = {
+  matcher: [
+    // 排除认证 API 和静态资源
+    '/((?!api/auth|_next/static|_next/image|favicon.ico).*)',
+  ],
+}
+</pre>
+
+<p>当 Token 过期时:</p>
+<ol>
+  <li>Middleware 检测到 JWT 过期 (<code>exp</code> &lt; now)</li>
+  <li>清除当前 session cookie</li>
+  <li>重定向到 <code>/auth/signin?expired=true</code></li>
+  <li>登录页显示 Session 已过期 提示</li>
+</ol>
+
+<h3>3.4 前端刷新机制</h3>
+<p>前端使用 <code>useSession()</code> hook 监听 session 状态:</p>
+<pre>
+import { useSession } from 'next-auth/react'
+
+function SessionGuard({ children }) {
+  const { data: session, status } = useSession()
+
+  if (status === 'loading') return &lt;Loading /&gt;
+  if (status === 'unauthenticated') {
+    return &lt;RedirectToSignin /&gt;
+  }
+
+  // 检查 session 是否即将过期
+  if (session?.expires) {
+    const expiresAt = new Date(session.expires).getTime()
+    const timeLeft = expiresAt - Date.now()
+
+    if (timeLeft &lt; 5 * 60 * 1000) {
+      return (
+        &lt;&gt;
+          &lt;SessionExpiryWarning timeLeft={timeLeft} /&gt;
+          {children}
+        &lt;/&gt;
+      )
+    }
+  }
+
+  return children
+}
+</pre>
+
+<h3>3.5 手动刷新 Session</h3>
+<pre>
+import { getSession } from 'next-auth/react'
+// 或
+import { useSession } from 'next-auth/react'
+
+// 在组件内手动刷新
+const { update } = useSession()
+await update()  // 触发 session callback，刷新 token
+</pre>
+
+<h3>3.6 配置 Session 超时时间</h3>
+<pre>
+// src/server/auth/auth-config.ts 中配置
+export const authConfig: NextAuthConfig = {
+  session: {
+    strategy: 'jwt',
+    maxAge: 24 * 60 * 60,     // Session 最大有效期: 24 小时 (默认)
+    updateAge: 60 * 60,        // Session 更新间隔: 1 小时
+  },
+}
+</pre>
+
+<div class="card">
+<p><strong>提示:</strong> 变更 <code>AUTH_SECRET</code> 会使所有现有 JWT Token 失效，所有用户需要重新登录。计划内的 secret 轮换应在低峰期进行。</p>
+</div>
+
+<hr>
+
+<h2>4. 快速排查清单</h2>
+<table>
+  <tr><th>#</th><th>检查项</th><th>命令 / 操作</th></tr>
+  <tr><td>1</td><td><code>AUTH_SECRET</code> 是否设置</td><td><code>grep AUTH_SECRET .env.local</code></td></tr>
+  <tr><td>2</td><td>GitHub OAuth App 回调 URL</td><td>在 GitHub Settings → OAuth Apps 中确认</td></tr>
+  <tr><td>3</td><td><code>NEXTAUTH_URL</code> / <code>AUTH_URL</code> 是否正确</td><td><code>echo $AUTH_URL</code></td></tr>
+  <tr><td>4</td><td>HTTPS 配置 (生产必需)</td><td>确认反向代理提供 TLS</td></tr>
+  <tr><td>5</td><td>Network 连通性</td><td><code>curl -I https://github.com</code></td></tr>
+  <tr><td>6</td><td>Session cookie 是否被拦截</td><td>浏览器 DevTools → Application → Cookies</td></tr>
+  <tr><td>7</td><td>第三方 cookie 是否允许</td><td>浏览器隐私设置</td></tr>
+</table>
+
+</div>
+</body>
+</html>

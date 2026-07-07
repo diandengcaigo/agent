@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V4-01: V4 平台架构 RFC — Architecture</title>
+<style>
+body { font-family: sans-serif; max-width: 1100px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #7c3aed; padding-bottom: .5rem; }
+h2 { color: #5b21b6; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #f5f3ff; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-purple { background: #ede9fe; color: #5b21b6; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.adr { background: #f0fdf4; border-left: 4px solid #10b981; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.adr-rejected { background: #fef2f2; border-left: 4px solid #dc2626; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.diagram { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin: 1rem 0; font-family: monospace; white-space: pre; }
+</style>
+</head>
+<body>
+
+<h1>V4-01: V4 平台架构 RFC</h1>
+<p>
+  <span class="badge badge-purple">RFC</span>
+  <span class="badge badge-green">状态: 待审</span>
+  <span class="badge badge-blue">版本: v1.0</span>
+  <span>最后更新: 2026-07-07</span>
+</p>
+
+<p>本文档定义 AgentHub V4 的整体平台架构，涵盖顶层系统分解、数据流、权限流、执行流水线和部署拓扑。本文档是 V4-02 至 V4-09 的架构基础。</p>
+
+<h2>1. 架构概览</h2>
+
+<p>V4 采用 <strong>Control Plane / Data Plane</strong> 分离架构。Control Plane 负责编排、策略和元数据管理；Data Plane 负责 Agent 执行、沙箱和 Worker 调度。</p>
+
+<div class="diagram">
+┌─────────────────────────────────────────────────────────┐
+│                    Control Plane                         │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────┐  │
+│  │ API      │  │ Admin    │  │ Policy   │  │ Skill  │  │
+│  │ Gateway  │  │ Console  │  │ Engine   │  │ Registry│  │
+│  └────┬─────┘  └──────────┘  └────┬─────┘  └───┬────┘  │
+│       │                           │             │       │
+│  ┌────▼───────────────────────────▼─────────────▼────┐  │
+│  │             Orchestrator Service                    │  │
+│  │  ┌──────────┐  ┌──────────┐  ┌──────────────────┐  │  │
+│  │  │ Run      │  │ Task     │  │ Collaboration    │  │  │
+│  │  │ Manager  │  │ Scheduler│  │ Engine (Yjs)     │  │  │
+│  │  └──────────┘  └──────────┘  └──────────────────┘  │  │
+│  └──────────────────┬──────────────────────────────────┘  │
+└─────────────────────┼────────────────────────────────────┘
+                      │
+┌─────────────────────▼────────────────────────────────────┐
+│                    Data Plane                              │
+│  ┌──────────────────┐  ┌─────────────────────────────┐   │
+│  │  Worker Fabric   │  │  Sandbox Runtime             │   │
+│  │  (BullMQ + Node) │  │  (Docker / WASM / Host)     │   │
+│  └──────────────────┘  └─────────────────────────────┘   │
+│  ┌────────────────────────────────────────────────────┐  │
+│  │  Artifact Store (S3-compatible Object Storage)     │  │
+│  └────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────┘
+</div>
+
+<h2>2. 核心服务分解</h2>
+
+<table>
+<thead><tr><th>服务</th><th>职责</th><th>技术栈</th><th>V4 新增</th></tr></thead>
+<tbody>
+<tr><td>API Gateway</td><td>认证、限流、路由、API 版本管理</td><td>Next.js API Routes</td><td>否（继承 V3）</td></tr>
+<tr><td>Orchestrator</td><td>Run 编排、任务调度、工作流引擎</td><td>Node.js + BullMQ</td><td>部分增强</td></tr>
+<tr><td>Admin Console</td><td>组织管理、配额、Billing</td><td>Next.js Pages</td><td><strong>是</strong></td></tr>
+<tr><td>Policy Engine</td><td>策略评估、审批路由、合规检查</td><td>OPA (Rego)</td><td><strong>是</strong></td></tr>
+<tr><td>Skill Registry</td><td>技能发现、版本管理、市场分发</td><td>Node.js + PostgreSQL</td><td><strong>是</strong></td></tr>
+<tr><td>Worker Fabric</td><td>分布式 Worker 注册、调度、容错</td><td>Node.js + Redis</td><td><strong>是</strong></td></tr>
+<tr><td>Sandbox</td><td>安全执行环境（代码/脚本）</td><td>Docker / WASM</td><td><strong>是</strong></td></tr>
+<tr><td>Collaboration</td><td>多人实时协作、评论、审阅</td><td>Yjs + WebSocket</td><td><strong>是</strong></td></tr>
+<tr><td>Cost Guard</td><td>用量计量、预算、配额、成本归因</td><td>Node.js + PostgreSQL</td><td><strong>是</strong></td></tr>
+</tbody>
+</table>
+
+<h2>3. 数据流</h2>
+
+<h3>3.1 Run 执行数据流</h3>
+<div class="diagram">
+User → API Gateway → Orchestrator → Policy Engine (审批检查)
+                                        │
+                              ┌─────────┴─────────┐
+                              │  需要审批?         │
+                              └────┬──────┬───────┘
+                          yes      │      │  no
+                            ┌──────▼┐     │
+                            │ Wait  │     │
+                            │ Approval│    │
+                            └───────┘     │
+                              │           │
+                              └────┬──────┘
+                                   ▼
+                           Skill Registry
+                           (解析 skill.yaml)
+                                   │
+                                   ▼
+                            Worker Fabric
+                           (标签路由 → Worker)
+                                   │
+                                   ▼
+                            Sandbox Runtime
+                           (隔离执行 Agent)
+                                   │
+                                   ▼
+                            Artifact Store
+                           (回传结果 + 日志)
+                                   │
+                                   ▼
+                            Orchestrator
+                           (更新 Run 状态 + 通知)
+</div>
+
+<h3>3.2 数据存储拓扑</h3>
+<table>
+<thead><tr><th>存储</th><th>用途</th><th>数据</th><th>保留策略</th></tr></thead>
+<tbody>
+<tr><td>PostgreSQL</td><td>主数据库</td><td>组织、项目、Run、Task、用户、配额、审计日志</td><td>按策略</td></tr>
+<tr><td>Redis</td><td>缓存 + 队列 + 实时协作</td><td>BullMQ 队列、Session、CRDT 状态、限流计数器</td><td>TTL 驱动</td></tr>
+<tr><td>S3 (MinIO)</td><td>对象存储</td><td>Agent 输出 Artifact、日志、审计导出、技能包</td><td>按生命周期策略</td></tr>
+</tbody>
+</table>
+
+<h2>4. 权限流</h2>
+
+<h3>4.1 RBAC 模型</h3>
+<table>
+<thead><tr><th>层级</th><th>角色</th><th>权限</th></tr></thead>
+<tbody>
+<tr><td>Platform</td><td>super_admin</td><td>全局配置、所有组织管理、计费</td></tr>
+<tr><td>Organization</td><td>org_admin</td><td>成员管理、项目创建、配额分配、策略配置</td></tr>
+<tr><td>Organization</td><td>org_member</td><td>项目访问（基于项目授权）</td></tr>
+<tr><td>Project</td><td>project_admin</td><td>项目设置、成员邀请、Run 管理</td></tr>
+<tr><td>Project</td><td>project_editor</td><td>创建 Run、编辑任务、查看结果</td></tr>
+<tr><td>Project</td><td>project_viewer</td><td>只读查看 Run 和结果</td></tr>
+</tbody>
+</table>
+
+<h3>4.2 权限校验流程</h3>
+<div class="diagram">
+请求 → API Gateway (JWT 解析)
+        │
+        ▼
+   ┌─────────┐
+   │ RBAC    │ ← 从 JWT claims 获取 userId + orgId
+   │ Check   │
+   └────┬────┘
+        │
+   ┌────▼────┐
+   │ Policy  │ ← OPA 策略评估（可选，企业版）
+   │ Engine  │
+   └────┬────┘
+        │
+   ┌────▼────┐
+   │ 允许?   ├──否──→ 403 Forbidden
+   └────┬────┘
+        │ 是
+        ▼
+    执行操作
+</div>
+
+<h2>5. 执行流</h2>
+
+<ol>
+<li><strong>提交 Run</strong>：用户通过 API 或 UI 提交 Agent Run，指定 skill + inputs</li>
+<li><strong>策略检查</strong>：Policy Engine 评估是否需要审批、是否符合配额</li>
+<li><strong>任务分片</strong>：Orchestrator 将 Run 拆分为可并行执行的任务单元</li>
+<li><strong>技能解析</strong>：Skill Registry 解析 skill.yaml，获取执行元数据（沙箱类型、依赖、权限声明）</li>
+<li><strong>Worker 路由</strong>：Worker Fabric 根据标签（GPU/CPU/region）选择目标 Worker</li>
+<li><strong>沙箱执行</strong>：Worker 在 Sandbox 中启动 Agent，注入技能和上下文</li>
+<li><strong>结果回传</strong>：Agent 执行完毕后，Artifact 和日志回传至 Object Store</li>
+<li><strong>状态更新</strong>：Orchestrator 收集所有任务结果，更新 Run 状态</li>
+<li><strong>通知</strong>：通过 Webhook / 站内信通知 Run 完成</li>
+</ol>
+
+<h2>6. 部署拓扑</h2>
+
+<h3>6.1 SaaS 部署</h3>
+<div class="diagram">
+┌─────────────────┐     ┌──────────────────────────────┐
+│  CDN (CloudFlare)│────→│  Next.js (API + UI)          │
+└─────────────────┘     │  - Pages: /app/*              │
+                        │  - API Routes: /api/*         │
+                        └──────────┬───────────────────┘
+                                   │
+                    ┌──────────────┼──────────────┐
+                    │              │              │
+              ┌─────▼────┐  ┌─────▼────┐  ┌─────▼────┐
+              │ Policy   │  │ Worker   │  │ Sandbox  │
+              │ Engine   │  │ Fabric   │  │ Runtime  │
+              │ (OPA)    │  │ (Node)   │  │ (Docker) │
+              └────┬─────┘  └────┬─────┘  └────┬─────┘
+                   │             │              │
+              ┌────▼─────────────▼──────────────▼─────┐
+              │         PostgreSQL + Redis             │
+              └────────────────────────────────────────┘
+</div>
+
+<h3>6.2 自托管 (On-Premise)</h3>
+<ul>
+<li>Docker Compose 一键部署（含 PostgreSQL / Redis / MinIO）</li>
+<li>Worker 支持 K8s DaemonSet 或独立主机注册</li>
+<li>Sandbox 可选 Docker-in-Docker 或 WASM 模式</li>
+</ul>
+
+<h2>7. ADR 决策记录</h2>
+
+<div class="adr">
+<h3>ADR-001: Control/Data Plane 分离</h3>
+<p><strong>状态</strong>: 已采纳 | <strong>日期</strong>: 2026-07-07</p>
+<p><strong>决策</strong>: 采用 Control Plane / Data Plane 分离架构，Control Plane 无状态可水平扩展，Data Plane 按需自动扩缩。</p>
+<p><strong>理由</strong>: 分离后 Control Plane 升级不影响运行中的 Run；Worker 可独立扩缩容；支持混合云部署。</p>
+</div>
+
+<div class="adr">
+<h3>ADR-002: OPA 作为策略引擎</h3>
+<p><strong>状态</strong>: 已采纳 | <strong>日期</strong>: 2026-07-07</p>
+<p><strong>决策</strong>: 使用 OPA (Open Policy Agent) 作为策略决策点，Rego 语言编写审批规则和合规策略。</p>
+<p><strong>理由</strong>: OPA 是 CNCF 毕业项目，成熟度高；支持热加载策略；REST API 集成简单。</p>
+</div>
+
+<div class="adr">
+<h3>ADR-003: BullMQ 作为核心队列</h3>
+<p><strong>状态</strong>: 已采纳 | <strong>日期</strong>: 2026-07-07</p>
+<p><strong>决策</strong>: 继承 V3 的 BullMQ (Redis) 作为任务队列，不做替换。</p>
+<p><strong>理由</strong>: V3 已验证稳定；Worker Fabric 在 BullMQ 之上增加标签路由和容量调度抽象层，不替换底层队列。</p>
+</div>
+
+<div class="adr">
+<h3>ADR-004: Yjs 作为协作 CRDT 库</h3>
+<p><strong>状态</strong>: 已采纳 | <strong>日期</strong>: 2026-07-07</p>
+<p><strong>决策</strong>: 采用 Yjs 实现多人实时协作，通过 y-websocket 提供实时同步。</p>
+<p><strong>理由</strong>: Yjs 性能好、成熟度高、无需中心化冲突解决逻辑；支持离线编辑后合并。</p>
+</div>
+
+<div class="adr">
+<h3>ADR-005: 优先复用开源组件</h3>
+<p><strong>状态</strong>: 已采纳 | <strong>日期</strong>: 2026-07-07</p>
+<p><strong>决策</strong>: V4 所有新模块优先评估现有开源方案，不重复造轮子。具体复用矩阵见 V4-09。</p>
+<p><strong>理由</strong>: 加速开发、降低维护成本、利用社区生态。</p>
+</div>
+
+<h2>8. 架构约束</h2>
+<ul>
+<li><strong>无单点故障</strong>：所有 Control Plane 服务至少 2 副本</li>
+<li><strong>弱依赖</strong>：Skill Registry 宕机不影响已在执行的 Run</li>
+<li><strong>异步边界</strong>：服务间通信优先消息队列，避免同步 HTTP 级联</li>
+<li><strong>可观测性</strong>：所有服务暴露 Prometheus metrics + 结构化日志</li>
+</ul>
+
+<h2>9. 关联文档</h2>
+<ul>
+<li>V4-02: 插件 SDK 与市场规范</li>
+<li>V4-04: 分布式 Worker Fabric</li>
+<li>V4-05: 企业策略与审计</li>
+<li>V4-09: 开源复用矩阵</li>
+<li>v4-pre-rfc.html: V4 预研申请</li>
+<li>v4-poc-backlog.html: POC 积压工作项</li>
+</ul>
+
+<hr>
+<p><em>AgentHub V4 架构 RFC · V4-01 · 2026-07-07 · v1.0</em></p>
+</body>
+</html>

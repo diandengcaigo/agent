@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentHub v3 — 产品化包装计划</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff;
+      --accent: #2563eb; --accent-light: #dbeafe;
+      --text: #1e293b; --text-muted: #64748b;
+      --border: #e2e8f0;
+    }
+    body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; margin-top: 0; }
+    h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+    h3 { font-size: 1.05rem; margin-top: 1.2rem; }
+    .badge { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-blue { background: var(--accent-light); color: #1d4ed8; }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-purple { background: #ede9fe; color: #6d28d9; }
+    .meta { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+    .meta-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: .5rem 1rem; font-size: .85rem; }
+    .meta-item strong { display: block; font-size: .7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+    th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+    code { background: #f1f5f9; padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+    .toc { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.5rem; margin: 1rem 0; }
+    .toc ol { margin: 0; padding-left: 1.2rem; }
+    .toc li { margin: .3rem 0; }
+    .toc a { color: var(--text); text-decoration: none; }
+    .toc a:hover { color: var(--accent); }
+    .priority { display: inline-block; font-size: .7rem; padding: .1em .5em; border-radius: 4px; font-weight: 600; }
+    .p-p0 { background: #fee2e2; color: #991b1b; }
+    .p-p1 { background: #fef3c7; color: #92400e; }
+    .p-p2 { background: #e0f2fe; color: #075985; }
+    @media (max-width: 640px) { .screenshots { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<h1>📦 AgentHub v3 — 产品化包装计划</h1>
+
+<div class="meta">
+  <div class="meta-item"><strong>版本</strong> v3.0.0</div>
+  <div class="meta-item"><strong>日期</strong> 2026-07-07</div>
+  <div class="meta-item"><strong>状态</strong> <span class="badge badge-purple">产品化包装阶段</span></div>
+  <div class="meta-item"><strong>关联</strong> <span class="badge badge-blue">README v3</span> <span class="badge badge-blue">Quick Start</span> <span class="badge badge-blue">Demo Seed</span></div>
+</div>
+
+<p>本文档定义 AgentHub v3.0.0 GA 的产品化包装计划。目标是让新用户能够在 10 分钟内完成从零到可用体验，降低初次使用的认知门槛，并提供高质量的演示素材用于内外部推广。</p>
+
+<hr>
+
+<div class="toc">
+<strong>目录</strong>
+<ol>
+  <li><a href="#readme">README v3 重构</a></li>
+  <li><a href="#quickstart">Quick Start 10 分钟 Docker 启动</a></li>
+  <li><a href="#demo-seed">Demo Seed 预置数据</a></li>
+  <li><a href="#demo-script">演示脚本（4 条 Demo）</a></li>
+  <li><a href="#screenshot">截图策略 — Playwright 自动截图</a></li>
+  <li><a href="#timeline">执行时间线</a></li>
+</ol>
+</div>
+
+<hr>
+
+<h2 id="readme">1. README v3 重构</h2>
+
+<h3>1.1 当前状态</h3>
+<p>当前 <code>README.md</code> 定位于 V1 RC，技术细节完整但缺乏面向 v3 的产品化包装。需要重构为面向 v3 生产部署的新手友好型 README。</p>
+
+<h3>1.2 目标结构</h3>
+<div class="card">
+<table>
+  <tr><th>章节</th><th>内容</th><th>优先级</th></tr>
+  <tr>
+    <td>产品定位</td>
+    <td>一句话定位 + 核心差异化价值（本地优先、多 Agent、生产就绪）</td>
+    <td><span class="priority p-p0">P0</span></td>
+  </tr>
+  <tr>
+    <td>安装</td>
+    <td>四种安装方式：Docker Compose / pnpm dev / Electron / 源码编译</td>
+    <td><span class="priority p-p0">P0</span></td>
+  </tr>
+  <tr>
+    <td>启动</td>
+    <td>快速启动命令（Docker 一行命令启动）</td>
+    <td><span class="priority p-p0">P0</span></td>
+  </tr>
+  <tr>
+    <td>截图</td>
+    <td>3-5 张核心界面截图（对话、项目、审批、Docker 部署）</td>
+    <td><span class="priority p-p0">P0</span></td>
+  </tr>
+  <tr>
+    <td>链接</td>
+    <td>文档索引：架构 / 部署 / 升级 / 已知问题 / 贡献指南</td>
+    <td><span class="priority p-p0">P0</span></td>
+  </tr>
+  <tr>
+    <td>能力图谱</td>
+    <td>V1+V2+V3 能力速览表格</td>
+    <td><span class="priority p-p1">P1</span></td>
+  </tr>
+  <tr>
+    <td>Demo 视频</td>
+    <td>嵌入式 GIF 或 B 站/YouTube 链接</td>
+    <td><span class="priority p-p2">P2</span></td>
+  </tr>
+  <tr>
+    <td>社区</td>
+    <td>GitHub Issues / 讨论 / 贡献者指南</td>
+    <td><span class="priority p-p1">P1</span></td>
+  </tr>
+</table>
+</div>
+
+<h3>1.3 README 文案框架（产品定位部分）</h3>
+
+<pre># AgentHub — 本地优先的多 Agent 项目执行工作台
+
+**把多 Agent 协作做成 IM 群聊体验。**
+Agent 是「联系人」，对话是「工作空间」，
+Orchestrator 是「群里的项目经理」。
+
+✅ 本地优先 — 数据留在本地，无云依赖
+✅ 多 Agent — Claude Code / Codex / 自定义 API / Mock
+✅ 生产就绪 — PostgreSQL + Docker + OIDC + RBAC + BullMQ
+
+## 快速开始（10 分钟）
+```bash
+# Docker 方式（推荐）
+docker compose -f docker-compose.v3.yml --env-file .env up -d
+
+# 或本地开发
+pnpm install && pnpm dev
+```
+
+> 打开 http://localhost:3000 开始使用。
+</pre>
+
+<hr>
+
+<h2 id="quickstart">2. Quick Start — 10 分钟本地 Docker 启动</h2>
+
+<h3>2.1 目标</h3>
+<p>提供一个完整的一站式快速启动指南，让用户在 10 分钟内完成从「零环境」到「看到 AgentHub 首页」的全过程。</p>
+
+<h3>2.2 快速启动步骤（草案）</h3>
+<div class="card">
+<ol>
+  <li>
+    <strong>准备环境（2 分钟）</strong>
+    <pre># 检查 Docker
+docker --version        # 需要 24.0+
+docker compose version  # 需要 v2.20+</pre>
+  </li>
+  <li>
+    <strong>克隆仓库（1 分钟）</strong>
+    <pre>git clone https://github.com/bitdance/agenthub.git
+cd agenthub</pre>
+  </li>
+  <li>
+    <strong>配置环境变量（2 分钟）</strong>
+    <pre>cp .env.example.v3 .env
+# 编辑 .env，设置 AUTH_SECRET（必填）
+# 可选：配置 GitHub OAuth</pre>
+  </li>
+  <li>
+    <strong>启动服务（3 分钟）</strong>
+    <pre>docker compose -f docker-compose.v3.yml --env-file .env up -d</pre>
+  </li>
+  <li>
+    <strong>验证启动（2 分钟）</strong>
+    <pre>curl http://localhost:3000/api/console/health
+# 预期: {"status":"ok","version":"v3.0.0","database":"postgres"}</pre>
+  </li>
+  <li>
+    <strong>开始使用</strong>
+    <pre>打开浏览器访问 http://localhost:3000
+首次访问自动以 dev@localhost 登录</pre>
+  </li>
+</ol>
+</div>
+
+<h3>2.3 与现有 <code>quick-start.md</code> 的关系</h3>
+<p>现有的 <code>docs/quick-start.md</code> 面向 V1 RC（pnpm dev 模式）。v3 的 Quick Start 将作为独立文档共存，或在同一文档中新增「Docker 快速部署」章节。建议方案：将现有 <code>quick-start.md</code> 升级为同时覆盖两种启动模式的版本，新增 Docker 快速启动章节。</p>
+
+<hr>
+
+<h2 id="demo-seed">3. Demo Seed — 预置测试项目和用户</h2>
+
+<h3>3.1 目标</h3>
+<p>提供一个 <code>seed.ts</code> 脚本，在首次启动时或通过 <code>pnpm seed</code> 命令快速创建演示数据，让用户开箱即用，无需手动创建项目。</p>
+
+<h3>3.2 预置数据内容</h3>
+<table>
+  <tr><th>数据项</th><th>内容</th><th>用途</th></tr>
+  <tr><td>Demo 项目 1</td><td><strong>Todo Web App</strong> — 经典 CRUD 全流程</td><td>Golden Path Demo</td></tr>
+  <tr><td>Demo 项目 2</td><td><strong>Landing Page</strong> — 多 Agent 协作（Orchestrator + PM + Reviewer）</td><td>Multi-Agent Demo</td></tr>
+  <tr><td>Demo 项目 3</td><td><strong>审批流程演示</strong> — 多级审批工作流</td><td>审批 Demo</td></tr>
+  <tr><td>Demo 用户</td><td><code>demo@agenthub.dev</code>（Owner 角色）</td><td>默认演示用户</td></tr>
+  <tr><td>Demo 组织</td><td><code>Demo Team</code> — 含 3 个成员（Owner/Admin/Member）</td><td>多租户 Demo</td></tr>
+  <tr><td>Agent 配置</td><td>预置 Mock Agent（无需 API Key 即可运行演示）</td><td>离线可演示</td></tr>
+</table>
+
+<h3>3.3 Seed 脚本设计</h3>
+<pre>scripts/seed.ts
+├── seedUsers()      — 创建演示用户
+├── seedOrgs()       — 创建演示组织 + 成员
+├── seedProjects()   — 创建演示项目 + 任务 + Aghent 配置
+├── seedTasks()      — 创建预置任务（含 READY / RUNNING / COMPLETED 状态）
+├── seedApprovals()  — 创建待审批记录
+└── seedArtifacts()  — 创建示例产物
+
+# 运行方式
+pnpm seed                     # SQLite 模式
+pnpm seed --db postgres       # PostgreSQL 模式</pre>
+
+<h3>3.4 实现优先级</h3>
+<ul>
+  <li><span class="priority p-p0">P0</span> — Mock Agent + Todo Web App 项目预置数据</li>
+  <li><span class="priority p-p1">P1</span> — Landing Page 多 Agent 项目 + 演示组织/用户</li>
+  <li><span class="priority p-p2">P2</span> — 审批流程演示数据 + Docker 环境自动 seed</li>
+</ul>
+
+<hr>
+
+<h2 id="demo-script">4. 演示脚本 — 4 条 Demo</h2>
+
+<h3>4.1 Demo 总览</h3>
+<table>
+  <tr><th>#</th><th>Demo 名称</th><th>时长</th><th>目标观众</th><th>核心展示</th></tr>
+  <tr>
+    <td>1</td>
+    <td><strong>Todo App 全流程</strong></td>
+    <td>5 min</td>
+    <td>新用户 / 评估者</td>
+    <td>项目创建 → 任务执行 → 审批 → 产物产出（Golden Path）</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td><strong>Landing Page 多 Agent 协作</strong></td>
+    <td>5 min</td>
+    <td>技术决策者</td>
+    <td>Orchestrator 规划 → PM 起草 → Reviewer 审查 → 自动推进</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td><strong>审批工作流演示</strong></td>
+    <td>3 min</td>
+    <td>安全合规团队</td>
+    <td>安全策略配置 → Agent 执行触发审批 → 批准/拒绝 → 审计日志</td>
+  </tr>
+  <tr>
+    <td>4</td>
+    <td><strong>恢复检查点 (Recovery)</strong></td>
+    <td>3 min</td>
+    <td>运维 / 高级用户</td>
+    <td>创建检查点 → 模拟失败 → 从检查点恢复 → 验证恢复结果</td>
+  </tr>
+</table>
+
+<h3>4.2 Demo 1: Todo App 全流程（示例脚本）</h3>
+<div class="card">
+<pre><strong>步骤：</strong>
+1. 访问 /projects 页面
+2. 点击 "New project"，填写 "Todo Web App"
+3. 点击 "Create project" → 跳转到项目详情
+4. 导航到 /projects/:id/tasks → 看到任务 DAG
+5. 点击 "Claim ready task" → 任务变为 RUNNING
+6. 点击 "Complete" → 任务变为 COMPLETED
+7. 重复完成所有 READY 任务
+8. 导航到 /projects/:id/approvals
+9. 点击 "Approve" → 状态变为 APPROVED
+10. 导航到 /projects/:id/artifacts → 看到 Release Manifest
+
+<strong>截图节点：</strong>
+- 项目创建表单（填完状态）
+- 任务 DAG 图谱
+- 任务 RUNNING 状态
+- 审批通过 APPROVED
+- 产物 Release Manifest</pre>
+</div>
+
+<h3>4.3 Demo 2: Landing Page 多 Agent（概要脚本）</h3>
+<pre>1. 创建 Landing Page 项目（选择多 Agent 模式）
+2. Orchestrator 自动规划任务拓扑
+3. PM Agent 起草 Landing Page 内容
+4. Reviewer Agent 审查 → 提出修改建议
+5. PM Agent 自动修改 → Reviewer 通过
+6. 查看最终产物和审计日志
+
+<strong>截图节点：</strong>
+- 多 Agent 会话界面
+- Orchestrator 规划输出
+- Agent Handoff 交接点
+- 审计日志时间线</pre>
+
+<h3>4.4 Demo 3: 审批工作流（概要脚本）</h3>
+<pre>1. 配置安全策略（写操作需审批）
+2. 发送一个需要写文件的 Agent 指令
+3. 触发审批请求
+4. 在审批中心查看待审批列表
+5. 批准请求 → Agent 继续执行
+6. 查看审计日志记录
+
+<strong>截图节点：</strong>
+- 安全策略配置页面
+- 审批请求通知
+- 审批中心待审批列表
+- 审计日志条目</pre>
+
+<h3>4.5 Demo 4: 恢复检查点（概要脚本）</h3>
+<pre>1. 在任务执行中创建检查点
+2. 模拟执行失败（如 Kill Agent 进程）
+3. 从检查点恢复执行
+4. 验证恢复后状态正确
+
+<strong>截图节点：</strong>
+- 检查点创建成功
+- 失败状态页面
+- 恢复操作界面
+- 恢复后执行继续</pre>
+
+<hr>
+
+<h2 id="screenshot">5. 截图策略 — Playwright 自动截图</h2>
+
+<h3>5.1 目标</h3>
+<p>使用 Playwright 自动化截图，覆盖 README、Quick Start、Demo 脚本中所有截图节点。确保截图质量一致性，并随版本迭代自动更新。</p>
+
+<h3>5.2 截图清单</h3>
+<table>
+  <tr><th>截图 ID</th><th>页面/组件</th><th>状态准备</th><th>尺寸</th><th>用途</th></tr>
+  <tr><td>SC-01</td><td>项目创建表单（已填写状态）</td><td>Seed 数据就绪</td><td>1440×900</td><td>README / Demo 1</td></tr>
+  <tr><td>SC-02</td><td>任务 DAG 图谱视图</td><td>任务已创建</td><td>1440×900</td><td>README / Demo 1</td></tr>
+  <tr><td>SC-03</td><td>任务 RUNNING 状态卡片</td><td>任务正在执行</td><td>800×600</td><td>Demo 1</td></tr>
+  <tr><td>SC-04</td><td>审批通过 APPROVED</td><td>审批已完成</td><td>800×600</td><td>Demo 1 / Demo 3</td></tr>
+  <tr><td>SC-05</td><td>产物 Release Manifest</td><td>产物已生成</td><td>1440×900</td><td>README / Demo 1</td></tr>
+  <tr><td>SC-06</td><td>多 Agent 会话界面</td><td>Handoff 进行中</td><td>1440×900</td><td>README / Demo 2</td></tr>
+  <tr><td>SC-07</td><td>组织切换器 + RBAC 面板</td><td>Seed 组织就绪</td><td>800×600</td><td>README / Demo 2</td></tr>
+  <tr><td>SC-08</td><td>Docker Compose 启动日志</td><td>服务健康</td><td>1440×300</td><td>Quick Start</td></tr>
+  <tr><td>SC-09</td><td>健康检查 API 返回</td><td>curl 响应</td><td>800×200</td><td>Quick Start</td></tr>
+  <tr><td>SC-10</td><td>审计日志时间线</td><td>有操作记录</td><td>1440×600</td><td>Demo 2 / Demo 3</td></tr>
+</table>
+
+<h3>5.3 Playwright 脚本设计</h3>
+<pre>scripts/screenshots/
+├── screenshots.config.ts     — 截图配置（路径、尺寸、viewport）
+├── capture-all.ts            — 主入口，执行所有截图
+├── seed-before-capture.ts    — 截图前自动运行 seed
+├── sc-01-project-form.ts     — 项目创建表单截图
+├── sc-02-task-dag.ts         — 任务 DAG 截图
+├── sc-03-task-running.ts     — 任务运行状态截图
+├── sc-04-approval-page.ts    — 审批页面截图
+├── sc-05-artifact-page.ts    — 产物页面截图
+├── sc-06-multi-agent-chat.ts — 多 Agent 会话截图
+└── ...
+
+# 运行方式
+pnpm exec tsx scripts/screenshots/capture-all.ts
+# 截图输出到 docs/screenshots/</pre>
+
+<h3>5.4 输出路径约定</h3>
+<pre>docs/screenshots/
+├── project-form.png         SC-01
+├── task-dag.png             SC-02
+├── task-running.png         SC-03
+├── approval-approved.png    SC-04
+├── artifact-manifest.png    SC-05
+├── multi-agent-chat.png     SC-06
+├── org-switcher.png         SC-07
+├── docker-startup.png       SC-08
+├── health-check.png         SC-09
+├── audit-timeline.png       SC-10
+└── screenshots-index.md     — 截图索引说明</pre>
+
+<h3>5.5 截图更新策略</h3>
+<ul>
+  <li><strong>每次 GA 发布</strong> — 全量重新截图，替换文档中的截图链接</li>
+  <li><strong>月度维护版本</strong> — 仅重新截取变更页面对应的截图</li>
+  <li><strong>PR 中涉及 UI 变更</strong> — 开发者手动截图附加到 PR 描述中</li>
+</ul>
+
+<hr>
+
+<h2 id="timeline">6. 执行时间线</h2>
+
+<table>
+  <tr><th>阶段</th><th>交付物</th><th>预计工作量</th><th>优先级</th></tr>
+  <tr>
+    <td>Phase 1 (Week 1)</td>
+    <td>README v3 初版 + Quick Start 升级</td>
+    <td>2 人天</td>
+    <td><span class="priority p-p0">P0</span></td>
+  </tr>
+  <tr>
+    <td>Phase 2 (Week 2)</td>
+    <td>Demo Seed 脚本（Mock Agent + Todo App）</td>
+    <td>3 人天</td>
+    <td><span class="priority p-p0">P0</span></td>
+  </tr>
+  <tr>
+    <td>Phase 3 (Week 3)</td>
+    <td>Playwright 自动截图（前 5 张）+ README 嵌入截图</td>
+    <td>2 人天</td>
+    <td><span class="priority p-p0">P0</span></td>
+  </tr>
+  <tr>
+    <td>Phase 4 (Week 4)</td>
+    <td>4 条 Demo 脚本终稿 + Demo Seed 补充（Landing Page）</td>
+    <td>3 人天</td>
+    <td><span class="priority p-p1">P1</span></td>
+  </tr>
+  <tr>
+    <td>Phase 5 (Week 5-6)</td>
+    <td>Playwright 完整截图（10 张）+ 审批/恢复 Demo 脚本</td>
+    <td>2 人天</td>
+    <td><span class="priority p-p1">P1</span></td>
+  </tr>
+  <tr>
+    <td>Phase 6 (持续)</td>
+    <td>演示视频录制 + 社区页面 + 贡献指南</td>
+    <td>2 人天</td>
+    <td><span class="priority p-p2">P2</span></td>
+  </tr>
+</table>
+
+<hr>
+
+<p style="text-align:center;color:var(--text-muted);font-size:.85rem;">
+  AgentHub v3 产品化包装计划 — 创建于 2026-07-07<br>
+  本文档为 GA 交付物的一部分，实际执行按 Phase 逐步推进。
+</p>
+
+</div>
+</body>
+</html>

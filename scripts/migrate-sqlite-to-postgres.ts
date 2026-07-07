@@ -7,15 +7,35 @@
  *   verify     — 验证 PG 数据完整性（行数、FK、hash checksum）
  *   rollback   — 清空 PG 目标表（不删表结构）
  *
- * 用法:
- *   MODE=apply PG_CONNECTION_STRING=postgres://...AGENTHUB_DATA_DIR=... tsx scripts/migrate-sqlite-to-postgres.ts
+ * 用法 (命令行):
+ *   MODE=apply PG_CONNECTION_STRING=postgres://user:pass@localhost:5432/agenthub \
+ *     AGENTHUB_DATA_DIR=.agenthub-data \
+ *     tsx scripts/migrate-sqlite-to-postgres.ts
+ *
+ *   MODE=verify PG_CONNECTION_STRING=postgres://user:pass@localhost:5432/agenthub \
+ *     tsx scripts/migrate-sqlite-to-postgres.ts
+ *
+ *   MODE=dry-run AGENTHUB_DATA_DIR=.agenthub-data tsx scripts/migrate-sqlite-to-postgres.ts
+ *
+ *   MODE=rollback PG_CONNECTION_STRING=postgres://user:pass@localhost:5432/agenthub \
+ *     tsx scripts/migrate-sqlite-to-postgres.ts
  *
  * 环境变量:
  *   MODE                    — dry-run | apply | verify | rollback (默认 dry-run)
- *   PG_CONNECTION_STRING    — PostgreSQL 连接字符串
- *   DATABASE_URL            — 同上的后备
+ *   PG_CONNECTION_STRING    — PostgreSQL 连接字符串（必需；如无则使用 DATABASE_URL）
+ *   DATABASE_URL            — 同上的后备变量
  *   AGENTHUB_DATA_DIR       — SQLite 数据目录（默认 .agenthub-data）
  *   DRY_RUN                 — 兼容旧版（设为 true 等价 MODE=dry-run）
+ *
+ * 退出码:
+ *   0  成功
+ *   1  迁移/验证失败
+ *
+ * 典型工作流:
+ *   1. dry-run   → 预览将要迁移的数据
+ *   2. apply     → 执行实际迁移
+ *   3. verify    → 验证 PG 数据完整性（行数、FK、hash checksum）
+ *   4. rollback  → （如必要）回滚 PG 数据
  */
 
 import Database from 'better-sqlite3'

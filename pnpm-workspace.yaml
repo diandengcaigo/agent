@@ -7,6 +7,7 @@ allowBuilds:
   electron: true
   electron-winstaller: true
   esbuild: true
+  msgpackr-extract: true
   msw: false
   sharp: true
   unrs-resolver: true

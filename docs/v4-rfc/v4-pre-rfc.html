@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V4 Pre-RFC — 预研申请</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #7c3aed; padding-bottom: .5rem; }
+h2 { color: #5b21b6; margin-top: 2rem; }
+h3 { color: #374151; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #f5f3ff; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-purple { background: #ede9fe; color: #5b21b6; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.candidate { background: #f5f3ff; border-left: 4px solid #7c3aed; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.no-do { background: #fef2f2; border-left: 4px solid #dc2626; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.assumption { background: #ecfdf5; border-left: 4px solid #10b981; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>V4 Pre-RFC</h1>
+<p>状态: <span class="badge badge-purple">P1 - 预研阶段</span> | 版本: v0.1-draft | 最后更新: 2026-07-07</p>
+<p>本文档是 AgentHub V4 的预研 RFC（Request for Comments），用于收集候选方向、技术假设和 POC 候选，为正式的 V4 RFC 提供基础输入。</p>
+<h2>1. 候选方向 (6 个)</h2>
+
+<div class="candidate">
+<h3>方向 A: Skill Registry (技能注册中心)</h3>
+<p>统一的技能发现、版本管理和分发市场。Agent 可通过 Registry 动态加载第三方技能，类似 npm/pip 生态。</p>
+<ul><li>核心问题: 技能分散在代码仓库，无法热加载和版本化</li><li>参考: OpenAPI Registry, npm registry</li><li>依赖: 需定义技能元数据规范 (skill.yaml)</li></ul>
+</div>
+
+<div class="candidate">
+<h3>方向 B: Trust Layer (信任层)</h3>
+<p>在 Agent 执行链中嵌入可验证的信任模型，包括执行审计、结果签名和策略驱动的审批网关。</p>
+<ul><li>核心问题: Agent 执行结果不可审计、不可验证</li><li>参考: OPA (Open Policy Agent), Sigstore</li><li>依赖: 需集成 OPA 作为策略引擎</li></ul>
+</div>
+
+<div class="candidate">
+<h3>方向 C: Sandbox (沙箱执行环境)</h3>
+<p>为 Agent 提供隔离的运行时沙箱，支持代码执行、文件系统隔离和网络策略控制。</p>
+<ul><li>核心问题: Agent 代码执行存在安全风险</li><li>参考: gVisor, Firecracker, WASM sandbox</li><li>依赖: 需确定沙箱粒度（进程级 vs 容器级）</li></ul>
+</div>
+<div class="candidate">
+<h3>方向 D: Collaboration (多 Agent 协作)</h3>
+<p>支持多个 Agent 在同一工作流中协作，包括任务分发、上下文共享和冲突解决。</p>
+<ul><li>核心问题: 当前仅支持单 Agent 执行</li><li>参考: Yjs (CRDT), Microsoft AutoGen</li><li>依赖: 需引入 CRDT 库实现实时协同编辑</li></ul>
+</div>
+
+<div class="candidate">
+<h3>方向 E: Governance (治理与合规)</h3>
+<p>企业级治理框架，包括策略即代码、合规报告生成、审计日志导出和访问控制矩阵。</p>
+<ul><li>核心问题: 缺乏企业合规能力</li><li>参考: OPA/Gatekeeper, AWS IAM Policy</li><li>依赖: 需定义 Policy DSL</li></ul>
+</div>
+
+<div class="candidate">
+<h3>方向 F: Template Factory (模板工厂)</h3>
+<p>可视化的项目模板构建器和市场，用户可通过拖拽方式创建和发布项目模板。</p>
+<ul><li>核心问题: 模板创建门槛高</li><li>参考: Yeoman, GitHub Template</li><li>依赖: 需提供可视化编辑器组件</li></ul>
+</div>
+<h2>2. 明确不做 (Out of Scope)</h2>
+<div class="no-do">
+<h3>不做 1: 重建 UI</h3>
+<p>V4 不引入全新的 UI 框架或彻底重写前端。现有 Next.js + Tailwind 架构继续沿用，仅在必要时增量改进。</p>
+</div>
+<div class="no-do">
+<h3>不做 2: 替换数据库</h3>
+<p>V4 不更换主数据库。PostgreSQL 作为主存储继续使用，不移除或替换 SQLite 兼容层。</p>
+</div>
+<div class="no-do">
+<h3>不做 3: 重写 Runner</h3>
+<p>V4 不重写 Agent Runner 核心引擎。Run 执行模型（含 BullMQ 队列）维持不变，优化仅限配置化和可观测性增强。</p>
+</div>
+<div class="no-do">
+<h3>不做 4: 自建通信协议</h3>
+<p>V4 不自定义 Agent 通信协议，优先复用 MCP (Model Context Protocol) SDK。</p>
+</div>
+<h2>3. 技术假设</h2>
+<div class="assumption">
+<h3>复用 MCP SDK</h3>
+<p>V4 的 Agent-工具通信和 Agent-Agent 通信基于 MCP (Model Context Protocol) SDK，不自定义 Wire Protocol。假设 MCP SDK 在 V4 开发周期内保持向后兼容。</p>
+</div>
+<div class="assumption">
+<h3>OPA 作为策略引擎</h3>
+<p>Trust Layer 和 Governance 方向依赖 OPA (Open Policy Agent) 作为策略决策点。假设 OPA Rego 语言可覆盖 V4 的策略需求。</p>
+</div>
+<div class="assumption">
+<h3>Yjs 作为 CRDT 库</h3>
+<p>Collaboration 方向假设使用 Yjs 实现实时数据结构同步。Yjs 成熟度足够支撑生产级多 Agent 协作。</p>
+</div>
+<div class="assumption">
+<h3>Docker/WASM 作为沙箱运行时</h3>
+<p>Sandbox 方向假设使用 Docker 容器或 WASM runtime 作为执行沙箱，不涉及底层 hypervisor。</p>
+</div>
+<h2>4. POC 候选 (3-5 个)</h2>
+<table><thead><tr><th>#</th><th>方向</th><th>POC 名称</th><th>描述</th><th>预估周期</th></tr></thead><tbody>
+<tr><td>POC-1</td><td>A - Skill Registry</td><td>技能元数据解析器</td><td>实现 skill.yaml 规范验证和解析，验证 Registry 可行性</td><td>2 周</td></tr>
+<tr><td>POC-2</td><td>B - Trust Layer</td><td>OPA 策略集成</td><td>在审批流程中集成 OPA，验证 Rego 策略的执行效率</td><td>3 周</td></tr>
+<tr><td>POC-3</td><td>C - Sandbox</td><td>WASM 沙箱原型</td><td>使用 WASM runtime 执行 Agent 脚本，验证隔离效果</td><td>3 周</td></tr>
+<tr><td>POC-4</td><td>D - Collaboration</td><td>Yjs 状态同步 Demo</td><td>两个 Agent 通过 Yjs 共享上下文状态，验证 CRDT 可行性</td><td>2 周</td></tr>
+<tr><td>POC-5</td><td>E - Governance</td><td>审计日志导出器</td><td>实现结构化审计日志导出至 S3/ES，验证合规链路</td><td>2 周</td></tr>
+</tbody></table>
+
+<h2>5. 下一步</h2>
+<ol>
+<li>团队 review 6 个候选方向，投票选取 Top 3</li>
+<li>为 Top 3 方向编写详细 RFC（每个 RFC 独立文档）</li>
+<li>启动对应 POC，2-3 周内产出可行性报告</li>
+<li>基于 POC 结果决定 V4 正式 Roadmap</li>
+</ol>
+
+</body></html>

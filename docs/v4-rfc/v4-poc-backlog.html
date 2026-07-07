@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V4 POC Backlog — 积压工作项</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #0891b2; padding-bottom: .5rem; }
+h2 { color: #155e75; margin-top: 2rem; }
+h3 { color: #374151; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #ecfeff; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-cyan { background: #cffafe; color: #155e75; }
+.poc-card { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.poc-card h3 { margin-top: 0; color: #0f766e; }
+.success { color: #065f46; background: #d1fae5; padding: .25rem .5rem; border-radius: 4px; }
+.fail { color: #991b1b; background: #fee2e2; padding: .25rem .5rem; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>V4 POC Backlog</h1>
+<p>状态: <span class="badge badge-cyan">P1 - 积压队列</span> | 版本: v1.0 | 最后更新: 2026-07-07</p>
+<p>本文档定义 V4 阶段需要完成的 POC（概念验证）工作项。每个 POC 包含明确的目标、复用方案、成功标准和失败退出条件。</p>
+<h2>POC 优先级矩阵</h2>
+<table><thead><tr><th>优先级</th><th>POC ID</th><th>名称</th><th>商业价值</th><th>技术风险</th><th>预估人天</th></tr></thead><tbody>
+<tr><td>P0</td><td>POC-002</td><td>OPA 策略集成</td><td>高 - Trust Layer 核心</td><td>中</td><td>15</td></tr>
+<tr><td>P0</td><td>POC-001</td><td>技能元数据解析器</td><td>高 - Skill Registry 基础</td><td>低</td><td>10</td></tr>
+<tr><td>P1</td><td>POC-003</td><td>WASM 沙箱原型</td><td>中 - Sandbox 可行性</td><td>高</td><td>15</td></tr>
+<tr><td>P1</td><td>POC-004</td><td>Yjs 状态同步 Demo</td><td>中 - Collaboration 验证</td><td>中</td><td>10</td></tr>
+<tr><td>P2</td><td>POC-005</td><td>审计日志导出器</td><td>中 - Governance 组件</td><td>低</td><td>10</td></tr>
+</tbody></table>
+<div class="poc-card">
+<h3>POC-001: 技能元数据解析器</h3>
+<table><tr><td>方向</td><td>A - Skill Registry</td></tr><tr><td>优先级</td><td>P0</td></tr><tr><td>目标</td><td>验证 skill.yaml 元数据规范的完备性和可解析性。实现一个 CLI 工具，读取技能目录下的 skill.yaml 文件，验证格式正确性并生成 Registry 索引。</td></tr><tr><td>复用方案</td><td>1) 使用 js-yaml 解析 YAML 2) JSON Schema 验证元数据格式 3) 输出符合 OpenAPI-like 的 Registry index.json</td></tr><tr><td>成功标准</td><td>1) 能正确解析 10+ 真实技能 2) 验证通过率 100% 3) 索引生成时间 < 1s</td></tr><tr><td>失败退出条件</td><td>1) 技能元数据规范无法覆盖 80% 的现有技能场景 2) 解析性能不满足索引需求</td></tr></table>
+</div>
+<div class="poc-card">
+<h3>POC-002: OPA 策略集成</h3>
+<table><tr><td>方向</td><td>B - Trust Layer</td></tr><tr><td>优先级</td><td>P0</td></tr><tr><td>目标</td><td>在 AgentHub 审批流程中集成 OPA 作为策略决策点。验证 Rego 策略的执行效率、热加载能力和与现有审批模型的兼容性。</td></tr><tr><td>复用方案</td><td>1) OPA REST API 作为 Sidecar 部署 2) Rego 策略通过 ConfigMap 管理 3) 审批流程调用 OPA 做决策</td></tr><tr><td>成功标准</td><td>1) Rego 策略执行延迟 < 50ms 2) 支持热加载策略（不重启服务）3) 覆盖全部 4 种审批场景</td></tr><tr><td>失败退出条件</td><td>1) OPA 集成引入超过 100ms 的端到端延迟 2) 策略复杂度导致审批流程不可维护</td></tr></table>
+</div>
+
+<div class="poc-card">
+<h3>POC-003: WASM 沙箱原型</h3>
+<table><tr><td>方向</td><td>C - Sandbox</td></tr><tr><td>优先级</td><td>P1</td></tr><tr><td>目标</td><td>验证使用 WASM runtime（如 wasmtime/wasmer）执行 Agent 脚本的能力。测试隔离性、性能和兼容性。</td></tr><tr><td>复用方案</td><td>1) wasmtime-go SDK 2) WASI 接口实现文件系统隔离 3) 限制 CPU/Memory 资源</td></tr><tr><td>成功标准</td><td>1) 沙箱内代码无法访问宿主机文件系统 2) 执行性能损失 < 15% 3) 支持 Python/JS 到 WASM 的编译链路</td></tr><tr><td>失败退出条件</td><td>1) WASM 沙箱性能损失超过 30% 2) 关键 Agent 依赖无法编译为 WASM</td></tr></table>
+</div>
+<div class="poc-card">
+<h3>POC-004: Yjs 状态同步 Demo</h3>
+<table><tr><td>方向</td><td>D - Collaboration</td></tr><tr><td>优先级</td><td>P1</td></tr><tr><td>目标</td><td>搭建两个 Agent 实例通过 Yjs 共享运行时上下文状态的原型，验证 CRDT 在多 Agent 协作场景中的可行性和同步效率。</td></tr><tr><td>复用方案</td><td>1) Yjs (y-websocket provider) 2) y-py 或 yjs JavaScript SDK 3) WebSocket 作为同步通道</td></tr><tr><td>成功标准</td><td>1) 两个 Agent 可同时读写共享状态 2) 冲突自动解决无数据丢失 3) 同步延迟 < 200ms（同区域）</td></tr><tr><td>失败退出条件</td><td>1) CRDT 状态膨胀导致内存使用不可控 2) 同步延迟超过 500ms</td></tr></table>
+</div>
+
+<div class="poc-card">
+<h3>POC-005: 审计日志导出器</h3>
+<table><tr><td>方向</td><td>E - Governance</td></tr><tr><td>优先级</td><td>P2</td></tr><tr><td>目标</td><td>实现结构化审计日志的实时导出至外部存储（S3/Elasticsearch），满足企业合规审计需求。</td></tr><tr><td>复用方案</td><td>1) PostgreSQL logical replication 或 Debezium CDC 2) 结构化输出为 JSON/Parquet 格式 3) 导出至 S3 兼容对象存储</td></tr><tr><td>成功标准</td><td>1) 审计日志延迟 < 5s 2) 导出的日志可通过 Athena/ES 直接查询 3) 支持按 Org/Project/User 维度过滤</td></tr><tr><td>失败退出条件</td><td>1) CDC 方案引入超过 10% 的数据库负载 2) 日志格式无法满足合规审计要求</td></tr></table>
+</div>
+<h2>POC 执行时间线</h2>
+<table><thead><tr><th>POC ID</th><th>Sprint 1</th><th>Sprint 2</th><th>Sprint 3</th><th>评审日期</th></tr></thead><tbody>
+<tr><td>POC-001</td><td>规范定义 + Schema</td><td>解析器实现</td><td>验证 + 文档</td><td>Sprint 2 末</td></tr>
+<tr><td>POC-002</td><td>OPA 集成设计</td><td>审批流程改造</td><td>性能测试</td><td>Sprint 3 末</td></tr>
+<tr><td>POC-003</td><td>WASM 环境搭建</td><td>脚本编译验证</td><td>隔离性测试</td><td>Sprint 3 末</td></tr>
+<tr><td>POC-004</td><td>Yjs 集成</td><td>Agent 适配</td><td>冲突测试</td><td>Sprint 2 末</td></tr>
+<tr><td>POC-005</td><td>CDC 方案选型</td><td>导出器实现</td><td>合规验证</td><td>Sprint 3 末</td></tr>
+</tbody></table>
+
+<h2>POC 结果决策树</h2>
+<p>每个 POC 完成后，根据结果决定正式 V4 开发范围：</p>
+<ul>
+<li><span class="success">PASS</span> - 纳入 V4 Roadmap，进入正式 RFC 和开发</li>
+<li><span class="fail">FAIL</span> - 对应方向推迟至 V5，或更换技术方案重新 POC</li>
+<li><span class="fail">PARTIAL</span> - 缩小范围纳入 V4，剩余功能推迟</li>
+</ul>
+
+</body></html>

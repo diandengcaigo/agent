@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>v3 Worker 可观测性指南 — worker-observability</title>
+<style>
+:root { --bg: #f8fafc; --card: #ffffff; --accent: #2563eb; --accent-light: #dbeafe; --text: #1e293b; --text-muted: #64748b; --border: #e2e8f0; --success: #16a34a; --warning: #d97706; --danger: #dc2626; }
+body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem 1rem; }
+.container { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 1.8rem; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; margin-top: 0; }
+h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+h3 { font-size: 1.05rem; margin-top: 1.2rem; }
+code { background: #f1f5f9; padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+th { background: #f1f5f9; font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+.tag { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+.tag-green { background: #dcfce7; color: #166534; }
+.tag-red { background: #fee2e2; color: #991b1b; }
+.tag-yellow { background: #fef3c7; color: #92400e; }
+.tag-blue { background: var(--accent-light); color: #1d4ed8; }
+ul, ol { padding-left: 1.2rem; }
+li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>📊 AgentHub v3 Worker 可观测性指南</h1>
+<p><strong>组件:</strong> BullMQ + Queue Service</p>
+<p><strong>分支:</strong> <code>maintenance/v3.0.x</code> &mdash; 最后更新: 2026-07-07</p>
+
+<hr>
+
+<h2>1. Bull Board 接入说明</h2>
+
+<p><a href="https://github.com/felixmosh/bull-board">Bull Board</a> 是 BullMQ 的官方可视化 UI 面板，支持实时查看队列、任务、Worker 状态。</p>
+
+<h3>1.1 安装依赖</h3>
+<pre>
+pnpm add @bull-board/api @bull-board/express
+</pre>
+
+<h3>1.2 接入代码</h3>
+<p>在 Next.js API route 中挂载 Bull Board:</p>
+<pre>
+// src/app/api/admin/queues/route.ts
+import { createBullBoard } from '@bull-board/api'
+import { BullMQAdapter } from '@bull-board/api/bullMQAdapter'
+import { ExpressAdapter } from '@bull-board/express'
+
+const serverAdapter = new ExpressAdapter()
+serverAdapter.setBasePath('/api/admin/queues')
+
+createBullBoard({
+  queues: [
+    new BullMQAdapter(queueService.getQueue('agent-run')),
+    new BullMQAdapter(queueService.getQueue('tool-exec')),
+    new BullMQAdapter(queueService.getQueue('export-job')),
+    new BullMQAdapter(queueService.getQueue('webhook-deliver')),
+  ],
+  serverAdapter,
+})
+
+export { serverAdapter }
+</pre>
+
+<h3>1.3 访问面板</h3>
+<p>启动后访问: <code>https://agenthub.example.com/api/admin/queues</code></p>
+
+<div class="card">
+<p><strong>🔒 安全:</strong> Bull Board 页面应添加认证中间件，仅允许 admin 角色访问:</p>
+<pre>
+// 在路由中检查 session role
+if (session?.user?.role !== 'admin') {
+  return new Response('Unauthorized', { status: 403 })
+}
+</pre>
+</div>
+
+<h3>1.4 面板功能一览</h3>
+<table>
+  <tr><th>功能</th><th>说明</th></tr>
+  <tr><td>队列总览</td><td>查看所有队列名称、等待/活跃/已完成/失败任务数</td></tr>
+  <tr><td>任务详情</td><td>单击任务查看 payload、尝试次数、错误信息、耗时</td></tr>
+  <tr><td>任务重试</td><td>一键重试失败任务</td></tr>
+  <tr><td>任务删除</td><td>清理已完成或失败的任务</td></tr>
+  <tr><td>实时更新</td><td>WebSocket 推送队列状态变化</td></tr>
+  <tr><td>搜索过滤</td><td>按 job ID、状态、时间范围过滤</td></tr>
+</table>
+
+<hr>
+
+<h2>2. Job Retry Reason 分步分析</h2>
+
+<h3>2.1 重试机制概览</h3>
+<p>AgentHub 的 BullMQ Worker 使用 <strong>指数退避</strong> 重试策略:</p>
+<pre>
+// queue-service.ts 默认配置
+settings: {
+  backoffStrategy: (attemptsMade: number) =>
+    Math.min(attemptsMade * 2000, 30000),
+},
+</pre>
+
+<table>
+  <tr><th>重试次数</th><th>延迟时间</th></tr>
+  <tr><td>第 1 次</td><td>2,000 ms</td></tr>
+  <tr><td>第 2 次</td><td>4,000 ms</td></tr>
+  <tr><td>第 3 次</td><td>6,000 ms</td></tr>
+  <tr><td>...</td><td>...</td></tr>
+  <tr><td>第 15+ 次</td><td>30,000 ms (上限)</td></tr>
+</table>
+
+<h3>2.2 分步分析失败原因</h3>
+
+<p>当 Worker 任务失败时，按以下步骤定位根因:</p>
+
+<h4>步骤 1: 获取失败任务日志</h4>
+<pre>
+# 通过 Bull Board 查看失败任务详情
+# 或通过 Redis CLI:
+redis-cli HGETALL bull:agent-run:failed
+redis-cli HGET bull:agent-run:${jobId} failedReason
+</pre>
+
+<h4>步骤 2: 分类失败类型</h4>
+<table>
+  <tr><th>失败类型</th><th>错误特征</th><th>处理策略</th></tr>
+  <tr><td>🔄 临时性</td><td>网络超时、数据库连接失败、Redis 不可达</td><td>自动重试 (指数退避)</td></tr>
+  <tr><td>🔴 永久性</td><td>无效参数、AI Provider API Key 过期、权限不足</td><td>不重试，立即进入 DLQ</td></tr>
+  <tr><td>⚠️ 限流</td><td>Rate limit exceeded、429 Too Many Requests</td><td>增加退避延迟，减少并发</td></tr>
+  <tr><td>🧩 数据相关</td><td>JSON 解析失败、数据库约束冲突</td><td>记录数据快照，人工审查</td></tr>
+</table>
+
+<h4>步骤 3: 检查 Worker 事件日志</h4>
+<pre>
+// queue-service.ts 中 Worker 事件已注册
+worker.on('failed', async (job, err) => {
+  if (job) {
+    await handleFailedJob(job.id, queueName, err, job.attemptsMade, job.data)
+  }
+})
+
+worker.on('completed', (job) => {
+  console.log(`[QueueService] Job ${job.id} completed on ${queueName}`)
+})
+
+worker.on('active', (job) => {
+  console.log(`[QueueService] Job ${job.id} started processing`)
+})
+</pre>
+
+<h4>步骤 4: 检查重试计数</h4>
+<pre>
+# 通过 queueService 查询任务状态
+const { state, job } = await queueService.getJobStatus('agent-run', 'job_001')
+
+# job.attemptsMade 显示已尝试次数
+# job.opts.attempts 显示最大重试次数
+# 如果 attemptsMade >= opts.attempts → 最终失败，进入 DLQ
+</pre>
+
+<h4>步骤 5: 模拟重试验证</h4>
+<pre>
+# 从 DLQ 手动重新入队并观察
+curl -X POST https://agenthub.example.com/api/admin/queues/agent-run/jobs/job_001/retry
+
+# 或通过代码重新添加
+await queueService.addJob('agent-run', jobData, {
+  jobId: `${jobId}-retry-manual`,
+  attempts: 3,
+})
+</pre>
+
+<hr>
+
+<h2>3. DLQ 监控建议</h2>
+
+<h3>3.1 DLQ 架构</h3>
+<p>AgentHub 的 DLQ (Dead-Letter Queue) 使用 <code>src/server/queue/dead-letter.ts</code> 实现的<strong>内存存储</strong> (POC)，生产环境应迁移到数据库持久化。</p>
+
+<pre>
+// dead-letter.ts 核心结构
+export interface FailedJobRecord {
+  jobId: string
+  queueName: string
+  error: string
+  failedAt: Date
+  attemptsMade: number
+  data?: unknown
+}
+</pre>
+
+<h3>3.2 监控指标</h3>
+<table>
+  <tr><th>指标</th><th>说明</th><th>告警阈值</th><th>监控方式</th></tr>
+  <tr><td>DLQ 条目数</td><td>当前死信队列中的任务总数</td><td>&gt; 10</td><td>Prometheus / 日志告警</td></tr>
+  <tr><td>DLQ 增长率</td><td>每小时新增的死信任务</td><td>&gt; 5/小时</td><td>Grafana 时序图</td></tr>
+  <tr><td>特定队列 DLQ 率</td><td>某队列失败任务占总任务的比例</td><td>&gt; 1%</td><td>Bull Board 队列统计</td></tr>
+  <tr><td>平均失败次数</td><td>失败任务的平均尝试次数</td><td>&gt; 3</td><td>日志聚合分析</td></tr>
+  <tr><td>最旧 DLQ 条目</td><td>最久未处理的死信任务时间</td><td>&gt; 24h</td><td>定时遍历</td></tr>
+</table>
+
+<h3>3.3 生产环境 DLQ 持久化建议</h3>
+<pre>
+// 在 dead-letter.ts 中扩展为数据库存储
+import { db } from '@/db'
+import { failedJobs } from '@/db/schema'
+
+export async function recordFailedJob(record: FailedJobRecord): Promise<void> {
+  await db.insert(failedJobs).values({
+    jobId: record.jobId,
+    queueName: record.queueName,
+    error: record.error,
+    failedAt: record.failedAt,
+    attemptsMade: record.attemptsMade,
+    data: JSON.stringify(record.data),
+  })
+}
+
+// SQL Schema 建议
+CREATE TABLE failed_jobs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  job_id      TEXT NOT NULL,
+  queue_name  TEXT NOT NULL,
+  error       TEXT NOT NULL,
+  failed_at   INTEGER NOT NULL,
+  attempts    INTEGER NOT NULL DEFAULT 1,
+  data        TEXT,
+  recovered   INTEGER NOT NULL DEFAULT 0,
+  created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+);
+</pre>
+
+<h3>3.4 DLQ 定期清理策略</h3>
+<table>
+  <tr><th>清理策略</th><th>周期</th><th>操作</th></tr>
+  <tr><td>自动清理</td><td>每日</td><td>删除 &gt; 30 天且已恢复的死信记录</td></tr>
+  <tr><td>手动审查</td><td>每周</td><td>人工审查未恢复的死信任务，决定重试或丢弃</td></tr>
+  <tr><td>告警抑制</td><td>按需</td><td>已知问题的死信可标记为 "已认知" 暂时抑制告警</td></tr>
+</table>
+
+<hr>
+
+<h2>4. 失败事件导出指南</h2>
+
+<h3>4.1 导出 API</h3>
+<pre>
+# 导出所有失败任务 (JSON)
+GET /api/admin/queues/failed/export?format=json
+
+# 导出指定队列失败任务
+GET /api/admin/queues/agent-run/failed/export?format=json
+
+# 导出为 CSV 格式
+GET /api/admin/queues/failed/export?format=csv
+</pre>
+
+<h3>4.2 导出实现示例</h3>
+<pre>
+// src/app/api/admin/queues/failed/export/route.ts
+import { getFailedJobs } from '@/server/queue/dead-letter'
+import { NextResponse } from 'next/server'
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url)
+  const format = searchParams.get('format') || 'json'
+  const queueName = searchParams.get('queue')
+
+  let jobs = getFailedJobs()
+  if (queueName) {
+    const { getFailedJobsForQueue } = await import('@/server/queue/dead-letter')
+    jobs = getFailedJobsForQueue(queueName)
+  }
+
+  if (format === 'csv') {
+    const header = 'jobId,queueName,error,failedAt,attemptsMade\n'
+    const rows = jobs.map(j =>
+      `"${j.jobId}","${j.queueName}","${j.error.replace(/"/g, '""')}","${j.failedAt.toISOString()}",${j.attemptsMade}`
+    ).join('\n')
+    return new NextResponse(header + rows, {
+      headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+    })
+  }
+
+  return NextResponse.json(jobs)
+}
+</pre>
+
+<h3>4.3 导出数据分析用途</h3>
+<table>
+  <tr><th>分析场景</th><th>导出字段</th><th>分析工具</th></tr>
+  <tr><td>错误分布统计</td><td><code>queueName</code>, <code>error</code></td><td>Excel 透视表 / Python pandas</td></tr>
+  <tr><td>失败趋势分析</td><td><code>failedAt</code></td><td>Grafana / Kibana 时序图</td></tr>
+  <tr><td>重试效果评估</td><td><code>attemptsMade</code></td><td>直方图分析</td></tr>
+  <tr><td>根因聚类</td><td><code>error</code>, <code>data</code></td><td>文本聚类 / 关键词提取</td></tr>
+</table>
+
+<h3>4.4 定期导出脚本 (cron)</h3>
+<pre>
+#!/bin/bash
+# scripts/export-failed-jobs.sh
+# 每日凌晨导出失败任务到分析目录
+
+DATE=$(date +%Y%m%d)
+OUTPUT_DIR="/var/log/agenthub/failed-jobs"
+
+mkdir -p "$OUTPUT_DIR"
+
+# 导出 JSON
+curl -s "http://localhost:3000/api/admin/queues/failed/export?format=json" \
+  -o "$OUTPUT_DIR/failed-jobs-$DATE.json"
+
+# 导出 CSV
+curl -s "http://localhost:3000/api/admin/queues/failed/export?format=csv" \
+  -o "$OUTPUT_DIR/failed-jobs-$DATE.csv"
+
+# 保留最近 90 天，清理旧文件
+find "$OUTPUT_DIR" -name "failed-jobs-*.csv" -mtime +90 -delete
+find "$OUTPUT_DIR" -name "failed-jobs-*.json" -mtime +90 -delete
+
+echo "[$(date)] Exported failed jobs to $OUTPUT_DIR"
+</pre>
+
+<hr>
+
+<h2>5. 可观测性工具矩阵</h2>
+<table>
+  <tr><th>工具</th><th>用途</th><th>推荐方式</th></tr>
+  <tr><td>Bull Board</td><td>实时队列可视化、手动重试</td><td>生产环境部署 (受限于 admin)</td></tr>
+  <tr><td>Redis CLI</td><td>直接查询队列数据</td><td>临时排查</td></tr>
+  <tr><td>应用日志</td><td>Worker 事件详情</td><td>集中式日志系统 (ELK / Loki)</td></tr>
+  <tr><td>健康检查 API</td><td><code>GET /api/console/health</code></td><td>Prometheus 采集</td></tr>
+  <tr><td>失败事件导出</td><td>批量分析失败任务</td><td>每日 cron + 分析管道</td></tr>
+  <tr><td>DLQ 告警</td><td>死信队列阈值告警</td><td>集成 PagerDuty / 飞书</td></tr>
+</table>
+
+</div>
+</body>
+</html>
