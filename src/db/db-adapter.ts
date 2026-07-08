@@ -12,12 +12,26 @@ import { bootstrapDatabase } from './bootstrap'
 import * as sqliteSchema from './schema'
 
 /** PostgreSQL 类型签名（仅在 DB_TYPE=postgres 时 import） */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 type PgClient = import('postgres').Sql<{}>
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PgDb = import('drizzle-orm/pg-core').PgDatabase<any, any, any>
+
+type SqliteAdapter = {
+  db: ReturnType<typeof drizzleSqlite>
+  client: Database.Database
+  schema: typeof sqliteSchema
+}
+
+type PostgresAdapter = {
+  db: PgDb
+  client: PgClient
+  schema: typeof import('./schema.pg')
+}
 
 let _pgClient: PgClient | null = null
 let _pgDb: PgDb | null = null
-let _sqliteDb: ReturnType<typeof createSqliteDb> | null = null
+let _sqliteDb: SqliteAdapter | null = null
 
 // ─── SQLite ───────────────────────────────────────────────────
 
