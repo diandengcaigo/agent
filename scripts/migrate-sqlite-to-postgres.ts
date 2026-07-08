@@ -119,7 +119,7 @@ interface MigrationReport {
 }
 
 // ─── 工具函数 ─────────────────────────────────────────
-function computeChecksum(rows: Record<string, any>[]): string {
+function computeChecksum(rows: Record<string, unknown>[]): string {
   const hash = crypto.createHash('sha256')
   for (const row of rows) {
     hash.update(JSON.stringify(row, Object.keys(row).sort()))
@@ -140,7 +140,7 @@ function serializeValue(v: unknown): unknown {
 }
 
 // ─── Rollback ─────────────────────────────────────────
-async function rollback(pg: any) {
+async function rollback(pg: { unsafe: (sql: string) => Promise<unknown> }) {
   console.log('Rolling back...\n')
   for (const table of [...CORE_TABLES].reverse()) {
     try {
@@ -154,7 +154,7 @@ async function rollback(pg: any) {
 }
 
 // ─── Verify ───────────────────────────────────────────
-async function verify(pg: any) {
+async function verify(pg: { unsafe: (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]> }) {
   console.log('Verifying PostgreSQL data...\n')
 
   let totalRows = 0
@@ -210,31 +210,31 @@ async function verify(pg: any) {
       }
     }
     console.log(`\n  FK constraints: ${fkOk} OK, ${fkFail} violations`)
-  } catch (err: any) {
-    console.warn(`  FK check failed: ${err.message?.slice(0, 100)}`)
+  } catch (err: unknown) {
+    console.warn(`  FK check failed: ${err instanceof Error ? err.message.slice(0, 100) : String(err)}`)
   }
 
   // 验证 Artifact 文件引用
   try {
     const artifacts = await pg.unsafe('SELECT id, conversation_id FROM artifacts')
-    for (const art of artifacts) {
+    for (const art of artifacts as Record<string, unknown>[]) {
       const convCheck = await pg.unsafe(
         'SELECT COUNT(*) as cnt FROM conversations WHERE id = $1',
         [art.conversation_id],
       )
-      if (Number(convCheck[0]?.cnt ?? 0) > 0) {
+      if (Number((convCheck as Record<string, unknown>[])[0]?.cnt ?? 0) > 0) {
         fileRefsOk++
       } else {
         fileRefsFail++
-        console.warn(`  ARTIFACT ORPHAN: artifact ${art.id} references missing conversation ${art.conversation_id}`)
+        console.warn(`  ARTIFACT ORPHAN: artifact ${String(art.id)} references missing conversation ${String(art.conversation_id)}`)
       }
     }
     console.log(`  File refs (artifacts→conversations): ${fileRefsOk} OK, ${fileRefsFail} violations`)
-  } catch (err: any) {
-    console.warn(`  Artifact ref check failed: ${err.message?.slice(0, 100)}`)
+  } catch (err: unknown) {
+    console.warn(`  Artifact ref check failed: ${err instanceof Error ? err.message.slice(0, 100) : String(err)}`)
   }
 
-  console.log(`\nTotal rows in PG: ${totalRows}`)
+  // 汇总
   console.log('Verify complete.')
 }
 
@@ -262,7 +262,7 @@ async function migrate() {
   const postgresFn = (postgresMod.default ?? postgresMod) as unknown as (
     url: string,
     opts?: Record<string, unknown>,
-  ) => any
+  ) => { unsafe: (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]>; end: () => Promise<void> }
   const pg = postgresFn(connectionString, { max: 5 })
   console.log('Connected.\n')
 
@@ -294,14 +294,14 @@ async function migrate() {
 
   const available = CORE_TABLES.filter((t) => existingNames.has(t))
   const reports: MigrationReport[] = []
-  let globalChecksum = crypto.createHash('sha256')
+  const globalChecksum = crypto.createHash('sha256')
 
   for (const table of available) {
     const start = Date.now()
     process.stdout.write(`Table ${table.padEnd(30)}... `)
 
     try {
-      const rows = sqlite.prepare(`SELECT * FROM "${table}"`).all() as Record<string, any>[]
+      const rows = sqlite.prepare(`SELECT * FROM "${table}"`).all() as Record<string, unknown>[]
       const checksum = computeChecksum(rows)
       globalChecksum.update(checksum)
 
@@ -335,7 +335,7 @@ async function migrate() {
               allValues,
             )
             inserted += batch.length
-          } catch (err: any) {
+          } catch {
             // Fall back to row-by-row
             for (const row of batch) {
               try {
