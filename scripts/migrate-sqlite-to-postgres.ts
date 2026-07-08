@@ -146,8 +146,8 @@ async function rollback(pg: { unsafe: (sql: string) => Promise<unknown> }) {
     try {
       await pg.unsafe(`DELETE FROM "${table}"`)
       console.log(`  CLEARED ${table}`)
-    } catch (err: any) {
-      console.warn(`  SKIP ${table}: ${err.message?.slice(0, 100)}`)
+    } catch (err: unknown) {
+      console.warn(`  SKIP ${table}: ${err instanceof Error ? err.message.slice(0, 100) : String(err)}`)
     }
   }
   console.log('\nRollback complete.')
@@ -157,7 +157,6 @@ async function rollback(pg: { unsafe: (sql: string) => Promise<unknown> }) {
 async function verify(pg: { unsafe: (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]> }) {
   console.log('Verifying PostgreSQL data...\n')
 
-  let totalRows = 0
   let fkOk = 0
   let fkFail = 0
   let fileRefsOk = 0
@@ -167,10 +166,9 @@ async function verify(pg: { unsafe: (sql: string, params?: unknown[]) => Promise
     try {
       const rows = await pg.unsafe(`SELECT COUNT(*) as cnt FROM "${table}"`)
       const cnt = Number(rows[0]?.cnt ?? 0)
-      totalRows += cnt
       console.log(`  ${table.padEnd(35)} ${String(cnt).padStart(8)} rows`)
-    } catch (err: any) {
-      console.warn(`  ${table.padEnd(35)} ERROR: ${err.message?.slice(0, 80)}`)
+    } catch (err: unknown) {
+      console.warn(`  ${table.padEnd(35)} ERROR: ${err instanceof Error ? err.message.slice(0, 80) : String(err)}`)
     }
   }
 
@@ -345,8 +343,8 @@ async function migrate() {
                   values,
                 )
                 inserted++
-              } catch (rowErr: any) {
-                console.warn(`\n   WARNING: row insert failed (${rowErr.message?.slice(0, 100)})`)
+              } catch (rowErr: unknown) {
+                console.warn(`\n   WARNING: row insert failed (${rowErr instanceof Error ? rowErr.message.slice(0, 100) : String(rowErr)})`)
               }
             }
           }
@@ -358,10 +356,11 @@ async function migrate() {
       const duration = Date.now() - start
       reports.push({ table, rowsRead: rows.length, rowsInserted: inserted, durationMs: duration, checksum })
       console.log(`${String(rows.length).padStart(6)} read  ${String(inserted).padStart(6)} inserted  ${duration}ms  ${checksum.slice(0, 12)}`)
-    } catch (err: any) {
+    } catch (err: unknown) {
       const duration = Date.now() - start
-      reports.push({ table, rowsRead: 0, rowsInserted: 0, durationMs: duration, error: err.message })
-      console.log(`FAIL: ${err.message}`)
+      const msg = err instanceof Error ? err.message : String(err)
+      reports.push({ table, rowsRead: 0, rowsInserted: 0, durationMs: duration, error: msg })
+      console.log(`FAIL: ${msg}`)
     }
   }
 
