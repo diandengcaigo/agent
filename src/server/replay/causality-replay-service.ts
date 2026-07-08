@@ -50,7 +50,7 @@ export class CausalityReplayService {
       eventType: event.type,
       children: [],
       duration: 0,
-      status: event.output && (event.output as any).error ? 'failure' : 'success',
+      status: event.output?.error ? 'failure' : 'success',
     }
     this.nodes.set(event.id, node)
 
@@ -121,7 +121,7 @@ export class CausalityReplayService {
       throw new Error(`No events for runId: ${runId}`)
     }
 
-    const failedEvent = runEvents.find((e) => e.output && (e.output as any).error)
+    const failedEvent = runEvents.find((e) => e.output?.error)
     if (!failedEvent) {
       throw new Error('No failure found in this run')
     }
