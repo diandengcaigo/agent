@@ -1,6 +1,6 @@
 {
   "name": "bytedance-agenthub",
-  "version": "3.0.1",
+  "version": "4.0.0",
   "license": "AGPL-3.0-only",
   "private": true,
   "main": "dist-electron/main.js",
