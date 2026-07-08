@@ -59,7 +59,7 @@ function createSqliteDb() {
   bootstrapDatabase(sqlite)
 
   const db = drizzleSqlite(sqlite, { schema: sqliteSchema })
-  return { db: db as any, client: sqlite, schema: sqliteSchema }
+  return { db, client: sqlite, schema: sqliteSchema }
 }
 
 // ─── PostgreSQL ───────────────────────────────────────────────
@@ -88,7 +88,7 @@ async function createPgDb() {
   const pgSchema = await import('./schema.pg')
 
   const db = pgJs.drizzle(sql, { schema: pgSchema }) as unknown as PgDb
-  return { db: db as any, client: sql, schema: pgSchema }
+  return { db, client: sql, schema: pgSchema }
 }
 
 // ─── Public API ───────────────────────────────────────────────
@@ -108,8 +108,8 @@ export function getDbBackend(): DbBackend {
  * In PostgreSQL mode, it's async — first call creates the connection.
  */
 export async function getDb(): Promise<{
-  db: any
-  client: any
+  db: SqliteAdapter['db'] | PgDb
+  client: SqliteAdapter['client'] | PgClient
   schema: typeof sqliteSchema | typeof import('./schema.pg')
   backend: DbBackend
 }> {
