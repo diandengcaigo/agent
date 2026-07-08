@@ -1005,6 +1005,20 @@ export const webhookEvents = sqliteTable('webhook_events', {
   createdAt: integer('created_at').notNull(),
 })
 
+// ─── V4 Cloud: Quotas ─────────────────────────────────────────
+export const quotas = sqliteTable('quotas', {
+  id: text('id').primaryKey(),
+  tenantId: text('tenant_id').notNull(),
+  resource: text('resource').notNull(),
+  limit: integer('limit').notNull(),
+  used: integer('used').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+})
+
+export type QuotaRow = typeof quotas.$inferSelect
+export type QuotaInsert = typeof quotas.$inferInsert
+
 // ─── Review Cycles ─────────────────────────────────────────
 // ─── Audit Events ────────────────────────────────────────────
 export const auditEvents = sqliteTable(

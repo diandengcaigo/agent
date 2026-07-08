@@ -37,3 +37,5 @@ export const newReviewResultId = () => `rr_${nano()}`
 export const newAuditEventId = () => `aev_${nano()}`
 export const newGitHubConnectionId = () => `ghc_${nano()}`
 export const newGitHubPrId = () => `ghpr_${nano()}`
+export const newTenantId = () => `tnt_${nano()}`
+export const newQuotaId = () => `qta_${nano()}`
