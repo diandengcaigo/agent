@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentHub v4.0.0 — 发布资产索引</title>
+  <style>
+    :root { --bg: #f8fafc; --card: #ffffff; --accent: #2563eb; --accent-light: #dbeafe; --text: #1e293b; --text-muted: #64748b; --border: #e2e8f0; --success: #16a34a; }
+    body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; }
+    h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+    th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+    code { background: #f1f5f9; padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+    .badge { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-blue { background: var(--accent-light); color: #1d4ed8; }
+    @media (max-width: 640px) { .doc-list { columns: 1; } }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<h1>📦 AgentHub v4.0.0 — 发布资产索引</h1>
+
+<div class="card">
+<p><strong>版本:</strong> v4.0.0 &nbsp;|&nbsp; <strong>日期:</strong> 2026-07-08 &nbsp;|&nbsp; <strong>分支:</strong> <code>maintenance/v4.0.x</code></p>
+</div>
+
+<h2>1. 版本标签列表</h2>
+<table>
+  <tr><th>标签</th><th>类型</th><th>日期</th><th>说明</th></tr>
+  <tr><td><code>v4.0.0</code></td><td><span class="badge badge-green">GA</span></td><td>2026-07-08</td><td>正式发布版本</td></tr>
+  <tr><td><code>v4.0.0-rc.1</code></td><td><span class="badge badge-blue">RC</span></td><td>2026-07-06</td><td>发布候选 1</td></tr>
+  <tr><td><code>v4.0.0-beta.2</code></td><td><span class="badge badge-blue">Beta</span></td><td>2026-07-03</td><td>Beta 2</td></tr>
+  <tr><td><code>v4.0.0-beta.1</code></td><td><span class="badge badge-blue">Beta</span></td><td>2026-06-30</td><td>Beta 1</td></tr>
+  <tr><td><code>v4.0.0-alpha.2</code></td><td><span class="badge badge-blue">Alpha</span></td><td>2026-06-25</td><td>Alpha 2</td></tr>
+  <tr><td><code>v4.0.0-alpha.1</code></td><td><span class="badge badge-blue">Alpha</span></td><td>2026-06-20</td><td>Alpha 1</td></tr>
+</table>
+
+<h2>2. Release Notes</h2>
+<table>
+  <tr><th>文档</th><th>路径</th></tr>
+  <tr><td>V4.0.0 GA Release Notes</td><td><a href="../release-notes-v4.0.0.md">docs/release-notes-v4.0.0.md</a></td></tr>
+  <tr><td>V4 回滚指南</td><td><a href="../v4-rollback-guide.md">docs/v4-rollback-guide.md</a></td></tr>
+  <tr><td>V4 架构 RFC</td><td><a href="../v4-rfc/v4-01-architecture-rfc.html">docs/v4-rfc/v4-01-architecture-rfc.html</a></td></tr>
+  <tr><td>Plugin SDK &amp; Marketplace 规格</td><td><a href="../v4-rfc/v4-02-plugin-sdk-marketplace-spec.html">docs/v4-rfc/v4-02-plugin-sdk-marketplace-spec.html</a></td></tr>
+  <tr><td>Cloud Control Plane 规格</td><td><a href="../v4-rfc/v4-03-cloud-control-plane-spec.html">docs/v4-rfc/v4-03-cloud-control-plane-spec.html</a></td></tr>
+  <tr><td>Distributed Worker Fabric 规格</td><td><a href="../v4-rfc/v4-04-distributed-worker-fabric.html">docs/v4-rfc/v4-04-distributed-worker-fabric.html</a></td></tr>
+  <tr><td>Enterprise Policy &amp; Audit 规格</td><td><a href="../v4-rfc/v4-05-enterprise-policy-audit.html">docs/v4-rfc/v4-05-enterprise-policy-audit.html</a></td></tr>
+  <tr><td>Quota, Billing &amp; Cost Guard 规格</td><td><a href="../v4-rfc/v4-06-quota-billing-cost-guard.html">docs/v4-rfc/v4-06-quota-billing-cost-guard.html</a></td></tr>
+  <tr><td>Collaborative Workspace 规格</td><td><a href="../v4-rfc/v4-07-collaborative-workspace.html">docs/v4-rfc/v4-07-collaborative-workspace.html</a></td></tr>
+  <tr><td>V4 Alpha Release Plan</td><td><a href="../v4-rfc/v4-08-alpha-release-plan.html">docs/v4-rfc/v4-08-alpha-release-plan.html</a></td></tr>
+  <tr><td>Open Source Reuse Matrix</td><td><a href="../v4-rfc/v4-09-open-source-reuse-matrix.html">docs/v4-rfc/v4-09-open-source-reuse-matrix.html</a></td></tr>
+  <tr><td>V4 POC Backlog</td><td><a href="../v4-rfc/v4-poc-backlog.html">docs/v4-rfc/v4-poc-backlog.html</a></td></tr>
+  <tr><td>V3 → V4 Transition Plan</td><td><a href="../v4-rfc/v3-to-v4-transition-plan.html">docs/v4-rfc/v3-to-v4-transition-plan.html</a></td></tr>
+</table>
+
+<h2>3. 升级 / Docker / 迁移文档</h2>
+<table>
+  <tr><th>文档</th><th>路径</th></tr>
+  <tr><td>Quick Start (10 分钟快速启动)</td><td><a href="../quick-start.md">docs/quick-start.md</a></td></tr>
+  <tr><td>Docker 部署指南</td><td><a href="../docker-deployment-guide.md">docs/docker-deployment-guide.md</a></td></tr>
+  <tr><td>Docker Compose 配置文件</td><td><a href="../../docker-compose.yml">docker-compose.yml</a></td></tr>
+  <tr><td>PostgreSQL 迁移指南</td><td><a href="../postgres-migration-guide.md">docs/postgres-migration-guide.md</a></td></tr>
+  <tr><td>V2 → V3 升级指南</td><td><a href="../upgrade-v2-to-v3.md">docs/upgrade-v2-to-v3.md</a></td></tr>
+  <tr><td>Golden Path Demo 脚本</td><td><a href="../golden-path-demo.md">docs/golden-path-demo.md</a></td></tr>
+  <tr><td>V4 Rollback Guide</td><td><a href="../v4-rollback-guide.md">docs/v4-rollback-guide.md</a></td></tr>
+  <tr><td>OIDC 认证配置</td><td><a href="../auth-oidc-configuration.md">docs/auth-oidc-configuration.md</a></td></tr>
+  <tr><td>Organization &amp; RBAC 指南</td><td><a href="../organization-rbac-guide.md">docs/organization-rbac-guide.md</a></td></tr>
+  <tr><td>Queue Worker 操作指南</td><td><a href="../queue-worker-operations.md">docs/queue-worker-operations.md</a></td></tr>
+</table>
+
+<h2>4. 构建产物</h2>
+<table>
+  <tr><th>产物</th><th>位置 / 路径</th></tr>
+  <tr><td>源码标签</td><td><code>v4.0.0</code></td></tr>
+  <tr><td>Docker 镜像</td><td><code>ghcr.io/bitdance/agenthub:v4.0.0</code></td></tr>
+  <tr><td>Helm Charts</td><td><code>charts/agenthub-v4.0.0.tgz</code></td></tr>
+  <tr><td>Electron Installer (Win)</td><td><code>release/AgentHub Setup 2.0.0.exe</code></td></tr>
+  <tr><td>Electron Installer (Win ARM)</td><td><code>release/AgentHub Setup 0.1.0.exe</code></td></tr>
+  <tr><td>Docker Compose V3</td><td><code>docker-compose.v3.yml</code></td></tr>
+  <tr><td>Docker Compose V3 POC</td><td><code>docker-compose.v3-poc.yml</code></td></tr>
+</table>
+
+<h2>5. Demo 和演示脚本</h2>
+<table>
+  <tr><th>资源</th><th>路径</th></tr>
+  <tr><td>Golden Path Demo 脚本</td><td><a href="../golden-path-demo.md">docs/golden-path-demo.md</a></td></tr>
+  <tr><td>AgentHub 教程 (HTML)</td><td><a href="../agenthub-tutorial.html">docs/agenthub-tutorial.html</a></td></tr>
+  <tr><td>V3 Preparation Report</td><td><a href="../v3-preparation-report.html">docs/v3-preparation-report.html</a></td></tr>
+  <tr><td>V2 Release Plan</td><td><a href="../v2-release-plan.html">docs/v2-release-plan.html</a></td></tr>
+  <tr><td>V4 Demo &amp; Product Package</td><td><a href="v4-demo-and-product-package.html">docs/ga/v4-demo-and-product-package.html</a></td></tr>
+</table>
+
+<h2>6. GA 归档文档</h2>
+<table>
+  <tr><th>文档</th><th>路径</th></tr>
+  <tr><td>V4 GA Final Archive</td><td><a href="v4-ga-final-archive.html">docs/ga/v4-ga-final-archive.html</a></td></tr>
+  <tr><td>V4 Release Assets Index</td><td><a href="v4-release-assets-index.html">docs/ga/v4-release-assets-index.html</a> (本文档)</td></tr>
+  <tr><td>V4 Security &amp; SBOM Report</td><td><a href="v4-security-license-sbom-report.html">docs/ga/v4-security-license-sbom-report.html</a></td></tr>
+  <tr><td>V4 Ops Runbook</td><td><a href="v4-ops-runbook.html">docs/ga/v4-ops-runbook.html</a></td></tr>
+  <tr><td>V4 Demo &amp; Product Package</td><td><a href="v4-demo-and-product-package.html">docs/ga/v4-demo-and-product-package.html</a></td></tr>
+</table>
+
+<hr>
+
+<p style="text-align:center;color:var(--text-muted);font-size:.85rem;">
+  AgentHub v4.0.0 — 发布资产索引 &nbsp;|&nbsp; 2026-07-08
+</p>
+
+</div>
+</body>
+</html>

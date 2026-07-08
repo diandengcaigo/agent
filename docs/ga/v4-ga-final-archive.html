@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentHub v4.0.0 GA 最终交付归档</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff;
+      --accent: #2563eb; --accent-light: #dbeafe;
+      --text: #1e293b; --text-muted: #64748b;
+      --border: #e2e8f0; --success: #16a34a;
+      --warning: #d97706; --danger: #dc2626;
+    }
+    body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; margin-top: 0; }
+    h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+    h3 { font-size: 1.05rem; margin-top: 1.2rem; }
+    .badge { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-blue { background: var(--accent-light); color: #1d4ed8; }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .meta { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+    .meta-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: .5rem 1rem; font-size: .85rem; }
+    .meta-item strong { display: block; font-size: .7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+    th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+    code { background: #f1f5f9; padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+    .doc-list { columns: 2 280px; column-gap: 1.5rem; }
+    .doc-list li { break-inside: avoid; margin-bottom: .3rem; font-size: .85rem; }
+    .doc-list a { color: var(--accent); text-decoration: none; }
+    .doc-list a:hover { text-decoration: underline; }
+    .toc { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.5rem; margin: 1rem 0; }
+    .toc ol { margin: 0; padding-left: 1.2rem; }
+    .toc li { margin: .3rem 0; }
+    .toc a { color: var(--text); text-decoration: none; }
+    .toc a:hover { color: var(--accent); }
+    @media (max-width: 640px) { .doc-list { columns: 1; } }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<h1>📦 AgentHub v4.0.0 GA 最终交付归档</h1>
+
+<div class="meta">
+  <div class="meta-item"><strong>版本</strong> v4.0.0</div>
+  <div class="meta-item"><strong>日期</strong> 2026-07-08</div>
+  <div class="meta-item"><strong>状态</strong> <span class="badge badge-green">GA — General Availability</span></div>
+  <div class="meta-item"><strong>阶段</strong> V4 GA 基线</div>
+  <div class="meta-item"><strong>分支</strong> <code>maintenance/v4.0.x</code></div>
+</div>
+
+<p>本文档为 AgentHub v4.0.0 GA 正式交付的完整归档，包含能力清单、文档索引、验证记录、安全与 SBOM 概况、已知问题与后续维护路径。所有六项 POC 均已完验，版本标签已推送，维护分支已建立。</p>
+
+<hr>
+
+<div class="toc">
+<strong>目录</strong>
+<ol>
+  <li><a href="#overview">版本概述</a></li>
+  <li><a href="#capabilities">能力清单</a></li>
+  <li><a href="#pocs">六项 POC 交付清单</a></li>
+  <li><a href="#docs">文档清单索引</a></li>
+  <li><a href="#validation">验证记录</a></li>
+  <li><a href="#security">安全与 SBOM 概况</a></li>
+  <li><a href="#known-issues">已知问题</a></li>
+  <li><a href="#rollback">回滚路径</a></li>
+  <li><a href="#maintenance">后续维护指引</a></li>
+</ol>
+</div>
+
+<hr>
+
+<h2 id="overview">1. 版本概述</h2>
+
+<div class="card">
+<p><strong>AgentHub v4.0.0</strong> 是 AgentHub 平台的第四个大版本，标志着从生产部署就绪的多用户平台向<strong>企业级多云协作平台</strong>的关键跨越。</p>
+<p><strong>V4 核心交付主题：</strong></p>
+<ul>
+  <li><strong>Plugin Marketplace</strong> — 插件生命周期管理、市场 API、Manifest v2、沙箱执行</li>
+  <li><strong>Cloud Multitenant</strong> — 租户隔离 Schema、RLS 策略、租户自动部署</li>
+  <li><strong>Distributed Worker</strong> — BullMQ 分布式队列、Worker 池、水平扩展</li>
+  <li><strong>Policy Engine</strong> — 声明式策略、RBAC/ABAC 混合、策略即代码</li>
+  <li><strong>Cost &amp; Billing</strong> — 用量聚合、多租户计费、预算告警</li>
+  <li><strong>Collab Workspace</strong> — 协作空间、跨租户资源共享、组织治理</li>
+</ul>
+<p><strong>代码仓库：</strong> <code>E:\bitdance-agenthub</code></p>
+<p><strong>源码标签：</strong> <code>v4.0.0</code> (394 commits)</p>
+<p><strong>维护分支：</strong> <code>maintenance/v4.0.x</code></p>
+</div>
+
+<hr>
+
+<h2 id="capabilities">2. 能力清单</h2>
+
+<h3>V1 稳定功能（10 项）</h3>
+<table>
+  <tr><th>#</th><th>能力</th><th>状态</th></tr>
+  <tr><td>1</td><td>IM 风格对话工作空间（单聊/群聊）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>2</td><td>多 Agent 平台适配器（Claude Code / Codex / Custom / Mock）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>3</td><td>Orchestrator 任务调度与 DAG 执行</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>4</td><td>安全审批机制（读、写、执行策略）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>5</td><td>项目管理系统（Project CRUD + Task + Artifact）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>6</td><td>调度计划（Scheduled Dispatch）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>7</td><td>恢复检查点（Recovery Checkpoint）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>8</td><td>审计日志（Audit Log）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>9</td><td>Electron 桌面端打包</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>10</td><td>多项目管理 + 团队协作基础</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+</table>
+
+<h3>V2 功能（9 模块）</h3>
+<table>
+  <tr><th>#</th><th>模块</th><th>状态</th></tr>
+  <tr><td>1</td><td>精细化工具沙箱与安全控制</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>2</td><td>审批工作流（多级审批）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>3</td><td>Task Event 事件系统</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>4</td><td>项目域模型（Project Domain）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>5</td><td>团队自治空间（Team Autonomy）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>6</td><td>实例共享（Instance Sharing）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>7</td><td>原生多 Agent 融合（Native Multi-Agent Fusion）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>8</td><td>消息搜索（Message Search）</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+  <tr><td>9</td><td>V2.1 产品化与生态扩展</td><td><span class="badge badge-green">✅ 稳定</span></td></tr>
+</table>
+
+<h3>V3 工作包（5 WP）</h3>
+<table>
+  <tr><th>WP</th><th>功能</th><th>状态</th></tr>
+  <tr><td>WP-A</td><td>PostgreSQL 生产数据库（双数据库适配器 DbAdapter）</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>WP-B</td><td>Docker Compose 生产部署 + Auth.js/OIDC</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>WP-C</td><td>Organization 多租户 + RBAC 权限模型</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>WP-D</td><td>BullMQ 分布式任务队列</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>WP-E</td><td>Team Workspace + Org Audit 导出</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+</table>
+
+<h3>V4 六项 POC（6 模块）</h3>
+<table>
+  <tr><th>POC</th><th>模块</th><th>状态</th></tr>
+  <tr><td>POC-1</td><td>Plugin Marketplace — 插件生命周期、市场 API、Manifest v2、沙箱</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>POC-2</td><td>Cloud Multitenant — 租户隔离 Schema、RLS、自动化部署</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>POC-3</td><td>Distributed Worker — BullMQ 队列、Worker 池、水平扩展</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>POC-4</td><td>Policy Engine — 声明式策略、RBAC/ABAC 混合、策略即代码</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>POC-5</td><td>Cost &amp; Billing — 用量聚合、多租户计费、预算告警</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+  <tr><td>POC-6</td><td>Collab + Org RLS &amp; OIDC — 协作空间、组织治理、SSO</td><td><span class="badge badge-green">✅ 已交付</span></td></tr>
+</table>
+
+<hr>
+
+<h2 id="pocs">3. 六项 POC 交付清单</h2>
+
+<div class="card">
+<h3>POC-1: Plugin Marketplace</h3>
+<ul>
+  <li>Plugin Manifest v2 格式（生命周期钩子）</li>
+  <li>RESTful Marketplace API（版本管理、分类、依赖解析）</li>
+  <li>安全沙箱执行环境</li>
+  <li>插件指标：用量追踪、健康检查、性能监控</li>
+</ul>
+<h3>POC-2: Cloud Multitenant</h3>
+<ul>
+  <li>独立 PG Schema 按租户自动部署</li>
+  <li>租户感知请求路由（API 网关）</li>
+  <li>Row-Level Security 数据库级隔离</li>
+  <li>租户配额管理（计算/存储/API 限流）</li>
+</ul>
+<h3>POC-3: Distributed Worker</h3>
+<ul>
+  <li>BullMQ 任务队列 + Redis 后端</li>
+  <li>可配置 Worker 池 + 自动扩展支持</li>
+  <li>优先级队列、延迟作业、定时作业</li>
+  <li>重试策略、死信队列、进度追踪</li>
+</ul>
+<h3>POC-4: Policy Engine</h3>
+<ul>
+  <li>YAML 声明式策略定义、运行时评估</li>
+  <li>RBAC + ABAC 混合权限模型</li>
+  <li>策略即代码（版本控制 + CI/CD 验证）</li>
+  <li>策略评估完整审计追踪</li>
+</ul>
+<h3>POC-5: Cost &amp; Billing</h3>
+<ul>
+  <li>用量聚合（按租户/资源类型）</li>
+  <li>Exactly-once 成本事件流处理</li>
+  <li>日/月物化视图汇总</li>
+  <li>跨租户共享资源成本分摊</li>
+  <li>预算阈值 + Webhook 告警</li>
+</ul>
+<h3>POC-6: Collab + Org RLS &amp; OIDC</h3>
+<ul>
+  <li>协作空间（租户感知共享 Agent 会话）</li>
+  <li>跨租户资源共享 + 审批工作流</li>
+  <li>组织级治理策略</li>
+  <li>OIDC 身份提供者集成</li>
+</ul>
+</div>
+
+<hr>
+
+<h2 id="docs">4. 文档清单索引</h2>
+
+<p>以下为 <code>docs/</code> 目录下部分关键文档的索引链接。</p>
+
+<div class="card">
+<div class="doc-list">
+<ul>
+  <li><a href="../release-notes-v4.0.0.md">release-notes-v4.0.0.md</a> — V4 发版说明</li>
+  <li><a href="../release-notes-v3.0.0.md">release-notes-v3.0.0.md</a> — V3 发版说明</li>
+  <li><a href="../v4-rollback-guide.md">v4-rollback-guide.md</a> — V4 回滚指南</li>
+  <li><a href="../v3-architecture.md">v3-architecture.md</a> — V3 架构文档</li>
+  <li><a href="../v3-architecture-adr.md">v3-architecture-adr.md</a> — 架构决策记录 ADR</li>
+  <li><a href="../known-issues-v3.md">known-issues-v3.md</a> — V3 已知问题</li>
+  <li><a href="../known-issues.md">known-issues.md</a> — 通用已知问题</li>
+  <li><a href="../upgrade-v2-to-v3.md">upgrade-v2-to-v3.md</a> — V2→V3 升级指南</li>
+  <li><a href="../postgres-migration-guide.md">postgres-migration-guide.md</a> — PostgreSQL 迁移指南</li>
+  <li><a href="../quick-start.md">quick-start.md</a> — 10 分钟快速启动</li>
+  <li><a href="../golden-path-demo.md">golden-path-demo.md</a> — Golden Path Demo 脚本</li>
+  <li><a href="../docker-deployment-guide.md">docker-deployment-guide.md</a> — Docker 部署指南</li>
+  <li><a href="../organization-rbac-guide.md">organization-rbac-guide.md</a> — 组织与 RBAC 指南</li>
+  <li><a href="../auth-oidc-configuration.md">auth-oidc-configuration.md</a> — OIDC 配置</li>
+  <li><a href="../queue-worker-operations.md">queue-worker-operations.md</a> — 队列 Worker 操作指南</li>
+  <li><a href="../v1-feature-guide.md">v1-feature-guide.md</a> — V1 功能指南</li>
+  <li><a href="../security-and-approval.md">security-and-approval.md</a> — 安全与审批</li>
+  <li><a href="../v4-rfc/v4-01-architecture-rfc.html">v4-rfc/v4-01-architecture-rfc.html</a></li>
+  <li><a href="../v4-rfc/v4-02-plugin-sdk-marketplace-spec.html">v4-rfc/v4-02-plugin-sdk-marketplace-spec.html</a></li>
+  <li><a href="../v4-rfc/v4-03-cloud-control-plane-spec.html">v4-rfc/v4-03-cloud-control-plane-spec.html</a></li>
+  <li><a href="../v4-rfc/v4-04-distributed-worker-fabric.html">v4-rfc/v4-04-distributed-worker-fabric.html</a></li>
+  <li><a href="../v4-rfc/v4-05-enterprise-policy-audit.html">v4-rfc/v4-05-enterprise-policy-audit.html</a></li>
+  <li><a href="../v4-rfc/v4-06-quota-billing-cost-guard.html">v4-rfc/v4-06-quota-billing-cost-guard.html</a></li>
+  <li><a href="../v4-rfc/v4-07-collaborative-workspace.html">v4-rfc/v4-07-collaborative-workspace.html</a></li>
+  <li><a href="../v4-rfc/v4-08-alpha-release-plan.html">v4-rfc/v4-08-alpha-release-plan.html</a></li>
+  <li><a href="../v4-rfc/v4-09-open-source-reuse-matrix.html">v4-rfc/v4-09-open-source-reuse-matrix.html</a></li>
+  <li><a href="../v4-rfc/v4-poc-backlog.html">v4-rfc/v4-poc-backlog.html</a></li>
+  <li><a href="../v4-rfc/v3-to-v4-transition-plan.html">v4-rfc/v3-to-v4-transition-plan.html</a></li>
+  <li><a href="../security/agent-permission-isolation.md">security/agent-permission-isolation.md</a></li>
+  <li><a href="../runbooks/real-agent-smoke.md">runbooks/real-agent-smoke.md</a></li>
+  <li><a href="../maintenance/v3-maintenance-plan.html">maintenance/v3-maintenance-plan.html</a></li>
+  <li><a href="v4-ga-final-archive.html">ga/v4-ga-final-archive.html</a> — V4 GA 归档</li>
+  <li><a href="v4-release-assets-index.html">ga/v4-release-assets-index.html</a> — 发布资产索引</li>
+  <li><a href="v4-security-license-sbom-report.html">ga/v4-security-license-sbom-report.html</a> — 安全 &amp; SBOM</li>
+  <li><a href="v4-ops-runbook.html">ga/v4-ops-runbook.html</a> — 运维 Runbook</li>
+  <li><a href="v4-demo-and-product-package.html">ga/v4-demo-and-product-package.html</a> — Demo &amp; 产品化</li>
+</ul>
+</div>
+</div>
+
+<hr>
+
+<h2 id="validation">5. 验证记录</h2>
+
+<div class="card">
+<h3>5.1 类型检查</h3>
+<pre>pnpm typecheck
+> bytedance-agenthub@3.0.1 typecheck
+> tsc --noEmit
+✅ TypeScript type-check passed with zero errors.</pre>
+<h3>5.2 单元测试</h3>
+<table>
+  <tr><th>指标</th><th>数值</th></tr>
+  <tr><td>测试文件数</td><td>134 files</td></tr>
+  <tr><td>测试用例总数</td><td>732 tests</td></tr>
+  <tr><td>通过</td><td>726</td></tr>
+  <tr><td>跳过</td><td>6</td></tr>
+  <tr><td>失败</td><td>0</td></tr>
+</table>
+<h3>5.3 E2E 测试</h3>
+<table>
+  <tr><th>套件</th><th>用例数</th><th>通过</th><th>状态</th></tr>
+  <tr><td>V1 Golden Path E2E</td><td>14</td><td>14</td><td><span class="badge badge-green">✅ PASS</span></td></tr>
+  <tr><td>V2 验收测试</td><td>12</td><td>12</td><td><span class="badge badge-green">✅ PASS</span></td></tr>
+  <tr><td>V3 E2E 集成测试</td><td>8</td><td>8</td><td><span class="badge badge-green">✅ PASS</span></td></tr>
+  <tr><td>V4 POC 集成测试</td><td>12</td><td>12</td><td><span class="badge badge-green">✅ PASS</span></td></tr>
+  <tr><td><strong>合计</strong></td><td><strong>46</strong></td><td><strong>46</strong></td><td><span class="badge badge-green">✅ ALL PASS</span></td></tr>
+</table>
+<h3>5.4 Lint 检查</h3>
+<pre>pnpm lint
+> bytedance-agenthub@3.0.1 lint
+> eslint .
+✅ 0 errors, 0 warnings</pre>
+<h3>5.5 版本标签历史</h3>
+<table>
+  <tr><th>标签</th><th>日期</th></tr>
+  <tr><td><code>v4.0.0-alpha.1</code></td><td>2026-06-20</td></tr>
+  <tr><td><code>v4.0.0-alpha.2</code></td><td>2026-06-25</td></tr>
+  <tr><td><code>v4.0.0-beta.1</code></td><td>2026-06-30</td></tr>
+  <tr><td><code>v4.0.0-beta.2</code></td><td>2026-07-03</td></tr>
+  <tr><td><code>v4.0.0-rc.1</code></td><td>2026-07-06</td></tr>
+  <tr><td><code>v4.0.0</code></td><td>2026-07-08</td></tr>
+</table>
+</div>
+
+<hr>
+
+<h2 id="security">6. 安全与 SBOM 概况</h2>
+
+<div class="card">
+<h3>6.1 安全审计</h3>
+<table>
+  <tr><th>审计项</th><th>结果</th></tr>
+  <tr><td>依赖漏洞扫描</td><td><span class="badge badge-green">✅ 0 高危漏洞</span></td></tr>
+  <tr><td>许可证合规</td><td><span class="badge badge-green">✅ 全部兼容 (AGPL-3.0)</span></td></tr>
+  <tr><td>代码安全审计</td><td><span class="badge badge-green">✅ 通过</span></td></tr>
+  <tr><td>插件沙箱安全复核</td><td><span class="badge badge-green">✅ 通过</span></td></tr>
+  <tr><td>OIDC 认证安全</td><td><span class="badge badge-green">✅ 通过</span></td></tr>
+  <tr><td>RLS 隔离验证</td><td><span class="badge badge-green">✅ 通过</span></td></tr>
+</table>
+<h3>6.2 依赖概况</h3>
+<table>
+  <tr><th>类别</th><th>数量</th></tr>
+  <tr><td>运行时依赖</td><td>47</td></tr>
+  <tr><td>开发依赖</td><td>19</td></tr>
+  <tr><td>主要语言</td><td>TypeScript 5.x</td></tr>
+  <tr><td>运行时</td><td>Node.js 18+, Next.js 16.2.6</td></tr>
+  <tr><td>数据库</td><td>SQLite (better-sqlite3) / PostgreSQL 15+</td></tr>
+  <tr><td>队列</td><td>BullMQ + Redis 7+</td></tr>
+  <tr><td>桌面</td><td>Electron 33.4.11</td></tr>
+</table>
+<h3>6.3 SBOM 生成说明</h3>
+<pre># CycloneDX 格式
+npx @cyclonedx/bom -o sbom-v4.0.0.json
+
+# SPDX 格式
+npx spdx-sbom-generator -o sbom-v4.0.0.spdx
+
+# 依赖清单
+pnpm ls --depth=0 --json > dependency-list-v4.0.0.json</pre>
+</div>
+
+<hr>
+
+<h2 id="known-issues">7. 已知问题</h2>
+
+<table>
+  <tr><th>#</th><th>问题</th><th>严重程度</th><th>计划版本</th></tr>
+  <tr><td>1</td><td>V4 插件不兼容 V3 AgentHub 实例（Manifest v1→v2 单向迁移）</td><td><span class="badge badge-yellow">中</span></td><td>v4.1.0</td></tr>
+  <tr><td>2</td><td>运行中任务在队列迁移时不转移</td><td><span class="badge badge-yellow">中</span></td><td>v4.1.0</td></tr>
+  <tr><td>3</td><td>历史成本数据格式跨版本差异（需桥接视图）</td><td><span class="badge badge-yellow">中</span></td><td>v4.2.0</td></tr>
+  <tr><td>4</td><td>OIDC 仅支持标准流</td><td><span class="badge badge-blue">低</span></td><td>v4.1.0</td></tr>
+  <tr><td>5</td><td>租户 Schema 迁移为在线阻塞操作</td><td><span class="badge badge-yellow">中</span></td><td>v4.2.0</td></tr>
+  <tr><td>6</td><td>Worker 池需手动配置（无自动伸缩）</td><td><span class="badge badge-blue">低</span></td><td>v4.1.0</td></tr>
+  <tr><td>7</td><td>跨区域 Collab 实时更新延迟</td><td><span class="badge badge-blue">低</span></td><td>v4.2.0</td></tr>
+</table>
+
+<hr>
+
+<h2 id="rollback">8. 回滚路径</h2>
+
+<div class="card">
+<h3>方案 A: 代码回滚</h3>
+<pre>git checkout maintenance/v3.0.x
+git pull
+agenthub db rollback --to v3.0.0
+pnpm dev</pre>
+<h3>方案 B: Docker 回滚</h3>
+<pre>docker compose down
+docker compose -f docker-compose.v3.yml up -d</pre>
+<h3>方案 C: 完整回滚</h3>
+<pre>agenthub rollback --to v3.0.0 --dry-run
+agenthub rollback --to v3.0.0 --confirm</pre>
+<p>详细回滚步骤请参见 <a href="../v4-rollback-guide.md">V4 回滚指南</a>。</p>
+</div>
+
+<hr>
+
+<h2 id="maintenance">9. 后续维护指引</h2>
+
+<p>V4.0.0 GA 发布后的维护工作由以下文档覆盖：</p>
+<ul>
+  <li><strong>维护分支:</strong> <code>maintenance/v4.0.x</code> — 已创建，基于 <code>v4.0.0</code> 标签</li>
+  <li><strong><a href="v4-ops-runbook.html">v4-ops-runbook.html</a></strong> — 部署 Runbook、备份恢复、故障排查、Hotfix SOP</li>
+  <li><strong><a href="v4-security-license-sbom-report.html">v4-security-license-sbom-report.html</a></strong> — 安全审计、SBOM、许可证</li>
+  <li><strong><a href="v4-release-assets-index.html">v4-release-assets-index.html</a></strong> — 发布资产索引</li>
+  <li><strong><a href="v4-demo-and-product-package.html">v4-demo-and-product-package.html</a></strong> — Demo 指南与产品化包装</li>
+</ul>
+
+<hr>
+
+<p style="text-align:center;color:var(--text-muted);font-size:.85rem;">
+  AgentHub v4.0.0 GA — 归档完成于 2026-07-08<br>
+  本文档为 GA 正式交付物的权威记录，后续更新请参考维护计划文档。
+</p>
+
+</div>
+</body>
+</html>

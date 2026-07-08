@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V5 风险登记册 — Risk Register</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #dc2626; padding-bottom: .5rem; }
+h2 { color: #991b1b; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #fef2f2; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.badge-yellow { background: #fef3c7; color: #92400e; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.risk-high { background: #fee2e2; }
+.risk-mid { background: #fef3c7; }
+.risk-low { background: #d1fae5; }
+</style>
+</head>
+<body>
+
+<h1>V5 风险登记册</h1>
+<p>
+  <span class="badge badge-red">P1 - Pre-RFC 阶段</span>
+  <span class="badge badge-blue">版本: v0.1</span>
+  <span>最后更新: 2026-07-08</span>
+</p>
+
+<p>本文档记录 AgentHub V5 在预研阶段识别的主要风险、未知因素及缓解措施。所有风险按严重程度分级（高/中/低），并指定负责人和截止日期。本文档需在 POC 阶段持续更新。</p>
+
+<h2>1. 风险汇总</h2>
+
+<table>
+<thead><tr><th>ID</th><th>风险描述</th><th>分类</th><th>严重程度</th><th>可能性</th><th>影响</th><th>状态</th></tr></thead>
+<tbody>
+<tr class="risk-high"><td>R-001</td><td>OTel 集成复杂度超出预期，Agent LLM/Tool 调用无法自动 Instrument</td><td>技术</td><td>高</td><td>中</td><td>高</td><td>待评估</td></tr>
+<tr class="risk-high"><td>R-002</td><td>Temporal Server 运维复杂度高，团队缺乏 K8s 运维经验</td><td>运维</td><td>高</td><td>高</td><td>中</td><td>待评估</td></tr>
+<tr class="risk-high"><td>R-003</td><td>Agent 评测标准存在组织争议，团队无法就评分卡达成一致</td><td>组织</td><td>高</td><td>中</td><td>高</td><td>待评估</td></tr>
+<tr class="risk-mid"><td>R-004</td><td>K8s 学习曲线导致 Developer Portal 和 GitOps 交付延迟</td><td>组织</td><td>中</td><td>高</td><td>中</td><td>待评估</td></tr>
+<tr class="risk-mid"><td>R-005</td><td>Trace 数据量大导致 PostgreSQL 存储成本上升或查询性能下降</td><td>性能</td><td>中</td><td>中</td><td>中</td><td>待评估</td></tr>
+<tr class="risk-mid"><td>R-006</td><td>FinOps 成本归属颗粒度争议，无法确定 LLM Token vs Workflow 资源 vs K8s 资源的拆分标准</td><td>组织</td><td>中</td><td>中</td><td>中</td><td>待评估</td></tr>
+<tr class="risk-mid"><td>R-007</td><td>Context Center 数据模型设计过重，导致写入延迟增加</td><td>技术</td><td>中</td><td>中</td><td>中</td><td>待评估</td></tr>
+<tr class="risk-mid"><td>R-008</td><td>V5 增量叠加架构导致版本管理复杂化，分支策略混乱</td><td>流程</td><td>中</td><td>中</td><td>中</td><td>待评估</td></tr>
+<tr class="risk-low"><td>R-009</td><td>Langfuse 自托管版本资源消耗高，非生产环境下 Overhead 过大</td><td>运维</td><td>低</td><td>低</td><td>低</td><td>待评估</td></tr>
+<tr class="risk-low"><td>R-010</td><td>Developer Portal 与 V4 Admin Console 功能重叠，用户体验混乱</td><td>体验</td><td>低</td><td>中</td><td>低</td><td>待评估</td></tr>
+</tbody>
+</table>
+
+<h2>2. 风险详情</h2>
+
+<h3>R-001: OTel 集成复杂度</h3>
+<table>
+<tr><th>属性</th><th>值</th></tr>
+<tr><td>分类</td><td>技术</td></tr>
+<tr><td>严重程度</td><td><span class="badge badge-red">高</span></td></tr>
+<tr><td>描述</td><td>OpenTelemetry 对 LLM 调用和工具调用的自动 Instrumentation 能力有限。LLM Provider 的 JS/Python SDK 可能未内置 OTel 支持，需要手动创建 Span。Agent 上下文传递（Baggage/Context Propagation）在异步执行场景下可能丢失 Trace 关联。</td></tr>
+<tr><td>触发条件</td><td>1) LLM SDK 无 OTel 原生支持 2) 异步 Agent 调用链中 Context Propagation 断裂 3) OTel SDK 版本与 Langfuse 后端版本不兼容</td></tr>
+<tr><td>缓解措施</td><td>1) POC-1 重点验证 OTel 自动 Instrumentation 覆盖率 2) 准备手动 Instrumentation fallback（Wrapper SDK） 3) 定义 V5 Agent Span 语义约定（Semantic Conventions for LLM） 4) 使用 OTel SDK 最新稳定版，锁定 Langfuse 兼容版本</td></tr>
+<tr><td>触发后的应对</td><td>若自动 Instrumentation 覆盖率 &lt; 80%，启动手动 Instrumentation 并行方案，增加 2 周开发周期</td></tr>
+<tr><td>负责人</td><td>TBD (POC-1 Owner)</td></tr>
+<tr><td>截止日期</td><td>POC-1 结束 (2026-08-11)</td></tr>
+</table>
+
+<h3>R-002: Temporal 运维复杂度</h3>
+<table>
+<tr><th>属性</th><th>值</th></tr>
+<tr><td>分类</td><td>运维</td></tr>
+<tr><td>严重程度</td><td><span class="badge badge-red">高</span></td></tr>
+<tr><td>描述</td><td>Temporal Server 需要 Cassandra/PostgreSQL 作为后台存储，需要 K8s 有状态部署，运维复杂度远高于 BullMQ（仅需 Redis）。团队缺乏 Temporal 运维经验。</td></tr>
+<tr><td>触发条件</td><td>1) Temporal Server 部署失败或性能不达标 2) Temporal 版本升级不兼容 3) 自托管 Temporal 的监控告警缺失</td></tr>
+<tr><td>缓解措施</td><td>1) POC-3 前评估 Temporal Cloud vs 自托管方案，做出成本-复杂度权衡 2) 如果自托管，使用 Temporal Helm Chart 官方方案 3) 准备 Docker Compose 开发环境（temporalite）降低本地开发门槛 4) 团队安排 Temporal 培训（1-2 天）</td></tr>
+<tr><td>触发后的应对</td><td>若自托管运维成本超预期，切换到 Temporal Cloud；若 Temporal 整体不可接受，退回 BullMQ + Redis Streams fallback</td></tr>
+<tr><td>负责人</td><td>TBD (POC-3 Owner)</td></tr>
+<tr><td>截止日期</td><td>POC-3 结束 (2026-08-18)</td></tr>
+</table>
+
+<h3>R-003: 评测标准争议</h3>
+<table>
+<tr><th>属性</th><th>值</th></tr>
+<tr><td>分类</td><td>组织</td></tr>
+<tr><td>严重程度</td><td><span class="badge badge-red">高</span></td></tr>
+<tr><td>描述</td><td>Agent 评测的核心困难在于"什么是一个好 Agent"。不同团队（产品、工程、QA、客户成功）对评测数据集、评分维度和通过标准可能有根本性分歧，导致 EvalOps Quality Gate 无法达成共识。</td></tr>
+<tr><td>触发条件</td><td>1) 评测数据集涵盖范围争议 2) 评分卡权重分配无法达成一致 3) 门禁阈值（pass_rate &gt;= 0.95 vs 0.80）分歧</td></tr>
+<tr><td>缓解措施</td><td>1) POC-2 以最小可行评测集启动（5-10 个黄金用例） 2) 评分卡设计允许多维度独立评分而非单一分数 3) Gate 决策设"pass / warn / block"三级而非二元 4) 定期（每 sprint）Review 评测数据集，渐进式扩展</td></tr>
+<tr><td>触发后的应对</td><td>由 Tech Lead 做最终仲裁，设定 v1 评测标准的必须包含项和可选包含项</td></tr>
+<tr><td>负责人</td><td>TBD (POC-2 Owner + Tech Lead)</td></tr>
+<tr><td>截止日期</td><td>POC-2 结束 (2026-08-11)</td></tr>
+</table>
+
+<h3>R-004: K8s 学习曲线</h3>
+<table>
+<tr><th>属性</th><th>值</th></tr>
+<tr><td>分类</td><td>组织</td></tr>
+<tr><td>严重程度</td><td><span class="badge badge-yellow">中</span></td></tr>
+<tr><td>描述</td><td>团队中多数成员无 K8s 生产运维经验。Developer Portal 的 K8s 部署配置、Helm Chart 编写、ArgoCD 管理需要学习成本，可能影响交付进度。</td></tr>
+<tr><td>触发条件</td><td>1) K8s 环境搭建耗时超过 2 周 2) ArgoCD Application 配置错误导致部署失败 3) 团队生产力因 K8s 复杂度下降 30%+</td></tr>
+<tr><td>缓解措施</td><td>1) 提供 Docker Compose 开发/本地部署方案作为 K8s fallback 2) POC-5 使用托管 K8s（EKS/GKE）降低运维复杂度 3) Helm Chart 从社区模板起步，逐步定制 4) 安排 K8s 入门培训（半天）+ ArgoCD 实践 workshop</td></tr>
+<tr><td>触发后的应对</td><td>K8s 部署推迟到 Beta 阶段，Alpha 发布使用 Docker Compose 部署</td></tr>
+<tr><td>负责人</td><td>TBD (POC-5 Owner + DevOps)</td></tr>
+<tr><td>截止日期</td><td>POC-5 结束 (2026-08-25)</td></tr>
+</table>
+
+<h3>R-005: Trace 数据量压力</h3>
+<table>
+<tr><th>属性</th><th>值</th></tr>
+<tr><td>分类</td><td>性能</td></tr>
+<tr><td>严重程度</td><td><span class="badge badge-yellow">中</span></td></tr>
+<tr><td>描述</td><td>每个 Agent Run 可能产生 10-50 个 Span，Span 包含 LLM 输入/输出全文。单日数千次 Run 可能导致 PostgreSQL 存储快速增长，查询性能下降。</td></tr>
+<tr><td>触发条件</td><td>1) 日增数据超过 100GB 2) Trace/Span 查询响应 &gt; 5s 3) PostgreSQL 磁盘使用率 &gt; 80%</td></tr>
+<tr><td>缓解措施</td><td>1) OTel Collector 配置采样策略（头部采样 / 尾部采样） 2) Span input/output 字段使用独立表或对象存储（大字段分离） 3) 实施 TTL 数据清理（traces/spans 保留 90 天） 4) 按月分区 + 定时 DROP 过期分区</td></tr>
+<tr><td>触发后的应对</td><td>搬迁 Trace/Span 数据到 ClickHouse / TimescaleDB，PostgreSQL 保留近期热数据</td></tr>
+<tr><td>负责人</td><td>TBD (Backend Team)</td></tr>
+<tr><td>截止日期</td><td>Alpha+2 周</td></tr>
+</table>
+
+<h3>R-006: FinOps 成本归属争议</h3>
+<table>
+<tr><th>属性</th><th>值</th></tr>
+<tr><td>分类</td><td>组织</td></tr>
+<tr><td>严重程度</td><td><span class="badge badge-yellow">中</span></td></tr>
+<tr><td>描述</td><td>Agent 执行成本涉及 LLM Token、Temporal Workflow 时长、K8s Pod 资源三个维度。不同 stakeholder 对成本归因的颗粒度和拆分方式可能有不同诉求，导致 FinOps 模块需求蔓延。</td></tr>
+<tr><td>触发条件</td><td>1) 无法确定成本归因的 primary dimension 2) 各团队对成本分摊方式有分歧 3) 需求范围不断膨胀</td></tr>
+<tr><td>缓解措施</td><td>1) POC-6 限定成本归因范围为 LLM Token 成本 + Workflow 执行时长 2) K8s 资源成本作为 Phase 2 3) 采用先上报后归因的架构（raw cost events - aggregation pipeline） 4) 成本数据标记 owner_id / project_id，支持灵活拆分</td></tr>
+<tr><td>触发后的应对</td><td>FinOps POC 通过后，由产品 Owner 确定 v1 归因模型，争议项推迟到 v5.1</td></tr>
+<tr><td>负责人</td><td>TBD (POC-6 Owner + Product)</td></tr>
+<tr><td>截止日期</td><td>POC-6 结束 (2026-09-01)</td></tr>
+</table>
+
+<h3>R-007: Context Center 性能</h3>
+<table>
+<tr><th>属性</th><th>值</th></tr>
+<tr><td>分类</td><td>技术</td></tr>
+<tr><td>严重程度</td><td><span class="badge badge-yellow">中</span></td></tr>
+<tr><td>描述</td><td>Context Center 提供版本化上下文、JSONB 查询和 TTL GC。如果版本链过长或 JSONB 数据量过大，读写延迟可能影响 Agent 执行性能。</td></tr>
+<tr><td>触发条件</td><td>1) 上下文字段 &gt; 10MB JSONB 2) 版本链深度 &gt; 100 版本 3) 并发读写冲突导致锁等待</td></tr>
+<tr><td>缓解措施</td><td>1) 大上下文使用 Object Store 引用而非内联 JSONB 2) 版本链限制 max_version（默认 20），超限后压缩 3) 写操作使用异步写入 + 读操作使用 Redis 缓存 4) TTL GC 使用后台定时任务，不阻塞 Runner</td></tr>
+<tr><td>触发后的应对</td><td>Context Center 降级为无版本模式（仅保留 latest），恢复性能后再启用版本化</td></tr>
+<tr><td>负责人</td><td>TBD (Backend Team)</td></tr>
+<tr><td>截止日期</td><td>Alpha+4 周</td></tr>
+</table>
+
+<h3>R-008: 版本管理复杂度</h3>
+<table>
+<tr><th>属性</th><th>值</th></tr>
+<tr><td>分类</td><td>流程</td></tr>
+<tr><td>严重程度</td><td><span class="badge badge-yellow">中</span></td></tr>
+<tr><td>描述</td><td>V5 作为 V4 的增量叠加，代码在同一个仓库中开发。如果分支策略不明确，可能出现 V4 hotfix 阻塞 V5 开发，或 V5 代码意外进入 V4 发布线的情况。</td></tr>
+<tr><td>触发条件</td><td>1) V4 和 V5 代码冲突频繁 2) V5 Feature Flag 误开启导致线上问题 3) 发布流程混乱</td></tr>
+<tr><td>缓解措施</td><td>1) V5 代码放在 <code>modules/v5/</code> 目录下，与 V4 物理隔离 2) V4 hotfix 优先合并到 main，再 cherry-pick 到 V5 branch 3) Feature Flag 默认关闭，且 Flag 检测代码有独立测试 4) CI 中增加 V5 Flag 关闭状态的兼容性测试</td></tr>
+<tr><td>触发后的应对</td><td>如果分支冲突持续，考虑 V5 独立 repository + monorepo 共享核心库</td></tr>
+<tr><td>负责人</td><td>Tech Lead</td></tr>
+<tr><td>截止日期</td><td>Alpha 启动前</td></tr>
+</table>
+
+<h2>3. 未知因素 (Unknowns)</h2>
+
+<table>
+<thead><tr><th>ID</th><th>未知因素</th><th>相关方向</th><th>预期通过以下方式来消除</th></tr></thead>
+<tbody>
+<tr><td>U-001</td><td>OTel SDK 对 LLM Provider SDK 的 Instrumentation 覆盖率</td><td>Trace</td><td>POC-1 实际测试 OpenAI / Anthropic / 自部署 LLM SDK</td></tr>
+<tr><td>U-002</td><td>Temporal Server 在目标 K8s 环境上的性能基线</td><td>Workflow</td><td>POC-3 使用 k6 压测 Temporal Workflow 吞吐量</td></tr>
+<tr><td>U-003</td><td>评测数据集能否覆盖生产环境的 edge cases</td><td>Eval</td><td>POC-2 后收集 production trace 补充评测集</td></tr>
+<tr><td>U-004</td><td>K8s 集群在当前 IT 环境中的可用性和权限</td><td>K8s/GitOps</td><td>POC-5 前与 DevOps/Infra 团队确认 K8s 资源</td></tr>
+<tr><td>U-005</td><td>Langfuse 自托管版本在大规模 Trace 下的稳定性</td><td>Trace</td><td>POC-1 使用 10x 预期负载测试 Langfuse</td></tr>
+</tbody>
+</table>
+
+<h2>4. 风险缓解时间线</h2>
+
+<table>
+<thead><tr><th>ID</th><th>缓解措施</th><th>负责人</th><th>截止日期</th><th>优先级</th></tr></thead>
+<tbody>
+<tr><td>R-001</td><td>OTel 自动/手动 Instrumentation 验证 (POC-1)</td><td>POC-1 Owner</td><td>2026-08-11</td><td>P0</td></tr>
+<tr><td>R-003</td><td>评测数据集 v1 定义 + 评分卡共识</td><td>POC-2 Owner + Tech Lead</td><td>2026-08-11</td><td>P0</td></tr>
+<tr><td>R-002</td><td>Temporal Cloud vs 自托管决策 + POC 验证</td><td>POC-3 Owner</td><td>2026-08-18</td><td>P0</td></tr>
+<tr><td>R-004</td><td>K8s 可用性确认 + 培训</td><td>POC-5 Owner + DevOps</td><td>2026-08-25</td><td>P1</td></tr>
+<tr><td>R-008</td><td>分支策略 + 目录结构规范</td><td>Tech Lead</td><td>2026-08-01</td><td>P1</td></tr>
+<tr><td>R-005</td><td>Trace 数据量预估 + 分区策略实施</td><td>Backend Team</td><td>2026-09-01</td><td>P1</td></tr>
+<tr><td>R-006</td><td>成本归因范围定义 + POC 验证</td><td>POC-6 Owner + Product</td><td>2026-09-01</td><td>P1</td></tr>
+<tr><td>R-007</td><td>Context 性能基准测试 + 优化</td><td>Backend Team</td><td>2026-10-01</td><td>P2</td></tr>
+<tr><td>R-009</td><td>Langfuse 资源消耗评估 + 轻量替代方案</td><td>POC-1 Owner</td><td>2026-08-11</td><td>P2</td></tr>
+<tr><td>R-010</td><td>Developer Portal 与 Admin Console 导航整合方案</td><td>FE Team</td><td>2026-11-01</td><td>P2</td></tr>
+</tbody>
+</table>
+
+<h2>5. 风险升级流程</h2>
+<ol>
+  <li><strong>发现风险</strong> — 任何人通过 GitHub Issue 提交（标签: <code>v5-risk</code>）</li>
+  <li><strong>分类定级</strong> — Tech Lead + Security/Infra 在 48h 内评估严重程度</li>
+  <li><strong>分配负责人</strong> — 根据分类分配至对应 POC Owner 或团队</li>
+  <li><strong>制定缓解计划</strong> — 负责人 1 周内提交缓解方案 PR（更新本文档）</li>
+  <li><strong>验证关闭</strong> — 缓解措施在 POC 或 Alpha 阶段验证，由 Tech Lead 确认关闭</li>
+</ol>
+
+<h2>6. 风险登记册维护策略</h2>
+<ul>
+  <li><strong>更新频率:</strong> 每 Sprint 结束（2 周）Review 并更新</li>
+  <li><strong>POC 阶段:</strong> 每个 POC 完成后，更新对应风险的状态和缓解措施有效性</li>
+  <li><strong>里程碑回顾:</strong> Alpha / Beta / GA 前做完整风险重评估</li>
+  <li><strong>责任:</strong> Tech Lead 负责登记册的准确性和及时更新</li>
+</ul>
+
+</body>
+</html>

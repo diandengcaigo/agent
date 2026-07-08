@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentHub v4.0.0 — 运维 Runbook</title>
+  <style>
+    :root { --bg: #f8fafc; --card: #ffffff; --accent: #2563eb; --accent-light: #dbeafe; --text: #1e293b; --text-muted: #64748b; --border: #e2e8f0; --success: #16a34a; --warning: #d97706; --danger: #dc2626; }
+    body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; }
+    h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+    th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+    code { background: #f1f5f9; padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+    .badge { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-blue { background: var(--accent-light); color: #1d4ed8; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 0.8em; font-weight: 600; }
+    .tag-urgent { background: #e63946; color: white; }
+    .tag-monthly { background: #457b9d; color: white; }
+    .sla { background: #2a9d8f; color: white; padding: 2px 8px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<h1>⚙️ AgentHub v4.0.0 — 运维 Runbook</h1>
+
+<div class="card">
+<p><strong>分支:</strong> <code>maintenance/v4.0.x</code> &nbsp;|&nbsp; <strong>最后更新:</strong> 2026-07-08</p>
+</div>
+
+<h2>1. 部署 Runbook</h2>
+
+<div class="card">
+
+<h3>1.1 本地开发部署</h3>
+<pre># 1. 克隆仓库
+git clone https://github.com/bitdance/agenthub.git
+cd agenthub
+
+# 2. 安装依赖
+corepack pnpm install
+
+# 3. 配置环境变量
+cp .env.example .env.local
+# 编辑 .env.local 填入必要配置
+
+# 4. 运行开发服务器
+pnpm dev
+# 默认监听 http://localhost:3000</pre>
+
+<h3>1.2 Docker 部署 (V3 Compose)</h3>
+<pre># 使用 V3 Docker Compose 配置
+docker compose -f docker-compose.v3.yml up -d
+
+# 查看日志
+docker compose -f docker-compose.v3.yml logs -f
+
+# 停止服务
+docker compose -f docker-compose.v3.yml down</pre>
+
+<h3>1.3 Electron 桌面部署</h3>
+<pre># 构建桌面应用
+pnpm electron:build
+
+# 产物位于 release/ 目录
+# Windows: AgentHub Setup 2.0.0.exe
+# macOS: AgentHub-2.0.0-arm64.dmg</pre>
+
+<h3>1.4 PostgreSQL 生产部署</h3>
+<pre># 1. 确保 PostgreSQL 15+ 运行中
+# 2. 配置环境变量
+export DB_TYPE=postgres
+export DATABASE_URL=postgresql://user:pass@localhost:5432/agenthub
+
+# 3. 运行数据库迁移
+pnpm db:push
+
+# 4. 启动应用 (生产模式)
+pnpm build:server
+pnpm start</pre>
+
+</div>
+
+<h2>2. 备份恢复</h2>
+
+<div class="card">
+
+<h3>2.1 SQLite 备份</h3>
+<pre># 备份
+cp .agenthub-data/agenthub.db .agenthub-data/agenthub.db.$(date +%Y%m%d_%H%M%S).bak
+
+# 恢复
+cp .agenthub-data/agenthub.db.bak .agenthub-data/agenthub.db</pre>
+
+<h3>2.2 PostgreSQL 备份</h3>
+<pre># 全库备份
+pg_dump -Fc -f agenthub_v4_backup_$(date +%Y%m%d).dump agenthub
+
+# 恢复
+pg_restore -d agenthub agenthub_v4_backup_20260708.dump
+
+# Tenant-aware 备份 (逐个租户)
+agenthub cloud tenant backup --all --output-dir ./tenant-backups/</pre>
+
+<h3>2.3 Worker 队列数据</h3>
+<pre># Redis RDB 快照备份
+redis-cli SAVE
+cp /var/lib/redis/dump.rdb redis-backup-$(date +%Y%m%d).rdb
+
+# 导出队列任务
+agenthub queue export --queue all --format json</pre>
+
+</div>
+
+<h2>3. 故障排查</h2>
+
+<div class="card">
+
+<h3>3.1 服务无法启动</h3>
+<table>
+  <tr><th>症状</th><th>可能原因</th><th>解决步骤</th></tr>
+  <tr>
+    <td>端口 3000 被占用</td>
+    <td>其他进程占用端口</td>
+    <td><code>lsof -i :3000</code> → <code>kill &lt;PID&gt;</code></td>
+  </tr>
+  <tr>
+    <td>SQLite 数据库损坏</td>
+    <td>异常退出导致 WAL 不一致</td>
+    <td><code>pnpm exec better-sqlite3 .agenthub-data/agenthub.db "PRAGMA integrity_check;"</code><br>使用备份恢复</td>
+  </tr>
+  <tr>
+    <td>PostgreSQL 连接失败</td>
+    <td>DATABASE_URL 配置错误 / PG 未启动</td>
+    <td>检查环境变量；<code>psql $DATABASE_URL</code> 测试连接</td>
+  </tr>
+  <tr>
+    <td>Redis 连接失败</td>
+    <td>BullMQ 需要 Redis 7+</td>
+    <td><code>redis-cli ping</code> → 检查防火墙 / 配置</td>
+  </tr>
+</table>
+
+<h3>3.2 BullMQ Worker 问题</h3>
+<table>
+  <tr><th>症状</th><th>可能原因</th><th>解决步骤</th></tr>
+  <tr><td>任务一直 pending</td><td>Worker 未启动或崩溃</td><td><code>agenthub queue health</code> → 重启 Worker</td></tr>
+  <tr><td>任务一直 failed</td><td>执行错误或重试耗尽</td><td><code>agenthub queue failed --queue &lt;name&gt;</code> → 查看错误日志 → 修复后 <code>agenthub queue retry</code></td></tr>
+  <tr><td>队列堆积</td><td>Worker 池不足</td><td>增加 <code>concurrency</code> 或添加更多 Worker 实例</td></tr>
+  <tr><td>Stalled job 误报</td><td>长时间运行任务</td><td>调整 <code>stalledInterval</code> 配置</td></tr>
+</table>
+
+<h3>3.3 插件 Marketplace 问题</h3>
+<table>
+  <tr><th>症状</th><th>可能原因</th><th>解决步骤</th></tr>
+  <tr><td>插件安装失败</td><td>Manifest v1 不兼容</td><td>迁移到 Manifest v2: <code>agenthub plugin migrate-manifests</code></td></tr>
+  <tr><td>插件运行异常</td><td>沙箱资源不足</td><td>调整插件配额配置</td></tr>
+</table>
+
+<h3>3.4 日志查看</h3>
+<pre># 开发日志
+tail -f .agenthub-dev.out.log
+
+# Docker 日志
+docker compose -f docker-compose.v3.yml logs -f app
+
+# BullMQ 队列日志
+agenthub queue logs --tail 100
+
+# Postgres 慢查询日志
+tail -f /var/log/postgresql/postgresql-15-main.log</pre>
+
+</div>
+
+<h2>4. Hotfix SOP</h2>
+
+<div class="card">
+
+<h3>4.1 分支策略</h3>
+<pre>
+main                        ← 主线开发
+  └── maintenance/v4.0.x    ← 维护分支 (长期)
+       └── hotfix/*          ← 临时 hotfix 分支
+       └── release/v4.0.x   ← 发布候选
+            └── v4.0.x       ← Git Tag</pre>
+
+<h3>4.2 Hotfix 流程</h3>
+<ol>
+  <li>从 <code>maintenance/v4.0.x</code> 创建 hotfix 分支: <code>git checkout -b hotfix/&lt;issue-description&gt;</code></li>
+  <li>修复代码并提交</li>
+  <li>运行 typecheck: <code>pnpm typecheck</code></li>
+  <li>运行测试: <code>pnpm test</code></li>
+  <li>合并回 <code>maintenance/v4.0.x</code>: <code>git checkout maintenance/v4.0.x && git merge --no-ff hotfix/&lt;description&gt;</code></li>
+  <li>创建 tag: <code>git tag v4.0.x</code></li>
+  <li>删除 hotfix 分支</li>
+</ol>
+
+<h3>4.3 Patch 频率</h3>
+<table>
+  <tr><th>类型</th><th>频率</th><th>SLA</th></tr>
+  <tr><td><span class="tag tag-urgent">紧急</span></td><td>按需 (7 天内)</td><td>7 天</td></tr>
+  <tr><td><span class="tag tag-monthly">月度</span></td><td>每月第一个工作日</td><td>—</td></tr>
+</table>
+
+<h3>4.4 安全修复</h3>
+<ul>
+  <li>CVSS ≥ 7.0: <span class="sla">7 天 SLA</span></li>
+  <li>CVSS 4.0–6.9: 月度窗口</li>
+  <li>CVSS &lt; 4.0: 下个版本</li>
+  <li>安全 hotfix 需额外进行安全审计后再合并</li>
+</ul>
+
+<h3>4.5 回归矩阵</h3>
+<table>
+  <tr><th>检查项</th><th>命令</th><th>最低要求</th></tr>
+  <tr><td>TypeScript 编译</td><td><code>pnpm typecheck</code></td><td>0 errors</td></tr>
+  <tr><td>Lint</td><td><code>pnpm lint</code></td><td>0 errors, 0 warnings</td></tr>
+  <tr><td>单元测试</td><td><code>pnpm test</code></td><td>全部 PASS</td></tr>
+  <tr><td>E2E 测试</td><td><code>pnpm e2e</code></td><td>全部 PASS</td></tr>
+</table>
+
+<h3>4.6 发布 Checklist</h3>
+<ol>
+  <li>☐ 确认 <code>package.json</code> 版本号已更新</li>
+  <li>☐ 运行完整回归矩阵</li>
+  <li>☐ 更新 CHANGELOG / 发布说明</li>
+  <li>☐ 从 <code>maintenance/v4.0.x</code> 创建 <code>release/v4.0.x</code> 分支</li>
+  <li>☐ 在 release 分支上运行 CI</li>
+  <li>☐ CI 通过后打 tag <code>v4.0.x</code></li>
+  <li>☐ 推送 tag: <code>git push origin v4.0.x</code></li>
+  <li>☐ 合并 maintenance 分支到 main（如有必要）</li>
+</ol>
+
+</div>
+
+<h2>5. 监控与告警</h2>
+
+<div class="card">
+
+<h3>5.1 健康检查端点</h3>
+<pre># API 健康检查
+curl http://localhost:3000/api/console/health
+
+# BullMQ Worker 健康
+agenthub queue health
+
+# Plugin 健康
+agenthub plugin health --check-all</pre>
+
+<h3>5.2 关键指标</h3>
+<table>
+  <tr><th>指标</th><th>检查方式</th><th>告警阈值</th></tr>
+  <tr><td>队列深度</td><td><code>agenthub queue stats</code></td><td>&gt; 1000 pending jobs</td></tr>
+  <tr><td>Worker 存活</td><td><code>agenthub queue health</code></td><td>Worker count = 0</td></tr>
+  <tr><td>插件错误率</td><td><code>agenthub plugin metrics</code></td><td>&gt; 5% 错误率</td></tr>
+  <tr><td>API 错误率</td><td>反向代理日志分析</td><td>&gt; 1% 5xx 响应</td></tr>
+  <tr><td>PG 连接数</td><td><code>SELECT count(*) FROM pg_stat_activity</code></td><td>&gt; 80% 最大连接</td></tr>
+</table>
+
+</div>
+
+<hr>
+
+<p style="text-align:center;color:var(--text-muted);font-size:.85rem;">
+  AgentHub v4.0.0 — 运维 Runbook &nbsp;|&nbsp; 2026-07-08<br>
+  Maintained by AgentHub DevOps — Nous Research
+</p>
+
+</div>
+</body>
+</html>

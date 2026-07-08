@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V5 Data Model &amp; Migration — 数据模型与迁移</title>
+<style>
+body { font-family: sans-serif; max-width: 1100px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #2563eb; padding-bottom: .5rem; }
+h2 { color: #1e40af; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #eff6ff; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 1rem; border-radius: 6px; overflow-x: auto; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-yellow { background: #fef3c7; color: #92400e; }
+.badge-purple { background: #ede9fe; color: #5b21b6; }
+.schema { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin: 1rem 0; font-family: monospace; white-space: pre; overflow-x: auto; }
+.note { background: #fffbeb; border-left: 4px solid #f59e0b; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.warn { background: #fef2f2; border-left: 4px solid #dc2626; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.ok { background: #f0fdf4; border-left: 4px solid #10b981; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<h1>V5 Data Model &amp; Migration</h1>
+<p>
+  <span class="badge badge-blue">RFC</span>
+  <span class="badge badge-yellow">状态: 草案</span>
+  <span class="badge badge-purple">版本: v0.2</span>
+  <span>最后更新: 2026-07-08</span>
+</p>
+
+<p>本文档定义 V5 新增的数据模型（表结构、索引、关系）以及 V4-V5 的迁移策略。V5 在 V4 已有的 PostgreSQL schema 上增加 5 个核心新表，不修改 V4 现有表结构。</p>
+
+<h2>1. 新增表总览</h2>
+
+<table>
+<thead><tr><th>表名</th><th>用途</th><th>预估数据量</th><th>TTL</th><th>分区键</th></tr></thead>
+<tbody>
+<tr><td><code>traces</code></td><td>Agent 执行 Trace 根记录</td><td>~1000/日 - 100 万/年</td><td>90 天</td><td>project_id, created_at</td></tr>
+<tr><td><code>spans</code></td><td>Trace 下的 Span 详细记录</td><td>~5000/日 - 500 万/年</td><td>90 天</td><td>trace_id, created_at</td></tr>
+<tr><td><code>eval_results</code></td><td>评测结果存储</td><td>~200/日 - 20 万/年</td><td>180 天</td><td>eval_run_id</td></tr>
+<tr><td><code>workflow_executions</code></td><td>Temporal Workflow 执行记录</td><td>~500/日 - 50 万/年</td><td>365 天</td><td>workflow_type, created_at</td></tr>
+<tr><td><code>contexts</code></td><td>Agent 上下文存储</td><td>~1000/日 - 100 万/年</td><td>7 天 (自动 GC)</td><td>run_id, agent_id</td></tr>
+</tbody>
+</table>
+
+<h2>2. 表结构定义</h2>
+
+<h3>2.1 <code>traces</code> — Trace 表</h3>
+
+<div class="schema">
+CREATE TABLE traces (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    trace_id        VARCHAR(64) NOT NULL UNIQUE,   -- OTel TraceId (hex)
+    project_id      UUID NOT NULL REFERENCES projects(id),
+    run_id          UUID REFERENCES runs(id),       -- V4 runs.id (nullable)
+    agent_id        VARCHAR(128),                    -- Agent identifier
+    model           VARCHAR(64),                     -- LLM model name
+    status          VARCHAR(16) NOT NULL DEFAULT 'pending',
+                    -- pending | running | completed | failed | cancelled
+    root_span_id    VARCHAR(64),                     -- Root Span ID
+    start_time      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    end_time        TIMESTAMPTZ,
+    duration_ms     BIGINT,                          -- duration (ms)
+    total_tokens    INTEGER,                         -- total tokens
+    total_cost      DECIMAL(12,6),                   -- cost (USD)
+    attributes      JSONB DEFAULT '{}',              -- OTel Attributes
+    resource        JSONB DEFAULT '{}',              -- OTel Resource
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_traces_project_time ON traces(project_id, created_at DESC);
+CREATE INDEX idx_traces_trace_id ON traces(trace_id);
+CREATE INDEX idx_traces_run_id ON traces(run_id);
+CREATE INDEX idx_traces_status ON traces(status);
+</div>
+
+<h3>2.2 <code>spans</code> — Span 表</h3>
+
+<div class="schema">
+CREATE TABLE spans (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    span_id         VARCHAR(64) NOT NULL UNIQUE,    -- OTel SpanId (hex)
+    trace_id        VARCHAR(64) NOT NULL REFERENCES traces(trace_id),
+    parent_span_id  VARCHAR(64),                     -- parent Span ID
+    name            VARCHAR(256) NOT NULL,            -- Span name
+    span_kind       VARCHAR(16) NOT NULL DEFAULT 'internal',
+                    -- internal | server | client | producer | consumer | llm | tool
+    status_code     VARCHAR(16) NOT NULL DEFAULT 'unset',
+                    -- unset | ok | error
+    status_message  TEXT,
+    start_time      TIMESTAMPTZ NOT NULL,
+    end_time        TIMESTAMPTZ,
+    duration_ms     BIGINT,
+    attributes      JSONB DEFAULT '{}',              -- Span Attributes
+    events          JSONB DEFAULT '[]',               -- Span Events
+    links           JSONB DEFAULT '[]',               -- Span Links
+    input           TEXT,                              -- LLM/tool input (optional)
+    output          TEXT,                              -- LLM/tool output (optional)
+    token_count     JSONB DEFAULT '{}',               -- {input: N, output: N, total: N}
+    cost            DECIMAL(12,6),                    -- per-span cost
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_spans_trace_id ON spans(trace_id);
+CREATE INDEX idx_spans_parent_span ON spans(parent_span_id);
+CREATE INDEX idx_spans_name ON spans(name);
+CREATE INDEX idx_spans_time ON spans(start_time DESC);
+CREATE INDEX idx_spans_attributes ON spans USING GIN(attributes);
+</div>
+
+<h3>2.3 <code>eval_results</code> — 评测结果表</h3>
+
+<div class="schema">
+CREATE TABLE eval_results (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    eval_run_id     VARCHAR(64) NOT NULL,             -- evaluation run id
+    project_id      UUID NOT NULL REFERENCES projects(id),
+    agent_version   VARCHAR(128),                     -- Agent version / Git SHA
+    dataset_name    VARCHAR(256) NOT NULL,             -- dataset name
+    dataset_version VARCHAR(64),
+    total_cases     INTEGER NOT NULL,                  -- total cases
+    passed_cases    INTEGER NOT NULL,                  -- passed cases
+    failed_cases    INTEGER NOT NULL,                  -- failed cases
+    pass_rate       DECIMAL(5,4),                      -- pass rate (0.0000 ~ 1.0000)
+    scores          JSONB DEFAULT '{}',                -- scorecard {accuracy, recall, ...}
+    failures        JSONB DEFAULT '[]',                -- failure details
+    triggered_by    VARCHAR(64),                       -- trigger: ci | manual | cron
+    ci_pipeline_id  VARCHAR(128),                      -- CI Pipeline ID
+    ci_job_id       VARCHAR(128),                      -- CI Job ID
+    status          VARCHAR(16) NOT NULL DEFAULT 'pending',
+                    -- pending | running | completed | failed
+    gate_decision   VARCHAR(8),                        -- pass | block | skip
+    started_at      TIMESTAMPTZ,
+    completed_at    TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_eval_results_project ON eval_results(project_id, created_at DESC);
+CREATE INDEX idx_eval_results_dataset ON eval_results(dataset_name, dataset_version);
+CREATE INDEX idx_eval_results_gate ON eval_results(gate_decision);
+CREATE INDEX idx_eval_results_agent_version ON eval_results(agent_version);
+</div>
+
+<h3>2.4 <code>workflow_executions</code> — 工作流执行表</h3>
+
+<div class="schema">
+CREATE TABLE workflow_executions (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workflow_id     VARCHAR(128) NOT NULL,             -- Temporal Workflow ID
+    run_id          VARCHAR(128) NOT NULL,             -- Temporal Run ID
+    project_id      UUID NOT NULL REFERENCES projects(id),
+    workflow_type   VARCHAR(128) NOT NULL,             -- Workflow Type
+    workflow_name   VARCHAR(256),
+    status          VARCHAR(16) NOT NULL DEFAULT 'running',
+                    -- running | completed | failed | timed_out | cancelled | terminated
+    input           JSONB,
+    output          JSONB,
+    result          JSONB,
+    start_time      TIMESTAMPTZ NOT NULL,
+    end_time        TIMESTAMPTZ,
+    duration_ms     BIGINT,
+    retry_count     INTEGER DEFAULT 0,
+    error_message   TEXT,
+    temporal_namespace VARCHAR(128),
+    temporal_task_queue VARCHAR(128),
+    parent_workflow_id  VARCHAR(128),                  -- parent workflow
+    attributes      JSONB DEFAULT '{}',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_workflow_project ON workflow_executions(project_id, created_at DESC);
+CREATE INDEX idx_workflow_type ON workflow_executions(workflow_type, status);
+CREATE INDEX idx_workflow_temporal_id ON workflow_executions(workflow_id, run_id);
+CREATE UNIQUE INDEX idx_workflow_temporal_unique ON workflow_executions(workflow_id, run_id);
+</div>
+
+<h3>2.5 <code>contexts</code> — 上下文表</h3>
+
+<div class="schema">
+CREATE TABLE contexts (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    context_key     VARCHAR(256) NOT NULL,             -- context key (run_id:agent_id:type)
+    run_id          UUID REFERENCES runs(id),
+    agent_id        VARCHAR(128),
+    context_type    VARCHAR(32) NOT NULL,
+                    -- memory | knowledge | tool_cache | conversation
+    version         INTEGER NOT NULL DEFAULT 1,        -- version (incrementing)
+    data            JSONB NOT NULL DEFAULT '{}',        -- context data
+    summary         TEXT,                               -- summary (for retrieval)
+    token_count     INTEGER,                            -- token count
+    size_bytes      BIGINT,                             -- data size
+    ttl_seconds     INTEGER DEFAULT 86400,              -- TTL (default 24h)
+    expires_at      TIMESTAMPTZ,                        -- expiry time
+    parent_version  INTEGER,                            -- previous version
+    is_latest       BOOLEAN DEFAULT true,               -- latest version flag
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_contexts_key ON contexts(context_key, version DESC);
+CREATE INDEX idx_contexts_run ON contexts(run_id);
+CREATE INDEX idx_contexts_type ON contexts(context_type);
+CREATE INDEX idx_contexts_expires ON contexts(expires_at) WHERE expires_at IS NOT NULL;
+CREATE INDEX idx_contexts_latest ON contexts(is_latest) WHERE is_latest = true;
+</div>
+
+<h2>3. V4 表变更</h2>
+
+<div class="ok">
+<h3>V4 表无破坏性变更</h3>
+<p>V5 <strong>不会</strong>修改 V4 现有的任何表结构（runs, tasks, plugins, orgs, users, etc.）。V5 新增表通过外键（如 <code>traces.run_id - runs.id</code>）与 V4 表建立引用关系，均为可选（nullable），不强制 V4 数据存在。</p>
+</div>
+
+<p>以下为 V4 表上新增的索引（可选，提升性能）：</p>
+
+<div class="schema">
+-- V4 表可选新增索引 (V5 优化)
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_runs_id_project ON runs(id, project_id);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_tasks_run_id ON tasks(run_id);
+</div>
+
+<h2>4. V4 - V5 迁移策略</h2>
+
+<h3>4.1 迁移原则</h3>
+<ol>
+  <li><strong>零停机:</strong> V5 新表创建和 V4 schema 变更均在后台执行，不锁定 V4 表</li>
+  <li><strong>向后兼容:</strong> V4 API 和 Worker 不受 V5 表影响</li>
+  <li><strong>渐进式采用:</strong> V5 功能按月启用，每个功能独立 Feature Flag 控制</li>
+  <li><strong>可回滚:</strong> 每个迁移步骤均有对应的回滚脚本</li>
+</ol>
+
+<h3>4.2 迁移步骤</h3>
+
+<table>
+<thead><tr><th>步骤</th><th>操作</th><th>SQL/脚本</th><th>风险</th><th>回滚</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>创建 V5 新表</td><td><code>CREATE TABLE IF NOT EXISTS ...</code></td><td>低</td><td><code>DROP TABLE ... CASCADE</code></td></tr>
+<tr><td>2</td><td>创建 V5 索引</td><td><code>CREATE INDEX CONCURRENTLY</code></td><td>低</td><td><code>DROP INDEX CONCURRENTLY</code></td></tr>
+<tr><td>3</td><td>V4 表新增可选索引</td><td><code>CREATE INDEX CONCURRENTLY IF NOT EXISTS</code></td><td>低</td><td><code>DROP INDEX CONCURRENTLY</code></td></tr>
+<tr><td>4</td><td>部署 OTel Collector + Langfuse</td><td>Helm Chart / Docker Compose</td><td>中</td><td>Helm uninstall</td></tr>
+<tr><td>5</td><td>启用 Trace 写入 (Feature Flag)</td><td>配置切换</td><td>中</td><td>关闭 Feature Flag</td></tr>
+<tr><td>6</td><td>部署 Temporal Server</td><td>Helm Chart / Temporal Cloud</td><td>中</td><td>Temporal Server 下线</td></tr>
+<tr><td>7</td><td>迁移审批链至 Temporal</td><td>代码迁移 + 数据回填</td><td>高</td><td>回退 V4 BullMQ 审批</td></tr>
+<tr><td>8</td><td>部署 Eval Runner</td><td>CI 配置 + 容器部署</td><td>中</td><td>禁用 Quality Gate</td></tr>
+<tr><td>9</td><td>启用 Context Center</td><td>Feature Flag 控制</td><td>中</td><td>关闭 Context 写入</td></tr>
+<tr><td>10</td><td>部署 Developer Portal</td><td>Next.js Route 添加</td><td>低</td><td>隐藏 Portal 路由</td></tr>
+</tbody>
+</table>
+
+<h3>4.3 Data Backfill 策略</h3>
+
+<div class="note">
+<p><strong>V5 backfill 范围:</strong> V5 不需要 V4 历史数据的完整 backfill。但以下场景需要选择性回填：</p>
+<ul>
+  <li><strong>Traces:</strong> 不 backfill V4 历史 Run。V5 上线后的新 Run 自动生成 Trace。如需回溯，可在 Langfuse 中手动导入。</li>
+  <li><strong>Eval Results:</strong> V4 已有的评测结果（如有）可批量导入 <code>eval_results</code> 表。无则跳过。</li>
+  <li><strong>Workflow Executions:</strong> V4 审批链历史记录不迁移到 <code>workflow_executions</code>。Temporal 上线后的新 Workflow 写入新表。</li>
+  <li><strong>Contexts:</strong> V4 已有会话/记忆数据可通过适配器逐条迁移到 <code>contexts</code> 表。非阻塞任务。</li>
+</ul>
+</div>
+
+<h3>4.4 Feature Flag 控制</h3>
+
+<table>
+<thead><tr><th>Flag 名称</th><th>默认值</th><th>作用域</th><th>控制</th></tr></thead>
+<tbody>
+<tr><td><code>v5.trace.enabled</code></td><td>false</td><td>project</td><td>启用 OTel Trace 写入</td></tr>
+<tr><td><code>v5.eval.enabled</code></td><td>false</td><td>project</td><td>启用 Quality Gate</td></tr>
+<tr><td><code>v5.workflow.enabled</code></td><td>false</td><td>org</td><td>启用 Temporal Workflow</td></tr>
+<tr><td><code>v5.context.enabled</code></td><td>false</td><td>project</td><td>启用 Context Center</td></tr>
+<tr><td><code>v5.portal.enabled</code></td><td>false</td><td>org</td><td>启用 Developer Portal</td></tr>
+</tbody>
+</table>
+
+<h2>5. 回滚方案</h2>
+
+<div class="warn">
+<h3>回滚说明</h3>
+<p>如果 V5 出现严重问题需要回滚，按以下步骤操作：</p>
+<ol>
+  <li><strong>关闭所有 V5 Feature Flags</strong> — 立即停止 V5 功能，V4 不受影响</li>
+  <li><strong>停止 OTel Collector / Langfuse</strong> — Trace 数据停止写入</li>
+  <li><strong>停止 Temporal Workers</strong> — Workflow 执行暂停</li>
+  <li><strong>可选: 删除 V5 新表</strong> — 只有确定不再需要时才删除（数据不可恢复）</li>
+  <li><strong>可选: 删除新增索引</strong> — V4 表上的可选索引可安全删除</li>
+</ol>
+<p><strong>注意:</strong> V5 设计为 V4 的增量叠加，关闭 Feature Flag 后系统完全回到 V4 行为。这是 V5 架构的关键安全设计。</p>
+</div>
+
+<h2>6. 数据量预估与分区策略</h2>
+
+<table>
+<thead><tr><th>表</th><th>日增</th><th>年增</th><th>分区策略</th></tr></thead>
+<tbody>
+<tr><td>traces</td><td>~1,000 rows</td><td>~365,000 rows</td><td>按月分区 (created_at)</td></tr>
+<tr><td>spans</td><td>~5,000 rows</td><td>~1,825,000 rows</td><td>按月分区 (created_at)</td></tr>
+<tr><td>eval_results</td><td>~200 rows</td><td>~73,000 rows</td><td>按季度分区</td></tr>
+<tr><td>workflow_executions</td><td>~500 rows</td><td>~182,500 rows</td><td>按月分区 (created_at)</td></tr>
+<tr><td>contexts</td><td>~1,000 rows</td><td>~365,000 rows</td><td>无分区 (TTL 7天自动清理)</td></tr>
+</tbody>
+</table>
+
+<div class="schema">
+-- 分区表示例 (traces)
+CREATE TABLE traces (
+    LIKE traces_template INCLUDING DEFAULTS INCLUDING CONSTRAINTS
+) PARTITION BY RANGE (created_at);
+
+CREATE TABLE traces_2026_07 PARTITION OF traces
+    FOR VALUES FROM ('2026-07-01') TO ('2026-08-01');
+CREATE TABLE traces_2026_08 PARTITION OF traces
+    FOR VALUES FROM ('2026-08-01') TO ('2026-09-01');
+-- ... 自动创建后续分区
+</div>
+
+</body>
+</html>

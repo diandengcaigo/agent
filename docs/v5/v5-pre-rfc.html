@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>V5 Pre-RFC — 预研申请</title>
+<style>
+body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+h1 { border-bottom: 3px solid #7c3aed; padding-bottom: .5rem; }
+h2 { color: #5b21b6; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: .3rem; }
+h3 { color: #374151; margin-top: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+th, td { border: 1px solid #d1d5db; padding: .5rem .75rem; text-align: left; }
+th { background: #f5f3ff; font-weight: 600; }
+code { background: #e5e7eb; padding: .15rem .4rem; border-radius: 3px; font-size: .9em; }
+.badge { display: inline-block; padding: .2rem .6rem; border-radius: 12px; font-size: .8em; font-weight: 600; }
+.badge-purple { background: #ede9fe; color: #5b21b6; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.badge-yellow { background: #fef3c7; color: #92400e; }
+.candidate { background: #f5f3ff; border-left: 4px solid #7c3aed; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.no-do { background: #fef2f2; border-left: 4px solid #dc2626; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.assumption { background: #ecfdf5; border-left: 4px solid #10b981; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+.goal { background: #eff6ff; border-left: 4px solid #2563eb; padding: .75rem 1rem; margin: 1rem 0; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<h1>V5 Pre-RFC — 预研申请</h1>
+<p>
+  <span class="badge badge-purple">P1 - 预研阶段</span>
+  <span class="badge badge-blue">版本: v0.1-draft</span>
+  <span>最后更新: 2026-07-08</span>
+</p>
+<p>本文档是 AgentHub V5 的预研 RFC（Request for Comments），定义 V5 北极星目标、候选方向、POC 排序和 Go/No-Go 标准。V5 在 V4 GA 的基础上，面向 <strong>AgentOps / EvalOps / Enterprise Delivery</strong> 三大北极星方向演进。</p>
+
+<h2>1. 北极星 (North Star)</h2>
+
+<div class="goal">
+<h3>北极星 A: AgentOps — 生产级 Agent 可观测性</h3>
+<p>为 Agent 执行提供端到端的 Trace、Span、Metrics 能力，使开发者和运维人员能够像调试传统分布式系统一样调试 Agent 工作流。</p>
+<ul>
+  <li>核心指标: Trace 捕获率 ≥ 99%，Span 关联准确率 ≥ 95%</li>
+  <li>参考: OpenTelemetry (OTel) Tracing, Langfuse, LangSmith</li>
+  <li>关键产出: OTel SDK 集成 + Agent Trace UI + 异常检测</li>
+</ul>
+</div>
+
+<div class="goal">
+<h3>北极星 B: EvalOps — 评测即运维</h3>
+<p>将 Agent 评测（Evaluation）嵌入到 CI/CD 和运行时流程中，建立质量门禁（Quality Gate），确保每次 Agent 变更都经过结构化评测才能上线。</p>
+<ul>
+  <li>核心指标: 评测覆盖率 ≥ 90%，门禁阻断准确率 ≥ 95%</li>
+  <li>参考: Promptfoo, DeepEval, LlamaIndex Eval</li>
+  <li>关键产出: Eval Dataset Manager + Quality Gate Pipeline + Regression Dashboard</li>
+</ul>
+</div>
+
+<div class="goal">
+<h3>北极星 C: Enterprise Delivery — 企业级交付</h3>
+<p>使 AgentHub 能够以企业级标准交付：Durable Workflow、Context Center、Developer Portal、K8s/GitOps、FinOps。</p>
+<ul>
+  <li>核心指标: Workflow 耐久性 ≥ 99.9%，部署时间 ≤ 15min</li>
+  <li>参考: Temporal, Kubernetes, ArgoCD, OpenCost</li>
+  <li>关键产出: Temporal Workflow Engine + Context Center + Dev Portal + GitOps Pipeline + Cost Dashboard</li>
+</ul>
+</div>
+
+<h2>2. 候选方向 (6 个)</h2>
+
+<div class="candidate">
+<h3>方向 1 — AgentOps Trace (Agent 可观测性追踪)</h3>
+<p>基于 OpenTelemetry (OTel) 实现 Agent 执行的全链路追踪。每个 Agent Run 生成一条 Trace，每个工具调用、LLM 调用、子 Agent 调用生成 Span。集成 Langfuse 作为 Trace 可视化后端。</p>
+<ul>
+  <li>核心问题: Agent 执行过程黑盒，无法排查失败原因</li>
+  <li>技术栈: OpenTelemetry JS/Python SDK, Langfuse, OTel Collector</li>
+  <li>依赖: 需定义 Agent Span 语义约定 (Semantic Conventions)</li>
+</ul>
+</div>
+
+<div class="candidate">
+<h3>方向 2 — EvalOps Quality Gate (评测质量门禁)</h3>
+<p>在 Agent 发布流水线中嵌入自动评测步骤。支持数据集管理、评测 Runner、评分卡和门禁策略。评测结果写回 Eval Result Store。</p>
+<ul>
+  <li>核心问题: Agent 变更无自动验证，依赖人工测试</li>
+  <li>技术栈: Promptfoo / DeepEval, GitLab CI / GitHub Actions</li>
+  <li>依赖: 需定义 Eval 数据集格式和评分标准</li>
+</ul>
+</div>
+
+<div class="candidate">
+<h3>方向 3 — Durable Workflow (持久化工作流)</h3>
+<p>引入 Temporal 作为工作流引擎。Agent 长期运行的工作流（审批链、多步 Agent 协作、SLA 监控）在 Temporal 中定义为 Workflow，获得耐久性、重试、恢复能力。</p>
+<ul>
+  <li>核心问题: 当前 BullMQ 队列无持久化工作流状态</li>
+  <li>技术栈: Temporal Server + Temporal SDK (TS/Python)</li>
+  <li>依赖: 需部署 Temporal Server (K8s 或自托管)</li>
+</ul>
+</div>
+
+<div class="candidate">
+<h3>方向 4 — Context Center (上下文中心)</h3>
+<p>统一管理 Agent 执行上下文：Memory、知识库引用、对话历史、工具输出缓存。Context Center 提供版本化、可共享的上下文存储，支持跨 Run 和跨 Agent 上下文传递。</p>
+<ul>
+  <li>核心问题: Agent 上下文分散，无法复用和审计</li>
+  <li>技术栈: PostgreSQL JSONB + Redis Cache + 对象存储</li>
+  <li>依赖: 需定义 Context 数据模型和过期策略</li>
+</ul>
+</div>
+
+<div class="candidate">
+<h3>方向 5 — Developer Portal &amp; K8s/GitOps (开发者门户与 GitOps 部署)</h3>
+<p>构建 Developer Portal 作为 AgentHub 的一站式开发者入口，包含 API 文档、Playground、评测面板、部署管理。同时支持 K8s + GitOps 部署模式（ArgoCD / Flux）。</p>
+<ul>
+  <li>核心问题: 缺少开发者自助服务平台和标准化部署管道</li>
+  <li>技术栈: Backstage / Custom Portal, ArgoCD, Helm, K8s</li>
+  <li>依赖: 需 K8s 集群（推荐 EKS / GKE / AKS）</li>
+</ul>
+</div>
+
+<div class="candidate">
+<h3>方向 6 — FinOps (成本运营)</h3>
+<p>为 Agent 执行提供细粒度成本追踪和预算管理。追踪 LLM Token 消耗、Temporal Workflow 执行时长、K8s 资源使用，生成成本归因报告。</p>
+<ul>
+  <li>核心问题: Agent 运行成本不可见，无法优化</li>
+  <li>技术栈: OpenCost, V4 Cost Module 扩展, LLM Token 计数器</li>
+  <li>依赖: 需与 V4 Cost 模块对接</li>
+</ul>
+</div>
+
+<h2>3. 明确不做 (Out of Scope)</h2>
+
+<div class="no-do">
+<h3>不做 1: 不重写 V4</h3>
+<p>V5 不重新架构 V4 的核心模块（Plugin、Cloud、Worker、Policy、Cost、Collab）。V5 在 V4 GA 基础上增量叠加，通过适配器模式集成新能力。</p>
+</div>
+
+<div class="no-do">
+<h3>不做 2: 不替换主数据库</h3>
+<p>PostgreSQL 继续作为主存储。V5 新增的 Trace、Span、Eval Result 数据可存放在新表或独立 TSDB（如 ClickHouse），但不替换现有 schema。</p>
+</div>
+
+<div class="no-do">
+<h3>不做 3: 不替换 Agent Runner</h3>
+<p>V5 不重新实现 Agent 执行引擎。Runner 核心维持不变，通过 OTel Instrumentation 和 Temporal 封装实现可观测性和耐久性。</p>
+</div>
+
+<div class="no-do">
+<h3>不做 4: 不支持 Agent-to-Agent 通信协议</h3>
+<p>继续复用 MCP (Model Context Protocol) SDK，不引入额外的 Agent 间通信协议。</p>
+</div>
+
+<h2>4. 技术假设</h2>
+
+<div class="assumption">
+<h3>OTel 生态成熟度</h3>
+<p>假设 OpenTelemetry JS/Python SDK 能够正确捕获 LLM 调用、工具调用和子 Agent 调用的 Span，且 OTel Collector 可处理 V5 的 Trace 吞吐量（预计 1000 traces/min）。</p>
+</div>
+
+<div class="assumption">
+<h3>Temporal Server 运维可行性</h3>
+<p>假设 Temporal Server 在 K8s 上的运维复杂度可控。依赖 Temporal Cloud 或自托管方案，假设团队有 K8s 运维能力。</p>
+</div>
+
+<div class="assumption">
+<h3>评测标准可达成共识</h3>
+<p>假设团队和组织能够就 Agent 评测数据集、评分卡和通过标准达成一致。评测标准的争议是 V5 的主要组织风险之一。</p>
+</div>
+
+<div class="assumption">
+<h3>K8s 集群可用</h3>
+<p>假设目标部署环境提供 K8s 集群（EKS/GKE/AKS），团队有 K8s 操作经验。对于无 K8s 的环境提供 Docker Compose fallback。</p>
+</div>
+
+<div class="assumption">
+<h3>成本归属模型可扩展</h3>
+<p>假设 V4 Cost 模块的数据模型可扩展以支持 Agent-level Token 成本和 K8s 资源成本归因。</p>
+</div>
+
+<h2>5. POC 排序与计划</h2>
+
+<table>
+<thead><tr><th>#</th><th>方向</th><th>POC 名称</th><th>描述</th><th>预估周期</th><th>前置依赖</th></tr></thead>
+<tbody>
+<tr><td>POC-1</td><td>1 - Trace</td><td>OTel Agent Instrumentation</td><td>在 Agent Runner 中嵌入 OTel SDK，生成首个 Trace+Span，输出到 Langfuse</td><td>3 周</td><td>Langfuse 实例</td></tr>
+<tr><td>POC-2</td><td>2 - Eval</td><td>Quality Gate Pipeline</td><td>构建基于 Promptfoo 的评测流水线，集成 CI 门禁</td><td>3 周</td><td>POC-1 Trace 数据</td></tr>
+<tr><td>POC-3</td><td>3 - Workflow</td><td>Temporal Workflow Prototype</td><td>将审批链迁移到 Temporal Workflow，验证耐久性和恢复</td><td>4 周</td><td>Temporal Server</td></tr>
+<tr><td>POC-4</td><td>4 - Portal</td><td>Developer Portal MVP</td><td>构建 Portal 骨架：API 文档 + Playground + 评测面板</td><td>3 周</td><td>POC-1, POC-2</td></tr>
+<tr><td>POC-5</td><td>5 - K8s</td><td>GitOps 部署管道</td><td>基于 ArgoCD + Helm 的 GitOps 部署流水线</td><td>3 周</td><td>K8s 集群</td></tr>
+<tr><td>POC-6</td><td>6 - FinOps</td><td>Agent-Level 成本归因</td><td>扩展 V4 Cost 模块追踪 LLM Token + Workflow 执行成本</td><td>2 周</td><td>POC-3, V4 Cost</td></tr>
+</tbody>
+</table>
+
+<h2>6. Go / No-Go 标准</h2>
+
+<table>
+<thead><tr><th>阶段</th><th>Go 标准</th><th>No-Go 标准</th></tr></thead>
+<tbody>
+<tr><td>POC 阶段</td><td>6 个 POC 中 ≥ 5 个通过技术验证，且无不可缓解的架构风险</td><td>≥ 2 个 POC 失败，或 OTel/Temporal 出现不可克服的集成障碍</td></tr>
+<tr><td>Alpha 阶段</td><td>Trace + Eval + Workflow 三个核心方向 MVP 可用，内部 dogfooding 通过</td><td>Trace 数据丢失 ≥ 5%，或 Temporal Workflow 耐久性 &lt; 99%</td></tr>
+<tr><td>Beta 阶段</td><td>Developer Portal + K8s/GitOps 可用，至少 2 个外部客户试用</td><td>Portal UX 不满足外部客户需求，或 GitOps 部署稳定性 &lt; 99.9%</td></tr>
+<tr><td>GA 阶段</td><td>所有 6 个方向 GA-ready，FinOps 数据准确率 ≥ 95%，文档完整</td><td>成本归因偏差 &gt; 10%，或任意方向存在已知 P0 缺陷</td></tr>
+</tbody>
+</table>
+
+<h2>7. 时间线 (目标)</h2>
+
+<table>
+<thead><tr><th>阶段</th><th>日期</th><th>里程碑</th></tr></thead>
+<tbody>
+<tr><td>Pre-RFC 评审</td><td>2026-07-15</td><td>团队审阅本文档，确认方向和 POC 优先级</td></tr>
+<tr><td>POC 阶段</td><td>2026-07-21 ~ 2026-09-01</td><td>6 个 POC 并行/串行执行，产出可行性报告</td></tr>
+<tr><td>Architecture RFC</td><td>2026-08-15</td><td>基于 POC 结果，发布正式 V5 架构 RFC</td></tr>
+<tr><td>Alpha</td><td>2026-10-01</td><td>Trace + Eval + Workflow Alpha</td></tr>
+<tr><td>Beta</td><td>2026-11-15</td><td>Portal + K8s/GitOps Beta</td></tr>
+<tr><td>GA</td><td>2027-01-15</td><td>V5.0.0 GA</td></tr>
+</tbody>
+</table>
+
+<h2>8. 下一步</h2>
+<ol>
+  <li>团队 Review 6 个方向，确认优先级排序</li>
+  <li>为每个方向分配 POC 负责人和资源</li>
+  <li>启动 POC-1 (OTel Trace)，同步准备 Temporal Server 环境</li>
+  <li>POC 期间并行编写 Architecture RFC、Data Model RFC 和 Risk Register</li>
+  <li>基于 POC 结果决定正式 Roadmap</li>
+</ol>
+
+</body>
+</html>

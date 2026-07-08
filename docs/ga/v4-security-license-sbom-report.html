@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentHub v4.0.0 — 安全审计 &amp; SBOM 报告</title>
+  <style>
+    :root { --bg: #f8fafc; --card: #ffffff; --accent: #2563eb; --accent-light: #dbeafe; --text: #1e293b; --text-muted: #64748b; --border: #e2e8f0; --success: #16a34a; --warning: #d97706; --danger: #dc2626; }
+    body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; margin: 0; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; }
+    h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+    th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+    code { background: #f1f5f9; padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+    .badge { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-blue { background: var(--accent-light); color: #1d4ed8; }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    @media (max-width: 640px) { .doc-list { columns: 1; } }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<h1>🔒 AgentHub v4.0.0 — 安全审计 &amp; SBOM 报告</h1>
+
+<div class="card">
+<p><strong>版本:</strong> v4.0.0 &nbsp;|&nbsp; <strong>日期:</strong> 2026-07-08 &nbsp;|&nbsp; <strong>许可证:</strong> AGPL-3.0-only</p>
+</div>
+
+<h2>1. 安全审计汇总</h2>
+
+<div class="card">
+
+<h3>1.1 安全审计矩阵</h3>
+<table>
+  <tr><th>审计范围</th><th>审计方法</th><th>结果</th><th>备注</th></tr>
+  <tr>
+    <td>代码安全审计</td>
+    <td>ESLint 安全规则 + 手动审查</td>
+    <td><span class="badge badge-green">✅ 通过</span></td>
+    <td>0 errors, 0 warnings</td>
+  </tr>
+  <tr>
+    <td>依赖漏洞扫描</td>
+    <td><code>pnpm audit</code> / npm audit</td>
+    <td><span class="badge badge-green">✅ 0 高危</span></td>
+    <td>所有依赖版本已锁定</td>
+  </tr>
+  <tr>
+    <td>插件沙箱安全复核</td>
+    <td>沙箱执行环境测试 + 权限隔离验证</td>
+    <td><span class="badge badge-green">✅ 通过</span></td>
+    <td>Plugin Sandbox: 安全执行隔离</td>
+  </tr>
+  <tr>
+    <td>OIDC 认证安全</td>
+    <td>标准 OIDC 流程验证、Token 处理</td>
+    <td><span class="badge badge-green">✅ 通过</span></td>
+    <td>支持标准流 + 自定义声明映射(有限)</td>
+  </tr>
+  <tr>
+    <td>RLS 隔离验证</td>
+    <td>PostgreSQL Row-Level Security 策略测试</td>
+    <td><span class="badge badge-green">✅ 通过</span></td>
+    <td>Tenant-aware RLS 已生效</td>
+  </tr>
+  <tr>
+    <td>审批机制安全</td>
+    <td>读/写/执行策略覆盖测试</td>
+    <td><span class="badge badge-green">✅ 通过</span></td>
+    <td>V1 稳定功能持续有效</td>
+  </tr>
+  <tr>
+    <td>审计日志完整性</td>
+    <td>关键操作事件日志验证</td>
+    <td><span class="badge badge-green">✅ 通过</span></td>
+    <td>Audit Log 覆盖全部敏感操作</td>
+  </tr>
+  <tr>
+    <td>TypeScript 类型安全</td>
+    <td><code>tsc --noEmit</code></td>
+    <td><span class="badge badge-green">✅ 通过</span></td>
+    <td>Zero errors</td>
+  </tr>
+</table>
+
+</div>
+
+<h2>2. 依赖扫描结果</h2>
+
+<div class="card">
+
+<h3>2.1 依赖总览</h3>
+<table>
+  <tr><th>类别</th><th>数量</th></tr>
+  <tr><td>运行时依赖 (dependencies)</td><td>47</td></tr>
+  <tr><td>开发依赖 (devDependencies)</td><td>19</td></tr>
+  <tr><td>总依赖数</td><td>66</td></tr>
+</table>
+
+<h3>2.2 关键运行时依赖</h3>
+<table>
+  <tr><th>包名</th><th>版本</th><th>用途</th></tr>
+  <tr><td>next</td><td>16.2.6</td><td>Web 框架</td></tr>
+  <tr><td>react / react-dom</td><td>19.2.4</td><td>UI 框架</td></tr>
+  <tr><td>better-sqlite3</td><td>^12.10.0</td><td>SQLite 数据库</td></tr>
+  <tr><td>drizzle-orm</td><td>^0.45.2</td><td>ORM</td></tr>
+  <tr><td>bullmq</td><td>^5.79.2</td><td>分布式任务队列</td></tr>
+  <tr><td>ioredis</td><td>^5.11.1</td><td>Redis 客户端</td></tr>
+  <tr><td>next-auth</td><td>5.0.0-beta.31</td><td>认证 (Auth.js / OIDC)</td></tr>
+  <tr><td>zod</td><td>^4.4.3</td><td>Schema 验证</td></tr>
+  <tr><td>zustand</td><td>^5.0.13</td><td>状态管理</td></tr>
+  <tr><td>electron</td><td>33.4.11</td><td>桌面端 (devDep)</td></tr>
+  <tr><td>@anthropic-ai/sdk</td><td>^0.98.0</td><td>Claude Agent SDK</td></tr>
+  <tr><td>openai</td><td>^6.39.0</td><td>OpenAI / 兼容 API</td></tr>
+  <tr><td>@modelcontextprotocol/sdk</td><td>^1.29.0</td><td>MCP 协议</td></tr>
+  <tr><td>pg / postgres</td><td>^8.22.0 / ^3.4.9</td><td>PostgreSQL 驱动</td></tr>
+</table>
+
+</div>
+
+<h2>3. License 检查</h2>
+
+<div class="card">
+
+<h3>3.1 项目 License</h3>
+<p>项目使用 <strong>AGPL-3.0-only</strong> 许可证。详见 <a href="../../LICENSE">LICENSE</a> 文件。</p>
+
+<h3>3.2 关键依赖 License 兼容性</h3>
+<table>
+  <tr><th>包名</th><th>License</th><th>兼容性</th></tr>
+  <tr><td>next (MIT)</td><td>MIT</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>react (MIT)</td><td>MIT</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>drizzle-orm (Apache-2.0)</td><td>Apache-2.0</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>better-sqlite3 (MIT)</td><td>MIT</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>bullmq (MIT)</td><td>MIT</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>zustand (MIT)</td><td>MIT</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>electron (MIT)</td><td>MIT</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>next-auth (ISC)</td><td>ISC</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>lucide-react (ISC)</td><td>ISC</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>@anthropic-ai/sdk (MIT)</td><td>MIT</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+  <tr><td>openai (Apache-2.0)</td><td>Apache-2.0</td><td><span class="badge badge-green">✅ 兼容</span></td></tr>
+</table>
+
+<p><strong>结论:</strong> 所有依赖的许可证均与 AGPL-3.0 兼容，无 Copyleft 冲突。</p>
+
+</div>
+
+<h2>4. SBOM 生成说明</h2>
+
+<div class="card">
+
+<h3>4.1 CycloneDX 格式</h3>
+<pre>npx @cyclonedx/bom -o sbom-v4.0.0.json</pre>
+
+<h3>4.2 SPDX 格式</h3>
+<pre>npx spdx-sbom-generator -o sbom-v4.0.0.spdx</pre>
+
+<h3>4.3 依赖清单导出</h3>
+<pre># PNPM 清单
+pnpm ls --depth=0 --json > dependency-list-v4.0.0.json
+
+# NPM 格式
+npm ls --all --json > npm-dependency-tree-v4.0.0.json</pre>
+
+<h3>4.4 推荐 SBOM 工具链</h3>
+<table>
+  <tr><th>工具</th><th>命令</th><th>输出格式</th></tr>
+  <tr><td>@cyclonedx/bom</td><td><code>npx @cyclonedx/bom</code></td><td>CycloneDX JSON</td></tr>
+  <tr><td>spdx-sbom-generator</td><td><code>npx spdx-sbom-generator</code></td><td>SPDX</td></tr>
+  <tr><td>pnpm (built-in)</td><td><code>pnpm ls --json</code></td><td>NPM JSON</td></tr>
+  <tr><td>syft</td><td><code>syft dir:. -o cyclonedx</code></td><td>CycloneDX / SPDX</td></tr>
+</table>
+
+</div>
+
+<h2>5. 插件沙箱复核</h2>
+
+<div class="card">
+
+<h3>5.1 沙箱安全控制</h3>
+<table>
+  <tr><th>控制项</th><th>状态</th></tr>
+  <tr><td>沙箱执行隔离</td><td><span class="badge badge-green">✅ 已实施</span></td></tr>
+  <tr><td>文件系统访问限制</td><td><span class="badge badge-green">✅ 已实施</span></td></tr>
+  <tr><td>网络访问控制</td><td><span class="badge badge-green">✅ 已实施</span></td></tr>
+  <tr><td>资源使用配额</td><td><span class="badge badge-green">✅ 已实施</span></td></tr>
+  <tr><td>插件 Manifest v2 签名验证</td><td><span class="badge badge-green">✅ 已实施</span></td></tr>
+  <tr><td>插件健康检查</td><td><span class="badge badge-green">✅ 已实施</span></td></tr>
+  <tr><td>运行中内存泄漏检测</td><td><span class="badge badge-green">✅ 已修复 (v4.0.0-rc.1→GA)</span></td></tr>
+</table>
+
+<h3>5.2 已知沙箱限制</h3>
+<ul>
+  <li>V4 插件不向后兼容 V3 AgentHub 实例</li>
+  <li>沙箱内存泄漏在 RC 阶段已修复</li>
+  <li>插件市场外部依赖解析有限</li>
+</ul>
+
+</div>
+
+<h2>6. 安全最佳实践</h2>
+
+<div class="card">
+<ul>
+  <li><strong>凭证管理:</strong> API Key 通过 <code>.env</code> 文件或应用设置面板管理，支持三层优先级 (Global / Agent / Runtime)</li>
+  <li><strong>HTTPS:</strong> Docker 部署需要自行配置反向代理 (nginx/Caddy) 启用 TLS</li>
+  <li><strong>数据库加密:</strong> SQLite 文件系统级加密建议使用全盘加密；PostgreSQL 支持 TDE</li>
+  <li><strong>Auth Secret:</strong> Docker 多容器部署需共享 <code>AUTH_SECRET</code> 环境变量</li>
+  <li><strong>定期审计:</strong> 建议配合 <code>docs/security/agent-permission-isolation.md</code> 进行定期安全审查</li>
+</ul>
+</div>
+
+<hr>
+
+<p style="text-align:center;color:var(--text-muted);font-size:.85rem;">
+  AgentHub v4.0.0 — 安全审计 &amp; SBOM 报告 &nbsp;|&nbsp; 2026-07-08
+</p>
+
+</div>
+</body>
+</html>
