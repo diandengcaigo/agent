@@ -122,7 +122,7 @@ export async function getDb(): Promise<{
       _pgDb = created.db
     }
     const pgSchema = await import('./schema.pg')
-    return { db: _pgDb, client: _pgClient, schema: pgSchema, backend }
+    return { db: _pgDb!, client: _pgClient!, schema: pgSchema, backend }
   }
 
   // SQLite (default)
