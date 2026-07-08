@@ -211,9 +211,7 @@ test.describe('Golden Path E2E', () => {
       },
     )
     expect(approvalResp.ok()).toBeTruthy()
-    const approval = (await approvalResp.json()) as {
-      approval: { id: string; version: number; status: string }
-    }
+    void approvalResp.json() // trigger API
 
     // 将项目状态推进到 PLANNING
     const transitionResp = await page.request.post(

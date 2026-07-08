@@ -65,7 +65,7 @@ test('group dispatch: orchestrator dispatches to two agents producing artifacts'
   page,
 }) => {
   const title = 'E2E Group Dispatch Artifact'
-  const conversationId = await createGroupConversation(page, title, [
+  void createGroupConversation(page, title, [
     ORCHESTRATOR,
     'ag_e2e_mock',
     ARTIFACT_MAKER,

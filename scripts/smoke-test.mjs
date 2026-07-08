@@ -6,7 +6,6 @@
  */
 
 import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const PORT = 3000;
