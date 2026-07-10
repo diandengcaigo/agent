@@ -162,6 +162,8 @@ export class TemporalWorkflow3Adapter implements Workflow3Adapter {
     _name: string,
     _steps: Omit<WorkflowStep, 'id' | 'status'>[],
   ): Promise<Workflow3Instance> {
+    void _name
+    void _steps
     throw new Error(
       'TemporalWorkflow3Adapter.startWorkflow not implemented. ' +
       'Install @temporalio/client and configure a Temporal Server connection.',
@@ -169,14 +171,17 @@ export class TemporalWorkflow3Adapter implements Workflow3Adapter {
   }
 
   async executeStep(_stepId: string): Promise<WorkflowStep> {
+    void _stepId
     throw new Error('TemporalWorkflow3Adapter.executeStep not implemented.')
   }
 
   async compensate(_workflowId: string): Promise<Workflow3Instance> {
+    void _workflowId
     throw new Error('TemporalWorkflow3Adapter.compensate not implemented.')
   }
 
   async getStatus(_workflowId: string): Promise<Workflow3Instance> {
+    void _workflowId
     throw new Error('TemporalWorkflow3Adapter.getStatus not implemented.')
   }
 }

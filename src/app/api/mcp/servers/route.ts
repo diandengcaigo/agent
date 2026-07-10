@@ -3,12 +3,7 @@ import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
 import { eq } from 'drizzle-orm'
-import {
-  registerMcpServer,
-  discoverTools,
-  executeTool,
-  getMcpToolRisk,
-} from '@/server/mcp-gateway-service'
+import { registerMcpServer } from '@/server/mcp-gateway-service'
 
 /** GET /api/mcp/servers —— 返回所有 MCP server 列表 */
 export async function GET() {

@@ -18,13 +18,6 @@ const PRIVATE_V4_RANGES = [
   { start: [198, 18, 0, 0], end: [198, 19, 255, 255], label: '198.18.0.0/15 (benchmark)' },
 ]
 
-const PRIVATE_V6_PREFIXES = [
-  'fc00::/7',   // Unique local
-  'fe80::/10',  // Link-local
-  '::1/128',    // Loopback
-  '::/128',     // Unspecified
-]
-
 function ipv4ToInt(octets: number[]): number {
   return ((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0
 }

@@ -42,6 +42,14 @@ async function json<T>(req: Promise<Response>): Promise<T> {
   return res.json() as Promise<T>
 }
 
+async function jsonOrEmpty<T>(req: Promise<Response>, empty: T): Promise<T> {
+  const res = await req
+  if (res.ok) return res.json() as Promise<T>
+  if (res.status === 404) return empty
+  const body = await res.text()
+  throw new Error(`HTTP ${res.status}: ${body || res.statusText}`)
+}
+
 // ─── Agents ─────────────────────────────────────
 export async function fetchAgents(): Promise<AgentRow[]> {
   const { agents } = await json<{ agents: AgentRow[] }>(fetch('/api/agents'))
@@ -236,8 +244,9 @@ export async function setFsWriteApprovalMode(
 
 // ─── Pending writes (fs_write review mode) ─────
 export async function fetchPendingWrites(conversationId: string): Promise<PendingWrite[]> {
-  const { pendingWrites } = await json<{ pendingWrites: PendingWrite[] }>(
+  const { pendingWrites } = await jsonOrEmpty<{ pendingWrites: PendingWrite[] }>(
     fetch(`/api/conversations/${conversationId}/pending-writes`),
+    { pendingWrites: [] },
   )
   return pendingWrites
 }
@@ -272,8 +281,9 @@ export async function rejectPendingWrite(
 export async function fetchPendingBashCommands(
   conversationId: string,
 ): Promise<PendingBashCommand[]> {
-  const { pendingCommands } = await json<{ pendingCommands: PendingBashCommand[] }>(
+  const { pendingCommands } = await jsonOrEmpty<{ pendingCommands: PendingBashCommand[] }>(
     fetch(`/api/conversations/${conversationId}/pending-bash-commands`),
+    { pendingCommands: [] },
   )
   return pendingCommands
 }
@@ -308,8 +318,9 @@ export async function rejectPendingBashCommand(
 export async function fetchPendingMcpToolApprovals(
   conversationId: string,
 ): Promise<PendingMcpToolApproval[]> {
-  const { pendingApprovals } = await json<{ pendingApprovals: PendingMcpToolApproval[] }>(
+  const { pendingApprovals } = await jsonOrEmpty<{ pendingApprovals: PendingMcpToolApproval[] }>(
     fetch(`/api/conversations/${conversationId}/pending-mcp-tool-approvals`),
+    { pendingApprovals: [] },
   )
   return pendingApprovals
 }
@@ -342,8 +353,9 @@ export async function rejectPendingMcpToolApproval(
 
 // ─── Pending questions (ask_user) ───────────────
 export async function fetchPendingQuestions(conversationId: string): Promise<PendingQuestion[]> {
-  const { pendingQuestions } = await json<{ pendingQuestions: PendingQuestion[] }>(
+  const { pendingQuestions } = await jsonOrEmpty<{ pendingQuestions: PendingQuestion[] }>(
     fetch(`/api/conversations/${conversationId}/pending-questions`),
+    { pendingQuestions: [] },
   )
   return pendingQuestions
 }
@@ -367,8 +379,9 @@ export async function submitQuestionAnswers(
 export async function fetchPendingDispatchPlans(
   conversationId: string,
 ): Promise<PendingDispatchPlan[]> {
-  const { pendingDispatchPlans } = await json<{ pendingDispatchPlans: PendingDispatchPlan[] }>(
+  const { pendingDispatchPlans } = await jsonOrEmpty<{ pendingDispatchPlans: PendingDispatchPlan[] }>(
     fetch(`/api/conversations/${conversationId}/pending-dispatch-plans`),
+    { pendingDispatchPlans: [] },
   )
   return pendingDispatchPlans
 }

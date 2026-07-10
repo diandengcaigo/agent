@@ -4,7 +4,7 @@ export async function GET() {
   try {
     const query = await import('@/db/client')
     const drizzle = await import('drizzle-orm')
-    const { eq, count } = drizzle
+    const { count } = drizzle
     const db = query.db
     const schema = query.schema
 

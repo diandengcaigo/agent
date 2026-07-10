@@ -12,9 +12,9 @@
  * Usage: node scripts/verify-queue-poc.mjs
  */
 
-import { Queue, Worker } from 'bullmq';
+import { Queue } from 'bullmq';
 import { setTimeout as sleep } from 'timers/promises';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 // ─── Config ───────────────────────────────────────────────────
 const REDIS_CONFIG = {

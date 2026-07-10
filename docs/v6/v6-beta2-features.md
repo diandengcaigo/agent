@@ -9,6 +9,9 @@ Beta.2 activates four additional feature groups on top of the Beta.1 foundation:
 - **FinOps 3.0** — Cost attribution, budgets, and alerting
 - **Marketplace 3.0** — Plugin certification and compatibility checks
 
+For the current GA-facing packaging and release criteria, see
+[`docs/v6/v6-customer-ready-pack.md`](./v6-customer-ready-pack.md).
+
 ## Governance 2.0
 
 | Feature | Description |

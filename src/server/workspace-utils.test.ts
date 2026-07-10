@@ -135,31 +135,31 @@ describe('symlink escape detection', () => {
     }
   })
 
-  const runIf = (symlinkExists: boolean) =>
+  const runIf = () =>
     existsSync(symlinkPath) && existsSync(symlinkDir) ? it : it.skip
 
-  runIf(true)('assertNoSymlinkEscape throws for file symlink pointing outside', () => {
+  runIf()('assertNoSymlinkEscape throws for file symlink pointing outside', () => {
     expect(() => assertNoSymlinkEscape(symlinkPath, wsDir)).toThrow(WorkspacePathError)
     expect(() => assertNoSymlinkEscape(symlinkPath, wsDir)).toThrow(/Symlink escape detected/)
   })
 
-  runIf(true)('assertNoSymlinkEscape throws for directory symlink pointing outside', () => {
+  runIf()('assertNoSymlinkEscape throws for directory symlink pointing outside', () => {
     expect(() => assertNoSymlinkEscape(symlinkDir, wsDir)).toThrow(WorkspacePathError)
   })
 
-  runIf(true)('resolveSafePath returns null for symlink escape paths', () => {
+  runIf()('resolveSafePath returns null for symlink escape paths', () => {
     const ws = workspace({ rootPath: wsDir, mode: 'local', boundPath: wsDir })
     expect(resolveSafePath(ws, symlinkPath)).toBeNull()
     expect(resolveSafePath(ws, symlinkDir)).toBeNull()
   })
 
-  runIf(true)('assertPathWithinWorkspace throws for symlink escape paths', () => {
+  runIf()('assertPathWithinWorkspace throws for symlink escape paths', () => {
     const ws = workspace({ rootPath: wsDir, mode: 'local', boundPath: wsDir })
     expect(() => assertPathWithinWorkspace(ws, symlinkPath)).toThrow(WorkspacePathError)
     expect(() => assertPathWithinWorkspace(ws, symlinkDir)).toThrow(WorkspacePathError)
   })
 
-  runIf(true)('normal path inside workspace still works', () => {
+  runIf()('normal path inside workspace still works', () => {
     const normalFile = path.join(wsDir, 'normal.txt')
     writeFileSync(normalFile, 'ok')
     const ws = workspace({ rootPath: wsDir, mode: 'local', boundPath: wsDir })

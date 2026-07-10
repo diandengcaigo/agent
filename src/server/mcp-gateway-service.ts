@@ -7,8 +7,7 @@
 import { eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
-import type { McpServerRow, McpServerConfigRow } from '@/db/schema'
-import { newId } from '@/server/ids'
+import type { McpServerRow } from '@/db/schema'
 import { executeToolInvocation } from '@/server/tool-gateway'
 import type { ToolContext } from '@/server/tools/types'
 

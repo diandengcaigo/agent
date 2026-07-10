@@ -3,7 +3,6 @@
 import {
   Clock,
   Cpu,
-  Loader2,
   User,
 } from 'lucide-react'
 import { useState } from 'react'

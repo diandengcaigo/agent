@@ -18,7 +18,9 @@ async function createSingleChat(page: Page, agentName: string = MOCK_AGENT) {
 }
 
 async function createGroupConversation(page: Page, title: string, agentIds: string[]): Promise<string> {
+  await page.goto('/')
   const response = await page.request.post('/api/conversations', {
+    headers: { referer: 'http://localhost/' },
     data: {
       title,
       mode: 'group',
@@ -65,7 +67,7 @@ test('group dispatch: orchestrator dispatches to two agents producing artifacts'
   page,
 }) => {
   const title = 'E2E Group Dispatch Artifact'
-  void createGroupConversation(page, title, [
+  await createGroupConversation(page, title, [
     ORCHESTRATOR,
     'ag_e2e_mock',
     ARTIFACT_MAKER,

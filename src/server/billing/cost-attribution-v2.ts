@@ -110,6 +110,10 @@ export class CostAttributionV2 {
     _from: string,
     _to: string,
   ): Promise<CostLineItem[]> {
+    void _dimension
+    void _dimensionValue
+    void _from
+    void _to
     // TODO: replace with real DB query, e.g.:
     //   db.select().from(costEvents)
     //     .where(and(

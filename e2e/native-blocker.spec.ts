@@ -5,7 +5,9 @@ const SOURCE = 'ag_e2e_source'
 const TARGET = 'ag_e2e_target'
 
 async function createBlockerConversation(page: Page, title: string): Promise<string> {
+  await page.goto('/')
   const response = await page.request.post('/api/conversations', {
+    headers: { referer: 'http://localhost/' },
     data: {
       title,
       mode: 'group',

@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 
 import {
   AuditServiceError,
-  getAuditEvent,
   requireAuditEvent,
 } from '@/server/audit-service'
 

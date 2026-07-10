@@ -87,6 +87,7 @@ export class ScalerService {
    * Override this in test or wire to real queue infra.
    */
   protected async measureQueueLength(_queueName: string): Promise<number> {
+    void _queueName
     // Stub returns 0 — replace with real BullMQ integration.
     return 0
   }

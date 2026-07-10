@@ -1,5 +1,5 @@
 import { RiskLevel, type Permission, type PluginManifest } from './plugin-manifest'
-import { type RegisteredPlugin, defaultRegistry } from './plugin-registry'
+import { defaultRegistry } from './plugin-registry'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 

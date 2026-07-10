@@ -111,6 +111,8 @@ export class TemporalWorkflowAdapter implements WorkflowAdapter {
     runId: string,
     _steps: Omit<WorkflowStep, 'id' | 'status' | 'output'>[],
   ): Promise<Workflow> {
+    void runId
+    void _steps
     // TODO: TemporalClient.start('evalWorkflow', { args: [runId, steps] })
     throw new Error(
       `TemporalWorkflowAdapter.createWorkflow not implemented. ` +
@@ -119,26 +121,33 @@ export class TemporalWorkflowAdapter implements WorkflowAdapter {
   }
 
   async startWorkflow(_workflowId: string): Promise<void> {
+    void _workflowId
     throw new Error('TemporalWorkflowAdapter.startWorkflow not implemented.')
   }
 
   async pauseWorkflow(_workflowId: string): Promise<Workflow> {
+    void _workflowId
     throw new Error('TemporalWorkflowAdapter.pauseWorkflow not implemented.')
   }
 
   async resumeWorkflow(_workflowId: string): Promise<Workflow> {
+    void _workflowId
     throw new Error('TemporalWorkflowAdapter.resumeWorkflow not implemented.')
   }
 
   async compensate(_workflowId: string): Promise<Workflow> {
+    void _workflowId
     throw new Error('TemporalWorkflowAdapter.compensate not implemented.')
   }
 
   async getStatus(_workflowId: string): Promise<Workflow> {
+    void _workflowId
     throw new Error('TemporalWorkflowAdapter.getStatus not implemented.')
   }
 
   registerStepHandler(_label: string, _handler: WorkflowStepHandler): void {
+    void _label
+    void _handler
     throw new Error('TemporalWorkflowAdapter.registerStepHandler not implemented.')
   }
 }

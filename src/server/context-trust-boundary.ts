@@ -93,6 +93,7 @@ export function wrapContext(config: TrustBoundaryConfig): string {
     default: {
       // Safety net: treat unknown levels as untrusted
       const _exhaustive: never = trustLevel
+      void _exhaustive
       return `${UNTRUSTED_CONTEXT_WRAPPER.trim()}\n\n${content}`
     }
   }

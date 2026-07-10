@@ -13,7 +13,7 @@ import { recordRunCommand } from '@/server/dispatch-run-evidence'
 import { recordBashFileWrite } from '@/server/dispatch-file-writes'
 import { currentPlatform, type Platform } from '@/server/platform'
 import { findBannedPattern } from '@/server/security'
-import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd, isPathWithin } from '@/server/workspace-utils'
+import { assertPathWithinWorkspaceAllowlist, getEffectiveCwd } from '@/server/workspace-utils'
 
 import type { ToolContext, ToolDef, ToolResult } from './types'
 

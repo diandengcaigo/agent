@@ -1,12 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Eye, FileCode, Pencil } from 'lucide-react'
 
 import { artifactPreviewPath } from '@/lib/artifact-preview'
 import { highlightToHtml, normalizeLang } from '@/lib/highlighter'
-import { cn } from '@/lib/utils'
 import type { ArtifactContent } from '@/shared/types'
 import { EditFooter, ViewTab } from './shared'
 

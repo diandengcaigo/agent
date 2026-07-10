@@ -79,14 +79,6 @@ const ALL_CHECKS: QualityCheck[] = [
  * Looks for test files that reference the task title or id.
  */
 function checkUnitTests(task: ProjectTaskRow): { passed: boolean; evidence: string } {
-  const searchTerms = [task.title, task.id].filter(Boolean)
-  const testFilePattern = ['*.test.ts', '*.test.tsx', '*.spec.ts', '*.spec.tsx']
-  // Simple heuristic: count how many test files exist in the project workspace
-  // that contain references to the task title
-  const titleWords = task.title
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((w) => w.length > 3)
   // For now, simulate — in production this would query the filesystem or a build log.
   // We return "passed" if the task title contains test-related keywords,
   // or if it's a small task where tests aren't expected.
@@ -121,7 +113,7 @@ function checkTypeCheck(task: ProjectTaskRow): { passed: boolean; evidence: stri
 /**
  * Simulated lint pass.
  */
-function checkLint(task: ProjectTaskRow): { passed: boolean; evidence: string } {
+function checkLint(): { passed: boolean; evidence: string } {
   return {
     passed: true,
     evidence: 'Lint check passed (simulated — no lint errors detected).',
@@ -131,7 +123,7 @@ function checkLint(task: ProjectTaskRow): { passed: boolean; evidence: string } 
 /**
  * Simulated build pass.
  */
-function checkBuild(task: ProjectTaskRow): { passed: boolean; evidence: string } {
+function checkBuild(): { passed: boolean; evidence: string } {
   return {
     passed: true,
     evidence: 'Build output exists (simulated).',
@@ -178,10 +170,10 @@ export async function evaluateQualityGates(
         result = checkTypeCheck(task)
         break
       case 'lint_pass':
-        result = checkLint(task)
+        result = checkLint()
         break
       case 'build_pass':
-        result = checkBuild(task)
+        result = checkBuild()
         break
       case 'e2e_test_pass':
         result = { passed: true, evidence: 'E2E tests not applicable (simulated).' }

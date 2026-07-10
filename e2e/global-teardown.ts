@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 
-const E2E_DATA_DIR = path.resolve('.agenthub-data-e2e')
+const E2E_DATA_DIR = path.resolve(process.env.AGENTHUB_DATA_DIR ?? '.agenthub-data-e2e')
 
 export default function globalTeardown() {
   try {

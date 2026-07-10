@@ -4,7 +4,6 @@ import { z } from 'zod'
 import {
   createReview,
   listReviews,
-  ReviewResultServiceError,
 } from '@/server/review-result-service'
 
 export async function GET(req: NextRequest) {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { listLeases, listWorkers, WorkerRegistryServiceError } from '@/server/worker-registry-service'
+import { listWorkers } from '@/server/worker-registry-service'
 
 export async function GET() {
   try {

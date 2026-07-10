@@ -4,7 +4,6 @@
 import { isNotNull, sql } from 'drizzle-orm'
 import {
   boolean,
-  doublePrecision,
   index,
   integer,
   jsonb,

@@ -20,6 +20,7 @@ test.describe('native real provider smoke', () => {
 
   test('provider follows handoff protocol and records durable task events', async ({ page }) => {
     const cfg = config!
+    await page.goto('/')
     await configureBuiltinAgentsForProvider(page, cfg)
 
     const title = `Real Provider Smoke ${cfg.provider} ${Date.now()}`
@@ -143,12 +144,16 @@ async function patchAgent(
   agentId: string,
   patch: Record<string, unknown>,
 ): Promise<void> {
-  const response = await page.request.patch(`/api/agents/${agentId}`, { data: patch })
+  const response = await page.request.patch(`/api/agents/${agentId}`, {
+    headers: { referer: 'http://localhost/' },
+    data: patch,
+  })
   expect(response.ok(), await response.text()).toBeTruthy()
 }
 
 async function createConversation(page: Page, title: string): Promise<string> {
   const response = await page.request.post('/api/conversations', {
+    headers: { referer: 'http://localhost/' },
     data: {
       title,
       mode: 'group',

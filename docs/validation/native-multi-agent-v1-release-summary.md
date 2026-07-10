@@ -1,5 +1,10 @@
 # Native Multi-Agent v1 Release Summary
 
+## Status Note
+
+This is a historical release record for the native multi-agent v1 gate.
+Current project state is summarized in `OVERVIEW.md`; audit snapshots live under `docs/audit/`.
+
 ## Release Candidate
 
 - Candidate: `native-multi-agent-v1-rc3-local-hardening`

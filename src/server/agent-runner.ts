@@ -55,11 +55,9 @@ import type { ChildTaskContext, RunArgs, RunExecutionResult, RunResult } from '.
 import {
   createRun,
   publishRunStart,
-  finalizeRun,
   completeRun,
   failRun,
   abortRun as serviceAbortRun,
-  getRun,
 } from './run-service'
 
 export type {
@@ -83,10 +81,6 @@ export type {
  */
 
 const activeRuns = new Map<string, AbortController>()
-
-function emptyRunExecutionResult(): RunExecutionResult {
-  return { artifactIds: [], outputMessageIds: [], outputArtifacts: {} }
-}
 
 export const AgentRunner = {
   run(args: RunArgs): { runId: string; promise: Promise<RunResult> } {

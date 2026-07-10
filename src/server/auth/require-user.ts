@@ -36,6 +36,7 @@ export async function requireUser(_request?: Request): Promise<{
   user: AuthenticatedUser
   ctx: ServiceContext
 } | { ok: false; response: Response }> {
+  void _request
   try {
     const session = await auth()
 
