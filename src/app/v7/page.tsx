@@ -244,9 +244,17 @@ export default function V7Page() {
               release note、release record、customer-ready pack、ops、upgrade、security、onboarding。
             </p>
           </div>
-          <Link href="/v7/docs" className="text-sm font-medium text-primary hover:underline">
-            Open docs hub
-          </Link>
+          <div className="flex items-center gap-4 text-sm font-medium">
+            <Link href="/v7/flags" className="text-primary hover:underline">
+              Flags registry
+            </Link>
+            <Link href="/v7/docs/release-manifest" className="text-primary hover:underline">
+              Release manifest
+            </Link>
+            <Link href="/v7/docs" className="text-primary hover:underline">
+              Open docs hub
+            </Link>
+          </div>
         </div>
       </section>
     </div>

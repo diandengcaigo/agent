@@ -41,6 +41,11 @@ const DOCS = {
     path: 'docs/v7/v7-federation-overview.md',
     summary: '联邦产品形态、入口和支持边界。',
   },
+  'release-manifest': {
+    title: 'Release Manifest',
+    path: 'docs/v7/v7-release-manifest.md',
+    summary: 'V7 各能力的发布范围、阶段和证据清单。',
+  },
 } as const
 
 type DocSlug = keyof typeof DOCS

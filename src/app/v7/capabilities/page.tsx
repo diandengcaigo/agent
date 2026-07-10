@@ -10,6 +10,14 @@ export default function V7CapabilitiesPage() {
         <p className="mt-2 text-muted-foreground">
           V7 的能力入口清单。每个能力都带着阶段、环境开关和客户交付说明。
         </p>
+        <div className="mt-3 flex flex-wrap gap-3 text-sm font-medium">
+          <Link href="/v7/flags" className="text-primary hover:underline">
+            Flag registry
+          </Link>
+          <Link href="/v7/docs/release-manifest" className="text-primary hover:underline">
+            Release manifest
+          </Link>
+        </div>
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -17,6 +17,12 @@ const DOCS = [
     title: 'Federation Overview',
     description: '联邦能力、合作伙伴和结算概览。',
   },
+  {
+    href: '/v7/docs/release-manifest',
+    title: 'Release Manifest',
+    description: 'V7 能力、阶段和证据清单。',
+  },
+  { href: '/v7/flags', title: 'Flags Registry', description: 'V7 开关默认态和当前值。' },
 ] as const
 
 export default function V7DocsPage() {
