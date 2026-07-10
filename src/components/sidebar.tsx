@@ -257,6 +257,17 @@ export function Sidebar() {
           {!collapsed && <span>管理</span>}
         </Link>
         <Link
+          href="/v7"
+          className={cn(
+            'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground',
+            collapsed && 'justify-center px-2',
+          )}
+          title="V7 GA Control Center"
+        >
+          <Layers className="size-4" />
+          {!collapsed && <span>V7</span>}
+        </Link>
+        <Link
           href="/projects"
           className={cn(
             'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground',
