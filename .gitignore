@@ -32,6 +32,7 @@ yarn-error.log*
 .pnpm-debug.log*
 .agenthub-dev.*.log
 dev-server.log
+dev-server.err.log
 
 # env files (can opt-in for committing if needed)
 .env*
@@ -43,6 +44,8 @@ dev-server.log
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+__pycache__/
+*.pyc
 
 # AgentHub runtime data
 /.agenthub-data/
@@ -66,3 +69,6 @@ next-env.d.ts
 # IDE
 .vscode/
 .idea/
+
+# local Codex config
+.codex/config.toml

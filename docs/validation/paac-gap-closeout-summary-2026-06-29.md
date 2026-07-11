@@ -19,7 +19,7 @@ The remaining runtime wiring paths for `PAAC-158..166` are intentionally left as
 
 - Closed `PAAC-120` through `PAAC-166` in `docs/paac-diff-ledger.md`.
 - Aligned `docs/paac-runtime-extension-prs.md` so the runtime extension directory matches the ledger.
-- Revalidated Helm chart scaffolding with local `helm lint`, `helm template`, and `helm install --dry-run`.
+- Revalidated Helm chart scaffolding with local `helm lint`, `helm template`, and `helm install --dry-run=client`.
 - Rechecked the management surface and the PAAC progress home for stale `partial` markers.
 - Kept the detailed runtime adapter docs as boundary / gate / evidence records instead of reopening them as ledger gaps.
 
@@ -30,9 +30,9 @@ The remaining runtime wiring paths for `PAAC-158..166` are intentionally left as
 | Ledger has no `partial` entries | pass | `rg -n "\\| partial \\|" docs/paac-diff-ledger.md` |
 | Runtime extension directory has no `partial` entries | pass | `rg -n "\\| partial \\|" docs/paac-runtime-extension-prs.md` |
 | Helm chart render path works locally | pass | `helm template agenthub charts/agenthub` |
-| Helm chart dry-run install works locally | pass | `helm install --dry-run --debug agenthub charts/agenthub` |
+| Helm chart dry-run install works locally | pass | `helm install --dry-run=client --debug agenthub charts/agenthub` |
 | Helm chart lint passes | pass | `helm lint charts/agenthub` |
-| Control-surface summary tests pass | pass | `pnpm vitest run src/server/helm-chart-gate.test.ts src/server/helm-chart-deploy.test.ts src/server/runtime-benchmark-final-bom.test.ts` |
+| Control-surface summary tests pass | pass | `pnpm vitest run src/server/helm-chart.test.ts src/app/api/helm-chart-gate/route.test.ts src/app/api/helm-chart-deploy/route.test.ts` |
 
 ## Known Gaps
 

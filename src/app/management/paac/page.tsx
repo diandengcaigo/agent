@@ -1144,9 +1144,9 @@ const DOC_LINKS = [
   { label: 'Capacity harness', path: 'docs/paac-capacity-harness.md', note: 'load envelope' },
   { label: 'Chaos suite', path: 'docs/paac-chaos-suite.md', note: 'failure recovery' },
   { label: 'Local compose', path: 'docs/paac-compose-gate.md', note: 'docker compose / daemon' },
-  { label: 'Helm chart boundary', path: 'docs/paac-helm-chart.md', note: 'helm boundary' },
-  { label: 'Helm chart operator', path: 'docs/paac-helm-chart-operator.md', note: 'helm operator guide' },
-  { label: 'Helm chart gate', path: 'docs/paac-helm-chart-gate.md', note: 'helm gate' },
+  { label: 'Helm boundary', path: 'docs/paac-helm-chart.md', note: 'helm boundary' },
+  { label: 'Helm operator', path: 'docs/paac-helm-chart-operator.md', note: 'helm operator guide' },
+  { label: 'Helm gate', path: 'docs/paac-helm-chart-gate.md', note: 'helm gate' },
   { label: 'PostgreSQL bootstrap', path: 'docs/paac-postgresql-bootstrap-gate.md', note: 'SQLite first / future PG' },
   { label: 'PostgreSQL bootstrap ADR', path: 'docs/paac-postgresql-bootstrap-adr.md', note: 'final decision record' },
   { label: 'PostgreSQL bootstrap operator', path: 'docs/paac-postgresql-bootstrap-operator.md', note: 'fillable operator guide' },
@@ -3819,9 +3819,9 @@ export default function PaacManagementPage() {
               <TinyLink label="E3 staging acceptance" path="docs/runbooks/paac-e3-staging-acceptance.md" />
               <TinyLink label="E3 staging checklist" path="docs/runbooks/paac-e3-staging-checklist.md" />
               <TinyLink label="V6.0 release note" path="docs/paac-v6.0-baseline-release.md" />
-              <TinyLink label="Helm chart boundary" path="docs/paac-helm-chart.md" />
-              <TinyLink label="Helm chart operator" path="docs/paac-helm-chart-operator.md" />
-              <TinyLink label="Helm chart gate" path="docs/paac-helm-chart-gate.md" />
+              <TinyLink label="Helm boundary" path="docs/paac-helm-chart.md" />
+              <TinyLink label="Helm operator" path="docs/paac-helm-chart-operator.md" />
+              <TinyLink label="Helm gate" path="docs/paac-helm-chart-gate.md" />
               <TinyLink label="GitOps boundary" path="docs/paac-gitops-rollouts.md" />
               <TinyLink label="GitOps operator" path="docs/paac-gitops-rollouts-operator.md" />
               <TinyLink label="GitOps gate" path="docs/paac-gitops-rollouts-gate.md" />

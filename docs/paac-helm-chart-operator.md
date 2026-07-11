@@ -1,13 +1,13 @@
 # PAAC-132 Helm Chart Operator Guide
 
-更新时间：2026-06-28
+更新时间：2026-07-11
 
 ## 目标
 
 把 `PAAC-132` 收成一张现场操作手册。
 这页只回答三件事：
 
-1. 当前仓库为什么还没有 chart。
+1. 当前 chart boundary 包含什么。
 2. 什么时候才应该把部署形态切到 Helm。
 3. chart 化之前要先确认哪些 values、render 和 deploy 边界。
 
@@ -15,17 +15,20 @@
 
 - [`docs/paac-helm-chart.md`](./paac-helm-chart.md)
 - [`docs/paac-helm-chart-gate.md`](./paac-helm-chart-gate.md)
+- [`src/app/api/helm-chart-gate/route.ts`](../src/app/api/helm-chart-gate/route.ts)
+- [`src/app/api/helm-chart-deploy/route.ts`](../src/app/api/helm-chart-deploy/route.ts)
 - [`docs/paac-boundary-lock.md`](./paac-boundary-lock.md)
 - [`charts/agenthub/Chart.yaml`](../charts/agenthub/Chart.yaml)
 - [`charts/agenthub/values.yaml`](../charts/agenthub/values.yaml)
 - [`src/app/api/paac/helm-chart-gate/route.ts`](../src/app/api/paac/helm-chart-gate/route.ts)
+- [`src/app/api/paac/helm-chart-deploy/route.ts`](../src/app/api/paac/helm-chart-deploy/route.ts)
 
 ## 现场步骤
 
 1. 先确认当前仓库仍以本地 dev / compose / server build 为主。
 2. 打开 [`docs/paac-helm-chart-gate.md`](./paac-helm-chart-gate.md) 复核门禁。
 3. 打开 [`docs/paac-helm-chart.md`](./paac-helm-chart.md) 复核边界和非目标。
-4. 只要没有 `charts/`、`Chart.yaml` 或 `values.yaml`，就继续把状态写成 `warn`。
+4. 只要 `charts/agenthub/Chart.yaml`、`values.yaml` 或 templates 缺失，就继续把状态写成 `warn`。
 
 ## 现场执行表
 
@@ -33,15 +36,17 @@
 |---|---|---|---|
 | Chart scaffold | `pass` | `charts/agenthub/Chart.yaml` | scaffold 已存在 |
 | Values file | `pass` | `charts/agenthub/values.yaml` | 基础 values 已存在 |
-| Gate JSON | `pass` | `/api/paac/helm-chart-gate` | 门禁 JSON 已接入 |
-| Render path | `pass` | `helm template charts/agenthub` | 本机已验证 chart 可渲染 |
-| Deploy path | `pass` | `helm install --dry-run charts/agenthub` | 本机已验证 dry-run 安装 |
+| Template scaffold | `pass` | `charts/agenthub/templates/*.yaml` | 基础 templates 已存在 |
+| Gate JSON | `pass` | `/api/helm-chart-gate` | 门禁 JSON 已接入 |
+| Deploy JSON | `pass` | `/api/helm-chart-deploy` | deploy JSON 已接入 |
+| Render path | `pass` | `helm template agenthub charts/agenthub` | 本机已验证 chart 可渲染 |
+| Deploy path | `pass` | `helm install --dry-run=client --debug agenthub charts/agenthub` | 本机已验证 dry-run 安装 |
 | Local deploy baseline | `pass` | `docs/paac-helm-chart-gate.md` | 当前仍以本地部署为主 |
 
 ## 判定口径
 
 - `pass` 只表示 chart 化后可复核。
-- `warn` 只表示 Helm 还没进入当前交付形态。
+- `warn` 只表示 Helm boundary 还没完全闭环。
 - `fail` 表示本地部署边界本身不可复核。
 
 ## 不做的事
