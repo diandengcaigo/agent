@@ -26,3 +26,12 @@ Single source of truth for what counts as the V7 release surface.
 1. A capability does not count as released unless the route, docs, and evidence are present.
 2. A planned capability can be visible, but it must remain off by default.
 3. Release notes must reference the manifest when the scope changes.
+4. Protocol Hub, Agent Cards, Trust Contract, Trust Domains, Federated Mesh, Multi-Cluster, Auto Router, Protocol Lab, Settlement, Global Event Fabric, Trusted Marketplace, and Sovereign Data are runtime-backed and should be validated against the live API plus DB state.
+
+## Closeout tracking
+
+The remaining V7 GA sign-off work is tracked in [`docs/v7/v7-ga-closeout-plan.md`](./v7-ga-closeout-plan.md).
+The sealed documentation bundle is tracked in [`docs/v7/v7-customer-ready-artifact-chain.md`](./v7-customer-ready-artifact-chain.md).
+The captured package evidence lives in the Downloads archive produced from the deployment-service chain, including the final release archive and support bundle.
+The partner onboarding evidence is tracked in [`docs/v7/v7-partner-onboarding-evidence.md`](./v7-partner-onboarding-evidence.md).
+The federation runtime hardening note is tracked in [`docs/v7/v7-federation-runtime-hardening.md`](./v7-federation-runtime-hardening.md).

@@ -45,7 +45,7 @@ export const V7_FEATURE_CATALOG: V7FeatureDefinition[] = [
     href: '/v7/capabilities/protocol-hub',
     env: 'FEATURE_V7_PROTOCOL_HUB',
     stage: 'pre-rfc',
-    state: 'planned',
+    state: 'active',
   },
   {
     slug: 'agent-cards',
@@ -65,7 +65,7 @@ export const V7_FEATURE_CATALOG: V7FeatureDefinition[] = [
     href: '/v7/capabilities/trust-domains',
     env: 'FEATURE_V7_WORKLOAD_IDENTITY',
     stage: 'alpha.2',
-    state: 'planned',
+    state: 'active',
   },
   {
     slug: 'trust-contract',
@@ -85,7 +85,7 @@ export const V7_FEATURE_CATALOG: V7FeatureDefinition[] = [
     href: '/v7/capabilities/federated-mesh',
     env: 'FEATURE_V7_FEDERATED_MESH',
     stage: 'beta.1',
-    state: 'planned',
+    state: 'active',
   },
   {
     slug: 'multi-cluster',
@@ -145,7 +145,7 @@ export const V7_FEATURE_CATALOG: V7FeatureDefinition[] = [
     href: '/v7/capabilities/settlement',
     env: 'FEATURE_V7_SETTLEMENT',
     stage: 'beta.2',
-    state: 'planned',
+    state: 'active',
   },
   {
     slug: 'auto-router',

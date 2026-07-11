@@ -22,3 +22,5 @@ Upgrade guidance for moving from the V6-controlled release surface onto V7.
 
 - V7 planned pages remain visible by design.
 - Visibility is not equivalent to production readiness.
+- The upgrade / rollback rehearsal evidence lives in [`docs/v7/v7-upgrade-rollback-rehearsal.md`](./v7-upgrade-rollback-rehearsal.md).
+- The sealed customer-ready bundle is indexed in [`docs/v7/v7-customer-ready-artifact-chain.md`](./v7-customer-ready-artifact-chain.md).

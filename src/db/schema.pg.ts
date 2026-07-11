@@ -1168,6 +1168,237 @@ export type CronRunRow = typeof cronRuns.$inferSelect
 export type CronRunInsert = typeof cronRuns.$inferInsert
 export type ExportJobRow = typeof exportJobs.$inferSelect
 export type ExportJobInsert = typeof exportJobs.$inferInsert
+export type ProtocolHubConnectionRow = typeof protocolHubConnections.$inferSelect
+export type ProtocolHubConnectionInsert = typeof protocolHubConnections.$inferInsert
+export type TrustDomainRow = typeof trustDomains.$inferSelect
+export type TrustDomainInsert = typeof trustDomains.$inferInsert
+export type TrustContractRow = typeof trustContracts.$inferSelect
+export type TrustContractInsert = typeof trustContracts.$inferInsert
+export type FederatedMeshRouteRow = typeof federatedMeshRoutes.$inferSelect
+export type FederatedMeshRouteInsert = typeof federatedMeshRoutes.$inferInsert
+export type SettlementRecordRow = typeof settlementRecords.$inferSelect
+export type SettlementRecordInsert = typeof settlementRecords.$inferInsert
+export type TrustedMarketplaceEntryRow = typeof trustedMarketplaceEntries.$inferSelect
+export type TrustedMarketplaceEntryInsert = typeof trustedMarketplaceEntries.$inferInsert
+export type SovereignDataPolicyRow = typeof sovereignDataPolicies.$inferSelect
+export type SovereignDataPolicyInsert = typeof sovereignDataPolicies.$inferInsert
+export type MultiClusterSiteRow = typeof multiClusterSites.$inferSelect
+export type MultiClusterSiteInsert = typeof multiClusterSites.$inferInsert
+export type ProtocolLabExperimentRow = typeof protocolLabExperiments.$inferSelect
+export type ProtocolLabExperimentInsert = typeof protocolLabExperiments.$inferInsert
+
+// ─── V7 Federation Runtime ────────────────────────────────────
+export const protocolHubConnections = pgTable(
+  'protocol_hub_connections',
+  {
+    id: text('id').primaryKey(),
+    protocolType: text('protocol_type').notNull(),
+    peerName: text('peer_name').notNull(),
+    endpointUrl: text('endpoint_url').notNull(),
+    requestedVersion: text('requested_version').notNull(),
+    negotiatedVersion: text('negotiated_version'),
+    status: text('status').notNull().default('planned'),
+    compatibilityNote: text('compatibility_note'),
+    lastCheckedAt: integer('last_checked_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_protocol_hub_connections_status_updated').on(t.status, t.updatedAt),
+    index('idx_protocol_hub_connections_protocol_type').on(t.protocolType),
+  ],
+)
+
+export const trustDomains = pgTable(
+  'trust_domains',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    issuer: text('issuer').notNull(),
+    audience: text('audience').notNull(),
+    identitySubject: text('identity_subject').notNull(),
+    trustPolicy: text('trust_policy').notNull(),
+    status: text('status').notNull().default('active'),
+    rotatedAt: integer('rotated_at'),
+    revokedAt: integer('revoked_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_trust_domains_status_updated').on(t.status, t.updatedAt),
+    index('idx_trust_domains_issuer_audience').on(t.issuer, t.audience),
+  ],
+)
+
+export const trustContracts = pgTable(
+  'trust_contracts',
+  {
+    id: text('id').primaryKey(),
+    trustDomainId: text('trust_domain_id')
+      .notNull()
+      .references(() => trustDomains.id, { onDelete: 'cascade' }),
+    policyName: text('policy_name').notNull(),
+    scope: text('scope').notNull(),
+    policyJson: text('policy_json').notNull(),
+    status: text('status').notNull().default('active'),
+    expiresAt: integer('expires_at'),
+    manualOverrideBy: text('manual_override_by'),
+    manualOverrideReason: text('manual_override_reason'),
+    conflictNote: text('conflict_note'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_trust_contracts_status_updated').on(t.status, t.updatedAt),
+    index('idx_trust_contracts_domain_scope').on(t.trustDomainId, t.scope),
+  ],
+)
+
+export const federatedMeshRoutes = pgTable(
+  'federated_mesh_routes',
+  {
+    id: text('id').primaryKey(),
+    sourceDomainId: text('source_domain_id')
+      .notNull()
+      .references(() => trustDomains.id, { onDelete: 'cascade' }),
+    targetDomainId: text('target_domain_id')
+      .notNull()
+      .references(() => trustDomains.id, { onDelete: 'cascade' }),
+    protocolHubConnectionId: text('protocol_hub_connection_id').references(() => protocolHubConnections.id, {
+      onDelete: 'set null',
+    }),
+    delegationChain: text('delegation_chain').notNull().default('[]'),
+    routingMode: text('routing_mode').notNull().default('primary'),
+    failoverStrategy: text('failover_strategy').notNull().default('retry'),
+    status: text('status').notNull().default('planned'),
+    lastDecision: text('last_decision'),
+    lastError: text('last_error'),
+    replayCursor: text('replay_cursor'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_federated_mesh_routes_status_updated').on(t.status, t.updatedAt),
+    index('idx_federated_mesh_routes_source_target').on(t.sourceDomainId, t.targetDomainId),
+  ],
+)
+
+export const settlementRecords = pgTable(
+  'settlement_records',
+  {
+    id: text('id').primaryKey(),
+    meshRouteId: text('mesh_route_id').references(() => federatedMeshRoutes.id, { onDelete: 'set null' }),
+    partnerName: text('partner_name').notNull(),
+    usageWindowStartAt: integer('usage_window_start_at').notNull(),
+    usageWindowEndAt: integer('usage_window_end_at').notNull(),
+    usageUnits: real('usage_units').notNull().default(0),
+    currency: text('currency').notNull().default('USD'),
+    amountMicros: integer('amount_micros').notNull().default(0),
+    invoiceNumber: text('invoice_number'),
+    evidenceRef: text('evidence_ref'),
+    status: text('status').notNull().default('draft'),
+    disputedAt: integer('disputed_at'),
+    settledAt: integer('settled_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_settlement_records_status_updated').on(t.status, t.updatedAt),
+    index('idx_settlement_records_partner_window').on(t.partnerName, t.usageWindowStartAt),
+  ],
+)
+
+export const trustedMarketplaceEntries = pgTable(
+  'trusted_marketplace_entries',
+  {
+    id: text('id').primaryKey(),
+    packageName: text('package_name').notNull(),
+    publisher: text('publisher').notNull(),
+    version: text('version').notNull(),
+    artifactDigest: text('artifact_digest').notNull(),
+    signatureStatus: text('signature_status').notNull().default('unsigned'),
+    sbomStatus: text('sbom_status').notNull().default('pending'),
+    certificationStatus: text('certification_status').notNull().default('review'),
+    revocationStatus: text('revocation_status').notNull().default('active'),
+    provenanceRef: text('provenance_ref').notNull(),
+    notes: text('notes'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_trusted_marketplace_signature_updated').on(t.signatureStatus, t.updatedAt),
+    index('idx_trusted_marketplace_certification_updated').on(t.certificationStatus, t.updatedAt),
+    index('idx_trusted_marketplace_revocation_updated').on(t.revocationStatus, t.updatedAt),
+  ],
+)
+
+export const sovereignDataPolicies = pgTable(
+  'sovereign_data_policies',
+  {
+    id: text('id').primaryKey(),
+    dataDomain: text('data_domain').notNull(),
+    residencyRegion: text('residency_region').notNull(),
+    retentionDays: integer('retention_days').notNull(),
+    deletionMode: text('deletion_mode').notNull().default('manual'),
+    lineageScope: text('lineage_scope').notNull(),
+    exportAllowed: integer('export_allowed').notNull().default(0),
+    encryptionProfile: text('encryption_profile').notNull(),
+    status: text('status').notNull().default('draft'),
+    notes: text('notes'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_sovereign_data_status_updated').on(t.status, t.updatedAt),
+    index('idx_sovereign_data_residency_region').on(t.residencyRegion, t.dataDomain),
+  ],
+)
+
+export const multiClusterSites = pgTable(
+  'multi_cluster_sites',
+  {
+    id: text('id').primaryKey(),
+    clusterName: text('cluster_name').notNull(),
+    region: text('region').notNull(),
+    provider: text('provider').notNull(),
+    namespacePrefix: text('namespace_prefix').notNull(),
+    placementMode: text('placement_mode').notNull(),
+    workloadCount: integer('workload_count').notNull().default(0),
+    desiredReplicas: integer('desired_replicas').notNull().default(0),
+    currentReplicas: integer('current_replicas').notNull().default(0),
+    driftStatus: text('drift_status').notNull().default('synced'),
+    rollbackRevision: text('rollback_revision'),
+    status: text('status').notNull().default('standby'),
+    notes: text('notes'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_multi_cluster_status_updated').on(t.status, t.updatedAt),
+    index('idx_multi_cluster_region').on(t.region, t.clusterName),
+  ],
+)
+
+export const protocolLabExperiments = pgTable(
+  'protocol_lab_experiments',
+  {
+    id: text('id').primaryKey(),
+    experimentName: text('experiment_name').notNull(),
+    protocolFamily: text('protocol_family').notNull(),
+    vectorName: text('vector_name').notNull(),
+    sandboxScope: text('sandbox_scope').notNull(),
+    status: text('status').notNull().default('planned'),
+    conformanceScore: integer('conformance_score').notNull().default(0),
+    lastRunAt: integer('last_run_at'),
+    notes: text('notes'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_protocol_lab_status_updated').on(t.status, t.updatedAt),
+    index('idx_protocol_lab_family_vector').on(t.protocolFamily, t.vectorName),
+  ],
+)
 
 // ─── MCP Server Configs (V2.3) ─────────────────────────────────
 export const mcpServerConfigs = pgTable('mcp_server_configs', {

@@ -20,10 +20,12 @@ Invoke-WebRequest -UseBasicParsing http://localhost:3000/v7/docs -TimeoutSec 5
 
 - `pnpm lint`
 - `pnpm typecheck`
-- `pnpm exec playwright test e2e/artifacts.spec.ts e2e/golden-path.spec.ts --project=chromium`
+- `corepack pnpm exec vitest run src/app/api/v7/runtime-routes.test.ts`
+- Live browser checks for `/v7`, `/v7/docs`, and `/v7/capabilities/*`
+- Rollback rehearsal evidence at [`docs/v7/v7-upgrade-rollback-rehearsal.md`](./v7-upgrade-rollback-rehearsal.md)
 
 ## Rollback
 
 1. Disable the `FEATURE_V7_*` environment variables.
 2. Recheck the control center and capability pages.
-3. Keep the release record in draft until the runbook evidence is sealed.
+3. Keep the release record final once the runbook evidence is sealed.
