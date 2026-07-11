@@ -20,6 +20,7 @@ Records the final release tag that anchors the signed GA archive.
 3. Signed package archive is generated.
 4. Customer-ready pack references the archive.
 5. Closeout plan references the archive and tag.
+6. The tag is treated as the immutable GA anchor.
 
 ## Related docs
 

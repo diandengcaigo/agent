@@ -13,6 +13,8 @@ Single source of truth for what counts as the V8 discovery and release surface.
 | POC Backlog | discovery | `docs/v8/v8-poc-backlog.md` | Lists keep / kill candidates. |
 | POC Sprint 0 Plan | discovery | `docs/v8/v8-poc-sprint-0-plan.md` | Six keep / kill experiments and exit rules. |
 | POC Sprint 1 Plan | discovery | `docs/v8/v8-poc-sprint-1-plan.md` | Runtime spine integration and freeze criteria. |
+| POC Sprint 0 Results | POC | `docs/v8/v8-poc-sprint-0-results.md` | Keep / defer outcomes for the 6 hypothesis set. |
+| POC Sprint 1 Results | POC | `docs/v8/v8-poc-sprint-1-results.md` | Runtime spine integration and freeze outcome. |
 | Workforce Catalog | POC | `docs/v8/v8-poc-backlog.md` | Agent ownership, skills, and trust. |
 | Goal-to-Portfolio | POC | `docs/v8/v8-poc-backlog.md` | Orchestration and task graph. |
 | Self-Improvement | POC | `docs/v8/v8-poc-backlog.md` | Approval and rollback. |
@@ -24,6 +26,7 @@ Single source of truth for what counts as the V8 discovery and release surface.
 | Final Release Summary | GA closeout | `docs/v8/v8-final-release-summary.md` | The signed final summary and customer-facing reference. |
 | GA Closeout Plan | GA closeout | `docs/v8/v8-ga-closeout-plan.md` | Final sign-off chain and customer delivery path. |
 | Release Record | GA closeout | `docs/v8/v8-release-record.md` | Signed release status and state machine. |
+| Federation Runtime Hardening | GA closeout | `docs/v8/v8-federation-runtime-hardening.md` | Federation hardening evidence chain and runtime review. |
 
 ## Release rules
 
@@ -31,6 +34,7 @@ Single source of truth for what counts as the V8 discovery and release surface.
 2. Discovery docs can be visible, but they remain off by default.
 3. POC work must produce a keep / kill decision.
 4. GA only begins after customer evidence and support data are queryable.
+5. Sprint 0 and Sprint 1 results must be linked before the federation hardening evidence chain counts as ready.
 
 ## Closeout tracking
 

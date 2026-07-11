@@ -10,6 +10,8 @@ Minimum customer-facing package for V8 once it reaches GA.
 |---|---|---|
 | Release note | ready | Summarizes the GA path, scope, and support posture. |
 | Release record | ready | Contains phase records, evidence, and signed status. |
+| Sprint 0 results | ready | Documents the keep / defer result set. |
+| Sprint 1 results | ready | Documents the runtime spine freeze. |
 | Release manifest | ready | Lists discovery, POC, and closeout evidence. |
 | GA closeout plan | ready | Defines the final sign-off chain. |
 | Upgrade guide | ready | Describes V7→V8 migration and rollback. |

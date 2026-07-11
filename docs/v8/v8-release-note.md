@@ -7,7 +7,9 @@ V8 is now in signed GA reference posture. The runtime, closeout, customer-ready 
 - The V7 GA baseline remains the maintenance anchor.
 - V8 started with evidence and now ends with a sealed release path.
 - Sprint 0 and Sprint 1 define the executable POC loop that fed the release record.
+- Sprint 0 results now record keep / defer outcomes for the POC set, and Sprint 1 freezes the shared runtime spine.
 - The GA path included customer evidence, partner evidence, upgrade / rollback rehearsal, and the sealed customer-ready pack.
+- The federation hardening evidence chain is linked from the release manifest and closeout docs.
 - Every V8 capability has a customer usage story, a release gate, a rollback path, and a sign-off owner.
 
 ## Included themes

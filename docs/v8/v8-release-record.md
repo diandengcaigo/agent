@@ -48,9 +48,12 @@
 | Evidence gate | pass | `docs/v8/v8-evidence-gate.md` |
 | POC backlog | pass | `docs/v8/v8-poc-backlog.md` |
 | Sprint 0 plan | pass | `docs/v8/v8-poc-sprint-0-plan.md` |
+| Sprint 0 results | pass | `docs/v8/v8-poc-sprint-0-results.md` |
 | Sprint 1 plan | pass | `docs/v8/v8-poc-sprint-1-plan.md` |
+| Sprint 1 results | pass | `docs/v8/v8-poc-sprint-1-results.md` |
 | Customer-ready pack | pass | `docs/v8/v8-customer-ready-pack.md` |
 | GA closeout plan | pass | `docs/v8/v8-ga-closeout-plan.md` |
+| Federation hardening | pass | `docs/v8/v8-federation-runtime-hardening.md` |
 | Docs hub | pass | `/v8/docs` |
 | Control center | pass | `/v8` |
 
@@ -60,8 +63,9 @@
 2. Sprint 1 execution freezes the runtime spine and migration shape.
 3. The customer-ready pack is assembled from the sealed evidence chain.
 4. The GA closeout plan verifies release, partner, support, and recovery readiness.
-5. Final sign-off moves the record from `signoff-pending` to `signed`.
-6. The signed record becomes the anchor for customer delivery and GA announcement.
+5. Sprint 0 and Sprint 1 results are linked into the release manifest.
+6. Final sign-off moves the record from `signoff-pending` to `signed`.
+7. The signed record becomes the anchor for customer delivery and GA announcement.
 
 ## Open items
 

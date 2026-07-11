@@ -11,6 +11,8 @@ V8 is signed, sealed, and archived as the GA reference.
 - The GA closeout plan is complete.
 - The signed package archive is published.
 - The `v8.0.0` tag is fixed as the immutable release anchor.
+- Sprint 0 keep / defer results and Sprint 1 runtime spine results are linked.
+- Federation hardening evidence is linked from the release manifest and closeout docs.
 - The V8 control center, capabilities view, and docs hub all expose the final reference path.
 
 ## Delivery chain

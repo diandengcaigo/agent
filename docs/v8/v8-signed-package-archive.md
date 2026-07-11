@@ -8,16 +8,16 @@ Defines the final archive step that seals the GA bundle after final sign-off.
 
 | Item | Status | Notes |
 |---|---|---|
-| Release record | signoff-pending | Must be ready for final approval. |
+| Release record | signed | Final approval is sealed. |
 | Customer-ready pack | ready | Must contain the sealed delivery path. |
 | GA closeout plan | ready | Must confirm release, partner, support, and recovery readiness. |
-| Final sign-off | pending | Must be approved by all required roles. |
-| Release tag | planned | Must be created as `v8.0.0`. |
+| Final sign-off | approved | All required roles have signed. |
+| Release tag | published | Created as `v8.0.0`. |
 
 ## Archive steps
 
-1. Confirm the release record has moved to `signed`.
-2. Create and push the `v8.0.0` tag.
+1. Confirm the release record is signed.
+2. Confirm the `v8.0.0` tag exists on the signed source.
 3. Build the signed package archive from the tagged source.
 4. Attach the archive checksum, SBOM, and support bundle index.
 5. Publish the archive link in the release record and customer-ready pack.

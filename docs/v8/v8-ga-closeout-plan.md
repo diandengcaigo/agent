@@ -14,6 +14,9 @@ This document tracks the closeout work that must happen between discovery and V8
 | V8 control center | in progress | `/v8` |
 | V8 docs hub | in progress | `/v8/docs` |
 | Release record | signed | `docs/v8/v8-release-record.md` |
+| Sprint 0 results | pass | `docs/v8/v8-poc-sprint-0-results.md` |
+| Sprint 1 results | pass | `docs/v8/v8-poc-sprint-1-results.md` |
+| Federation hardening | linked | `docs/v8/v8-federation-runtime-hardening.md` |
 
 ## Stage record
 

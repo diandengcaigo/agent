@@ -31,18 +31,18 @@ const GOALS = [
 ] as const
 
 const WORKPACKAGES = [
-  { id: 'WP0', title: 'Product vision and RFC', note: 'V8 定位、非目标、威胁模型、里程碑与淘汰条件。' },
-  { id: 'WP1', title: 'AI workforce catalog', note: 'Agent 目录、所有权、技能、履历、成本与信任。' },
-  { id: 'WP2', title: 'Goal-to-portfolio', note: 'Goal → Program → Project → Task Graph 的编排主线。' },
-  { id: 'WP3', title: 'Controlled self-improvement', note: 'Trace/Eval → Proposal → Sandbox → Approval → Canary。' },
-  { id: 'WP4', title: 'Organizational memory', note: '版本、血缘、权限、保留、删除与冲突治理。' },
-  { id: 'WP5', title: 'Enterprise digital twin', note: '模拟、容量、失败场景、成本预测和恢复预演。' },
-  { id: 'WP6', title: 'Continuous compliance', note: '策略、审计、供应链、证据包与客户可交付材料。' },
-  { id: 'WP7', title: 'Human-agent workspace', note: '把团队协作、审批、评论和交付物放在同一工作台。' },
-  { id: 'WP8', title: 'Skill evolution', note: '技能模板、版本、评测、回滚和灰度发布。' },
-  { id: 'WP9', title: 'Industry packs', note: '面向行业的解决方案包与商业化打包。' },
-  { id: 'WP10', title: 'Commercialization', note: '试点、套餐、许可、支持和结算。' },
-  { id: 'WP11', title: 'Release hardening', note: 'RC、GA、维护线、升级、回滚和支持体系。' },
+  { id: 'WP0', title: 'Product vision and RFC', note: 'V8 定位、非目标、威胁模型、里程碑与淘汰条件。', state: 'sealed' },
+  { id: 'WP1', title: 'AI workforce catalog', note: 'Agent 目录、所有权、技能、履历、成本与信任。', state: 'keep' },
+  { id: 'WP2', title: 'Goal-to-portfolio', note: 'Goal → Program → Project → Task Graph 的编排主线。', state: 'keep' },
+  { id: 'WP3', title: 'Controlled self-improvement', note: 'Trace/Eval → Proposal → Sandbox → Approval → Canary。', state: 'defer' },
+  { id: 'WP4', title: 'Organizational memory', note: '版本、血缘、权限、保留、删除与冲突治理。', state: 'keep' },
+  { id: 'WP5', title: 'Enterprise digital twin', note: '模拟、容量、失败场景、成本预测和恢复预演。', state: 'defer' },
+  { id: 'WP6', title: 'Continuous compliance', note: '策略、审计、供应链、证据包与客户可交付材料。', state: 'keep' },
+  { id: 'WP7', title: 'Human-agent workspace', note: '把团队协作、审批、评论和交付物放在同一工作台。', state: 'after freeze' },
+  { id: 'WP8', title: 'Skill evolution', note: '技能模板、版本、评测、回滚和灰度发布。', state: 'after freeze' },
+  { id: 'WP9', title: 'Industry packs', note: '面向行业的解决方案包与商业化打包。', state: 'later' },
+  { id: 'WP10', title: 'Commercialization', note: '试点、套餐、许可、支持和结算。', state: 'later' },
+  { id: 'WP11', title: 'Release hardening', note: 'RC、GA、维护线、升级、回滚和支持体系。', state: 'sealed' },
 ] as const
 
 const MILESTONES = [
@@ -106,7 +106,7 @@ export default function V8Page() {
         kicker="V8 delivery control center"
         title="把 V8 做成一个"
         titleAccent="已签发的企业操作系统"
-        summary="V8 的 runtime、customer-ready pack、signed archive 和 GA tag 都已经在文档层封装完毕。当前页面用于承接 post-GA 参考、维护和客户交付路径。"
+        summary="V8 的 runtime、customer-ready pack、signed archive 和 GA tag 都已经在文档层封装完毕。Sprint 0 的 keep / defer 结果、Sprint 1 的 runtime spine freeze 和 federation hardening 证据链也已接入。"
         primaryHref="/v8/docs"
         primaryLabel="Open V8 docs hub"
         secondaryHref="/v8/poc"
@@ -117,7 +117,7 @@ export default function V8Page() {
           { label: 'Flags', value: 'released', hint: 'signoff complete' },
         ]}
         sideTitle="Release signals"
-        sideItems={['证据、收口、签发都已完成。', 'POC Sprint 0 / 1 已写入 release record。', 'GA archive 和 v8.0.0 tag 已在路径中。']}
+        sideItems={['证据、收口、签发都已完成。', 'POC Sprint 0 / 1 结果已接入 docs hub。', 'GA archive、tag 和 hardening 链已在路径中。']}
         sideStats={[
           { label: 'Baseline', value: 'V8.0.0', hint: 'signed reference' },
           { label: 'Mode', value: 'Delivery', hint: 'post-GA reference' },
@@ -235,7 +235,7 @@ export default function V8Page() {
                     <h3 className="mt-1 text-base font-semibold text-white">{item.title}</h3>
                   </div>
                   <span className="rounded-full border border-white/10 bg-black/20 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-100">
-                    planned
+                    {item.state}
                   </span>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-slate-300">{item.note}</p>

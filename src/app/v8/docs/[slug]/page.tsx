@@ -29,10 +29,20 @@ const DOCS = {
     path: 'docs/v8/v8-poc-sprint-0-plan.md',
     summary: 'Sprint 0 的 keep / kill 实验计划。',
   },
+  'poc-sprint-0-results': {
+    title: 'POC Sprint 0 Results',
+    path: 'docs/v8/v8-poc-sprint-0-results.md',
+    summary: 'Sprint 0 的 keep / defer 结果与 closeout。',
+  },
   'poc-sprint-1-plan': {
     title: 'POC Sprint 1 Plan',
     path: 'docs/v8/v8-poc-sprint-1-plan.md',
     summary: 'Sprint 1 的 runtime spine 接线计划。',
+  },
+  'poc-sprint-1-results': {
+    title: 'POC Sprint 1 Results',
+    path: 'docs/v8/v8-poc-sprint-1-results.md',
+    summary: 'Sprint 1 的 runtime spine freeze 结果。',
   },
   'release-note': {
     title: 'Release Note',

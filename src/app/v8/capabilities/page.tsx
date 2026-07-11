@@ -4,14 +4,14 @@ import { V8Shell, V8SectionPanel, V8HeroPanel } from '../v8-ui'
 
 const WORK_PACKAGES = [
   { id: 'WP0', title: 'Product vision and RFC', stage: 'Discovery', route: '/v8/docs/product-vision-draft', state: 'set the boundary' },
-  { id: 'WP1', title: 'AI workforce catalog', stage: 'POC', route: '/v8/docs/evidence-gate', state: 'Sprint 0' },
-  { id: 'WP2', title: 'Goal-to-portfolio orchestration', stage: 'POC', route: '/v8/docs/poc-backlog', state: 'Sprint 0' },
-  { id: 'WP3', title: 'Controlled self-improvement', stage: 'POC', route: '/v8/docs/poc-sprint-0-plan', state: 'Sprint 0' },
-  { id: 'WP4', title: 'Organizational memory', stage: 'POC', route: '/v8/docs/poc-sprint-0-plan', state: 'Sprint 0' },
-  { id: 'WP5', title: 'Enterprise digital twin', stage: 'POC', route: '/v8/docs/poc-sprint-0-plan', state: 'Sprint 0' },
-  { id: 'WP6', title: 'Continuous compliance', stage: 'POC', route: '/v8/docs/poc-sprint-1-plan', state: 'Sprint 1' },
-  { id: 'WP7', title: 'Human-agent workspace', stage: 'Alpha', route: '/v8/docs/poc-sprint-1-plan', state: 'after freeze' },
-  { id: 'WP8', title: 'Skill evolution', stage: 'Alpha', route: '/v8/docs/poc-sprint-1-plan', state: 'after freeze' },
+  { id: 'WP1', title: 'AI workforce catalog', stage: 'POC', route: '/v8/docs/poc-sprint-0-results', state: 'keep' },
+  { id: 'WP2', title: 'Goal-to-portfolio orchestration', stage: 'POC', route: '/v8/docs/poc-sprint-0-results', state: 'keep' },
+  { id: 'WP3', title: 'Controlled self-improvement', stage: 'POC', route: '/v8/docs/poc-sprint-0-results', state: 'defer' },
+  { id: 'WP4', title: 'Organizational memory', stage: 'POC', route: '/v8/docs/poc-sprint-1-results', state: 'keep' },
+  { id: 'WP5', title: 'Enterprise digital twin', stage: 'POC', route: '/v8/docs/poc-sprint-0-results', state: 'defer' },
+  { id: 'WP6', title: 'Continuous compliance', stage: 'POC', route: '/v8/docs/poc-sprint-1-results', state: 'keep' },
+  { id: 'WP7', title: 'Human-agent workspace', stage: 'Alpha', route: '/v8/docs/poc-sprint-1-results', state: 'after freeze' },
+  { id: 'WP8', title: 'Skill evolution', stage: 'Alpha', route: '/v8/docs/poc-sprint-1-results', state: 'after freeze' },
   { id: 'WP9', title: 'Industry packs', stage: 'Beta', route: '/v8/docs/customer-ready-pack', state: 'customer pack' },
   { id: 'WP10', title: 'Commercialization', stage: 'Beta', route: '/v8/docs/customer-ready-pack', state: 'support + billing' },
   { id: 'WP11', title: 'Release hardening', stage: 'RC', route: '/v8/docs/ga-closeout-plan', state: 'final sign-off' },
@@ -19,16 +19,16 @@ const WORK_PACKAGES = [
 
 const CONTROL_LANES = [
   { label: 'Now', value: 'Signed reference', note: 'post-GA only: reference and maintenance.', href: '/v8/docs/release-record' },
-  { label: 'Next', value: 'Archive', note: 'signed package archive and provenance.', href: '/v8/docs/signed-package-archive' },
+  { label: 'Sprint 0', value: 'Keep / defer', note: 'result ledger and closeout.', href: '/v8/docs/poc-sprint-0-results' },
+  { label: 'Sprint 1', value: 'Runtime spine', note: 'freeze result and shared path.', href: '/v8/docs/poc-sprint-1-results' },
   { label: 'Gate', value: 'GA tag', note: 'v8.0.0 immutable release anchor.', href: '/v8/docs/ga-tag' },
-  { label: 'Closeout', value: 'Support path', note: 'customer pack, rehearsal, and partner evidence.', href: '/v8/docs/customer-ready-pack' },
 ] as const
 
 const GA_LANES = [
   { label: 'Release record', value: 'signed', note: '写清楚阶段记录、open items 和签字位。', href: '/v8/docs/release-record' },
   { label: 'Customer pack', value: 'sealed bundle', note: '把客户交付材料、支持包和签名档案封装成包。', href: '/v8/docs/customer-ready-pack' },
   { label: 'Partner evidence', value: 'sealed', note: '把合作伙伴接入、结算和认证证据补齐。', href: '/v8/docs/partner-onboarding-evidence' },
-  { label: 'Hardening', value: 'complete', note: '把联邦运行时加固和回退演练补齐。', href: '/v8/docs/federation-runtime-hardening' },
+  { label: 'Hardening', value: 'evidence-linked', note: '把联邦运行时加固和回退演练补齐。', href: '/v8/docs/federation-runtime-hardening' },
   { label: 'Signed archive', value: 'published', note: '把最终封装包、校验和 provenance 固化。', href: '/v8/docs/signed-package-archive' },
   { label: 'GA tag', value: 'v8.0.0', note: '把最终发布锚点固定成不可变标签。', href: '/v8/docs/ga-tag' },
 ] as const
@@ -40,18 +40,18 @@ export default function V8CapabilitiesPage() {
         kicker="V8 work packages"
         title="把 V8 拆成"
         titleAccent="可逐个推进的工作包"
-        summary="这个页面保留 V8 的工作包 atlas 和 signed GA 参考。它仍然告诉你哪一块曾经进入 POC，哪一块完成了 closeout，哪一块已经成为 archive reference。"
+        summary="这个页面保留 V8 的工作包 atlas 和 signed GA 参考。它现在也把 Sprint 0 的 keep / defer 结果和 Sprint 1 的 runtime spine freeze 一并显示出来。"
         primaryHref="/v8"
         primaryLabel="Back to control center"
         secondaryHref="/v8/docs/release-manifest"
         secondaryLabel="Open release manifest"
         metrics={[
           { label: 'Work packages', value: String(WORK_PACKAGES.length), hint: 'discovery to archive' },
-          { label: 'POC focus', value: '6', hint: 'kept and recorded' },
+          { label: 'POC focus', value: '6', hint: 'kept / deferred / frozen' },
           { label: 'GA gates', value: 'sealed', hint: 'sign-off complete' },
         ]}
         sideTitle="Routing"
-        sideItems={['Discovery first', 'Evidence gate', 'GA closeout']}
+        sideItems={['Discovery first', 'POC results', 'GA closeout']}
         sideStats={[
           { label: 'Mode', value: 'reference', hint: 'post-GA' },
           { label: 'Track', value: 'V8.0.0', hint: 'signed release' },

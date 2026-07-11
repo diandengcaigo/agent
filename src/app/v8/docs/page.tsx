@@ -7,7 +7,9 @@ const DOCS = [
   { href: '/v8/docs/evidence-gate', title: 'Evidence Gate', description: '进入 POC 前的最小证据条件。' },
   { href: '/v8/docs/poc-backlog', title: 'POC Backlog', description: '6 个高风险 POC 的 keep / kill 候选。' },
   { href: '/v8/docs/poc-sprint-0-plan', title: 'POC Sprint 0 Plan', description: 'Sprint 0 的 keep / kill 实验计划。' },
+  { href: '/v8/docs/poc-sprint-0-results', title: 'POC Sprint 0 Results', description: 'Sprint 0 的 keep / defer 结果。' },
   { href: '/v8/docs/poc-sprint-1-plan', title: 'POC Sprint 1 Plan', description: 'Sprint 1 的 runtime spine 接线计划。' },
+  { href: '/v8/docs/poc-sprint-1-results', title: 'POC Sprint 1 Results', description: 'Sprint 1 的 runtime spine 冻结结果。' },
   { href: '/v8/docs/release-note', title: 'Release Note', description: 'V8 当前发布姿态与范围说明。' },
   { href: '/v8/docs/release-manifest', title: 'Release Manifest', description: '能力阶段与证据清单。' },
   { href: '/v8/docs/release-record', title: 'Release Record', description: '最终签发前的追踪记录。' },
@@ -80,8 +82,8 @@ export default function V8DocsPage() {
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
                     <div className="text-[11px] uppercase tracking-[0.2em] text-slate-400">POC</div>
-                    <div className="mt-2 text-3xl font-semibold text-white">2</div>
-                    <div className="mt-1 text-xs text-slate-300">sprint 0 / sprint 1</div>
+                    <div className="mt-2 text-3xl font-semibold text-white">5</div>
+                    <div className="mt-1 text-xs text-slate-300">backlog / plans / results</div>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
                     <div className="text-[11px] uppercase tracking-[0.2em] text-slate-400">Release</div>
@@ -103,8 +105,14 @@ export default function V8DocsPage() {
                   <Link href="/v8/docs/poc-sprint-0-plan" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
                     Sprint 0 plan
                   </Link>
+                  <Link href="/v8/docs/poc-sprint-0-results" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
+                    Sprint 0 results
+                  </Link>
                   <Link href="/v8/docs/poc-sprint-1-plan" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
                     Sprint 1 plan
+                  </Link>
+                  <Link href="/v8/docs/poc-sprint-1-results" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
+                    Sprint 1 results
                   </Link>
                   <Link href="/v8/docs/release-manifest" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
                     Release manifest
