@@ -21,4 +21,3 @@ export interface ConsoleDashboardSnapshot {
   health: ConsoleHealthSummary
   activities: ConsoleActivityItem[]
 }
-
