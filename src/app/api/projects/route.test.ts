@@ -25,9 +25,10 @@ describe('/api/projects', () => {
   it('lists projects', async () => {
     service.listProjects.mockResolvedValue([{ id: 'prj_1', name: 'One' }])
 
-    const response = await GET()
+    const response = await GET(new Request('http://localhost/api/projects'))
 
     expect(response.status).toBe(200)
+    expect(service.listProjects).toHaveBeenCalledWith(undefined)
     expect(await response.json()).toEqual({ projects: [{ id: 'prj_1', name: 'One' }] })
   })
 
@@ -44,7 +45,12 @@ describe('/api/projects', () => {
     const response = await POST(jsonRequest({ name: 'Todo', goal: 'Build', autonomyLevel: 1 }))
 
     expect(response.status).toBe(201)
-    expect(service.createProject).toHaveBeenCalledWith({ name: 'Todo', goal: 'Build', autonomyLevel: 1 })
+    expect(service.createProject).toHaveBeenCalledWith({
+      name: 'Todo',
+      goal: 'Build',
+      autonomyLevel: 1,
+      ownerId: undefined,
+    })
     expect(await response.json()).toEqual({ project: { id: 'prj_1', name: 'Todo', goal: 'Build' } })
   })
 })

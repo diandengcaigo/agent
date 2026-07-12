@@ -299,6 +299,9 @@ Codex adapter 额外约束：运行时 `CODEX_HOME` / `CODEX_SQLITE_HOME` 指向
 - `13-conversation-context.md` — 跨 run 对话历史序列化（MessagePart → OpenAI ChatMessage、pinned 注入、agent 视角）
 - `14-mobile-remote.md` — 移动端伴随 App（Capacitor / Tailscale / 远程审批）
 - `15-external-mcp.md` — 外部 MCP 工具接入（设计提案,未实现;统一三 adapter 接入用户配置的 MCP server）
+- `16-message-search.md` — 消息全文搜索（SQLite FTS5 + DB 触发器）
+- `17-orchestrator-plan-review.md` — Orchestrator 计划复审（自然语言修订并重新规划）
+- `18-project-workspace.md` — Project Workspace（项目优先控制面 / PAAC 工作台）
 
 ### `skills/`（可复用开发任务模板）
 

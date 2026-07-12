@@ -966,10 +966,61 @@ export function SettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="grid max-h-[calc(100vh-2rem)] max-w-xl grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
-        <DialogHeader>
-          <DialogTitle>设置</DialogTitle>
-          <DialogDescription className="sr-only">AgentHub 设置</DialogDescription>
+      <DialogContent
+        className="grid h-[min(92vh,60rem)] max-h-[calc(100vh-2rem)] w-[min(96vw,98rem)] min-w-[min(78rem,calc(100vw-2rem))] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden border border-slate-200/70 bg-[linear-gradient(180deg,rgba(248,250,252,0.98),rgba(241,245,249,0.92))] p-0 text-slate-900 shadow-[0_30px_100px_rgba(15,23,42,0.18)] backdrop-blur-xl"
+      >
+        <DialogHeader className="border-b border-slate-200/80 px-6 py-5">
+          <div className="flex items-start justify-between gap-8">
+            <div className="min-w-0 space-y-3">
+              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.24em] text-slate-500">
+                <span className="inline-flex size-2 rounded-full bg-sky-500" />
+                Control Center
+              </div>
+              <div className="min-w-0 space-y-2">
+                <DialogTitle className="text-2xl font-semibold tracking-tight text-slate-950">
+                  设置
+                </DialogTitle>
+                <DialogDescription className="max-w-2xl text-sm leading-6 text-slate-500">
+                  统一管理供应商 Key、同伴连接、发布和外部 MCP。布局按工作台重构，重点信息更集中，长表单更适合大屏浏览。
+                </DialogDescription>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <div className="rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-sm">
+                  Key {4} 组
+                </div>
+                <div className="rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-sm">
+                  同伴 {isEnabled('mobileApi') ? (form.companionMode === 'off' ? '关闭' : form.companionMode === 'lan' ? 'LAN' : 'Tailnet') : '隐藏'}
+                </div>
+                <div className="rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-sm">
+                  MCP {isEnabled('mcpExternalTools') ? `${mcpServers.length} 项` : '隐藏'}
+                </div>
+                {restartRequired ? (
+                  <div className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-medium text-amber-800 shadow-sm">
+                    需要重启
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            {tab === 'keys' ? (
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger
+                    type="button"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white/80 text-slate-500 shadow-sm transition hover:border-slate-300 hover:text-slate-900"
+                    aria-label="供应商 Key 说明"
+                  >
+                    <Info className="size-4" />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" align="end" className="max-w-72 whitespace-normal text-left leading-5">
+                    填写常用供应商的 API Key。填写后将覆盖系统环境变量；留空则继续使用环境变量（如有）。
+                    Agent 设置中单独配置的 Key 仍然优先级最高。
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            ) : (
+              <div className="hidden size-8 shrink-0 rounded-full border border-slate-200 bg-white/60 shadow-sm sm:block" />
+            )}
+          </div>
         </DialogHeader>
 
         {loading ? (
@@ -977,154 +1028,226 @@ export function SettingsDialog({
             <Loader2 className="size-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <Tabs value={tab} onValueChange={setTab} className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <TabsList className="flex h-auto w-full flex-wrap gap-1 sm:inline-flex sm:h-9 sm:w-auto sm:flex-nowrap">
-                <TabsTrigger value="keys">
-                  <KeyRound className="size-3.5" />
-                  供应商 Key
-                </TabsTrigger>
-                {isEnabled('mobileApi') && (
-                  <TabsTrigger value="companion">
-                    <Smartphone className="size-3.5" />
-                    同伴连接
+          <Tabs value={tab} onValueChange={setTab} className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)]">
+            <div className="grid min-h-0 lg:grid-cols-[18rem_minmax(0,1fr)]">
+              <aside className="flex min-h-0 flex-col border-b border-slate-200/80 bg-slate-50/70 px-4 py-4 lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
+                <TabsList className="mt-4 grid w-full gap-2 rounded-none bg-transparent p-0">
+                  <TabsTrigger
+                    value="keys"
+                    className="group w-full justify-start rounded-2xl border border-slate-200/80 bg-white/70 px-3 py-3 text-left shadow-sm transition hover:border-slate-300 hover:bg-white data-[state=active]:border-sky-200 data-[state=active]:bg-white data-[state=active]:shadow-[0_10px_30px_rgba(59,130,246,0.12)]"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-xl bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 group-data-[state=active]:bg-sky-50 group-data-[state=active]:text-sky-700 group-data-[state=active]:ring-sky-100">
+                      <KeyRound className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-900">供应商 Key</span>
+                      <span className="mt-0.5 block text-[11px] leading-4 text-slate-500">
+                        API Key、网关地址和环境变量优先级
+                      </span>
+                    </span>
                   </TabsTrigger>
-                )}
-                <TabsTrigger value="publish">
-                  <FolderUp className="size-3.5" />
-                  发布
-                </TabsTrigger>
-                {isEnabled('mcpExternalTools') && (
-                  <TabsTrigger value="mcp">
-                    <Server className="size-3.5" />
-                    MCP
-                  </TabsTrigger>
-                )}
-              </TabsList>
-              {tab === 'keys' && (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger
-                      type="button"
-                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                      aria-label="供应商 Key 说明"
+                  {isEnabled('mobileApi') && (
+                    <TabsTrigger
+                      value="companion"
+                      className="group w-full justify-start rounded-2xl border border-slate-200/80 bg-white/70 px-3 py-3 text-left shadow-sm transition hover:border-slate-300 hover:bg-white data-[state=active]:border-sky-200 data-[state=active]:bg-white data-[state=active]:shadow-[0_10px_30px_rgba(59,130,246,0.12)]"
                     >
-                      <Info className="size-4" />
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" align="end" className="max-w-72 whitespace-normal text-left leading-5">
-                      填写常用供应商的 API Key。填写后将覆盖系统环境变量；留空则继续使用环境变量（如有）。
-                      Agent 设置中单独配置的 Key 仍然优先级最高。
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-            </div>
+                      <span className="flex size-8 items-center justify-center rounded-xl bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 group-data-[state=active]:bg-sky-50 group-data-[state=active]:text-sky-700 group-data-[state=active]:ring-sky-100">
+                        <Smartphone className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-slate-900">同伴连接</span>
+                        <span className="mt-0.5 block text-[11px] leading-4 text-slate-500">
+                          局域网 / Tailnet 暴露、设备令牌和二维码
+                        </span>
+                      </span>
+                    </TabsTrigger>
+                  )}
+                  <TabsTrigger
+                    value="publish"
+                    className="group w-full justify-start rounded-2xl border border-slate-200/80 bg-white/70 px-3 py-3 text-left shadow-sm transition hover:border-slate-300 hover:bg-white data-[state=active]:border-sky-200 data-[state=active]:bg-white data-[state=active]:shadow-[0_10px_30px_rgba(59,130,246,0.12)]"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-xl bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 group-data-[state=active]:bg-sky-50 group-data-[state=active]:text-sky-700 group-data-[state=active]:ring-sky-100">
+                      <FolderUp className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-900">发布</span>
+                      <span className="mt-0.5 block text-[11px] leading-4 text-slate-500">
+                        站点发布目录、公开地址与访问面板
+                      </span>
+                    </span>
+                  </TabsTrigger>
+                  {isEnabled('mcpExternalTools') && (
+                    <TabsTrigger
+                      value="mcp"
+                      className="group w-full justify-start rounded-2xl border border-slate-200/80 bg-white/70 px-3 py-3 text-left shadow-sm transition hover:border-slate-300 hover:bg-white data-[state=active]:border-sky-200 data-[state=active]:bg-white data-[state=active]:shadow-[0_10px_30px_rgba(59,130,246,0.12)]"
+                    >
+                      <span className="flex size-8 items-center justify-center rounded-xl bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 group-data-[state=active]:bg-sky-50 group-data-[state=active]:text-sky-700 group-data-[state=active]:ring-sky-100">
+                        <Server className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-slate-900">MCP</span>
+                        <span className="mt-0.5 block text-[11px] leading-4 text-slate-500">
+                          外部 server、授权、预览与启停
+                        </span>
+                      </span>
+                    </TabsTrigger>
+                  )}
+                </TabsList>
 
-            <div className="min-h-0 overflow-y-auto pr-1">
-              <TabsContent value="keys" className="mt-0 flex flex-col gap-3 py-1">
-                <KeyField
-                  label="Anthropic API Key"
-                  hint="用于 Claude Code adapter / custom anthropic provider。"
-                  value={form.anthropicApiKey}
-                  reveal={reveal.anthropicApiKey}
-                  onChange={(v) => setForm((f) => ({ ...f, anthropicApiKey: v }))}
-                  onToggleReveal={() =>
-                    setReveal((r) => ({ ...r, anthropicApiKey: !r.anthropicApiKey }))
-                  }
-                />
-                <KeyField
-                  label="Anthropic Base URL（可选）"
-                  hint="走第三方网关时填，如 https://anyrouter.top；留空走官方 endpoint。"
-                  type="text"
-                  value={form.anthropicBaseUrl}
-                  reveal
-                  onChange={(v) => setForm((f) => ({ ...f, anthropicBaseUrl: v }))}
-                />
-                <KeyField
-                  label="OpenAI API Key"
-                  value={form.openaiApiKey}
-                  reveal={reveal.openaiApiKey}
-                  onChange={(v) => setForm((f) => ({ ...f, openaiApiKey: v }))}
-                  onToggleReveal={() => setReveal((r) => ({ ...r, openaiApiKey: !r.openaiApiKey }))}
-                />
-                <KeyField
-                  label="DeepSeek API Key"
-                  value={form.deepseekApiKey}
-                  reveal={reveal.deepseekApiKey}
-                  onChange={(v) => setForm((f) => ({ ...f, deepseekApiKey: v }))}
-                  onToggleReveal={() => setReveal((r) => ({ ...r, deepseekApiKey: !r.deepseekApiKey }))}
-                />
-                <KeyField
-                  label="Volcano Ark API Key"
-                  value={form.arkApiKey}
-                  reveal={reveal.arkApiKey}
-                  onChange={(v) => setForm((f) => ({ ...f, arkApiKey: v }))}
-                  onToggleReveal={() => setReveal((r) => ({ ...r, arkApiKey: !r.arkApiKey }))}
-                />
-              </TabsContent>
+              </aside>
 
-              <TabsContent value="companion" className="mt-0 py-1">
-                <CompanionTab
-                  hints={connectionHints}
-                  loading={hintsLoading}
-                  copiedUrl={copiedUrl}
-                  companionMode={form.companionMode}
-                  mobileDeviceToken={form.mobileDeviceToken}
-                  busy={busy}
-                  tokenBusy={tokenBusy}
-                  restartRequired={restartRequired}
-                  onCopy={(hint) => void handleCopyHint(hint)}
-                  onCopyText={(value) => void handleCopyText(value)}
-                  onModeChange={(mode) => void handleCompanionModeChange(mode)}
-                  onRegenerateToken={() => void handleRegenerateToken()}
-                />
-              </TabsContent>
+              <div className="min-h-0 p-4 lg:overflow-y-auto lg:p-5">
+                <TabsContent value="keys" className="mt-0 h-full min-h-0">
+                  <section className="grid min-h-0 gap-5 rounded-[24px] border border-slate-200/80 bg-white/80 p-4 shadow-sm xl:overflow-y-auto">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex size-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-100">
+                        <KeyRound className="size-4" />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-semibold text-slate-950">供应商 Key</h3>
+                        <p className="text-xs text-slate-500">Anthropic / OpenAI / DeepSeek / Volcano Ark</p>
+                      </div>
+                    </div>
 
-              <TabsContent value="publish" className="mt-0 py-1">
-                <DeploymentPublishSettings
-                  enabled={form.deploymentPublishEnabled}
-                  publishDir={form.deploymentPublishDir}
-                  publicBaseUrl={form.deploymentPublicBaseUrl}
-                  onEnabledChange={(deploymentPublishEnabled) =>
-                    setForm((f) => ({ ...f, deploymentPublishEnabled }))
-                  }
-                  onPublishDirChange={(deploymentPublishDir) =>
-                    setForm((f) => ({ ...f, deploymentPublishDir }))
-                  }
-                  onPublicBaseUrlChange={(deploymentPublicBaseUrl) =>
-                    setForm((f) => ({ ...f, deploymentPublicBaseUrl }))
-                  }
-                />
-              </TabsContent>
+                    <div className="grid min-h-0 gap-5">
+                      <div className="grid min-h-0 gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex size-7 items-center justify-center rounded-lg bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-100">
+                            <KeyRound className="size-3.5" />
+                          </span>
+                          <div>
+                            <h4 className="text-sm font-semibold text-slate-950">Anthropic</h4>
+                            <p className="text-xs text-slate-500">Claude Code adapter / custom provider</p>
+                          </div>
+                        </div>
+                        <KeyField
+                          label="Anthropic API Key"
+                          hint="用于 Claude Code adapter / custom anthropic provider。"
+                          value={form.anthropicApiKey}
+                          reveal={reveal.anthropicApiKey}
+                          onChange={(v) => setForm((f) => ({ ...f, anthropicApiKey: v }))}
+                          onToggleReveal={() =>
+                            setReveal((r) => ({ ...r, anthropicApiKey: !r.anthropicApiKey }))
+                          }
+                        />
+                        <KeyField
+                          label="Anthropic Base URL（可选）"
+                          hint="走第三方网关时填，如 https://anyrouter.top；留空走官方 endpoint。"
+                          type="text"
+                          value={form.anthropicBaseUrl}
+                          reveal
+                          onChange={(v) => setForm((f) => ({ ...f, anthropicBaseUrl: v }))}
+                        />
+                      </div>
 
-              <TabsContent value="mcp" className="mt-0 py-1">
-                <McpServersSettings
-                  servers={mcpServers}
-                  form={mcpForm}
-                  riskAcknowledged={mcpRiskAcknowledged}
-                  editingId={mcpEditingId}
-                  loading={mcpLoading}
-                  busy={mcpBusy}
-                  error={mcpError}
-                  onFormChange={handleMcpFormChange}
-                  onRiskAcknowledgedChange={setMcpRiskAcknowledged}
-                  onEdit={handleEditMcpServer}
-                  onReset={handleResetMcpForm}
-                  onSubmit={() => void handleSubmitMcpServer()}
-                  onToggle={(server) => void handleToggleMcpServer(server)}
-                  onDelete={(server) => void handleDeleteMcpServer(server)}
-                  previewBusyId={mcpPreviewBusyId}
-                  previewById={mcpPreviewById}
-                  onPreview={(server) => void handlePreviewMcpServer(server)}
-                  onStartOAuth={(server) => void handleStartBrowserOAuth(server)}
-                  oauthBusyId={mcpOAuthBusyId}
-                />
-              </TabsContent>
+                      <div className="grid min-h-0 gap-3 border-t border-slate-200/70 pt-5">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex size-7 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
+                            <Server className="size-3.5" />
+                          </span>
+                          <div>
+                            <h4 className="text-sm font-semibold text-slate-950">其他供应商</h4>
+                            <p className="text-xs text-slate-500">OpenAI / DeepSeek / Volcano Ark</p>
+                          </div>
+                        </div>
+                        <KeyField
+                          label="OpenAI API Key"
+                          value={form.openaiApiKey}
+                          reveal={reveal.openaiApiKey}
+                          onChange={(v) => setForm((f) => ({ ...f, openaiApiKey: v }))}
+                          onToggleReveal={() =>
+                            setReveal((r) => ({ ...r, openaiApiKey: !r.openaiApiKey }))
+                          }
+                        />
+                        <KeyField
+                          label="DeepSeek API Key"
+                          value={form.deepseekApiKey}
+                          reveal={reveal.deepseekApiKey}
+                          onChange={(v) => setForm((f) => ({ ...f, deepseekApiKey: v }))}
+                          onToggleReveal={() =>
+                            setReveal((r) => ({ ...r, deepseekApiKey: !r.deepseekApiKey }))
+                          }
+                        />
+                        <KeyField
+                          label="Volcano Ark API Key"
+                          value={form.arkApiKey}
+                          reveal={reveal.arkApiKey}
+                          onChange={(v) => setForm((f) => ({ ...f, arkApiKey: v }))}
+                          onToggleReveal={() => setReveal((r) => ({ ...r, arkApiKey: !r.arkApiKey }))}
+                        />
+                        <div className="rounded-2xl border border-slate-200 bg-white/80 px-3 py-2 text-[11px] leading-4 text-slate-500">
+                          留空会继续使用环境变量。当前页面会优先写入设置里的值，Agent 级别单独配置仍然优先级最高。
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </TabsContent>
+
+                <TabsContent value="companion" className="mt-0 h-full min-h-0">
+                  <CompanionTab
+                    hints={connectionHints}
+                    loading={hintsLoading}
+                    copiedUrl={copiedUrl}
+                    companionMode={form.companionMode}
+                    mobileDeviceToken={form.mobileDeviceToken}
+                    busy={busy}
+                    tokenBusy={tokenBusy}
+                    restartRequired={restartRequired}
+                    onCopy={(hint) => void handleCopyHint(hint)}
+                    onCopyText={(value) => void handleCopyText(value)}
+                    onModeChange={(mode) => void handleCompanionModeChange(mode)}
+                    onRegenerateToken={() => void handleRegenerateToken()}
+                  />
+                </TabsContent>
+
+                <TabsContent value="publish" className="mt-0 h-full min-h-0">
+                  <div className="rounded-[24px] border border-slate-200/80 bg-white/80 p-4 shadow-sm">
+                    <DeploymentPublishSettings
+                      enabled={form.deploymentPublishEnabled}
+                      publishDir={form.deploymentPublishDir}
+                      publicBaseUrl={form.deploymentPublicBaseUrl}
+                      onEnabledChange={(deploymentPublishEnabled) =>
+                        setForm((f) => ({ ...f, deploymentPublishEnabled }))
+                      }
+                      onPublishDirChange={(deploymentPublishDir) =>
+                        setForm((f) => ({ ...f, deploymentPublishDir }))
+                      }
+                      onPublicBaseUrlChange={(deploymentPublicBaseUrl) =>
+                        setForm((f) => ({ ...f, deploymentPublicBaseUrl }))
+                      }
+                    />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="mcp" className="mt-0 h-full min-h-0">
+                  <McpServersSettings
+                    servers={mcpServers}
+                    form={mcpForm}
+                    riskAcknowledged={mcpRiskAcknowledged}
+                    editingId={mcpEditingId}
+                    loading={mcpLoading}
+                    busy={mcpBusy}
+                    error={mcpError}
+                    onFormChange={handleMcpFormChange}
+                    onRiskAcknowledgedChange={setMcpRiskAcknowledged}
+                    onEdit={handleEditMcpServer}
+                    onReset={handleResetMcpForm}
+                    onSubmit={() => void handleSubmitMcpServer()}
+                    onToggle={(server) => void handleToggleMcpServer(server)}
+                    onDelete={(server) => void handleDeleteMcpServer(server)}
+                    previewBusyId={mcpPreviewBusyId}
+                    previewById={mcpPreviewById}
+                    onPreview={(server) => void handlePreviewMcpServer(server)}
+                    onStartOAuth={(server) => void handleStartBrowserOAuth(server)}
+                    oauthBusyId={mcpOAuthBusyId}
+                  />
+                </TabsContent>
+              </div>
             </div>
           </Tabs>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="border-slate-200/80 bg-slate-50/80 px-6 py-4">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             取消
           </Button>
@@ -1467,8 +1590,8 @@ function McpServersSettings({
   const requiresRiskAcknowledgement = isMcpCommandRiskAcknowledgementRequired(commandRisk)
 
   return (
-    <div className="space-y-3">
-      <section className="rounded-lg border bg-muted/30 p-3">
+    <div className="grid min-h-0 gap-4 xl:grid-cols-[minmax(28rem,1.08fr)_minmax(28rem,0.92fr)]">
+      <section className="rounded-lg border bg-muted/30 p-3 xl:min-h-0 xl:overflow-y-auto xl:pr-1">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Server className="size-4 text-muted-foreground" />
@@ -1733,7 +1856,7 @@ function McpServersSettings({
         </div>
       </section>
 
-      <section className="space-y-2">
+      <section className="space-y-2 xl:min-h-0 xl:overflow-y-auto xl:pl-1">
         {loading ? (
           <div className="flex h-16 items-center justify-center rounded-lg border">
             <Loader2 className="size-4 animate-spin text-muted-foreground" />

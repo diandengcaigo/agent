@@ -47,34 +47,47 @@ export function rebuildBetterSqliteForElectron() {
   const betterSqliteDir = path.dirname(require.resolve('better-sqlite3/package.json'))
   const electronVersion = getElectronVersion()
 
-  if (installElectronPrebuild(betterSqliteDir, electronVersion)) return
+  const prebuild = installElectronPrebuild(betterSqliteDir, electronVersion)
+  if (prebuild.status === 0) return
+
+  console.log('[electron] prebuild-install failed; retrying once after backoff...')
+  sleep(2500)
+  const retryPrebuild = installElectronPrebuild(betterSqliteDir, electronVersion)
+  if (retryPrebuild.status === 0) return
 
   const nodeGypScript = findNodeGypScript()
   const nodeGypDevDir = path.resolve('node_modules/.cache/node-gyp')
-  const result = spawnSync(
-    process.execPath,
-    [
-      nodeGypScript,
-      'configure',
-      'build',
-      '--release',
-      '--runtime=electron',
-      `--target=${electronVersion}`,
-      '--dist-url=https://electronjs.org/headers',
-      `--devdir=${nodeGypDevDir}`,
-    ],
-    {
-      cwd: betterSqliteDir,
-      stdio: 'inherit',
-    },
-  )
+  const buildArgs = [
+    nodeGypScript,
+    'configure',
+    'build',
+    '--release',
+    '--runtime=electron',
+    `--target=${electronVersion}`,
+    '--dist-url=https://electronjs.org/headers',
+    `--devdir=${nodeGypDevDir}`,
+  ]
+  const result = spawnSync(process.execPath, buildArgs, {
+    cwd: betterSqliteDir,
+    stdio: 'inherit',
+  })
   if (result.error) throw result.error
-  if (result.status !== 0) process.exit(result.status ?? 1)
+  if (result.status === 0) return
+
+  console.log('[electron] node-gyp rebuild failed; retrying once after backoff...')
+  sleep(3000)
+  const retry = spawnSync(process.execPath, buildArgs, {
+    cwd: betterSqliteDir,
+    stdio: 'inherit',
+  })
+  if (retry.error) throw retry.error
+  if (retry.status === 0) return
+  process.exit(retry.status ?? 1)
 }
 
 function installElectronPrebuild(moduleDir, electronVersion) {
   const prebuildInstall = findPrebuildInstallScript(moduleDir)
-  const result = spawnSync(
+  return spawnSync(
     process.execPath,
     [prebuildInstall, '--runtime', 'electron', '--target', electronVersion],
     {
@@ -82,8 +95,19 @@ function installElectronPrebuild(moduleDir, electronVersion) {
       stdio: 'inherit',
     },
   )
-  if (result.error) throw result.error
-  return result.status === 0
+}
+
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+export function isTransientRebuildFailure(resultOrText) {
+  const text =
+    typeof resultOrText === 'string'
+      ? resultOrText
+      : `${resultOrText?.stdout ?? ''}\n${resultOrText?.stderr ?? ''}\n${resultOrText?.error?.message ?? ''}`
+
+  return text.includes('EBUSY') || text.includes('LNK1104') || text.includes('resource busy or locked')
 }
 
 export function runElectronSqliteCheck() {

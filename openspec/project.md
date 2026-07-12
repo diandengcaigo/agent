@@ -4,6 +4,14 @@
 
 AgentHub is a local multi-agent collaboration app that turns agent work into an IM-style workspace. Users create single-agent or group conversations, route messages to Claude Code, Codex, or custom OpenAI-compatible agents, preview generated artifacts, and approve file changes inside local workspaces.
 
+## Current Surface
+
+- Main shell: `src/app/page.tsx` and `src/app/layout.tsx`
+- Project workspace control plane: `/projects/**`
+- Operator and audit surfaces: `/management`, `/audit`, `/console`
+- Worker and companion surfaces: `/workers`, `/mobile`
+- Experimental / productization surfaces: `/v6`
+
 ## Canonical Spec Layout
 
 OpenSpec capability specs under `openspec/specs/` are the concise, testable contract layer. The legacy numbered docs under `specs/` remain the detailed design/reference layer until they are fully folded into OpenSpec.

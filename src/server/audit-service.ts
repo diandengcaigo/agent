@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { AuditEventRow } from '@/db/schema'

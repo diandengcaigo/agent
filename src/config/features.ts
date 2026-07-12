@@ -1,7 +1,6 @@
 /**
  * Feature Flag 配置
- * V1 收敛阶段：V1 Stable 功能默认开启，P2 超前功能默认隐藏。
- * 通过环境变量 AGENTHUB_FEATURES 可覆盖（逗号分隔的 feature=true/false）。
+ * V1/V2 已释放能力默认开启，环境变量 AGENTHUB_FEATURES 可覆盖（逗号分隔的 feature=true/false）。
  */
 
 // ─── 类型 ─────────────────────────────────────────
@@ -58,8 +57,8 @@ const V1_STABLE: FeatureFlag[] = [
   'feedbackTelemetry',
 ]
 
-// P2 超前 — 已实现但隐藏，后续版本逐步开放
-const P2_AHEAD: FeatureFlag[] = [
+// V2 释放 — 早期隐藏能力，现已默认开放
+const V2_RELEASED: FeatureFlag[] = [
   'mobileApi',
   'pwa',
   'mcpExternalTools',
@@ -70,7 +69,7 @@ const P2_AHEAD: FeatureFlag[] = [
 export function buildFeatureFlags(overrides?: Partial<FeatureFlags>): FeatureFlags {
   const defaults: FeatureFlags = {} as FeatureFlags
   for (const flag of V1_STABLE) defaults[flag] = true
-  for (const flag of P2_AHEAD) defaults[flag] = false
+  for (const flag of V2_RELEASED) defaults[flag] = true
 
   // 环境变量覆盖
   const envStr = process.env.AGENTHUB_FEATURES

@@ -5,7 +5,7 @@ import Database from 'better-sqlite3'
 
 import { bootstrapDatabase } from '../src/db/bootstrap'
 
-const E2E_DATA_DIR = path.resolve('.agenthub-data-e2e')
+const E2E_DATA_DIR = path.resolve(process.env.AGENTHUB_DATA_DIR ?? '.agenthub-data-e2e')
 
 /**
  * E2E 全局准备：建一个隔离的测试库（不碰真实 .agenthub-data），
@@ -126,4 +126,8 @@ export default function globalSetup() {
   } finally {
     sqlite.close()
   }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('e2e/global-setup.ts')) {
+  globalSetup()
 }

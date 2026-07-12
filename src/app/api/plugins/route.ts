@@ -12,7 +12,6 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { defaultRegistry } from '../../../server/plugin/plugin-registry'
-import { type PluginManifest } from '../../../server/plugin/plugin-manifest'
 
 // ── POST /api/plugins/install ────────────────────────────────────────────────
 

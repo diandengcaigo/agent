@@ -3,7 +3,7 @@
  * 支持项目导出、审计日志导出、产物包导出
  */
 
-import { eq, inArray, and, desc, or, sql } from 'drizzle-orm'
+import { eq, inArray, desc } from 'drizzle-orm'
 import JSZip from 'jszip'
 
 import { db, schema } from '@/db/client'

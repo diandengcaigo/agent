@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AgentHub v7.0.x Release Integrity Audit &amp; V8 Branch Separation Plan</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08101f;
+      --bg-2: #0d1628;
+      --panel: rgba(16, 24, 40, 0.88);
+      --panel-2: rgba(26, 36, 58, 0.82);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #7dd3fc;
+      --accent-2: #a78bfa;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --bad: #fb7185;
+      --shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
+      --radius: 18px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      line-height: 1.55;
+      background:
+        radial-gradient(circle at top left, rgba(125, 211, 252, 0.18), transparent 30%),
+        radial-gradient(circle at top right, rgba(167, 139, 250, 0.16), transparent 28%),
+        linear-gradient(180deg, #040816 0%, var(--bg) 24%, #0f172a 100%);
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .page {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 30px 20px 60px;
+    }
+    .hero {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(15, 23, 42, 0.76));
+      box-shadow: var(--shadow);
+      padding: 28px;
+      overflow: hidden;
+      position: relative;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto -60px -120px auto;
+      width: 260px;
+      height: 260px;
+      background: radial-gradient(circle, rgba(125, 211, 252, 0.16), transparent 72%);
+      pointer-events: none;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .eyebrow span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(125, 211, 252, 0.12);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      font-size: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1.1;
+      letter-spacing: -0.04em;
+    }
+    .subtitle {
+      max-width: 1100px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .meta-grid {
+      margin-top: 22px;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .meta-card {
+      background: rgba(15, 23, 42, 0.74);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      min-height: 88px;
+    }
+    .meta-label {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    .meta-value {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .meta-value small {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 400;
+      margin-top: 3px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: 18px;
+      margin-top: 18px;
+      align-items: start;
+    }
+    .toc, .panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+    .toc {
+      position: sticky;
+      top: 18px;
+      padding: 18px;
+    }
+    .toc h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+    .toc ol {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+    }
+    .toc li { margin: 8px 0; }
+    .toc a { color: var(--text); }
+    .panel {
+      padding: 22px;
+    }
+    section {
+      margin-bottom: 18px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+      letter-spacing: -0.02em;
+    }
+    h3 {
+      margin: 16px 0 10px;
+      font-size: 16px;
+    }
+    p { margin: 0 0 12px; }
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: rgba(125, 211, 252, 0.08);
+      padding: 14px 16px;
+      border-radius: 12px;
+      margin: 12px 0;
+    }
+    .callout strong { color: #fff; }
+    .note {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .card h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+      font-size: 12px;
+      color: var(--text);
+    }
+    .tag.ok { border-color: rgba(52, 211, 153, 0.28); color: #a7f3d0; }
+    .tag.warn { border-color: rgba(251, 191, 36, 0.28); color: #fde68a; }
+    .tag.bad { border-color: rgba(251, 113, 133, 0.28); color: #fecdd3; }
+    ul, ol { margin: 10px 0 12px 20px; }
+    li { margin: 6px 0; }
+    .timeline {
+      display: grid;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.72);
+    }
+    .timeline-item .when {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .timeline-item .what { color: var(--text); }
+    pre {
+      overflow-x: auto;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #09111f;
+      color: #dbeafe;
+      font-size: 12px;
+      line-height: 1.5;
+      margin: 12px 0;
+    }
+    .mermaid {
+      padding: 16px;
+      border: 1px dashed rgba(148, 163, 184, 0.24);
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.55);
+      color: #dbeafe;
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+      white-space: pre-wrap;
+    }
+    .footer {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 16px 8px 0;
+    }
+    @media (max-width: 1180px) {
+      .meta-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; }
+    }
+    @media (max-width: 720px) {
+      .page { padding: 16px 12px 36px; }
+      .hero, .panel, .toc { padding: 16px; border-radius: 16px; }
+      .meta-grid { grid-template-columns: 1fr 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
+      .timeline-item { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="eyebrow"><span>G</span>V7 GA 后第一次正式治理文档</div>
+      <h1>AgentHub v7.0.x Release Integrity Audit &amp; V8 Branch Separation Plan</h1>
+      <div class="subtitle">
+        这是一份以审计快照为依据的治理文档，目标不是定义新功能，而是确保 <strong>V7.0.x 维护线稳定、可交付、可商业化</strong>，
+        同时把 <strong>V8 演进能力</strong> 与维护线隔离，建立下一代产品开发边界。
+      </div>
+      <div class="meta-grid">
+        <div class="meta-card">
+          <span class="meta-label">Product</span>
+          <div class="meta-value">AgentHub<small>企业级协作与控制面</small></div>
+        </div>
+        <div class="meta-card">
+          <span class="meta-label">Current Release</span>
+          <div class="meta-value">v7.0.0 GA<small>已经完成正式发布</small></div>
+        </div>
+        <div class="meta-card">
+          <span class="meta-label">Maintenance Branch</span>
+          <div class="meta-value">maintenance/v7.0.x<small>当前维护线</small></div>
+        </div>
+        <div class="meta-card">
+          <span class="meta-label">Next Maintenance</span>
+          <div class="meta-value">v7.0.1<small>优先修复、收口、稳定</small></div>
+        </div>
+        <div class="meta-card">
+          <span class="meta-label">V8 Status</span>
+          <div class="meta-value">Planning assets present<small>已有 POC / 预研资产</small></div>
+        </div>
+        <div class="meta-card">
+          <span class="meta-label">Audit Source</span>
+          <div class="meta-value">2026-07-12 snapshot<small><a href="2026-07-12-agenthub-full-audit.html">full audit</a></small></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="toc">
+        <h2>目录</h2>
+        <ol>
+          <li><a href="#summary">Executive Summary</a></li>
+          <li><a href="#audit">Current Repository Audit</a></li>
+          <li><a href="#integrity">V7.0.x Release Integrity Audit</a></li>
+          <li><a href="#cleanup">Workspace Cleanup Plan</a></li>
+          <li><a href="#governance">OpenSpec Change Governance</a></li>
+          <li><a href="#policy">V7 Maintenance Branch Policy</a></li>
+          <li><a href="#separation">V8 Branch Separation Strategy</a></li>
+          <li><a href="#migration">V8 Capability Migration Map</a></li>
+          <li><a href="#release">V7.0.1 Release Plan</a></li>
+          <li><a href="#activation">V8 Activation Gate</a></li>
+          <li><a href="#program">V8 Program Start</a></li>
+          <li><a href="#reuse">Open Source Reuse Boundary</a></li>
+          <li><a href="#decision">Final Decision</a></li>
+        </ol>
+      </aside>
+
+      <main class="panel">
+        <section id="summary">
+          <h2>1. Executive Summary</h2>
+          <div class="callout">
+            <strong>核心目标：</strong>
+            保护 V7 稳定性，隔离 V8 创新，建立长期版本治理体系。
+          </div>
+          <p>
+            这份文档不承担功能开发计划职责。它的作用是把 V7 GA 之后的真实仓库状态、工作区噪音、
+            维护线边界以及 V8 预研资产分流规则一次性明确下来，形成后续维护和演进的共同依据。
+          </p>
+          <div class="grid-3">
+            <div class="card">
+              <h4>Product</h4>
+              <p>AgentHub</p>
+              <p class="note">企业控制面、任务编排、审计与协作能力。</p>
+            </div>
+            <div class="card">
+              <h4>Current Release</h4>
+              <p>v7.0.0 GA</p>
+              <p class="note">发布已完成，后续进入维护线治理。</p>
+            </div>
+            <div class="card">
+              <h4>Future Program</h4>
+              <p>V8 Autonomous Enterprise OS</p>
+              <p class="note">已有规划资产，但尚未形成正式 program。</p>
+            </div>
+          </div>
+          <pre>V7 GA 已完成
+      ↓
+maintenance/v7.0.x 开始运行
+      ↓
+但仓库仍存在：
+- V6 capability 激活修改
+- V8 docs / POC 资产
+- OpenSpec 活跃变更
+- workspace noise
+- 未分类 feature
+      ↓
+需要 Release Integrity Audit
+      ↓
+建立 V7 / V8 Branch Separation</pre>
+        </section>
+
+        <section id="audit">
+          <h2>2. Current Repository Audit</h2>
+          <p>
+            该部分基于 <a href="2026-07-12-agenthub-full-audit.html">2026-07-12 全量审计快照</a>。
+            注意：这里展示的是快照结果，不应被误读为当前实时状态。
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Snapshot</th>
+                <th>Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Branch</td>
+                <td>maintenance/v7.0.x</td>
+                <td>维护线，而不是新功能主干。</td>
+              </tr>
+              <tr>
+                <td>Commit</td>
+                <td>2341b2d3</td>
+                <td>审计时点对应的基线提交。</td>
+              </tr>
+              <tr>
+                <td>Tracked</td>
+                <td>1173</td>
+                <td>工作区识别到的跟踪文件规模。</td>
+              </tr>
+              <tr>
+                <td>Untracked</td>
+                <td>25</td>
+                <td>需要分类、清理或明确保留的本地产物。</td>
+              </tr>
+              <tr>
+                <td>Modified</td>
+                <td>23</td>
+                <td>表示存在活跃的功能/维护改动。</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="tag-row">
+            <span class="tag ok">V7 GA Artifact: complete</span>
+            <span class="tag ok">Release Record: final</span>
+            <span class="tag ok">Customer Package: sealed</span>
+            <span class="tag warn">Workspace Clean: incomplete</span>
+            <span class="tag warn">Maintenance Isolation: needs work</span>
+            <span class="tag bad">V8 Isolation: not yet enforced</span>
+          </div>
+        </section>
+
+        <section id="integrity">
+          <h2>3. V7.0.x Release Integrity Audit</h2>
+          <p>
+            审计范围覆盖运行时、产品表面、API、特性开关、权限、文档、E2E 与运维说明。
+            重点不是“有没有能力”，而是“这些能力是否处在可交付、可维护、可解释的边界里”。
+          </p>
+          <div class="grid-3">
+            <div class="card">
+              <h4>PASS</h4>
+              <p>Console dashboard、统一 snapshot service、mobile approvals、控制面展示页等已形成闭环。</p>
+            </div>
+            <div class="card">
+              <h4>NEED VERIFY</h4>
+              <p>V6 control plane、marketplace seed、workflow 3.0 adapter、scaler、cost attribution 等仍需要持续验证。</p>
+            </div>
+            <div class="card">
+              <h4>RISK</h4>
+              <p>维护线内出现 V8 预研痕迹时，必须隔离文档与代码边界，避免版本边界污染。</p>
+            </div>
+          </div>
+          <h3>审计结论</h3>
+          <ul>
+            <li>当前仓库已经明显超过 prototype 阶段，核心问题转向治理、收口和一致性。</li>
+            <li>控制面不是缺少能力，而是需要把改动分类为维护修复、收口项和未来演进项。</li>
+            <li>Release record 应继续保持诚实，不能因为工作区存在未收口项而提前扩大结论范围。</li>
+          </ul>
+        </section>
+
+        <section id="cleanup">
+          <h2>4. Workspace Cleanup Plan</h2>
+          <p>目标是把 dirty workspace 变成可审查、可归档、可复用的状态。</p>
+          <div class="timeline">
+            <div class="timeline-item">
+              <div class="when">Dirty</div>
+              <div class="what">识别所有临时截图、日志、本地验证文件和未分类代码变更。</div>
+            </div>
+            <div class="timeline-item">
+              <div class="when">Reviewed</div>
+              <div class="what">将每个文件划归为：正式代码、实验代码、文档、日志或临时产物。</div>
+            </div>
+            <div class="timeline-item">
+              <div class="when">Merged / Archived</div>
+              <div class="what">正式代码入库；实验或噪音要么迁移到合适分支，要么归档或清理。</div>
+            </div>
+            <div class="timeline-item">
+              <div class="when">Clean</div>
+              <div class="what">维护线工作区保持最小噪音，方便 release 判断和问题定位。</div>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Handling</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>开发截图</td><td>删除或单独归档，不进入代码提交。</td></tr>
+              <tr><td>日志</td><td>加入 `.gitignore` 或转为受控诊断产物。</td></tr>
+              <tr><td>Audit 文档</td><td>保留在 `docs/audit/`，作为交付物。</td></tr>
+              <tr><td>正式代码</td><td>审查后合并进对应维护提交。</td></tr>
+              <tr><td>实验代码</td><td>迁移到对应分支，避免污染维护线。</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="governance">
+          <h2>5. OpenSpec Change Governance</h2>
+          <p>OpenSpec 变更需要按版本阶段分类，而不是默认都属于当前维护线。</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Stage</th>
+                <th>Allowed content</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>V7.0.1</td><td>bug fix, security patch, installation fix, permission fix, customer issue</td></tr>
+              <tr><td>V7.0.2</td><td>UX improvement, documentation, diagnostics, support tooling</td></tr>
+              <tr><td>V8</td><td>new architecture, new agent capability, new autonomy model, new federation capability</td></tr>
+            </tbody>
+          </table>
+          <div class="callout">
+            <strong>治理原则：</strong>
+            维护线只收口“修复、硬化、兼容、支持”；新架构、新协议、新联邦层或新计费模型必须隔离到 V8 体系。
+          </div>
+        </section>
+
+        <section id="policy">
+          <h2>6. V7 Maintenance Branch Policy</h2>
+          <div class="grid-3">
+            <div class="card">
+              <h4>Allowed</h4>
+              <p>Fix / Hardening / Performance / Security / Compatibility / Customer Support</p>
+            </div>
+            <div class="card">
+              <h4>Forbidden</h4>
+              <p>New agent architecture / new protocol / new federation layer / new billing model / breaking DB migration / V8 capability</p>
+            </div>
+            <div class="card">
+              <h4>Intent</h4>
+              <p>让 `maintenance/v7.0.x` 保持稳定、可回滚、可验证，不承担下一代产品探索职责。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="separation">
+          <h2>7. V8 Branch Separation Strategy</h2>
+          <p>推荐把长期演进拆成独立开发线，而不是持续向维护分支回灌大体量演进能力。</p>
+          <div class="mermaid">main
+├─ maintenance/v7.0.x
+└─ develop/v8
+   ├─ feature/v8-agent-workforce
+   ├─ feature/v8-memory-fabric
+   ├─ feature/v8-self-improvement
+   └─ feature/v8-simulation</div>
+          <p class="note">
+            上述结构的关键不是命名，而是建立明确的回流规则：V7 只接收稳定修复，V8 负责下一代能力沉淀。
+          </p>
+        </section>
+
+        <section id="migration">
+          <h2>8. V8 Capability Migration Map</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Current asset</th>
+                <th>Future home</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>V8 docs</td><td>develop/v8</td></tr>
+              <tr><td>POC Sprint 0</td><td>V8 Foundation</td></tr>
+              <tr><td>POC Sprint 1</td><td>V8 Alpha</td></tr>
+              <tr><td>Federation hardening</td><td>V7/V8 boundary evaluation</td></tr>
+              <tr><td>Agent Network</td><td>V8</td></tr>
+              <tr><td>Context Fabric</td><td>V8</td></tr>
+              <tr><td>Autonomy Guard</td><td>V8</td></tr>
+              <tr><td>Simulation</td><td>V8</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="release">
+          <h2>9. V7.0.1 Release Plan</h2>
+          <div class="timeline">
+            <div class="timeline-item">
+              <div class="when">Window</div>
+              <div class="what">2026.07.13 - 2026.08</div>
+            </div>
+            <div class="timeline-item">
+              <div class="when">Goal</div>
+              <div class="what">稳定客户交付，优先修复安装、升级、权限、特性开关与联邦重试问题。</div>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Priority</th>
+                <th>Scope</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>P0</td><td>安装失败、升级失败、权限错误、Feature Flag 问题、Federation retry</td></tr>
+              <tr><td>P1</td><td>诊断能力、Support Bundle、文档、部署模板</td></tr>
+            </tbody>
+          </table>
+          <div class="callout">
+            <strong>Release Gate：</strong>
+            typecheck PASS、unit PASS、E2E PASS、upgrade test PASS、rollback PASS、customer smoke PASS。
+          </div>
+        </section>
+
+        <section id="activation">
+          <h2>10. V8 Activation Gate</h2>
+          <p>V8 不立即开发，先满足以下进入条件：</p>
+          <ul>
+            <li>V7.0.1 released</li>
+            <li>至少 1 个真实客户部署</li>
+            <li>客户反馈闭环</li>
+            <li>V7 stability metrics 满足阈值</li>
+            <li>需求验证完成</li>
+          </ul>
+        </section>
+
+        <section id="program">
+          <h2>11. V8 Program Start</h2>
+          <p>启动方式建议为 Pre-RFC，而不是直接跳入实现。</p>
+          <div class="grid-3">
+            <div class="card">
+              <h4>Product Vision</h4>
+              <p>定义下一代 AgentHub 的价值主张和边界。</p>
+            </div>
+            <div class="card">
+              <h4>Architecture RFC</h4>
+              <p>把能力演进路径、依赖关系和风险收敛为文档化决策。</p>
+            </div>
+            <div class="card">
+              <h4>POC Backlog</h4>
+              <p>仅保留经过验证的实验项，不把探索当作维护线交付。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="reuse">
+          <h2>12. Open Source Reuse Boundary</h2>
+          <p>继续遵循开源优先，非核心通用能力尽量采用成熟项目，不重复造轮子。</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Domain</th>
+                <th>Preferred reuse</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Workflow</td><td>Temporal</td></tr>
+              <tr><td>Events</td><td>NATS JetStream</td></tr>
+              <tr><td>Identity</td><td>SPIFFE/SPIRE</td></tr>
+              <tr><td>Policy</td><td>OPA</td></tr>
+              <tr><td>Authorization</td><td>OpenFGA</td></tr>
+              <tr><td>Observability</td><td>OpenTelemetry</td></tr>
+              <tr><td>GitOps</td><td>Argo CD</td></tr>
+              <tr><td>Scaling</td><td>KEDA</td></tr>
+              <tr><td>Supply Chain</td><td>Sigstore</td></tr>
+              <tr><td>Docs</td><td>Docusaurus</td></tr>
+              <tr><td>Testing</td><td>Playwright / Testcontainers</td></tr>
+            </tbody>
+          </table>
+          <div class="callout">
+            <strong>AgentHub 自研：</strong>
+            只保留 Agent Experience、Unified Model、Governance Layer、Customer Workflow、Business Logic 与 Product UI。
+          </div>
+        </section>
+
+        <section id="decision">
+          <h2>13. Final Decision</h2>
+          <div class="mermaid">V7.0.0 GA
+  │
+  ├─ maintenance/v7.0.x
+  │   ├─ v7.0.1
+  │   └─ v7.0.2
+  │
+  └─ develop/v8
+      ├─ V8 Alpha
+      ├─ V8 Beta
+      └─ V8 GA</div>
+          <p class="note">
+            这份治理文档的核心不是“宣布更多能力”，而是把已有资产放回正确的版本边界中。
+            V7 维护线要维持交付可信度；V8 预研要形成单独开发面；两者不能再混在同一条维护线上持续膨胀。
+          </p>
+        </section>
+
+        <div class="footer">
+          Generated from the 2026-07-12 audit snapshot and aligned with the V7 GA governance framing.
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

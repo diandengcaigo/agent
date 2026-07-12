@@ -13,7 +13,7 @@
  * Usage: node scripts/verify-queue.mjs
  */
 
-import { Queue, Worker } from 'bullmq'
+import { Queue } from 'bullmq'
 import IORedis from 'ioredis'
 
 const REDIS_HOST = process.env.REDIS_HOST || 'localhost'

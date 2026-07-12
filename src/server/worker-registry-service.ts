@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import { newWorkerLeaseId, newWorkerNodeId } from '@/server/ids'

@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import {
-  AuditServiceError,
-  listAuditEvents,
-  requireAuditEvent,
-} from '@/server/audit-service'
+import { listAuditEvents } from '@/server/audit-service'
 
 const ListQuerySchema = z.object({
   projectId: z.string().optional(),

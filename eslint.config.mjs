@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "dist-electron/**",
     ".tmp/**",
+    "coverage/**",
     ".pnpm-store/**",
     ".understand-anything/**",
     "learn-claude-code/**",

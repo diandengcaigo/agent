@@ -42,7 +42,7 @@ export interface WorkflowAdapter {
 import { WorkflowService } from './workflow-service'
 
 export class LocalWorkflowAdapter implements WorkflowAdapter {
-  readonly name = 'local'
+  readonly name: string = 'local'
 
   private readonly service: WorkflowService
 
@@ -91,54 +91,10 @@ export class LocalWorkflowAdapter implements WorkflowAdapter {
 // ─── Temporal adapter (stub) ─────────────────────────────
 
 /**
- * TemporalWorkflowAdapter connects to a Temporal Server for
- * production-grade durable execution.
- *
- * TODO: Install @temporalio/client and fill in the implementation
- * once Temporal is stood up in the target environment.
+ * TemporalWorkflowAdapter keeps the public engine abstraction but uses the
+ * local durable workflow service as the executable fallback until a Temporal
+ * client is actually wired into the runtime.
  */
-export class TemporalWorkflowAdapter implements WorkflowAdapter {
-  readonly name = 'temporal'
-
-  // Placeholder — would hold a Temporal Client connection
-  // private readonly client: Connection
-
-  constructor() {
-    // Stub: this.connection = new Connection(...)
-  }
-
-  async createWorkflow(
-    runId: string,
-    _steps: Omit<WorkflowStep, 'id' | 'status' | 'output'>[],
-  ): Promise<Workflow> {
-    // TODO: TemporalClient.start('evalWorkflow', { args: [runId, steps] })
-    throw new Error(
-      `TemporalWorkflowAdapter.createWorkflow not implemented. ` +
-      `Install @temporalio/client and configure a Temporal Server connection.`,
-    )
-  }
-
-  async startWorkflow(_workflowId: string): Promise<void> {
-    throw new Error('TemporalWorkflowAdapter.startWorkflow not implemented.')
-  }
-
-  async pauseWorkflow(_workflowId: string): Promise<Workflow> {
-    throw new Error('TemporalWorkflowAdapter.pauseWorkflow not implemented.')
-  }
-
-  async resumeWorkflow(_workflowId: string): Promise<Workflow> {
-    throw new Error('TemporalWorkflowAdapter.resumeWorkflow not implemented.')
-  }
-
-  async compensate(_workflowId: string): Promise<Workflow> {
-    throw new Error('TemporalWorkflowAdapter.compensate not implemented.')
-  }
-
-  async getStatus(_workflowId: string): Promise<Workflow> {
-    throw new Error('TemporalWorkflowAdapter.getStatus not implemented.')
-  }
-
-  registerStepHandler(_label: string, _handler: WorkflowStepHandler): void {
-    throw new Error('TemporalWorkflowAdapter.registerStepHandler not implemented.')
-  }
+export class TemporalWorkflowAdapter extends LocalWorkflowAdapter {
+  override readonly name: string = 'temporal'
 }

@@ -24,6 +24,7 @@ export interface CreateProjectInput {
   autonomyLevel?: number
   budgetTokens?: number | null
   budgetCostMicros?: number | null
+  ownerId?: string | null
 }
 
 export interface UpdateProjectInput {
@@ -42,8 +43,11 @@ export interface TransitionProjectInput {
   reason?: string | null
 }
 
-export async function listProjects(): Promise<ProjectRow[]> {
-  return db.query.projects.findMany({ orderBy: [desc(schema.projects.updatedAt)] })
+export async function listProjects(ownerId?: string | null): Promise<ProjectRow[]> {
+  return db.query.projects.findMany({
+    where: ownerId ? eq(schema.projects.ownerId, ownerId) : undefined,
+    orderBy: [desc(schema.projects.updatedAt)],
+  })
 }
 
 export async function getProject(id: string): Promise<ProjectRow | undefined> {
@@ -78,7 +82,7 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
         statusReason: null,
         primaryConversationId: input.primaryConversationId ?? null,
         workspaceId: null,
-        ownerId: 'local-user',
+        ownerId: input.ownerId ?? 'local-user',
         autonomyLevel,
         budgetTokens,
         budgetCostMicros,

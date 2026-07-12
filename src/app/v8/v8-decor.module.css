@@ -1,0 +1,12 @@
+.decorLayer {
+  background-image:
+    radial-gradient(circle at 14% 14%, rgba(103, 186, 255, 0.18), transparent 0 32%),
+    radial-gradient(circle at 84% 18%, rgba(126, 34, 206, 0.14), transparent 0 28%),
+    radial-gradient(circle at 50% 45%, rgba(21, 128, 61, 0.06), transparent 0 36%),
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: auto, auto, auto, 56px 56px, 56px 56px;
+  background-position: center;
+  mask-image: linear-gradient(180deg, black, black 74%, transparent);
+  opacity: 0.8;
+}

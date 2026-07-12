@@ -8,7 +8,8 @@ const DATA_DIR =
   path.resolve(process.cwd(), '.agenthub-data')
 const DB_PATH = path.join(DATA_DIR, 'agenthub.db')
 
-export async function POST(_req: NextRequest) {
+export async function POST(req: NextRequest) {
+  void req
   try {
     const exists = existsSync(DB_PATH)
     return NextResponse.json({

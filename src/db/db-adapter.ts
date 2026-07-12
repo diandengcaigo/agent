@@ -23,12 +23,6 @@ type SqliteAdapter = {
   schema: typeof sqliteSchema
 }
 
-type PostgresAdapter = {
-  db: PgDb
-  client: PgClient
-  schema: typeof import('./schema.pg')
-}
-
 let _pgClient: PgClient | null = null
 let _pgDb: PgDb | null = null
 let _sqliteDb: SqliteAdapter | null = null

@@ -26,7 +26,7 @@ const service = vi.hoisted(() => {
 
 vi.mock('@/server/agent-service', () => service)
 
-import { POST } from './route'
+import { GET, POST } from './route'
 
 function postRequest(body: unknown) {
   return new Request('http://localhost/api/agents', {
@@ -39,6 +39,20 @@ function postRequest(body: unknown) {
 describe('/api/agents', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+  })
+
+  it('returns the live agent registry', async () => {
+    service.listAgentsOrdered.mockResolvedValueOnce([
+      { id: 'ag_1', name: 'Orchestrator' },
+      { id: 'ag_2', name: 'PM 小灰' },
+    ])
+
+    const response = await GET()
+    const body = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(body.agents).toHaveLength(2)
+    expect(body.agents[0].name).toBe('Orchestrator')
   })
 
   it('returns 400 for custom adapter validation errors', async () => {

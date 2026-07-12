@@ -1,10 +1,38 @@
 {
-  "phase": "implement",
-  "scale": 11,
-  "method": "lean",
-  "quality": "enterprise",
   "project": "AgentHub-gap-fix",
-  "engine_version": "v3.12.0",
   "started_at": "2026-07-05T21:45:00",
-  "current_section": "parallel: audit-events + paac-api-routes + paac-dir-structure"
+  "v": "3.25.0",
+  "active": {
+    "phase": "implement",
+    "scale": 11,
+    "method": "lean",
+    "quality": "enterprise",
+    "current_section": "v7 protocol-lab runtime seed + browser verify",
+    "started_at": "2026-07-05T21:45:00",
+    "engine_version": "v3.25.0",
+    "phases": [
+      {
+        "phase": "implement",
+        "scale": 11,
+        "method": "lean",
+        "quality": "enterprise",
+        "current_section": "v7 protocol-lab runtime seed + browser verify",
+        "started_at": "2026-07-05T21:45:00",
+        "engine_version": "v3.25.0",
+        "summary": "Migrated from v3.12 state to v3.25 structure; v7 docs render markdown bodies, agent-cards and global-event-fabric use live runtime data, trust-contract, trusted-marketplace, sovereign-data, multi-cluster, and auto-router have real runtime-backed surfaces with seeded local/browser data, and protocol-lab has now been added with live DB/API runtime plus browser verification"
+      }
+    ]
+  },
+  "history": [
+    {
+      "phase": "implement",
+      "scale": 11,
+      "method": "lean",
+      "quality": "enterprise",
+      "project": "AgentHub-gap-fix",
+      "started_at": "2026-07-05T21:45:00",
+      "current_section": "v7 docs markdown render + agent/gfe runtime",
+      "engine_version": "v3.12.0"
+    }
+  ]
 }

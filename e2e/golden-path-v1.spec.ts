@@ -117,12 +117,12 @@ test.describe('Golden Path V1 E2E', () => {
 
     // 导航到项目审批页面，验证审批可见
     await page.goto(`/projects/${project.id}/approvals`)
-    await expect(page.getByRole('heading', { name: /Approval Center|审批/ })).toBeVisible({
+    await expect(page.getByText('Approval Center', { exact: true })).toBeVisible({
       timeout: 15_000,
     })
 
     // 验证审批请求出现
-    await expect(page.getByText('REQUESTED').first()).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('待审批', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
 
     // 通过 API 拒绝审批
     const rejectResp = await page.request.post(
@@ -142,7 +142,7 @@ test.describe('Golden Path V1 E2E', () => {
 
     // 刷新页面，验证拒绝后不崩溃，REJECTED 状态可见
     await page.reload()
-    await expect(page.getByText('REJECTED').first()).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText('已拒绝', { exact: true }).first()).toBeVisible({ timeout: 10_000 })
 
     console.log('[golden-path-v1] Test 3 PASS: approval rejected without crash')
   })

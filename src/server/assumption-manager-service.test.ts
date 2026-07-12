@@ -60,10 +60,10 @@ describe('assumption-manager-service', () => {
 
     it('returns results sorted newest first', () => {
       // Create two assumptions — list should be newest first by createdAt
-      const a1 = createAssumption({ projectId, description: 'First', impact: 'low', createdBy })
+      createAssumption({ projectId, description: 'First', impact: 'low', createdBy })
       // Override Date.now inside the second call by using vi.advanceTimers
       // Instead, just verify that list returns items in reverse chronological order
-      const a2 = createAssumption({ projectId, description: 'Second', impact: 'low', createdBy })
+      createAssumption({ projectId, description: 'Second', impact: 'low', createdBy })
       const list = listAssumptions(projectId)
       // Both items exist
       expect(list).toHaveLength(2)

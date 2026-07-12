@@ -36,7 +36,9 @@ export interface RunJobResult {
 export async function processRunJob(job: Job<RunJobData>): Promise<RunJobResult> {
   const { runId, taskId } = job.data
 
-  console.log(`[RunWorker] Processing job ${job.id} for run ${runId} (attempt ${job.attemptsMade + 1})`)
+  console.log(
+    `[RunWorker] Processing job ${job.id} for run ${runId} task ${taskId} (attempt ${job.attemptsMade + 1})`,
+  )
 
   // ── Idempotency check ──────────────────────────────────────
   const idKey = idempotencyKeyFromJob(job)

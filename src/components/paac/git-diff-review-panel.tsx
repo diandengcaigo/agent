@@ -59,6 +59,8 @@ export function GitDiffReviewPanel({
   projectId,
   className,
 }: GitDiffReviewPanelProps) {
+  void taskId
+  void projectId
   const [review, setReview] = useState<ReviewData | null>(null)
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)

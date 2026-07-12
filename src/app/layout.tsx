@@ -11,8 +11,8 @@ export const metadata: Metadata = {
   title: 'AgentHub',
   description: '多 Agent 协作平台',
   manifest: '/manifest.json',
-  themeColor: '#d7a84f',
   other: {
+    'mobile-web-app-capable': 'yes',
     'apple-mobile-web-app-capable': 'yes',
   },
 }
@@ -36,7 +36,7 @@ export default function RootLayout({
       className="h-full antialiased"
       suppressHydrationWarning
       >
-      <body className="h-screen overflow-hidden bg-background text-foreground" suppressHydrationWarning>
+      <body className="min-h-screen overflow-x-hidden bg-background text-foreground" suppressHydrationWarning>
         <ThemeProvider>
           <StreamProvider>{children}</StreamProvider>
         </ThemeProvider>

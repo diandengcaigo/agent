@@ -656,6 +656,156 @@ const DDL: string[] = [
     created_at INTEGER NOT NULL,
     completed_at INTEGER
   )`,
+  `CREATE TABLE IF NOT EXISTS protocol_hub_connections (
+    id TEXT PRIMARY KEY,
+    protocol_type TEXT NOT NULL,
+    peer_name TEXT NOT NULL,
+    endpoint_url TEXT NOT NULL,
+    requested_version TEXT NOT NULL,
+    negotiated_version TEXT,
+    status TEXT NOT NULL DEFAULT 'planned',
+    compatibility_note TEXT,
+    last_checked_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_protocol_hub_connections_status_updated ON protocol_hub_connections(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_protocol_hub_connections_protocol_type ON protocol_hub_connections(protocol_type)`,
+  `CREATE TABLE IF NOT EXISTS trust_domains (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    issuer TEXT NOT NULL,
+    audience TEXT NOT NULL,
+    identity_subject TEXT NOT NULL,
+    trust_policy TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    rotated_at INTEGER,
+    revoked_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_trust_domains_status_updated ON trust_domains(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_trust_domains_issuer_audience ON trust_domains(issuer, audience)`,
+  `CREATE TABLE IF NOT EXISTS trust_contracts (
+    id TEXT PRIMARY KEY,
+    trust_domain_id TEXT NOT NULL REFERENCES trust_domains(id) ON DELETE CASCADE,
+    policy_name TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    policy_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    expires_at INTEGER,
+    manual_override_by TEXT,
+    manual_override_reason TEXT,
+    conflict_note TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_trust_contracts_status_updated ON trust_contracts(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_trust_contracts_domain_scope ON trust_contracts(trust_domain_id, scope)`,
+  `CREATE TABLE IF NOT EXISTS federated_mesh_routes (
+    id TEXT PRIMARY KEY,
+    source_domain_id TEXT NOT NULL REFERENCES trust_domains(id) ON DELETE CASCADE,
+    target_domain_id TEXT NOT NULL REFERENCES trust_domains(id) ON DELETE CASCADE,
+    protocol_hub_connection_id TEXT REFERENCES protocol_hub_connections(id) ON DELETE SET NULL,
+    delegation_chain TEXT NOT NULL DEFAULT '[]',
+    routing_mode TEXT NOT NULL DEFAULT 'primary',
+    failover_strategy TEXT NOT NULL DEFAULT 'retry',
+    status TEXT NOT NULL DEFAULT 'planned',
+    last_decision TEXT,
+    last_error TEXT,
+    replay_cursor TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_federated_mesh_routes_status_updated ON federated_mesh_routes(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_federated_mesh_routes_source_target ON federated_mesh_routes(source_domain_id, target_domain_id)`,
+  `CREATE TABLE IF NOT EXISTS settlement_records (
+    id TEXT PRIMARY KEY,
+    mesh_route_id TEXT REFERENCES federated_mesh_routes(id) ON DELETE SET NULL,
+    partner_name TEXT NOT NULL,
+    usage_window_start_at INTEGER NOT NULL,
+    usage_window_end_at INTEGER NOT NULL,
+    usage_units REAL NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'USD',
+    amount_micros INTEGER NOT NULL DEFAULT 0,
+    invoice_number TEXT,
+    evidence_ref TEXT,
+    status TEXT NOT NULL DEFAULT 'draft',
+    disputed_at INTEGER,
+    settled_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_settlement_records_status_updated ON settlement_records(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_settlement_records_partner_window ON settlement_records(partner_name, usage_window_start_at)`,
+  `CREATE TABLE IF NOT EXISTS trusted_marketplace_entries (
+    id TEXT PRIMARY KEY,
+    package_name TEXT NOT NULL,
+    publisher TEXT NOT NULL,
+    version TEXT NOT NULL,
+    artifact_digest TEXT NOT NULL,
+    signature_status TEXT NOT NULL DEFAULT 'unsigned',
+    sbom_status TEXT NOT NULL DEFAULT 'pending',
+    certification_status TEXT NOT NULL DEFAULT 'review',
+    revocation_status TEXT NOT NULL DEFAULT 'active',
+    provenance_ref TEXT NOT NULL,
+    notes TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_trusted_marketplace_signature_updated ON trusted_marketplace_entries(signature_status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_trusted_marketplace_certification_updated ON trusted_marketplace_entries(certification_status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_trusted_marketplace_revocation_updated ON trusted_marketplace_entries(revocation_status, updated_at)`,
+  `CREATE TABLE IF NOT EXISTS sovereign_data_policies (
+    id TEXT PRIMARY KEY,
+    data_domain TEXT NOT NULL,
+    residency_region TEXT NOT NULL,
+    retention_days INTEGER NOT NULL,
+    deletion_mode TEXT NOT NULL DEFAULT 'manual',
+    lineage_scope TEXT NOT NULL,
+    export_allowed INTEGER NOT NULL DEFAULT 0,
+    encryption_profile TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft',
+    notes TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_sovereign_data_status_updated ON sovereign_data_policies(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_sovereign_data_residency_region ON sovereign_data_policies(residency_region, data_domain)`,
+  `CREATE TABLE IF NOT EXISTS multi_cluster_sites (
+    id TEXT PRIMARY KEY,
+    cluster_name TEXT NOT NULL,
+    region TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    namespace_prefix TEXT NOT NULL,
+    placement_mode TEXT NOT NULL,
+    workload_count INTEGER NOT NULL DEFAULT 0,
+    desired_replicas INTEGER NOT NULL DEFAULT 0,
+    current_replicas INTEGER NOT NULL DEFAULT 0,
+    drift_status TEXT NOT NULL DEFAULT 'synced',
+    rollback_revision TEXT,
+    status TEXT NOT NULL DEFAULT 'standby',
+    notes TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_multi_cluster_status_updated ON multi_cluster_sites(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_multi_cluster_region ON multi_cluster_sites(region, cluster_name)`,
+  `CREATE TABLE IF NOT EXISTS protocol_lab_experiments (
+    id TEXT PRIMARY KEY,
+    experiment_name TEXT NOT NULL,
+    protocol_family TEXT NOT NULL,
+    vector_name TEXT NOT NULL,
+    sandbox_scope TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'planned',
+    conformance_score INTEGER NOT NULL DEFAULT 0,
+    last_run_at INTEGER,
+    notes TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_protocol_lab_status_updated ON protocol_lab_experiments(status, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_protocol_lab_family_vector ON protocol_lab_experiments(protocol_family, vector_name)`,
 
   // ─── V2.7 feedback_events ────────────────────
   `CREATE TABLE IF NOT EXISTS feedback_events (
@@ -866,9 +1016,555 @@ function ensureBuiltinSkills(sqlite: Database.Database): void {
   tx()
 }
 
+function ensureProtocolHubSeeds(sqlite: Database.Database): void {
+  const connectionCount = sqlite.prepare('SELECT COUNT(*) AS count FROM protocol_hub_connections').get() as {
+    count: number
+  }
+  if (connectionCount.count > 0) return
+
+  const now = Date.now()
+  const insert = sqlite.prepare(`
+    INSERT INTO protocol_hub_connections (
+      id, protocol_type, peer_name, endpoint_url, requested_version,
+      negotiated_version, status, compatibility_note, last_checked_at,
+      created_at, updated_at
+    ) VALUES (
+      @id, @protocolType, @peerName, @endpointUrl, @requestedVersion,
+      @negotiatedVersion, @status, @compatibilityNote, @lastCheckedAt,
+      @createdAt, @updatedAt
+    )
+  `)
+
+  insert.run({
+    id: 'phc-browser-a2a',
+    protocolType: 'a2a',
+    peerName: 'Browser Validation Partner Mesh',
+    endpointUrl: 'https://partner.example.com/.well-known/a2a',
+    requestedVersion: '1.0.0',
+    negotiatedVersion: '1.0.0',
+    status: 'ready',
+    compatibilityNote: 'Version negotiation completed successfully for browser validation.',
+    lastCheckedAt: now + 1,
+    createdAt: now + 1,
+    updatedAt: now + 1,
+  })
+
+  insert.run({
+    id: 'phc-browser-mcp',
+    protocolType: 'mcp',
+    peerName: 'Partner MCP Gateway',
+    endpointUrl: 'https://partner.example.com/mcp',
+    requestedVersion: '2024-11-05',
+    negotiatedVersion: null,
+    status: 'negotiating',
+    compatibilityNote: 'Waiting on tool schema alignment before enabling the gateway.',
+    lastCheckedAt: now + 2,
+    createdAt: now + 2,
+    updatedAt: now + 2,
+  })
+}
+
+function ensureV7TrustRuntimeSeeds(sqlite: Database.Database): void {
+  const now = Date.now()
+  const sourceDomainId = 'tdm-browser-source'
+  const targetDomainId = 'tdm-browser-target'
+  const contractNow = now + 7
+
+  const sourceExists = sqlite
+    .prepare('SELECT 1 FROM trust_domains WHERE id = ? LIMIT 1')
+    .get(sourceDomainId) as { '1': number } | undefined
+  if (!sourceExists) {
+    sqlite.prepare(
+      `INSERT OR IGNORE INTO trust_domains (
+        id, name, issuer, audience, identity_subject, trust_policy, status,
+        rotated_at, revoked_at, created_at, updated_at
+      ) VALUES (
+        @id, @name, @issuer, @audience, @identitySubject, @trustPolicy, @status,
+        @rotatedAt, @revokedAt, @createdAt, @updatedAt
+      )`,
+    ).run({
+      id: sourceDomainId,
+      name: 'Browser Validation Source Trust',
+      issuer: 'agenthub',
+      audience: 'partner',
+      identitySubject: 'workload/browser-validation',
+      trustPolicy: '{"allow":["mesh"]}',
+      status: 'active',
+      rotatedAt: null,
+      revokedAt: null,
+      createdAt: now + 1,
+      updatedAt: now + 1,
+    })
+  }
+
+  const targetExists = sqlite
+    .prepare('SELECT 1 FROM trust_domains WHERE id = ? LIMIT 1')
+    .get(targetDomainId) as { '1': number } | undefined
+  if (!targetExists) {
+    sqlite.prepare(
+      `INSERT OR IGNORE INTO trust_domains (
+        id, name, issuer, audience, identity_subject, trust_policy, status,
+        rotated_at, revoked_at, created_at, updated_at
+      ) VALUES (
+        @id, @name, @issuer, @audience, @identitySubject, @trustPolicy, @status,
+        @rotatedAt, @revokedAt, @createdAt, @updatedAt
+      )`,
+    ).run({
+      id: targetDomainId,
+      name: 'Browser Validation Target Trust',
+      issuer: 'agenthub',
+      audience: 'partner',
+      identitySubject: 'workload/browser-validation-target',
+      trustPolicy: '{"allow":["mesh"]}',
+      status: 'active',
+      rotatedAt: null,
+      revokedAt: null,
+      createdAt: now + 2,
+      updatedAt: now + 2,
+    })
+  }
+
+  const domainRows = sqlite
+    .prepare('SELECT id FROM trust_domains ORDER BY created_at ASC LIMIT 2')
+    .all() as { id: string }[]
+  const sourceId = domainRows.find((row) => row.id === sourceDomainId)?.id ?? sourceDomainId
+  const targetId = domainRows.find((row) => row.id === targetDomainId)?.id ?? targetDomainId
+
+  const contractCount = sqlite.prepare('SELECT COUNT(*) AS count FROM trust_contracts').get() as {
+    count: number
+  }
+  if (contractCount.count === 0) {
+    const insertContract = sqlite.prepare(`
+      INSERT OR IGNORE INTO trust_contracts (
+        id, trust_domain_id, policy_name, scope, policy_json, status, expires_at,
+        manual_override_by, manual_override_reason, conflict_note, created_at, updated_at
+      ) VALUES (
+        @id, @trustDomainId, @policyName, @scope, @policyJson, @status, @expiresAt,
+        @manualOverrideBy, @manualOverrideReason, @conflictNote, @createdAt, @updatedAt
+      )
+    `)
+
+    insertContract.run({
+      id: 'tct-browser-primary',
+      trustDomainId: sourceId,
+      policyName: 'Partner Mesh Contract',
+      scope: 'mesh/delegation',
+      policyJson: JSON.stringify({
+        allow: ['delegation', 'replay'],
+        deny: ['bulk-export'],
+      }),
+      status: 'active',
+      expiresAt: contractNow + 7 * 86400000,
+      manualOverrideBy: null,
+      manualOverrideReason: null,
+      conflictNote: null,
+      createdAt: contractNow,
+      updatedAt: contractNow,
+    })
+
+    insertContract.run({
+      id: 'tct-browser-override',
+      trustDomainId: targetId,
+      policyName: 'Target Trust Override',
+      scope: 'execution/runtime',
+      policyJson: JSON.stringify({
+        allow: ['execute'],
+        require: ['attestation'],
+      }),
+      status: 'overridden',
+      expiresAt: contractNow + 2 * 86400000,
+      manualOverrideBy: 'ag_orchestrator',
+      manualOverrideReason: 'Browser validation override',
+      conflictNote: 'Scope overlaps with partner mesh contract',
+      createdAt: contractNow + 1,
+      updatedAt: contractNow + 1,
+    })
+  }
+
+  const routeCount = sqlite.prepare('SELECT COUNT(*) AS count FROM federated_mesh_routes').get() as {
+    count: number
+  }
+  if (routeCount.count === 0) {
+    const protocolHubRow = sqlite
+      .prepare('SELECT id FROM protocol_hub_connections ORDER BY created_at ASC LIMIT 1')
+      .get() as { id: string } | undefined
+    const insertRoute = sqlite.prepare(`
+      INSERT OR IGNORE INTO federated_mesh_routes (
+        id, source_domain_id, target_domain_id, protocol_hub_connection_id,
+        delegation_chain, routing_mode, failover_strategy, status, last_decision,
+        last_error, replay_cursor, created_at, updated_at
+      ) VALUES (
+        @id, @sourceDomainId, @targetDomainId, @protocolHubConnectionId,
+        @delegationChain, @routingMode, @failoverStrategy, @status, @lastDecision,
+        @lastError, @replayCursor, @createdAt, @updatedAt
+      )
+    `)
+
+    insertRoute.run({
+      id: 'fmr-browser-auto-primary',
+      sourceDomainId: sourceId,
+      targetDomainId: targetId,
+      protocolHubConnectionId: protocolHubRow?.id ?? null,
+      delegationChain: JSON.stringify(['policy-check', 'primary-route']),
+      routingMode: 'primary',
+      failoverStrategy: 'retry',
+      status: 'active',
+      lastDecision: 'auto-routing engaged',
+      lastError: null,
+      replayCursor: 'cursor-2026-07-11-0001',
+      createdAt: now + 3,
+      updatedAt: now + 3,
+    })
+
+    insertRoute.run({
+      id: 'fmr-browser-manual-fallback',
+      sourceDomainId: targetId,
+      targetDomainId: sourceId,
+      protocolHubConnectionId: protocolHubRow?.id ?? null,
+      delegationChain: JSON.stringify(['policy-check', 'manual-fallback']),
+      routingMode: 'manual',
+      failoverStrategy: 'rollback',
+      status: 'failed',
+      lastDecision: 'manual override after evaluation',
+      lastError: 'Evaluation confidence dropped below threshold',
+      replayCursor: 'cursor-2026-07-11-0002',
+      createdAt: now + 4,
+      updatedAt: now + 4,
+    })
+  }
+}
+
+function ensureAutoRouterSeeds(sqlite: Database.Database): void {
+  const routeCount = sqlite.prepare('SELECT COUNT(*) AS count FROM federated_mesh_routes').get() as {
+    count: number
+  }
+  if (routeCount.count > 0) return
+
+  const now = Date.now()
+  const domainRows = sqlite
+    .prepare('SELECT id FROM trust_domains ORDER BY created_at ASC LIMIT 2')
+    .all() as { id: string }[]
+  if (domainRows.length < 2) return
+
+  const insert = sqlite.prepare(`
+    INSERT INTO federated_mesh_routes (
+      id, source_domain_id, target_domain_id, protocol_hub_connection_id,
+      delegation_chain, routing_mode, failover_strategy, status, last_decision,
+      last_error, replay_cursor, created_at, updated_at
+    ) VALUES (
+      @id, @sourceDomainId, @targetDomainId, @protocolHubConnectionId,
+      @delegationChain, @routingMode, @failoverStrategy, @status, @lastDecision,
+      @lastError, @replayCursor, @createdAt, @updatedAt
+    )
+  `)
+
+  insert.run({
+    id: 'fmr-browser-auto-primary',
+    sourceDomainId: domainRows[0].id,
+    targetDomainId: domainRows[1].id,
+    protocolHubConnectionId: null,
+    delegationChain: JSON.stringify(['policy-check', 'primary-route']),
+    routingMode: 'primary',
+    failoverStrategy: 'retry',
+    status: 'active',
+    lastDecision: 'auto-routing engaged',
+    lastError: null,
+    replayCursor: 'cursor-2026-07-11-0001',
+    createdAt: now + 1,
+    updatedAt: now + 1,
+  })
+
+  insert.run({
+    id: 'fmr-browser-manual-fallback',
+    sourceDomainId: domainRows[1].id,
+    targetDomainId: domainRows[0].id,
+    protocolHubConnectionId: null,
+    delegationChain: JSON.stringify(['policy-check', 'manual-fallback']),
+    routingMode: 'manual',
+    failoverStrategy: 'rollback',
+    status: 'failed',
+    lastDecision: 'manual override after evaluation',
+    lastError: 'Evaluation confidence dropped below threshold',
+    replayCursor: 'cursor-2026-07-11-0002',
+    createdAt: now + 2,
+    updatedAt: now + 2,
+  })
+}
+
+function ensureSettlementSeeds(sqlite: Database.Database): void {
+  const settlementCount = sqlite.prepare('SELECT COUNT(*) AS count FROM settlement_records').get() as {
+    count: number
+  }
+  if (settlementCount.count > 0) return
+
+  const routeRow = sqlite
+    .prepare('SELECT id FROM federated_mesh_routes ORDER BY created_at ASC LIMIT 1')
+    .get() as { id: string } | undefined
+  const now = Date.now()
+  const insert = sqlite.prepare(`
+    INSERT INTO settlement_records (
+      id, mesh_route_id, partner_name, usage_window_start_at, usage_window_end_at,
+      usage_units, currency, amount_micros, invoice_number, evidence_ref, status,
+      disputed_at, settled_at, created_at, updated_at
+    ) VALUES (
+      @id, @meshRouteId, @partnerName, @usageWindowStartAt, @usageWindowEndAt,
+      @usageUnits, @currency, @amountMicros, @invoiceNumber, @evidenceRef, @status,
+      @disputedAt, @settledAt, @createdAt, @updatedAt
+    )
+  `)
+
+  insert.run({
+    id: 'smt-browser-settled',
+    meshRouteId: routeRow?.id ?? null,
+    partnerName: 'Browser Validation Partner Mesh',
+    usageWindowStartAt: now - 7 * 86400000,
+    usageWindowEndAt: now - 6 * 86400000,
+    usageUnits: 128.5,
+    currency: 'USD',
+    amountMicros: 3425000,
+    invoiceNumber: 'INV-BROWSER-001',
+    evidenceRef: 'release-manifest/browser-validation#usage-001',
+    status: 'settled',
+    disputedAt: null,
+    settledAt: now + 1,
+    createdAt: now + 1,
+    updatedAt: now + 1,
+  })
+
+  insert.run({
+    id: 'smt-browser-pending',
+    meshRouteId: routeRow?.id ?? null,
+    partnerName: 'Partner Mesh Pilot',
+    usageWindowStartAt: now - 3 * 86400000,
+    usageWindowEndAt: now - 2 * 86400000,
+    usageUnits: 64,
+    currency: 'USD',
+    amountMicros: 1980000,
+    invoiceNumber: null,
+    evidenceRef: 'release-manifest/browser-validation#usage-002',
+    status: 'pending',
+    disputedAt: null,
+    settledAt: null,
+    createdAt: now + 2,
+    updatedAt: now + 2,
+  })
+}
+
+function ensureTrustedMarketplaceSeeds(sqlite: Database.Database): void {
+  const marketplaceCount = sqlite
+    .prepare('SELECT COUNT(*) AS count FROM trusted_marketplace_entries')
+    .get() as { count: number }
+  if (marketplaceCount.count > 0) return
+
+  const now = Date.now()
+  const insert = sqlite.prepare(`
+    INSERT INTO trusted_marketplace_entries (
+      id, package_name, publisher, version, artifact_digest, signature_status,
+      sbom_status, certification_status, revocation_status, provenance_ref, notes,
+      created_at, updated_at
+    ) VALUES (
+      @id, @packageName, @publisher, @version, @artifactDigest, @signatureStatus,
+      @sbomStatus, @certificationStatus, @revocationStatus, @provenanceRef, @notes,
+      @createdAt, @updatedAt
+    )
+  `)
+
+  insert.run({
+    id: 'tmk-browser-signed',
+    packageName: 'Browser Validation Connector Pack',
+    publisher: 'Browser Validation Partner',
+    version: '1.0.0',
+    artifactDigest: 'sha256:browser-marketplace-signed',
+    signatureStatus: 'signed',
+    sbomStatus: 'ready',
+    certificationStatus: 'certified',
+    revocationStatus: 'active',
+    provenanceRef: 'release-manifest/browser-validation',
+    notes: 'Signed package with SBOM and certification evidence attached.',
+    createdAt: now + 1,
+    updatedAt: now + 1,
+  })
+
+  insert.run({
+    id: 'tmk-browser-revoked',
+    packageName: 'Partner Adapter Draft',
+    publisher: 'Browser Validation Partner',
+    version: '0.9.0',
+    artifactDigest: 'sha256:browser-marketplace-revoked',
+    signatureStatus: 'unsigned',
+    sbomStatus: 'pending',
+    certificationStatus: 'review',
+    revocationStatus: 'revoked',
+    provenanceRef: 'provenance/browser-validation-draft',
+    notes: 'Revoked after signature rotation and certification review.',
+    createdAt: now + 2,
+    updatedAt: now + 2,
+  })
+}
+
+function ensureSovereignDataSeeds(sqlite: Database.Database): void {
+  const policyCount = sqlite.prepare('SELECT COUNT(*) AS count FROM sovereign_data_policies').get() as {
+    count: number
+  }
+  if (policyCount.count > 0) return
+
+  const now = Date.now()
+  const insert = sqlite.prepare(`
+    INSERT INTO sovereign_data_policies (
+      id, data_domain, residency_region, retention_days, deletion_mode,
+      lineage_scope, export_allowed, encryption_profile, status, notes,
+      created_at, updated_at
+    ) VALUES (
+      @id, @dataDomain, @residencyRegion, @retentionDays, @deletionMode,
+      @lineageScope, @exportAllowed, @encryptionProfile, @status, @notes,
+      @createdAt, @updatedAt
+    )
+  `)
+
+  insert.run({
+    id: 'sdp-browser-artifacts',
+    dataDomain: 'Artifacts',
+    residencyRegion: 'ap-east-1',
+    retentionDays: 30,
+    deletionMode: 'approval-gated',
+    lineageScope: 'project -> conversation -> artifact',
+    exportAllowed: 0,
+    encryptionProfile: 'AES-256-GCM + KMS envelope',
+    status: 'active',
+    notes: 'Primary artifact residency policy for browser validation.',
+    createdAt: now + 1,
+    updatedAt: now + 1,
+  })
+
+  insert.run({
+    id: 'sdp-browser-attachments',
+    dataDomain: 'Attachments',
+    residencyRegion: 'eu-west-1',
+    retentionDays: 14,
+    deletionMode: 'automatic',
+    lineageScope: 'conversation -> attachment',
+    exportAllowed: 0,
+    encryptionProfile: 'AES-256-GCM + per-tenant key',
+    status: 'active',
+    notes: 'Attachment deletion follows the local cleanup workflow.',
+    createdAt: now + 2,
+    updatedAt: now + 2,
+  })
+}
+
+function ensureMultiClusterSeeds(sqlite: Database.Database): void {
+  const clusterCount = sqlite.prepare('SELECT COUNT(*) AS count FROM multi_cluster_sites').get() as {
+    count: number
+  }
+  if (clusterCount.count > 0) return
+
+  const now = Date.now()
+  const insert = sqlite.prepare(`
+    INSERT INTO multi_cluster_sites (
+      id, cluster_name, region, provider, namespace_prefix, placement_mode,
+      workload_count, desired_replicas, current_replicas, drift_status,
+      rollback_revision, status, notes, created_at, updated_at
+    ) VALUES (
+      @id, @clusterName, @region, @provider, @namespacePrefix, @placementMode,
+      @workloadCount, @desiredReplicas, @currentReplicas, @driftStatus,
+      @rollbackRevision, @status, @notes, @createdAt, @updatedAt
+    )
+  `)
+
+  insert.run({
+    id: 'mcs-primary-ap-east',
+    clusterName: 'Primary AP Cluster',
+    region: 'ap-east-1',
+    provider: 'cloudnativepg',
+    namespacePrefix: 'agenthub-ap',
+    placementMode: 'primary',
+    workloadCount: 18,
+    desiredReplicas: 3,
+    currentReplicas: 3,
+    driftStatus: 'synced',
+    rollbackRevision: 'rev-2026-07-10-0012',
+    status: 'ready',
+    notes: 'Primary placement target for the AP tenant cohort.',
+    createdAt: now + 1,
+    updatedAt: now + 1,
+  })
+
+  insert.run({
+    id: 'mcs-secondary-eu-west',
+    clusterName: 'Secondary EU Cluster',
+    region: 'eu-west-1',
+    provider: 'cloudnativepg',
+    namespacePrefix: 'agenthub-eu',
+    placementMode: 'replica',
+    workloadCount: 11,
+    desiredReplicas: 2,
+    currentReplicas: 1,
+    driftStatus: 'drifted',
+    rollbackRevision: 'rev-2026-07-09-0008',
+    status: 'degraded',
+    notes: 'Replica lag detected; rollback revision pinned for rehearsal.',
+    createdAt: now + 2,
+    updatedAt: now + 2,
+  })
+}
+
+function ensureProtocolLabSeeds(sqlite: Database.Database): void {
+  const experimentCount = sqlite.prepare('SELECT COUNT(*) AS count FROM protocol_lab_experiments').get() as {
+    count: number
+  }
+  if (experimentCount.count > 0) return
+
+  const now = Date.now()
+  const insert = sqlite.prepare(`
+    INSERT INTO protocol_lab_experiments (
+      id, experiment_name, protocol_family, vector_name, sandbox_scope, status,
+      conformance_score, last_run_at, notes, created_at, updated_at
+    ) VALUES (
+      @id, @experimentName, @protocolFamily, @vectorName, @sandboxScope, @status,
+      @conformanceScore, @lastRunAt, @notes, @createdAt, @updatedAt
+    )
+  `)
+
+  insert.run({
+    id: 'plx-protocol-hub-a2a',
+    experimentName: 'A2A handshake conformance',
+    protocolFamily: 'A2A',
+    vectorName: 'handshake-v1',
+    sandboxScope: 'lab/internal',
+    status: 'passed',
+    conformanceScore: 96,
+    lastRunAt: now + 1,
+    notes: 'Validated version negotiation and compatibility response shape.',
+    createdAt: now + 1,
+    updatedAt: now + 1,
+  })
+
+  insert.run({
+    id: 'plx-protocol-mcp-stream',
+    experimentName: 'MCP stream backpressure',
+    protocolFamily: 'MCP',
+    vectorName: 'stream-flow-v2',
+    sandboxScope: 'lab/internal',
+    status: 'running',
+    conformanceScore: 84,
+    lastRunAt: now + 2,
+    notes: 'Focused on streaming tool responses and retry handling.',
+    createdAt: now + 2,
+    updatedAt: now + 2,
+  })
+}
+
 export function bootstrapDatabase(sqlite: Database.Database): void {
   ensureSchema(sqlite)
   ensureBuiltinAgents(sqlite)
   upgradeBuiltinAgents(sqlite)
   ensureBuiltinSkills(sqlite)
+  ensureProtocolHubSeeds(sqlite)
+  ensureV7TrustRuntimeSeeds(sqlite)
+  ensureSettlementSeeds(sqlite)
+  ensureAutoRouterSeeds(sqlite)
+  ensureProtocolLabSeeds(sqlite)
+  ensureTrustedMarketplaceSeeds(sqlite)
+  ensureSovereignDataSeeds(sqlite)
+  ensureMultiClusterSeeds(sqlite)
 }

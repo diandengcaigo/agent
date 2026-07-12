@@ -9,13 +9,14 @@ interface RateLimitEntry {
 
 const rateLimitMap = new Map<string, RateLimitEntry>()
 const WINDOW_MS = 60_000 // 1 minute
-const MAX_REQUESTS = 100
+const MAX_REQUESTS = Number(process.env.AGENTHUB_PROXY_MAX_REQUESTS ?? '100')
 
 /**
  * Returns `true` if the request is allowed, `false` if rate-limited.
  * Uses a per-IP sliding-window counter (resets on first request in each window).
  */
 function isAllowedByRateLimit(ip: string): boolean {
+  if (!Number.isFinite(MAX_REQUESTS) || MAX_REQUESTS <= 0) return true
   const now = Date.now()
   const entry = rateLimitMap.get(ip)
 

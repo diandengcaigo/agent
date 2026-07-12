@@ -2,10 +2,9 @@
 // Feature flag control: when authEnabled=false, creates a default user for the session
 // Allows development without OAuth setup
 
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 
 import type { AuthenticatedUser } from './require-user'
-import { authConfig } from './auth-config'
 
 /**
  * Check whether auth is enabled via feature flag.

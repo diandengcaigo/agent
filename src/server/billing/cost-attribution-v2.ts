@@ -12,6 +12,8 @@
  *  - Full iso-period date range (from, to) on every query
  */
 
+import { costMeter } from './cost-meter'
+
 // ─── Core Types ─────────────────────────────────────────────
 
 export interface CostLineItem {
@@ -102,23 +104,43 @@ export class CostAttributionV2 {
 
   /**
    * Override to fetch cost data from the real billing DB or external API.
-   * Default stub returns an empty array.
+   * The default implementation reads from the in-memory cost meter and
+   * returns event-level line items for tenant / project / agent dimensions.
    */
   protected async fetchCostData(
-    _dimension: string,
-    _dimensionValue: string,
-    _from: string,
-    _to: string,
+    dimension: string,
+    dimensionValue: string,
+    from: string,
+    to: string,
   ): Promise<CostLineItem[]> {
-    // TODO: replace with real DB query, e.g.:
-    //   db.select().from(costEvents)
-    //     .where(and(
-    //       eq(costEvents.dimension, dimension),
-    //       eq(costEvents.dimensionValue, dimensionValue),
-    //       gte(costEvents.timestamp, from),
-    //       lte(costEvents.timestamp, to),
-    //     ))
-    return []
+    const fromAt = Date.parse(from)
+    const toAt = Date.parse(to)
+    if (!Number.isFinite(fromAt) || !Number.isFinite(toAt) || fromAt > toAt) {
+      return []
+    }
+
+    const normalizedDimension = dimension === 'org' ? 'tenant' : dimension
+
+    if (!['tenant', 'project', 'agent'].includes(normalizedDimension)) {
+      return []
+    }
+
+    const records = costMeter.getAllRecords().filter((record) => {
+      if (record.timestamp < fromAt || record.timestamp > toAt) return false
+      if (normalizedDimension === 'tenant') return record.tenantId === dimensionValue
+      if (normalizedDimension === 'project') return record.projectId === dimensionValue
+      return record.agentId === dimensionValue
+    })
+
+    return records.map((record) => ({
+      amount: record.cost,
+      currency: DEFAULT_CURRENCY,
+      granularity: 'event',
+      from: new Date(record.timestamp).toISOString(),
+      to: new Date(record.timestamp).toISOString(),
+      dimension: dimensionValue,
+      subDimension: record.resource,
+    }))
   }
 
   // ── Attribution Reports ──────────────────────────────────

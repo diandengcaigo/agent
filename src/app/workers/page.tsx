@@ -1,22 +1,16 @@
 'use client'
 
 import {
-  Activity,
-  Battery,
-  Cpu,
-  HardDrive,
   Heart,
   Loader2,
   RefreshCw,
   Server,
-  Wifi,
-  WifiOff,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 

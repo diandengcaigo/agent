@@ -4,7 +4,6 @@ import {
   classifyToolPolicy,
   classifyDependencyFileRisk,
   DEPENDENCY_FILE_PATTERNS,
-  type ToolPolicy,
 } from '@/server/tool-policy'
 
 describe('DEPENDENCY_FILE_PATTERNS', () => {

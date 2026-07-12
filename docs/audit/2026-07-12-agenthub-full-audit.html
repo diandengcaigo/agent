@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AgentHub Full Project Audit - 2026-07-12T02:01:44.914Z</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: rgba(15, 23, 42, 0.86);
+      --panel-2: rgba(30, 41, 59, 0.82);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #7dd3fc;
+      --accent-2: #a78bfa;
+      --warn: #f59e0b;
+      --ok: #34d399;
+      --bad: #f87171;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at top left, rgba(125, 211, 252, 0.18), transparent 28%),
+        radial-gradient(circle at top right, rgba(167, 139, 250, 0.16), transparent 26%),
+        linear-gradient(180deg, #050816 0%, #0b1020 28%, #0f172a 100%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 60px; }
+    .hero {
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(15, 23, 42, 0.72));
+      box-shadow: var(--shadow);
+      border-radius: 28px;
+      padding: 28px;
+    }
+    .eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: 0.22em; font-size: 12px; font-weight: 700; }
+    h1 { margin: 10px 0 0; font-size: clamp(34px, 4vw, 56px); line-height: 1.02; }
+    .subtitle { margin-top: 14px; max-width: 980px; color: var(--muted); font-size: 16px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .pill {
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .card {
+      grid-column: span 3;
+      border-radius: 20px;
+      padding: 16px;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.72));
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      min-height: 112px;
+    }
+    .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.18em; }
+    .card .value { margin-top: 10px; font-size: 28px; font-weight: 800; word-break: break-word; }
+    .card.ok .value { color: var(--ok); }
+    .card.warn .value { color: var(--warn); }
+    .card.bad .value { color: var(--bad); }
+    section {
+      margin-top: 20px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      border-radius: 24px;
+      padding: 22px;
+    }
+    section h2 {
+      margin: 0 0 10px;
+      font-size: 24px;
+    }
+    section p, li { color: var(--text); }
+    .muted { color: var(--muted); }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .panel {
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      padding: 16px;
+    }
+    .panel h3 { margin: 0 0 8px; font-size: 18px; }
+    ul { margin: 0; padding-left: 18px; }
+    .checklist li { margin-bottom: 6px; }
+    .code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+      font-size: 12px;
+      color: #dbeafe;
+    }
+    .matrix {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 18px;
+      margin-top: 12px;
+    }
+    .matrix th, .matrix td {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 10px;
+      vertical-align: top;
+      text-align: left;
+    }
+    .matrix th { color: #cbd5e1; font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.65);
+      font-size: 12px;
+    }
+    .status-good { color: var(--ok); }
+    .status-warn { color: var(--warn); }
+    .status-bad { color: var(--bad); }
+    .group {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.52);
+      margin-top: 12px;
+      overflow: hidden;
+    }
+    .group summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .group summary::-webkit-details-marker { display: none; }
+    .group .count { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .file-list {
+      max-height: 420px;
+      overflow: auto;
+      margin: 0;
+      padding: 0 16px 16px 34px;
+      columns: 1;
+    }
+    .file-list li { break-inside: avoid; margin-bottom: 4px; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+      color: #e2e8f0;
+      font-size: 12px;
+    }
+    .small { font-size: 13px; }
+    .scroll { overflow: auto; max-height: 360px; }
+    .footnote { margin-top: 12px; font-size: 13px; color: var(--muted); }
+    @media (max-width: 1080px) {
+      .card { grid-column: span 6; }
+      .two-col, .three-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .page { padding-inline: 12px; }
+      .hero, section { padding: 16px; border-radius: 20px; }
+      .card { grid-column: span 12; }
+      .matrix { display: block; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div class="eyebrow">AgentHub full project audit</div>
+      <h1>Current state snapshot for maintenance/v7.0.x ? 2341b2d3</h1>
+      <p class="subtitle">
+        This report captures the live workspace state, current capability surfaces, architecture layers, active change sets,
+        verification results, and a full file inventory for the repository at 2026-07-12T02:01:44.914Z.
+      </p>
+      <div class="meta">
+        <span class="pill">Branch: maintenance/v7.0.x</span>
+        <span class="pill">Upstream: origin/maintenance/v7.0.x</span>
+        <span class="pill">Commit: 2341b2d3</span>
+        <span class="pill">Tracked files: 1173</span>
+        <span class="pill">Untracked entries: 25</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card ok"><div class="label">Repository files</div><div class="value">1198</div></div>
+      <div class="card ok"><div class="label">Tracked files</div><div class="value">1173</div></div>
+      <div class="card warn"><div class="label">Modified files</div><div class="value">23</div></div>
+      <div class="card warn"><div class="label">Untracked entries</div><div class="value">25</div></div>
+    </div>
+
+    <section>
+      <h2>Executive Summary</h2>
+      <div class="two-col">
+        <div class="panel">
+          <h3>What changed most recently</h3>
+          <ul><li>The repository is on maintenance/v7.0.x and tracks origin/maintenance/v7.0.x.</li><li>The console experience now reads from a unified dashboard snapshot service instead of two separate ad hoc endpoints.</li><li>All V6 capability pages have been moved to released state in the feature catalog and the GA shell now treats them as active surfaces.</li><li>The worktree is dirty: 24 tracked files modified, 25 untracked entries, including this audit artifact.</li><li>Vitest smoke on the touched services passed; full typecheck is currently blocked inside a third-party declaration file in @vitejs/plugin-react.</li></ul>
+        </div>
+        <div class="panel">
+          <h3>Capability surface</h3>
+          <div class="tag-list">
+            <span class="tag">Shell</span><span class="tag">Conversation</span><span class="tag">Workspace</span><span class="tag">Adapters</span><span class="tag">Orchestration</span><span class="tag">Governance</span><span class="tag">Delivery</span><span class="tag">Platform</span><span class="tag">Observability</span>
+          </div>
+          <p class="footnote">The app now exposes current-state surfaces for console, mobile, workspace, V6 control center, and project-level operations instead of only static placeholders.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Architecture and Layers</h2>
+      <div class="three-col">
+        <div class="panel">
+          <h3>L5 to L1 model</h3>
+          <ul class="checklist">
+            <li><strong>L5 UI</strong>: Next.js App Router pages and reusable React components.</li>
+            <li><strong>L4 State + transport</strong>: Zustand store plus SSE transport and reducers.</li>
+            <li><strong>L3 Services</strong>: AgentRunner, conversation, artifact, workflow, deployment, policy, workspace, and control-plane services.</li>
+            <li><strong>L2 Adapters</strong>: Claude Code, Codex, OpenAI-compatible custom agents, mock adapters, and plugin sandboxing.</li>
+            <li><strong>L1 Persistence</strong>: Drizzle/SQLite, workspace filesystem, export bundles, and deployment materialization.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Current contract anchors</h3>
+          <ul class="checklist">
+            <li><span class="code">StreamEvent</span> remains the cross-layer glue for stream transport.</li>
+            <li><span class="code">Message.parts</span> stays structured; messages are not plain markdown strings.</li>
+            <li><span class="code">Artifact</span> is still independent from messages and has its own version chain.</li>
+            <li><span class="code">Workspace sandbox</span> and platform command safety remain the file-write and shell guardrails.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Current state indicators</h3>
+          <ul class="checklist">
+            <li>Feature flags in <span class="code">src/config/features.ts</span> now mark previously hidden V2 capabilities as default-on.</li>
+            <li>V6 capability catalog now marks all nine capability pages as released.</li>
+            <li>Console reads from a unified dashboard snapshot service instead of split health/activity fetches.</li>
+            <li>New mobile dashboard and approval routes are present and authenticated.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Capability Matrix</h2>
+      <table class="matrix">
+        <thead>
+          <tr><th>Surface</th><th>What it covers</th><th>Status</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+
+            <tr>
+              <td><strong>Shell</strong></td>
+              <td>Main shell, layout, console, audit, management, workers, mobile, v2/v6/v7/v8 surfaces.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+            <tr>
+              <td><strong>Conversation</strong></td>
+              <td>IM-style conversations, multi-agent chats, message edits, pins, bookmarks, regenerate, search, attachments.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+            <tr>
+              <td><strong>Workspace</strong></td>
+              <td>Project workspace control plane, approvals, recovery, outbox, task events, artifacts, transitions.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+            <tr>
+              <td><strong>Adapters</strong></td>
+              <td>Claude Code, Codex, OpenAI-compatible custom agents, mock adapter, sandboxed plugin execution.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+            <tr>
+              <td><strong>Orchestration</strong></td>
+              <td>AgentRunner, workflow adapters, dispatch plans, replay, queueing, scaling, job handlers.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+            <tr>
+              <td><strong>Governance</strong></td>
+              <td>Autonomy guard, policy engine, trust contracts, approval flows, review cycles, validation gates.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+            <tr>
+              <td><strong>Delivery</strong></td>
+              <td>Deployment service, static publishing, zip export, Helm/chart surfaces, GitOps, artifacts.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+            <tr>
+              <td><strong>Platform</strong></td>
+              <td>Windows/POSIX shell safety, workspace sandbox, Electron packaging, mobile companion, environment keys.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+            <tr>
+              <td><strong>Observability</strong></td>
+              <td>Console dashboard, health/activity feeds, usage dashboards, audit logs, cost attribution.</td>
+              <td><span class="badge status-good">released / active</span></td>
+              <td>Backed by current routes, services, or data snapshots.</td>
+            </tr>
+
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Live Change Sets</h2>
+      <div class="two-col">
+        <div class="panel">
+          <h3>Tracked modifications</h3>
+          <p class="muted small">24 files currently modified in the worktree.</p>
+          <ul class="file-list scroll">
+            <li><code>src/app/api/console/health/route.ts</code></li><li><code>src/app/console/page.tsx</code></li><li><code>src/app/v6/agents/page.tsx</code></li><li><code>src/app/v6/context/page.tsx</code></li><li><code>src/app/v6/cost/page.tsx</code></li><li><code>src/app/v6/docs/page.tsx</code></li><li><code>src/app/v6/gitops/page.tsx</code></li><li><code>src/app/v6/governance/page.tsx</code></li><li><code>src/app/v6/guard/page.tsx</code></li><li><code>src/app/v6/marketplace/page.tsx</code></li><li><code>src/app/v6/page.tsx</code></li><li><code>src/app/v6/replay/page.tsx</code></li><li><code>src/app/v6/workflows/page.tsx</code></li><li><code>src/config/features.ts</code></li><li><code>src/config/v6-features.ts</code></li><li><code>src/server/billing/cost-attribution-v2.ts</code></li><li><code>src/server/deployment-service.test.ts</code></li><li><code>src/server/deployment-service.ts</code></li><li><code>src/server/plugin/plugin-sandbox.ts</code></li><li><code>src/server/queue/queue-service.ts</code></li><li><code>src/server/scaling/scaler-service.ts</code></li><li><code>src/server/workflow/workflow-adapter.ts</code></li><li><code>src/server/workflow/workflow3-adapter.ts</code></li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Untracked entries</h3>
+          <p class="muted small">25 new files/directories, including route additions, new services, tests, local screenshots/logs, and this audit artifact.</p>
+          <ul class="file-list scroll">
+            <li><code>.codex/settings-dialog-layout-verify.png</code></li><li><code>.codex/settings-keys-merged.png</code></li><li><code>.codex/settings-keys-single.png</code></li><li><code>.codex/settings-left-card-removed.png</code></li><li><code>.codex/settings-redesign-v2.png</code></li><li><code>.codex/settings-redesign.png</code></li><li><code>.codex/settings-tablist-dynamic.png</code></li><li><code>.codex/sidebar-after-remove-v7-v2.png</code></li><li><code>dev-server.out.log</code></li><li><code>docs/audit/2026-07-12-agenthub-full-audit.html</code></li><li><code>src/app/api/console/dashboard/</code></li><li><code>src/app/api/mobile/approvals/</code></li><li><code>src/app/api/mobile/dashboard/</code></li><li><code>src/app/api/v6/</code></li><li><code>src/server/billing/cost-attribution-v2.test.ts</code></li><li><code>src/server/console-dashboard-service.ts</code></li><li><code>src/server/plugin/marketplace-seed.test.ts</code></li><li><code>src/server/plugin/marketplace-seed.ts</code></li><li><code>src/server/queue/job-handlers.ts</code></li><li><code>src/server/scaling/scaler-service.test.ts</code></li><li><code>src/server/v6-control-plane.test.ts</code></li><li><code>src/server/v6-control-plane.ts</code></li><li><code>src/server/workflow/workflow-adapter.test.ts</code></li><li><code>src/server/workflow/workflow3-adapter.test.ts</code></li><li><code>src/shared/console-dashboard.ts</code></li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:16px;">
+        <h3>Diff stat</h3>
+        <pre class="code" style="white-space: pre-wrap; margin: 0;">src/app/api/console/activities/route.ts   |  19 +---
+ src/app/api/console/health/route.ts       |  60 +++---------
+ src/app/console/page.tsx                  |  74 ++++++--------
+ src/app/v6/agents/page.tsx                | 141 ++++++++++++++++++++-------
+ src/app/v6/context/page.tsx               | 130 +++++++++++++++++++------
+ src/app/v6/cost/page.tsx                  | 133 ++++++++++++++++++-------
+ src/app/v6/docs/page.tsx                  |  24 ++++-
+ src/app/v6/gitops/page.tsx                |  83 ++++++++++++----
+ src/app/v6/governance/page.tsx            | 111 +++++++++++++++++----
+ src/app/v6/guard/page.tsx                 | 155 ++++++++++++++++++++++++------
+ src/app/v6/marketplace/page.tsx           |  82 ++++++++++++----
+ src/app/v6/page.tsx                       |  36 +++----
+ src/app/v6/replay/page.tsx                | 116 ++++++++++++++++------
+ src/app/v6/workflows/page.tsx             | 109 ++++++++++++++-------
+ src/config/features.ts                    |   9 +-
+ src/config/v6-features.ts                 |  20 ++--
+ src/server/billing/cost-attribution-v2.ts |  54 +++++++----
+ src/server/deployment-service.test.ts     |  32 ++++++
+ src/server/deployment-service.ts          |  25 +++++
+ src/server/plugin/plugin-sandbox.ts       |  52 ++++++++--
+ src/server/queue/queue-service.ts         |  20 +++-
+ src/server/scaling/scaler-service.ts      |  50 ++++++----
+ src/server/workflow/workflow-adapter.ts   |  63 +-----------
+ src/server/workflow/workflow3-adapter.ts  |  37 ++-----
+ 24 files changed, 1103 insertions(+), 532 deletions(-)</pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>OpenSpec Changes In Progress</h2>
+      <div class="panel">
+        <p class="muted small">The repository still contains several active OpenSpec change directories. They are grouped below and should be treated as ongoing work rather than archived history.</p>
+        <table class="matrix">
+          <thead><tr><th>Change</th><th>Files</th></tr></thead>
+          <tbody>
+
+              <tr><td><code>add-agent-create-wizard</code></td><td>5</td></tr>
+
+              <tr><td><code>add-deterministic-deploy-command</code></td><td>6</td></tr>
+
+              <tr><td><code>add-diagram-artifacts</code></td><td>4</td></tr>
+
+              <tr><td><code>add-dispatch-harness-loop</code></td><td>5</td></tr>
+
+              <tr><td><code>add-openai-compatible-custom-provider</code></td><td>6</td></tr>
+
+              <tr><td><code>add-orchestrator-plan-review</code></td><td>5</td></tr>
+
+              <tr><td><code>add-task-contract-artifact-handoff</code></td><td>5</td></tr>
+
+              <tr><td><code>enhance-artifact-deployment</code></td><td>6</td></tr>
+
+              <tr><td><code>enhance-ppt-design-dsl</code></td><td>5</td></tr>
+
+              <tr><td><code>enhance-real-deployment-publishing</code></td><td>6</td></tr>
+
+              <tr><td><code>fix-orchestrator-dependency-scheduling</code></td><td>4</td></tr>
+
+              <tr><td><code>harden-orchestrator-evidence-gates</code></td><td>5</td></tr>
+
+              <tr><td><code>replace-diff-artifact-with-version-compare</code></td><td>6</td></tr>
+
+              <tr><td><code>stabilize-sqlite-abi-scripts</code></td><td>4</td></tr>
+
+              <tr><td><code>ui-refresh-react-bits</code></td><td>3</td></tr>
+
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Validation</h2>
+      <div class="two-col">
+        <div class="panel">
+          <h3>What passed</h3>
+          <ul class="checklist">
+            <li>Targeted vitest run on deployment, V6 control plane, workflow adapters, scaler service, marketplace seed, and cost attribution: <span class="status-good">6 files passed, 16 tests passed</span>.</li>
+            <li>Runtime-oriented services in the change set all have direct tests or smoke coverage.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>What blocked full verification</h3>
+          <ul class="checklist">
+            <li>Full <span class="code">pnpm typecheck</span> currently fails inside <span class="code">@vitejs/plugin-react</span> declaration files under <span class="code">node_modules</span>.</li>
+            <li>The failure is in a third-party declaration, so it is an environment/dependency issue rather than a project source error in the touched files.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>TODO and Residual Risk Scan</h2>
+      <div class="two-col">
+        <div class="panel">
+          <h3>Code TODO hits</h3>
+          <p class="muted small">Only one code TODO was found in the scan of <span class="code">src</span>:</p>
+          <ul><li><code>src/db/seed.ts:9: * TODO: When AssumptionManagerService graduates from in-memory to DB-backed</code></li></ul>
+        </div>
+        <div class="panel">
+          <h3>Residual risks</h3>
+          <ul class="checklist">
+            <li>Several surfaces are still demo-backed or memory-backed, especially in the V6 control plane.</li>
+            <li>The dirty worktree should be cleaned or intentionally preserved before any release tagging.</li>
+            <li>Local design screenshots and dev-server logs are untracked and should stay out of product code review.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Full File Inventory</h2>
+      <p class="muted small">All tracked files are grouped by top-level directory. Expand a section to inspect the exact path list. Untracked entries are listed above.</p>
+
+    <details class="group">
+      <summary><span>.codex</span><span class="count">5</span></summary>
+      <ul class="file-list">
+        <li><code>.codex/skills/openspec-apply-change/SKILL.md</code></li><li><code>.codex/skills/openspec-archive-change/SKILL.md</code></li><li><code>.codex/skills/openspec-explore/SKILL.md</code></li><li><code>.codex/skills/openspec-propose/SKILL.md</code></li><li><code>.codex/skills/openspec-sync-specs/SKILL.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>.dockerignore</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>.dockerignore</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>.env.example</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>.env.example</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>.github</span><span class="count">4</span></summary>
+      <ul class="file-list">
+        <li><code>.github/codeql.yml</code></li><li><code>.github/dependabot.yml</code></li><li><code>.github/workflows/ci.yml</code></li><li><code>.github/workflows/release.yml</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>.gitignore</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>.gitignore</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>.hermes</span><span class="count">2</span></summary>
+      <ul class="file-list">
+        <li><code>.hermes/agenthub-dev.log</code></li><li><code>.hermes/plans/kw-state.json</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>&quot;docs</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>&quot;docs//346/236/266/346/236/204/345/206/263/347/255/226/350/256/260/345/275/225/postgresql-compatibility.md&quot;</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>AGENTS.md</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>AGENTS.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>apps</span><span class="count">98</span></summary>
+      <ul class="file-list">
+        <li><code>apps/mobile/android/.gitignore</code></li><li><code>apps/mobile/android/app/.gitignore</code></li><li><code>apps/mobile/android/app/build.gradle</code></li><li><code>apps/mobile/android/app/capacitor.build.gradle</code></li><li><code>apps/mobile/android/app/proguard-rules.pro</code></li><li><code>apps/mobile/android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java</code></li><li><code>apps/mobile/android/app/src/main/AndroidManifest.xml</code></li><li><code>apps/mobile/android/app/src/main/java/com/agenthub/mobile/MainActivity.java</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-land-hdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-land-mdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-land-xhdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-land-xxhdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-land-xxxhdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-port-hdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-port-mdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-port-xhdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-port-xxhdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-port-xxxhdpi/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml</code></li><li><code>apps/mobile/android/app/src/main/res/drawable/ic_launcher_background.xml</code></li><li><code>apps/mobile/android/app/src/main/res/drawable/splash.png</code></li><li><code>apps/mobile/android/app/src/main/res/layout/activity_main.xml</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png</code></li><li><code>apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png</code></li><li><code>apps/mobile/android/app/src/main/res/values/ic_launcher_background.xml</code></li><li><code>apps/mobile/android/app/src/main/res/values/strings.xml</code></li><li><code>apps/mobile/android/app/src/main/res/values/styles.xml</code></li><li><code>apps/mobile/android/app/src/main/res/xml/file_paths.xml</code></li><li><code>apps/mobile/android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java</code></li><li><code>apps/mobile/android/build.gradle</code></li><li><code>apps/mobile/android/capacitor.settings.gradle</code></li><li><code>apps/mobile/android/gradle.properties</code></li><li><code>apps/mobile/android/gradle/wrapper/gradle-wrapper.jar</code></li><li><code>apps/mobile/android/gradle/wrapper/gradle-wrapper.properties</code></li><li><code>apps/mobile/android/gradlew</code></li><li><code>apps/mobile/android/gradlew.bat</code></li><li><code>apps/mobile/android/settings.gradle</code></li><li><code>apps/mobile/android/variables.gradle</code></li><li><code>apps/mobile/capacitor.config.ts</code></li><li><code>apps/mobile/index.html</code></li><li><code>apps/mobile/ios/.gitignore</code></li><li><code>apps/mobile/ios/App/App.xcodeproj/project.pbxproj</code></li><li><code>apps/mobile/ios/App/App.xcworkspace/contents.xcworkspacedata</code></li><li><code>apps/mobile/ios/App/App.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist</code></li><li><code>apps/mobile/ios/App/App/AppDelegate.swift</code></li><li><code>apps/mobile/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png</code></li><li><code>apps/mobile/ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json</code></li><li><code>apps/mobile/ios/App/App/Assets.xcassets/Contents.json</code></li><li><code>apps/mobile/ios/App/App/Assets.xcassets/Splash.imageset/Contents.json</code></li><li><code>apps/mobile/ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-1.png</code></li><li><code>apps/mobile/ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-2.png</code></li><li><code>apps/mobile/ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732.png</code></li><li><code>apps/mobile/ios/App/App/Base.lproj/LaunchScreen.storyboard</code></li><li><code>apps/mobile/ios/App/App/Base.lproj/Main.storyboard</code></li><li><code>apps/mobile/ios/App/App/Info.plist</code></li><li><code>apps/mobile/ios/App/Podfile</code></li><li><code>apps/mobile/ios/App/Podfile.lock</code></li><li><code>apps/mobile/package.json</code></li><li><code>apps/mobile/README.md</code></li><li><code>apps/mobile/src/api/client.ts</code></li><li><code>apps/mobile/src/App.tsx</code></li><li><code>apps/mobile/src/lib/avatar.tsx</code></li><li><code>apps/mobile/src/lib/diff.ts</code></li><li><code>apps/mobile/src/lib/format.ts</code></li><li><code>apps/mobile/src/lib/usePullToRefresh.ts</code></li><li><code>apps/mobile/src/main.tsx</code></li><li><code>apps/mobile/src/screens/ApprovalsScreen.tsx</code></li><li><code>apps/mobile/src/screens/ArtifactPreviewSheet.tsx</code></li><li><code>apps/mobile/src/screens/ConversationRow.tsx</code></li><li><code>apps/mobile/src/screens/ConversationsScreen.tsx</code></li><li><code>apps/mobile/src/screens/DiffView.tsx</code></li><li><code>apps/mobile/src/screens/SettingsScreen.tsx</code></li><li><code>apps/mobile/src/screens/StatusScreen.tsx</code></li><li><code>apps/mobile/src/storage/connection.ts</code></li><li><code>apps/mobile/src/styles.css</code></li><li><code>apps/mobile/src/styles/artifact.css</code></li><li><code>apps/mobile/src/styles/base.css</code></li><li><code>apps/mobile/src/styles/chat.css</code></li><li><code>apps/mobile/src/styles/components.css</code></li><li><code>apps/mobile/src/styles/tokens.css</code></li><li><code>apps/mobile/src/types.ts</code></li><li><code>apps/mobile/tsconfig.json</code></li><li><code>apps/mobile/vite.config.ts</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>CHANGELOG.md</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>CHANGELOG.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>charts</span><span class="count">5</span></summary>
+      <ul class="file-list">
+        <li><code>charts/agenthub/Chart.yaml</code></li><li><code>charts/agenthub/templates/_helpers.tpl</code></li><li><code>charts/agenthub/templates/deployment.yaml</code></li><li><code>charts/agenthub/templates/service.yaml</code></li><li><code>charts/agenthub/values.yaml</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>CLAUDE.md</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>CLAUDE.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>components.json</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>components.json</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>docker-compose.v3-poc.yml</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>docker-compose.v3-poc.yml</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>docker-compose.v3.yml</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>docker-compose.v3.yml</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>docker-compose.yml</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>docker-compose.yml</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>Dockerfile</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>Dockerfile</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>docs</span><span class="count">146</span></summary>
+      <ul class="file-list">
+        <li><code>docs/agenthub-tutorial.html</code></li><li><code>docs/AgentHub-v2.1-roadmap.md</code></li><li><code>docs/AI-COLLABORATION.md</code></li><li><code>docs/architecture.puml</code></li><li><code>docs/architecture/authorization-policy-boundaries-openfga-opa.md</code></li><li><code>docs/architecture/runtime-boundaries-temporal-bullmq-nats.md</code></li><li><code>docs/audit/2026-06-25-kaiwu-audit.md</code></li><li><code>docs/audit/2026-06-27-kaiwu-v3.3-full-audit.md</code></li><li><code>docs/audit/2026-07-04-kaiwu-deep-audit.md</code></li><li><code>docs/audit/2026-07-04-kaiwu-full-audit.html</code></li><li><code>docs/audit/2026-07-04-kaiwu-preliminary-audit.md</code></li><li><code>docs/auth-oidc-configuration.md</code></li><li><code>docs/customer/first-customer-evidence-template.md</code></li><li><code>docs/customer/onboarding-checklist.md</code></li><li><code>docs/customer/support-severity-and-escalation.md</code></li><li><code>docs/docker-deployment-guide.md</code></li><li><code>docs/ga/v3-auth-oidc-debug.html</code></li><li><code>docs/ga/v3-final-delivery-archive.html</code></li><li><code>docs/ga/v3-maintenance-sop.html</code></li><li><code>docs/ga/v3-README-v3.md</code></li><li><code>docs/ga/v3-worker-observability.html</code></li><li><code>docs/ga/v4-demo-and-product-package.html</code></li><li><code>docs/ga/v4-ga-final-archive.html</code></li><li><code>docs/ga/v4-ops-runbook.html</code></li><li><code>docs/ga/v4-release-assets-index.html</code></li><li><code>docs/ga/v4-security-license-sbom-report.html</code></li><li><code>docs/golden-path-demo.md</code></li><li><code>docs/images/agenthub-preview.png</code></li><li><code>docs/known-issues-v3.md</code></li><li><code>docs/known-issues.md</code></li><li><code>docs/maintenance/v3-maintenance-plan.html</code></li><li><code>docs/organization-rbac-guide.md</code></li><li><code>docs/paac-001-project-domain.md</code></li><li><code>docs/paac-002-004-task-event-approval.md</code></li><li><code>docs/paac-diff-ledger.md</code></li><li><code>docs/paac-helm-chart-gate.md</code></li><li><code>docs/paac-helm-chart-operator.md</code></li><li><code>docs/paac-helm-chart.md</code></li><li><code>docs/paac-progress-home.md</code></li><li><code>docs/paac-runtime-extension-prs.md</code></li><li><code>docs/postgres-migration-guide.md</code></li><li><code>docs/PRD-AgentHub-2.0-team-autonomy.md</code></li><li><code>docs/PRD-AgentHub-v2.1-A4.5-instance-sharing.md</code></li><li><code>docs/PRD-AgentHub-v2.1-deep.md</code></li><li><code>docs/PRD-AgentHub-v2.1-productization-ecosystem.md</code></li><li><code>docs/product/v3-product-packaging-plan.html</code></li><li><code>docs/queue-worker-operations.md</code></li><li><code>docs/quick-start.md</code></li><li><code>docs/release-notes-v1.0.0-rc.1.md</code></li><li><code>docs/release-notes-v3.0.0.md</code></li><li><code>docs/release-notes-v4.0.0.md</code></li><li><code>docs/runbooks/local-dev-server.md</code></li><li><code>docs/runbooks/real-agent-smoke.md</code></li><li><code>docs/security-and-approval.md</code></li><li><code>docs/security/agent-permission-isolation.md</code></li><li><code>docs/superpowers/plans/2026-06-05-message-search.md</code></li><li><code>docs/superpowers/plans/2026-06-20-agenthub-native-multi-agent-fusion.md</code></li><li><code>docs/superpowers/plans/2026-06-21-agenthub-v1-productization-landing.md</code></li><li><code>docs/superpowers/plans/2026-06-24-agenthub-post-rc2-continuation.md</code></li><li><code>docs/superpowers/plans/2026-06-26-agenthub-release-v21-fds-completion.md</code></li><li><code>docs/superpowers/specs/2026-06-20-agenthub-native-multi-agent-fusion-design.md</code></li><li><code>docs/upgrade-v2-to-v3.md</code></li><li><code>docs/v1-feature-guide.md</code></li><li><code>docs/v2-release-plan.html</code></li><li><code>docs/v3-architecture-adr.md</code></li><li><code>docs/v3-architecture.md</code></li><li><code>docs/v3-preparation-report.html</code></li><li><code>docs/v3-rollback-guide.md</code></li><li><code>docs/v4-rfc/f1_content.py</code></li><li><code>docs/v4-rfc/gen_docs.py</code></li><li><code>docs/v4-rfc/gen_f1.py</code></li><li><code>docs/v4-rfc/test.txt</code></li><li><code>docs/v4-rfc/test2.html</code></li><li><code>docs/v4-rfc/test3.html</code></li><li><code>docs/v4-rfc/v3-feedback-telemetry-plan.html</code></li><li><code>docs/v4-rfc/v3-risk-known-issues-register.html</code></li><li><code>docs/v4-rfc/v3-to-v4-transition-plan.html</code></li><li><code>docs/v4-rfc/v4-01-architecture-rfc.html</code></li><li><code>docs/v4-rfc/v4-02-plugin-sdk-marketplace-spec.html</code></li><li><code>docs/v4-rfc/v4-03-cloud-control-plane-spec.html</code></li><li><code>docs/v4-rfc/v4-04-distributed-worker-fabric.html</code></li><li><code>docs/v4-rfc/v4-05-enterprise-policy-audit.html</code></li><li><code>docs/v4-rfc/v4-06-quota-billing-cost-guard.html</code></li><li><code>docs/v4-rfc/v4-07-collaborative-workspace.html</code></li><li><code>docs/v4-rfc/v4-08-alpha-release-plan.html</code></li><li><code>docs/v4-rfc/v4-09-open-source-reuse-matrix.html</code></li><li><code>docs/v4-rfc/v4-poc-backlog.html</code></li><li><code>docs/v4-rfc/v4-poc-sprint-0-backlog.html</code></li><li><code>docs/v4-rfc/v4-pre-rfc.html</code></li><li><code>docs/v4-rfc/write_helper.py</code></li><li><code>docs/v4-rollback-guide.md</code></li><li><code>docs/v5/v5-architecture-rfc.html</code></li><li><code>docs/v5/v5-data-model-and-migration.html</code></li><li><code>docs/v5/v5-pre-rfc.html</code></li><li><code>docs/v5/v5-risk-register.html</code></li><li><code>docs/v6/v6-beta2-features.md</code></li><li><code>docs/v6/v6-customer-ready-pack.md</code></li><li><code>docs/v6/v6-onboarding-kit.md</code></li><li><code>docs/v6/v6-ops-runbook.md</code></li><li><code>docs/v6/v6-release-note.md</code></li><li><code>docs/v6/v6-release-record.md</code></li><li><code>docs/v6/v6-security-guide.md</code></li><li><code>docs/v6/v6-upgrade-guide.md</code></li><li><code>docs/v7/maintenance/v7.0.1-backlog.md</code></li><li><code>docs/v7/maintenance/v7.0.1-release-plan.md</code></li><li><code>docs/v7/v7-customer-ready-artifact-chain.md</code></li><li><code>docs/v7/v7-customer-ready-pack.md</code></li><li><code>docs/v7/v7-federation-overview.md</code></li><li><code>docs/v7/v7-federation-runtime-hardening.md</code></li><li><code>docs/v7/v7-ga-closeout-plan.md</code></li><li><code>docs/v7/v7-onboarding-kit.md</code></li><li><code>docs/v7/v7-ops-runbook.md</code></li><li><code>docs/v7/v7-partner-onboarding-evidence.md</code></li><li><code>docs/v7/v7-release-manifest.md</code></li><li><code>docs/v7/v7-release-note.md</code></li><li><code>docs/v7/v7-release-record.md</code></li><li><code>docs/v7/v7-security-guide.md</code></li><li><code>docs/v7/v7-upgrade-guide.md</code></li><li><code>docs/v7/v7-upgrade-rollback-rehearsal.md</code></li><li><code>docs/v8/v8-customer-ready-artifact-chain.md</code></li><li><code>docs/v8/v8-customer-ready-pack.md</code></li><li><code>docs/v8/v8-evidence-gate.md</code></li><li><code>docs/v8/v8-federation-overview.md</code></li><li><code>docs/v8/v8-federation-runtime-hardening.md</code></li><li><code>docs/v8/v8-final-release-summary.md</code></li><li><code>docs/v8/v8-ga-closeout-plan.md</code></li><li><code>docs/v8/v8-ga-tag.md</code></li><li><code>docs/v8/v8-onboarding-kit.md</code></li><li><code>docs/v8/v8-ops-runbook.md</code></li><li><code>docs/v8/v8-partner-onboarding-evidence.md</code></li><li><code>docs/v8/v8-poc-backlog.md</code></li><li><code>docs/v8/v8-poc-sprint-0-plan.md</code></li><li><code>docs/v8/v8-poc-sprint-0-results.md</code></li><li><code>docs/v8/v8-poc-sprint-1-plan.md</code></li><li><code>docs/v8/v8-poc-sprint-1-results.md</code></li><li><code>docs/v8/v8-product-vision-draft.md</code></li><li><code>docs/v8/v8-release-manifest.md</code></li><li><code>docs/v8/v8-release-note.md</code></li><li><code>docs/v8/v8-release-record.md</code></li><li><code>docs/v8/v8-security-guide.md</code></li><li><code>docs/v8/v8-signed-package-archive.md</code></li><li><code>docs/v8/v8-upgrade-guide.md</code></li><li><code>docs/v8/v8-upgrade-rollback-rehearsal.md</code></li><li><code>docs/validation/native-multi-agent-v1-acceptance.md</code></li><li><code>docs/validation/native-multi-agent-v1-release-summary.md</code></li><li><code>docs/validation/paac-gap-closeout-summary-2026-06-29.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>drizzle.config.ts</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>drizzle.config.ts</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>drizzle.pg.config.ts</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>drizzle.pg.config.ts</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>e2e</span><span class="count">18</span></summary>
+      <ul class="file-list">
+        <li><code>e2e/artifacts.spec.ts</code></li><li><code>e2e/chat.spec.ts</code></li><li><code>e2e/conversations.spec.ts</code></li><li><code>e2e/global-setup.ts</code></li><li><code>e2e/global-teardown.ts</code></li><li><code>e2e/golden-path-v1.spec.ts</code></li><li><code>e2e/golden-path.spec.ts</code></li><li><code>e2e/management.spec.ts</code></li><li><code>e2e/native-blocker.spec.ts</code></li><li><code>e2e/native-handoff.spec.ts</code></li><li><code>e2e/native-real-provider-smoke.spec.ts</code></li><li><code>e2e/v3-auth-flow.spec.ts</code></li><li><code>e2e/v3-org-isolation.spec.ts</code></li><li><code>e2e/v3-queue-worker.spec.ts</code></li><li><code>e2e/v7-release-runtime.spec.ts</code></li><li><code>e2e/v7-release-smoke.spec.ts</code></li><li><code>e2e/v7-release-surface.shared.ts</code></li><li><code>e2e/v8-federation-runtime.spec.ts</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>electron</span><span class="count">4</span></summary>
+      <ul class="file-list">
+        <li><code>electron/main.ts</code></li><li><code>electron/paths.ts</code></li><li><code>electron/server-bootstrap.ts</code></li><li><code>electron/tsconfig.json</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>eslint.config.mjs</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>eslint.config.mjs</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>LICENSE</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>LICENSE</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>next.config.ts</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>next.config.ts</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>openspec</span><span class="count">91</span></summary>
+      <ul class="file-list">
+        <li><code>openspec/changes/add-agent-create-wizard/.openspec.yaml</code></li><li><code>openspec/changes/add-agent-create-wizard/design.md</code></li><li><code>openspec/changes/add-agent-create-wizard/proposal.md</code></li><li><code>openspec/changes/add-agent-create-wizard/specs/agent-builder/spec.md</code></li><li><code>openspec/changes/add-agent-create-wizard/tasks.md</code></li><li><code>openspec/changes/add-deterministic-deploy-command/design.md</code></li><li><code>openspec/changes/add-deterministic-deploy-command/proposal.md</code></li><li><code>openspec/changes/add-deterministic-deploy-command/specs/frontend/spec.md</code></li><li><code>openspec/changes/add-deterministic-deploy-command/specs/message-parts/spec.md</code></li><li><code>openspec/changes/add-deterministic-deploy-command/specs/tools/spec.md</code></li><li><code>openspec/changes/add-deterministic-deploy-command/tasks.md</code></li><li><code>openspec/changes/add-diagram-artifacts/proposal.md</code></li><li><code>openspec/changes/add-diagram-artifacts/specs/artifacts/spec.md</code></li><li><code>openspec/changes/add-diagram-artifacts/specs/tools/spec.md</code></li><li><code>openspec/changes/add-diagram-artifacts/tasks.md</code></li><li><code>openspec/changes/add-dispatch-harness-loop/design.md</code></li><li><code>openspec/changes/add-dispatch-harness-loop/proposal.md</code></li><li><code>openspec/changes/add-dispatch-harness-loop/specs/orchestrator/spec.md</code></li><li><code>openspec/changes/add-dispatch-harness-loop/specs/tools/spec.md</code></li><li><code>openspec/changes/add-dispatch-harness-loop/tasks.md</code></li><li><code>openspec/changes/add-openai-compatible-custom-provider/design.md</code></li><li><code>openspec/changes/add-openai-compatible-custom-provider/proposal.md</code></li><li><code>openspec/changes/add-openai-compatible-custom-provider/specs/adapters/spec.md</code></li><li><code>openspec/changes/add-openai-compatible-custom-provider/specs/agent-builder/spec.md</code></li><li><code>openspec/changes/add-openai-compatible-custom-provider/specs/core-domain/spec.md</code></li><li><code>openspec/changes/add-openai-compatible-custom-provider/tasks.md</code></li><li><code>openspec/changes/add-orchestrator-plan-review/design.md</code></li><li><code>openspec/changes/add-orchestrator-plan-review/proposal.md</code></li><li><code>openspec/changes/add-orchestrator-plan-review/specs/frontend/spec.md</code></li><li><code>openspec/changes/add-orchestrator-plan-review/specs/orchestrator/spec.md</code></li><li><code>openspec/changes/add-orchestrator-plan-review/tasks.md</code></li><li><code>openspec/changes/add-task-contract-artifact-handoff/design.md</code></li><li><code>openspec/changes/add-task-contract-artifact-handoff/proposal.md</code></li><li><code>openspec/changes/add-task-contract-artifact-handoff/specs/orchestrator/spec.md</code></li><li><code>openspec/changes/add-task-contract-artifact-handoff/specs/tools/spec.md</code></li><li><code>openspec/changes/add-task-contract-artifact-handoff/tasks.md</code></li><li><code>openspec/changes/enhance-artifact-deployment/design.md</code></li><li><code>openspec/changes/enhance-artifact-deployment/proposal.md</code></li><li><code>openspec/changes/enhance-artifact-deployment/specs/artifacts/spec.md</code></li><li><code>openspec/changes/enhance-artifact-deployment/specs/frontend/spec.md</code></li><li><code>openspec/changes/enhance-artifact-deployment/specs/tools/spec.md</code></li><li><code>openspec/changes/enhance-artifact-deployment/tasks.md</code></li><li><code>openspec/changes/enhance-ppt-design-dsl/.openspec.yaml</code></li><li><code>openspec/changes/enhance-ppt-design-dsl/design.md</code></li><li><code>openspec/changes/enhance-ppt-design-dsl/proposal.md</code></li><li><code>openspec/changes/enhance-ppt-design-dsl/specs/artifacts/spec.md</code></li><li><code>openspec/changes/enhance-ppt-design-dsl/tasks.md</code></li><li><code>openspec/changes/enhance-real-deployment-publishing/design.md</code></li><li><code>openspec/changes/enhance-real-deployment-publishing/proposal.md</code></li><li><code>openspec/changes/enhance-real-deployment-publishing/specs/frontend/spec.md</code></li><li><code>openspec/changes/enhance-real-deployment-publishing/specs/persistence/spec.md</code></li><li><code>openspec/changes/enhance-real-deployment-publishing/specs/tools/spec.md</code></li><li><code>openspec/changes/enhance-real-deployment-publishing/tasks.md</code></li><li><code>openspec/changes/fix-orchestrator-dependency-scheduling/design.md</code></li><li><code>openspec/changes/fix-orchestrator-dependency-scheduling/proposal.md</code></li><li><code>openspec/changes/fix-orchestrator-dependency-scheduling/specs/orchestrator/spec.md</code></li><li><code>openspec/changes/fix-orchestrator-dependency-scheduling/tasks.md</code></li><li><code>openspec/changes/harden-orchestrator-evidence-gates/design.md</code></li><li><code>openspec/changes/harden-orchestrator-evidence-gates/proposal.md</code></li><li><code>openspec/changes/harden-orchestrator-evidence-gates/specs/orchestrator/spec.md</code></li><li><code>openspec/changes/harden-orchestrator-evidence-gates/specs/tools/spec.md</code></li><li><code>openspec/changes/harden-orchestrator-evidence-gates/tasks.md</code></li><li><code>openspec/changes/replace-diff-artifact-with-version-compare/design.md</code></li><li><code>openspec/changes/replace-diff-artifact-with-version-compare/proposal.md</code></li><li><code>openspec/changes/replace-diff-artifact-with-version-compare/specs/artifacts/spec.md</code></li><li><code>openspec/changes/replace-diff-artifact-with-version-compare/specs/frontend/spec.md</code></li><li><code>openspec/changes/replace-diff-artifact-with-version-compare/specs/tools/spec.md</code></li><li><code>openspec/changes/replace-diff-artifact-with-version-compare/tasks.md</code></li><li><code>openspec/changes/stabilize-sqlite-abi-scripts/design.md</code></li><li><code>openspec/changes/stabilize-sqlite-abi-scripts/proposal.md</code></li><li><code>openspec/changes/stabilize-sqlite-abi-scripts/specs/desktop-electron/spec.md</code></li><li><code>openspec/changes/stabilize-sqlite-abi-scripts/tasks.md</code></li><li><code>openspec/changes/ui-refresh-react-bits/design.md</code></li><li><code>openspec/changes/ui-refresh-react-bits/proposal.md</code></li><li><code>openspec/changes/ui-refresh-react-bits/tasks.md</code></li><li><code>openspec/project.md</code></li><li><code>openspec/specs/adapters/spec.md</code></li><li><code>openspec/specs/agent-builder/spec.md</code></li><li><code>openspec/specs/artifacts/spec.md</code></li><li><code>openspec/specs/conversation-context/spec.md</code></li><li><code>openspec/specs/core-domain/spec.md</code></li><li><code>openspec/specs/desktop-electron/spec.md</code></li><li><code>openspec/specs/frontend/spec.md</code></li><li><code>openspec/specs/message-parts/spec.md</code></li><li><code>openspec/specs/mobile-companion/spec.md</code></li><li><code>openspec/specs/orchestrator/spec.md</code></li><li><code>openspec/specs/persistence/spec.md</code></li><li><code>openspec/specs/platform-security/spec.md</code></li><li><code>openspec/specs/project-workspace/spec.md</code></li><li><code>openspec/specs/stream-events/spec.md</code></li><li><code>openspec/specs/tools/spec.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>OVERVIEW.md</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>OVERVIEW.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>package.json</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>package.json</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>packages</span><span class="count">4</span></summary>
+      <ul class="file-list">
+        <li><code>packages/shared/package.json</code></li><li><code>packages/shared/README.md</code></li><li><code>packages/shared/src/index.ts</code></li><li><code>packages/shared/tsconfig.json</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>playwright.config.ts</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>playwright.config.ts</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>playwright.v8.config.ts</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>playwright.v8.config.ts</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>pnpm-lock.yaml</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>pnpm-lock.yaml</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>pnpm-workspace.yaml</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>pnpm-workspace.yaml</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>postcss.config.mjs</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>postcss.config.mjs</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>public</span><span class="count">7</span></summary>
+      <ul class="file-list">
+        <li><code>public/file.svg</code></li><li><code>public/globe.svg</code></li><li><code>public/manifest.json</code></li><li><code>public/next.svg</code></li><li><code>public/sw.js</code></li><li><code>public/vercel.svg</code></li><li><code>public/window.svg</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>README.md</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>README.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>README.zh-CN.md</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>README.zh-CN.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>scripts</span><span class="count">22</span></summary>
+      <ul class="file-list">
+        <li><code>scripts/agenthub-codex-mcp.mjs</code></li><li><code>scripts/backup-postgres.mjs</code></li><li><code>scripts/check-sqlite-binding.mjs</code></li><li><code>scripts/electron-dev.mjs</code></li><li><code>scripts/electron-prebuild.mjs</code></li><li><code>scripts/ensure-electron-sqlite.mjs</code></li><li><code>scripts/ensure-node-sqlite.mjs</code></li><li><code>scripts/generate-demo-screenshots.mjs</code></li><li><code>scripts/migrate-sqlite-to-postgres.ts</code></li><li><code>scripts/rebuild-electron-sqlite.mjs</code></li><li><code>scripts/restore-postgres.mjs</code></li><li><code>scripts/run-electron-node.mjs</code></li><li><code>scripts/smoke-test-v3-compose.mjs</code></li><li><code>scripts/smoke-test-v3.mjs</code></li><li><code>scripts/smoke-test.mjs</code></li><li><code>scripts/sqlite-abi-utils.mjs</code></li><li><code>scripts/verify-db-migration.mjs</code></li><li><code>scripts/verify-golden-path.mjs</code></li><li><code>scripts/verify-queue-poc.mjs</code></li><li><code>scripts/verify-queue.mjs</code></li><li><code>scripts/verify-v2-acceptance.mjs</code></li><li><code>scripts/verify-v8-federation-runtime.mjs</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>skills</span><span class="count">5</span></summary>
+      <ul class="file-list">
+        <li><code>skills/add-adapter.md</code></li><li><code>skills/add-artifact-type.md</code></li><li><code>skills/add-message-part.md</code></li><li><code>skills/add-tool.md</code></li><li><code>skills/README.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>specs</span><span class="count">19</span></summary>
+      <ul class="file-list">
+        <li><code>specs/01-core-entities.md</code></li><li><code>specs/02-stream-events.md</code></li><li><code>specs/03-message-parts.md</code></li><li><code>specs/04-artifacts.md</code></li><li><code>specs/05-adapter-interface.md</code></li><li><code>specs/06-orchestrator-flow.md</code></li><li><code>specs/07-tools.md</code></li><li><code>specs/08-db-schema.md</code></li><li><code>specs/09-frontend-architecture.md</code></li><li><code>specs/10-agent-builder.md</code></li><li><code>specs/11-platform.md</code></li><li><code>specs/12-desktop-electron.md</code></li><li><code>specs/13-conversation-context.md</code></li><li><code>specs/14-mobile-remote.md</code></li><li><code>specs/15-external-mcp.md</code></li><li><code>specs/16-message-search.md</code></li><li><code>specs/16-task-contract-handoff.md</code></li><li><code>specs/17-orchestrator-plan-review.md</code></li><li><code>specs/18-project-workspace.md</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>sql</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>sql/poc/rls-projects.sql</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>src</span><span class="count">713</span></summary>
+      <ul class="file-list">
+        <li><code>src/app/api/agent-skills/import/route.ts</code></li><li><code>src/app/api/agent-skills/route.test.ts</code></li><li><code>src/app/api/agent-skills/route.ts</code></li><li><code>src/app/api/agents/[id]/export/route.ts</code></li><li><code>src/app/api/agents/[id]/route.test.ts</code></li><li><code>src/app/api/agents/[id]/route.ts</code></li><li><code>src/app/api/agents/draft/route.ts</code></li><li><code>src/app/api/agents/import/route.ts</code></li><li><code>src/app/api/agents/route.test.ts</code></li><li><code>src/app/api/agents/route.ts</code></li><li><code>src/app/api/artifacts/[id]/export/route.ts</code></li><li><code>src/app/api/artifacts/[id]/preview/route.ts</code></li><li><code>src/app/api/artifacts/[id]/route.test.ts</code></li><li><code>src/app/api/artifacts/[id]/route.ts</code></li><li><code>src/app/api/artifacts/[id]/versions/route.test.ts</code></li><li><code>src/app/api/artifacts/[id]/versions/route.ts</code></li><li><code>src/app/api/artifacts/route.ts</code></li><li><code>src/app/api/attachments/[id]/route.test.ts</code></li><li><code>src/app/api/attachments/[id]/route.ts</code></li><li><code>src/app/api/audit-events/[id]/route.ts</code></li><li><code>src/app/api/audit-events/route.ts</code></li><li><code>src/app/api/auth/[...nextauth]/route.ts</code></li><li><code>src/app/api/billing/budgets/route.ts</code></li><li><code>src/app/api/billing/costs/route.ts</code></li><li><code>src/app/api/cloud/quota/route.ts</code></li><li><code>src/app/api/cloud/tenants/route.ts</code></li><li><code>src/app/api/collaboration/reviews/[reviewId]/comments/route.ts</code></li><li><code>src/app/api/collaboration/reviews/route.ts</code></li><li><code>src/app/api/connection-hints/route.ts</code></li><li><code>src/app/api/console/activities/route.ts</code></li><li><code>src/app/api/console/health/route.ts</code></li><li><code>src/app/api/conversations/[id]/attachments/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/attachments/route.ts</code></li><li><code>src/app/api/conversations/[id]/compact/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/compact/route.ts</code></li><li><code>src/app/api/conversations/[id]/deploy/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/deploy/route.ts</code></li><li><code>src/app/api/conversations/[id]/fs/listdir/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/fs/listdir/route.ts</code></li><li><code>src/app/api/conversations/[id]/fs/read/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/fs/read/route.ts</code></li><li><code>src/app/api/conversations/[id]/fs/write/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/fs/write/route.ts</code></li><li><code>src/app/api/conversations/[id]/messages/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/messages/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-bash-commands/[commandId]/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/pending-bash-commands/[commandId]/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-bash-commands/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-dispatch-plans/[planId]/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/pending-dispatch-plans/[planId]/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-dispatch-plans/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-handoffs/[handoffId]/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/pending-handoffs/[handoffId]/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-handoffs/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-mcp-tool-approvals/[approvalId]/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/pending-mcp-tool-approvals/[approvalId]/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-mcp-tool-approvals/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-questions/[qid]/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/pending-questions/[qid]/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-questions/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-writes/[pwId]/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/pending-writes/[pwId]/route.ts</code></li><li><code>src/app/api/conversations/[id]/pending-writes/route.ts</code></li><li><code>src/app/api/conversations/[id]/regenerate/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/regenerate/route.ts</code></li><li><code>src/app/api/conversations/[id]/route.test.ts</code></li><li><code>src/app/api/conversations/[id]/route.ts</code></li><li><code>src/app/api/conversations/[id]/task-events/route.ts</code></li><li><code>src/app/api/conversations/route.test.ts</code></li><li><code>src/app/api/conversations/route.ts</code></li><li><code>src/app/api/cron-jobs/[id]/route.test.ts</code></li><li><code>src/app/api/cron-jobs/[id]/route.ts</code></li><li><code>src/app/api/cron-jobs/[id]/run/route.test.ts</code></li><li><code>src/app/api/cron-jobs/[id]/run/route.ts</code></li><li><code>src/app/api/cron-jobs/route.test.ts</code></li><li><code>src/app/api/cron-jobs/route.ts</code></li><li><code>src/app/api/deployments/[id]/download/[kind]/route.test.ts</code></li><li><code>src/app/api/deployments/[id]/download/[kind]/route.ts</code></li><li><code>src/app/api/feedback/route.ts</code></li><li><code>src/app/api/fs/listdir/route.ts</code></li><li><code>src/app/api/helm-chart-deploy/route.test.ts</code></li><li><code>src/app/api/helm-chart-deploy/route.ts</code></li><li><code>src/app/api/helm-chart-gate/route.test.ts</code></li><li><code>src/app/api/helm-chart-gate/route.ts</code></li><li><code>src/app/api/instance/init/route.ts</code></li><li><code>src/app/api/instances/export/route.ts</code></li><li><code>src/app/api/instances/import/confirm/route.ts</code></li><li><code>src/app/api/instances/import/preview/route.ts</code></li><li><code>src/app/api/instances/import/route.test.ts</code></li><li><code>src/app/api/instances/route.ts</code></li><li><code>src/app/api/internal/agenthub-tools/route.ts</code></li><li><code>src/app/api/mcp-servers/[id]/oauth/start/route.test.ts</code></li><li><code>src/app/api/mcp-servers/[id]/oauth/start/route.ts</code></li><li><code>src/app/api/mcp-servers/[id]/preview/route.ts</code></li><li><code>src/app/api/mcp-servers/[id]/route.test.ts</code></li><li><code>src/app/api/mcp-servers/[id]/route.ts</code></li><li><code>src/app/api/mcp-servers/oauth/callback/route.ts</code></li><li><code>src/app/api/mcp-servers/route.test.ts</code></li><li><code>src/app/api/mcp-servers/route.ts</code></li><li><code>src/app/api/mcp/servers/route.ts</code></li><li><code>src/app/api/messages/[id]/bookmark/route.test.ts</code></li><li><code>src/app/api/messages/[id]/bookmark/route.ts</code></li><li><code>src/app/api/messages/[id]/edit/route.test.ts</code></li><li><code>src/app/api/messages/[id]/edit/route.ts</code></li><li><code>src/app/api/messages/[id]/pin/route.test.ts</code></li><li><code>src/app/api/messages/[id]/pin/route.ts</code></li><li><code>src/app/api/messages/[id]/withdraw/route.test.ts</code></li><li><code>src/app/api/messages/[id]/withdraw/route.ts</code></li><li><code>src/app/api/mobile/artifacts/[id]/route.test.ts</code></li><li><code>src/app/api/mobile/artifacts/[id]/route.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/messages/[messageId]/edit/route.test.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/messages/[messageId]/edit/route.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/messages/[messageId]/withdraw/route.test.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/messages/[messageId]/withdraw/route.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/messages/route.test.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/messages/route.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/regenerate/route.test.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/regenerate/route.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/route.test.ts</code></li><li><code>src/app/api/mobile/conversations/[id]/route.ts</code></li><li><code>src/app/api/mobile/pending-questions/[id]/route.ts</code></li><li><code>src/app/api/mobile/pending-writes/[id]/route.ts</code></li><li><code>src/app/api/mobile/snapshot/route.ts</code></li><li><code>src/app/api/notification-channels/[id]/route.test.ts</code></li><li><code>src/app/api/notification-channels/[id]/route.ts</code></li><li><code>src/app/api/notification-channels/[id]/test/route.test.ts</code></li><li><code>src/app/api/notification-channels/[id]/test/route.ts</code></li><li><code>src/app/api/notification-channels/route.test.ts</code></li><li><code>src/app/api/notification-channels/route.ts</code></li><li><code>src/app/api/notifications/route.ts</code></li><li><code>src/app/api/paac/approvals/route.ts</code></li><li><code>src/app/api/paac/helm-chart-deploy/route.ts</code></li><li><code>src/app/api/paac/helm-chart-gate/route.ts</code></li><li><code>src/app/api/paac/projects/route.ts</code></li><li><code>src/app/api/paac/reviews/route.ts</code></li><li><code>src/app/api/paac/runs/[id]/events/route.ts</code></li><li><code>src/app/api/paac/workers/route.ts</code></li><li><code>src/app/api/paac/workspaces/route.ts</code></li><li><code>src/app/api/platform/route.ts</code></li><li><code>src/app/api/plugins/route.ts</code></li><li><code>src/app/api/policies/route.ts</code></li><li><code>src/app/api/profiles/[id]/route.test.ts</code></li><li><code>src/app/api/profiles/[id]/route.ts</code></li><li><code>src/app/api/profiles/route.ts</code></li><li><code>src/app/api/project-approvals/[id]/resolve/route.test.ts</code></li><li><code>src/app/api/project-approvals/[id]/resolve/route.ts</code></li><li><code>src/app/api/project-memories/route.test.ts</code></li><li><code>src/app/api/project-memories/route.ts</code></li><li><code>src/app/api/project-tasks/[id]/complete/route.test.ts</code></li><li><code>src/app/api/project-tasks/[id]/complete/route.ts</code></li><li><code>src/app/api/projects/[id]/approvals/route.test.ts</code></li><li><code>src/app/api/projects/[id]/approvals/route.ts</code></li><li><code>src/app/api/projects/[id]/artifacts/release-manifests/route.test.ts</code></li><li><code>src/app/api/projects/[id]/artifacts/release-manifests/route.ts</code></li><li><code>src/app/api/projects/[id]/events/route.test.ts</code></li><li><code>src/app/api/projects/[id]/events/route.ts</code></li><li><code>src/app/api/projects/[id]/events/stream/route.ts</code></li><li><code>src/app/api/projects/[id]/export/[exportJobId]/route.ts</code></li><li><code>src/app/api/projects/[id]/export/route.ts</code></li><li><code>src/app/api/projects/[id]/github/connect/route.ts</code></li><li><code>src/app/api/projects/[id]/github/pr/route.ts</code></li><li><code>src/app/api/projects/[id]/outbox/route.ts</code></li><li><code>src/app/api/projects/[id]/recovery/route.test.ts</code></li><li><code>src/app/api/projects/[id]/recovery/route.ts</code></li><li><code>src/app/api/projects/[id]/route.test.ts</code></li><li><code>src/app/api/projects/[id]/route.ts</code></li><li><code>src/app/api/projects/[id]/tasks/claim/route.test.ts</code></li><li><code>src/app/api/projects/[id]/tasks/claim/route.ts</code></li><li><code>src/app/api/projects/[id]/tasks/route.test.ts</code></li><li><code>src/app/api/projects/[id]/tasks/route.ts</code></li><li><code>src/app/api/projects/[id]/tool-invocations/route.ts</code></li><li><code>src/app/api/projects/[id]/transitions/route.test.ts</code></li><li><code>src/app/api/projects/[id]/transitions/route.ts</code></li><li><code>src/app/api/projects/golden-path/route.test.ts</code></li><li><code>src/app/api/projects/golden-path/route.ts</code></li><li><code>src/app/api/projects/route.test.ts</code></li><li><code>src/app/api/projects/route.ts</code></li><li><code>src/app/api/review-cycles/[id]/resolve/route.test.ts</code></li><li><code>src/app/api/review-cycles/[id]/resolve/route.ts</code></li><li><code>src/app/api/review-cycles/[id]/route.test.ts</code></li><li><code>src/app/api/review-cycles/[id]/route.ts</code></li><li><code>src/app/api/review-cycles/route.test.ts</code></li><li><code>src/app/api/review-cycles/route.ts</code></li><li><code>src/app/api/reviews/[id]/approve/route.ts</code></li><li><code>src/app/api/reviews/[id]/create-pr/route.ts</code></li><li><code>src/app/api/reviews/[id]/reject/route.ts</code></li><li><code>src/app/api/reviews/[id]/retry/route.ts</code></li><li><code>src/app/api/reviews/[id]/route.ts</code></li><li><code>src/app/api/reviews/route.ts</code></li><li><code>src/app/api/runs/[id]/abort/route.ts</code></li><li><code>src/app/api/search/route.test.ts</code></li><li><code>src/app/api/search/route.ts</code></li><li><code>src/app/api/settings/mobile-token/route.ts</code></li><li><code>src/app/api/settings/route.ts</code></li><li><code>src/app/api/stream/route.ts</code></li><li><code>src/app/api/usage/summary/route.ts</code></li><li><code>src/app/api/v7/auto-router/route.ts</code></li><li><code>src/app/api/v7/federated-mesh/route.ts</code></li><li><code>src/app/api/v7/global-event-fabric/route.ts</code></li><li><code>src/app/api/v7/multi-cluster/route.ts</code></li><li><code>src/app/api/v7/protocol-hub/route.ts</code></li><li><code>src/app/api/v7/protocol-lab/route.ts</code></li><li><code>src/app/api/v7/runtime-routes.test.ts</code></li><li><code>src/app/api/v7/settlement/route.ts</code></li><li><code>src/app/api/v7/sovereign-data/route.ts</code></li><li><code>src/app/api/v7/trust-contract/route.ts</code></li><li><code>src/app/api/v7/trust-domains/route.ts</code></li><li><code>src/app/api/v7/trusted-marketplace/route.ts</code></li><li><code>src/app/api/webhook-subscriptions/route.test.ts</code></li><li><code>src/app/api/webhook-subscriptions/route.ts</code></li><li><code>src/app/api/webhooks/[name]/route.ts</code></li><li><code>src/app/api/workers/[id]/claim/route.ts</code></li><li><code>src/app/api/workers/[id]/heartbeat/route.ts</code></li><li><code>src/app/api/workers/[id]/route.ts</code></li><li><code>src/app/api/workers/lite/route.ts</code></li><li><code>src/app/api/workers/route.ts</code></li><li><code>src/app/api/workspaces/route.ts</code></li><li><code>src/app/audit/page.tsx</code></li><li><code>src/app/console/page.tsx</code></li><li><code>src/app/deployments/[id]/[[...path]]/route.ts</code></li><li><code>src/app/favicon.ico</code></li><li><code>src/app/globals.css</code></li><li><code>src/app/layout.tsx</code></li><li><code>src/app/management/paac/page.tsx</code></li><li><code>src/app/management/page.tsx</code></li><li><code>src/app/mobile/approvals/page.tsx</code></li><li><code>src/app/mobile/page.tsx</code></li><li><code>src/app/mobile/runs/[runId]/page.tsx</code></li><li><code>src/app/org/[orgId]/projects/page.tsx</code></li><li><code>src/app/page.tsx</code></li><li><code>src/app/projects/[projectId]/approvals/[approvalId]/page.tsx</code></li><li><code>src/app/projects/[projectId]/approvals/page.tsx</code></li><li><code>src/app/projects/[projectId]/architecture/page.tsx</code></li><li><code>src/app/projects/[projectId]/artifacts/page.tsx</code></li><li><code>src/app/projects/[projectId]/audit/page.tsx</code></li><li><code>src/app/projects/[projectId]/page.tsx</code></li><li><code>src/app/projects/[projectId]/recovery/page.tsx</code></li><li><code>src/app/projects/[projectId]/requirements/page.tsx</code></li><li><code>src/app/projects/[projectId]/runs/[runId]/review/page.tsx</code></li><li><code>src/app/projects/[projectId]/tasks/page.tsx</code></li><li><code>src/app/projects/[projectId]/workspaces/page.tsx</code></li><li><code>src/app/projects/new/page.tsx</code></li><li><code>src/app/projects/page.tsx</code></li><li><code>src/app/v2/page.tsx</code></li><li><code>src/app/v6/agents/page.tsx</code></li><li><code>src/app/v6/context/page.tsx</code></li><li><code>src/app/v6/cost/page.tsx</code></li><li><code>src/app/v6/docs/[slug]/page.tsx</code></li><li><code>src/app/v6/docs/page.tsx</code></li><li><code>src/app/v6/gitops/page.tsx</code></li><li><code>src/app/v6/governance/page.tsx</code></li><li><code>src/app/v6/guard/page.tsx</code></li><li><code>src/app/v6/layout.tsx</code></li><li><code>src/app/v6/marketplace/page.tsx</code></li><li><code>src/app/v6/page.tsx</code></li><li><code>src/app/v6/replay/page.tsx</code></li><li><code>src/app/v6/workflows/page.tsx</code></li><li><code>src/app/v7/capabilities/[slug]/page.tsx</code></li><li><code>src/app/v7/capabilities/agent-cards/page.tsx</code></li><li><code>src/app/v7/capabilities/auto-router/page.tsx</code></li><li><code>src/app/v7/capabilities/capability-page.tsx</code></li><li><code>src/app/v7/capabilities/federated-mesh/page.tsx</code></li><li><code>src/app/v7/capabilities/global-event-fabric/page.tsx</code></li><li><code>src/app/v7/capabilities/multi-cluster/page.tsx</code></li><li><code>src/app/v7/capabilities/page.tsx</code></li><li><code>src/app/v7/capabilities/protocol-hub/page.tsx</code></li><li><code>src/app/v7/capabilities/protocol-lab/page.tsx</code></li><li><code>src/app/v7/capabilities/settlement/page.tsx</code></li><li><code>src/app/v7/capabilities/sovereign-data/page.tsx</code></li><li><code>src/app/v7/capabilities/trust-contract/page.tsx</code></li><li><code>src/app/v7/capabilities/trust-domains/page.tsx</code></li><li><code>src/app/v7/capabilities/trusted-marketplace/page.tsx</code></li><li><code>src/app/v7/docs/[slug]/page.tsx</code></li><li><code>src/app/v7/docs/page.tsx</code></li><li><code>src/app/v7/flags/page.tsx</code></li><li><code>src/app/v7/layout.tsx</code></li><li><code>src/app/v7/page.tsx</code></li><li><code>src/app/v7/v7-decor.module.css</code></li><li><code>src/app/v7/v7-ui.tsx</code></li><li><code>src/app/v8/capabilities/page.tsx</code></li><li><code>src/app/v8/commercialization/page.tsx</code></li><li><code>src/app/v8/digital-twin/page.tsx</code></li><li><code>src/app/v8/docs/[slug]/page.tsx</code></li><li><code>src/app/v8/docs/page.tsx</code></li><li><code>src/app/v8/industry-packs/page.tsx</code></li><li><code>src/app/v8/page.tsx</code></li><li><code>src/app/v8/poc/page.tsx</code></li><li><code>src/app/v8/poc/sprint-0/page.tsx</code></li><li><code>src/app/v8/poc/sprint-1/page.tsx</code></li><li><code>src/app/v8/self-improvement/page.tsx</code></li><li><code>src/app/v8/skills/page.tsx</code></li><li><code>src/app/v8/v8-decor.module.css</code></li><li><code>src/app/v8/v8-internal-fetch.ts</code></li><li><code>src/app/v8/v8-ui.tsx</code></li><li><code>src/app/v8/v8-write-panels.tsx</code></li><li><code>src/app/v8/workspace/page.tsx</code></li><li><code>src/app/workers/[workerId]/page.tsx</code></li><li><code>src/app/workers/page.tsx</code></li><li><code>src/components/add-agent-dialog.tsx</code></li><li><code>src/components/agent-avatar.tsx</code></li><li><code>src/components/agent-create-wizard.tsx</code></li><li><code>src/components/agent-info-popover.tsx</code></li><li><code>src/components/agent-library.tsx</code></li><li><code>src/components/artifact-code-editor.tsx</code></li><li><code>src/components/artifact-library.tsx</code></li><li><code>src/components/artifact-preview-panel.tsx</code></li><li><code>src/components/artifact/diff-viewer.tsx</code></li><li><code>src/components/artifact/index.ts</code></li><li><code>src/components/artifact/provenance-panel.tsx</code></li><li><code>src/components/artifact/shared.tsx</code></li><li><code>src/components/artifact/version-timeline.tsx</code></li><li><code>src/components/artifact/web-preview.tsx</code></li><li><code>src/components/ask-user-question-dialog.tsx</code></li><li><code>src/components/attachment-chip.tsx</code></li><li><code>src/components/audit/org-audit-timeline.tsx</code></li><li><code>src/components/chat-panel.tsx</code></li><li><code>src/components/code-block.tsx</code></li><li><code>src/components/conversation-outline.tsx</code></li><li><code>src/components/create-agent-dialog.tsx</code></li><li><code>src/components/diff-viewer-styles.ts</code></li><li><code>src/components/dir-picker-dialog.tsx</code></li><li><code>src/components/dispatch-plan-card.tsx</code></li><li><code>src/components/edit-message-input.tsx</code></li><li><code>src/components/file-explorer-panel.tsx</code></li><li><code>src/components/file-library-dialog.tsx</code></li><li><code>src/components/file-tab.tsx</code></li><li><code>src/components/global-search-trigger.tsx</code></li><li><code>src/components/global-search.tsx</code></li><li><code>src/components/instance-panel.tsx</code></li><li><code>src/components/instance-picker.tsx</code></li><li><code>src/components/markdown.tsx</code></li><li><code>src/components/message-highlight-layer.tsx</code></li><li><code>src/components/message-input.tsx</code></li><li><code>src/components/message-item.tsx</code></li><li><code>src/components/message-list.tsx</code></li><li><code>src/components/message-parts.tsx</code></li><li><code>src/components/new-conversation-dialog.tsx</code></li><li><code>src/components/ops-frame.tsx</code></li><li><code>src/components/org/member-settings.tsx</code></li><li><code>src/components/org/org-switcher.tsx</code></li><li><code>src/components/paac/git-diff-review-panel.tsx</code></li><li><code>src/components/paac/human-control-bar.tsx</code></li><li><code>src/components/paac/run-console.tsx</code></li><li><code>src/components/paac/run-review.tsx</code></li><li><code>src/components/pending-bash-commands-panel.tsx</code></li><li><code>src/components/pending-handoff-card.tsx</code></li><li><code>src/components/pending-mcp-tool-approvals-panel.tsx</code></li><li><code>src/components/pending-write-diff-tab.tsx</code></li><li><code>src/components/pending-writes-panel.tsx</code></li><li><code>src/components/pinned-messages-bar.tsx</code></li><li><code>src/components/project-approvals-panel.tsx</code></li><li><code>src/components/project-create-wizard.tsx</code></li><li><code>src/components/project-event-replay.tsx</code></li><li><code>src/components/project-recovery-panel.tsx</code></li><li><code>src/components/project-release-manifest-panel.tsx</code></li><li><code>src/components/project-tasks-panel.tsx</code></li><li><code>src/components/project-workspace-shell.tsx</code></li><li><code>src/components/quoted-message.tsx</code></li><li><code>src/components/search-result-item.tsx</code></li><li><code>src/components/selection-popover.tsx</code></li><li><code>src/components/settings-dialog.tsx</code></li><li><code>src/components/sidebar.tsx</code></li><li><code>src/components/slash-command-help-dialog.tsx</code></li><li><code>src/components/slash-command-menu.tsx</code></li><li><code>src/components/stream-provider.tsx</code></li><li><code>src/components/target-cursor.tsx</code></li><li><code>src/components/task-event-audit.test.ts</code></li><li><code>src/components/task-event-audit.ts</code></li><li><code>src/components/task-event-card.tsx</code></li><li><code>src/components/theme-provider.tsx</code></li><li><code>src/components/theme-toggle.tsx</code></li><li><code>src/components/ui/avatar.tsx</code></li><li><code>src/components/ui/badge.tsx</code></li><li><code>src/components/ui/button.tsx</code></li><li><code>src/components/ui/card.tsx</code></li><li><code>src/components/ui/dialog.tsx</code></li><li><code>src/components/ui/dropdown-menu.tsx</code></li><li><code>src/components/ui/input.tsx</code></li><li><code>src/components/ui/popover.tsx</code></li><li><code>src/components/ui/scroll-area.tsx</code></li><li><code>src/components/ui/separator.tsx</code></li><li><code>src/components/ui/tabs.tsx</code></li><li><code>src/components/ui/textarea.tsx</code></li><li><code>src/components/ui/tooltip.tsx</code></li><li><code>src/components/usage-badge.tsx</code></li><li><code>src/components/usage-dashboard.tsx</code></li><li><code>src/components/workspace-frame.tsx</code></li><li><code>src/config/features.ts</code></li><li><code>src/config/v3-features.ts</code></li><li><code>src/config/v6-features.ts</code></li><li><code>src/config/v7-features.ts</code></li><li><code>src/db/auth-schema.ts</code></li><li><code>src/db/bootstrap.test.ts</code></li><li><code>src/db/bootstrap.ts</code></li><li><code>src/db/builtin-agent-skills.ts</code></li><li><code>src/db/builtin-agents.ts</code></li><li><code>src/db/client.ts</code></li><li><code>src/db/db-adapter.ts</code></li><li><code>src/db/migrate-add-agent-skills.ts</code></li><li><code>src/db/migrate-add-api-base-url.ts</code></li><li><code>src/db/migrate-add-app-settings.ts</code></li><li><code>src/db/migrate-add-bookmarks.ts</code></li><li><code>src/db/migrate-add-conversation-pin.ts</code></li><li><code>src/db/migrate-add-cron-webhooks.ts</code></li><li><code>src/db/migrate-add-fs-write-approval.ts</code></li><li><code>src/db/migrate-add-message-search.test.ts</code></li><li><code>src/db/migrate-add-message-search.ts</code></li><li><code>src/db/migrate-add-message-usage.ts</code></li><li><code>src/db/migrate-add-profiles-notifications.ts</code></li><li><code>src/db/migrate-add-project-memories.ts</code></li><li><code>src/db/migrate-add-read-attachment.ts</code></li><li><code>src/db/migrate-add-review-cycles.ts</code></li><li><code>src/db/migrate-add-run-usage.ts</code></li><li><code>src/db/migrate-add-session-retros.ts</code></li><li><code>src/db/migrate-add-workspace-mode.ts</code></li><li><code>src/db/org-schema.ts</code></li><li><code>src/db/schema.pg.ts</code></li><li><code>src/db/schema.ts</code></li><li><code>src/db/seed.ts</code></li><li><code>src/lib/api.ts</code></li><li><code>src/lib/artifact-groups.test.ts</code></li><li><code>src/lib/artifact-groups.ts</code></li><li><code>src/lib/artifact-preview.ts</code></li><li><code>src/lib/highlighter.ts</code></li><li><code>src/lib/tool-display.test.ts</code></li><li><code>src/lib/tool-display.ts</code></li><li><code>src/lib/ui-command-events.ts</code></li><li><code>src/lib/utils.ts</code></li><li><code>src/proxy.ts</code></li><li><code>src/server/adapters/adapter-utils.test.ts</code></li><li><code>src/server/adapters/adapter-utils.ts</code></li><li><code>src/server/adapters/claude-code-adapter.test.ts</code></li><li><code>src/server/adapters/claude-code-adapter.ts</code></li><li><code>src/server/adapters/codex-adapter.test.ts</code></li><li><code>src/server/adapters/codex-adapter.ts</code></li><li><code>src/server/adapters/custom-agent-adapter.test.ts</code></li><li><code>src/server/adapters/custom-agent-adapter.ts</code></li><li><code>src/server/adapters/custom-provider-client.test.ts</code></li><li><code>src/server/adapters/custom-provider-client.ts</code></li><li><code>src/server/adapters/mock-adapter.ts</code></li><li><code>src/server/adapters/registry.ts</code></li><li><code>src/server/adapters/session-store.ts</code></li><li><code>src/server/adapters/types.ts</code></li><li><code>src/server/agent-config-service.ts</code></li><li><code>src/server/agent-draft-schema.ts</code></li><li><code>src/server/agent-draft-service.test.ts</code></li><li><code>src/server/agent-draft-service.ts</code></li><li><code>src/server/agent-network/agent-network-service.ts</code></li><li><code>src/server/agent-runner-execution.ts</code></li><li><code>src/server/agent-runner-handoff.test.ts</code></li><li><code>src/server/agent-runner-handoff.ts</code></li><li><code>src/server/agent-runner-helpers.test.ts</code></li><li><code>src/server/agent-runner-helpers.ts</code></li><li><code>src/server/agent-runner-prompts.ts</code></li><li><code>src/server/agent-runner-runtime-persistence.ts</code></li><li><code>src/server/agent-runner-runtime.ts</code></li><li><code>src/server/agent-runner-types.ts</code></li><li><code>src/server/agent-runner.ts</code></li><li><code>src/server/agent-service.ts</code></li><li><code>src/server/agent-workspace-policy.ts</code></li><li><code>src/server/artifact-content.test.ts</code></li><li><code>src/server/artifact-content.ts</code></li><li><code>src/server/artifact-provenance-service.ts</code></li><li><code>src/server/artifact-service.ts</code></li><li><code>src/server/assumption-manager-service.test.ts</code></li><li><code>src/server/assumption-manager-service.ts</code></li><li><code>src/server/attachment-service.ts</code></li><li><code>src/server/audit-service.ts</code></li><li><code>src/server/auth/auth-config.ts</code></li><li><code>src/server/auth/local-mode.ts</code></li><li><code>src/server/auth/require-user.ts</code></li><li><code>src/server/authz/permission-service.ts</code></li><li><code>src/server/auto-router-service.ts</code></li><li><code>src/server/autonomy/autonomy-guard-service.ts</code></li><li><code>src/server/autonomy/test.txt</code></li><li><code>src/server/bash-command-approval.test.ts</code></li><li><code>src/server/bash-command-approval.ts</code></li><li><code>src/server/billing/budget-guard.ts</code></li><li><code>src/server/billing/cost-attribution-v2.ts</code></li><li><code>src/server/billing/cost-meter.ts</code></li><li><code>src/server/capability-registry.test.ts</code></li><li><code>src/server/capability-registry.ts</code></li><li><code>src/server/cloud/admin-console.ts</code></li><li><code>src/server/cloud/quota-service.ts</code></li><li><code>src/server/cloud/tenant-service.ts</code></li><li><code>src/server/collaboration/collab-service.ts</code></li><li><code>src/server/companion-config.ts</code></li><li><code>src/server/context-compaction-service.ts</code></li><li><code>src/server/context-trust-boundary.test.ts</code></li><li><code>src/server/context-trust-boundary.ts</code></li><li><code>src/server/context/context-fabric-service.ts</code></li><li><code>src/server/conversation-context.ts</code></li><li><code>src/server/conversation-service.test.ts</code></li><li><code>src/server/conversation-service.ts</code></li><li><code>src/server/cron-scheduler-service.ts</code></li><li><code>src/server/cron-service.test.ts</code></li><li><code>src/server/cron-service.ts</code></li><li><code>src/server/deploy-command-service.test.ts</code></li><li><code>src/server/deploy-command-service.ts</code></li><li><code>src/server/deployment-service.test.ts</code></li><li><code>src/server/deployment-service.ts</code></li><li><code>src/server/dispatch-file-writes.test.ts</code></li><li><code>src/server/dispatch-file-writes.ts</code></li><li><code>src/server/dispatch-plan.test.ts</code></li><li><code>src/server/dispatch-plan.ts</code></li><li><code>src/server/dispatch-queue-service.ts</code></li><li><code>src/server/dispatch-run-evidence.ts</code></li><li><code>src/server/eval/eval-service.ts</code></li><li><code>src/server/event-bus.ts</code></li><li><code>src/server/export-service.ts</code></li><li><code>src/server/external-mcp-client.test.ts</code></li><li><code>src/server/external-mcp-client.ts</code></li><li><code>src/server/feedback-service.ts</code></li><li><code>src/server/fs-service.test.ts</code></li><li><code>src/server/fs-service.ts</code></li><li><code>src/server/github-pr-service.ts</code></li><li><code>src/server/global-event-fabric-service.ts</code></li><li><code>src/server/golden-path-service.ts</code></li><li><code>src/server/handoff-risk.test.ts</code></li><li><code>src/server/handoff-risk.ts</code></li><li><code>src/server/helm-chart.test.ts</code></li><li><code>src/server/helm-chart.ts</code></li><li><code>src/server/ids.ts</code></li><li><code>src/server/instance-export-service.test.ts</code></li><li><code>src/server/instance-export-service.ts</code></li><li><code>src/server/instance-import-service.test.ts</code></li><li><code>src/server/instance-import-service.ts</code></li><li><code>src/server/instance-import-session.ts</code></li><li><code>src/server/internal-tool-auth.ts</code></li><li><code>src/server/mcp-gateway-service.ts</code></li><li><code>src/server/mcp-oauth.ts</code></li><li><code>src/server/mcp-service.test.ts</code></li><li><code>src/server/mcp-service.ts</code></li><li><code>src/server/messages-fts-triggers.test.ts</code></li><li><code>src/server/mobile-auth.ts</code></li><li><code>src/server/mobile-cors.ts</code></li><li><code>src/server/mobile-service.ts</code></li><li><code>src/server/multi-cluster-service.ts</code></li><li><code>src/server/native-handoff-flow.test.ts</code></li><li><code>src/server/network-hints.test.ts</code></li><li><code>src/server/network-hints.ts</code></li><li><code>src/server/notification-service.ts</code></li><li><code>src/server/notify-service.test.ts</code></li><li><code>src/server/notify-service.ts</code></li><li><code>src/server/org/org-scope.ts</code></li><li><code>src/server/paac-approval-service.test.ts</code></li><li><code>src/server/paac-approval-service.ts</code></li><li><code>src/server/paac-event-service.test.ts</code></li><li><code>src/server/paac-event-service.ts</code></li><li><code>src/server/paac-task-service.test.ts</code></li><li><code>src/server/paac-task-service.ts</code></li><li><code>src/server/paac/approvals/index.ts</code></li><li><code>src/server/paac/artifacts/index.ts</code></li><li><code>src/server/paac/assumptions/index.ts</code></li><li><code>src/server/paac/audit/index.ts</code></li><li><code>src/server/paac/context/index.ts</code></li><li><code>src/server/paac/events/index.ts</code></li><li><code>src/server/paac/index.ts</code></li><li><code>src/server/paac/kernel/index.ts</code></li><li><code>src/server/paac/projects/index.ts</code></li><li><code>src/server/paac/requirements/index.ts</code></li><li><code>src/server/paac/runs/index.ts</code></li><li><code>src/server/paac/tasks/index.ts</code></li><li><code>src/server/paac/tools/index.ts</code></li><li><code>src/server/pending-bash-commands.ts</code></li><li><code>src/server/pending-dispatch-plans.test.ts</code></li><li><code>src/server/pending-dispatch-plans.ts</code></li><li><code>src/server/pending-handoff-service.test.ts</code></li><li><code>src/server/pending-handoff-service.ts</code></li><li><code>src/server/pending-mcp-tool-approvals.test.ts</code></li><li><code>src/server/pending-mcp-tool-approvals.ts</code></li><li><code>src/server/pending-questions.ts</code></li><li><code>src/server/pending-writes.ts</code></li><li><code>src/server/platform.ts</code></li><li><code>src/server/plugin/examples/file-ops-plugin.ts</code></li><li><code>src/server/plugin/examples/git-plugin.ts</code></li><li><code>src/server/plugin/examples/web-fetch-plugin.ts</code></li><li><code>src/server/plugin/index.ts</code></li><li><code>src/server/plugin/plugin-manifest.ts</code></li><li><code>src/server/plugin/plugin-registry.ts</code></li><li><code>src/server/plugin/plugin-sandbox.ts</code></li><li><code>src/server/policy/policy-engine.ts</code></li><li><code>src/server/portal/catalog-service.ts</code></li><li><code>src/server/portal/certification-service.ts</code></li><li><code>src/server/portal/index.ts</code></li><li><code>src/server/ppt-export.test.ts</code></li><li><code>src/server/ppt-export.ts</code></li><li><code>src/server/profile-service.test.ts</code></li><li><code>src/server/profile-service.ts</code></li><li><code>src/server/project-artifact.test.ts</code></li><li><code>src/server/project-artifact.ts</code></li><li><code>src/server/project-memory-service.test.ts</code></li><li><code>src/server/project-memory-service.ts</code></li><li><code>src/server/project-recovery-service.ts</code></li><li><code>src/server/project-service.test.ts</code></li><li><code>src/server/project-service.ts</code></li><li><code>src/server/project-state-machine.ts</code></li><li><code>src/server/project-workspace.ts</code></li><li><code>src/server/protocol-lab-service.ts</code></li><li><code>src/server/provider-smoke-readiness-cli.ts</code></li><li><code>src/server/provider-smoke-readiness.test.ts</code></li><li><code>src/server/provider-smoke-readiness.ts</code></li><li><code>src/server/quality-gate-service.test.ts</code></li><li><code>src/server/quality-gate-service.ts</code></li><li><code>src/server/queue/dead-letter.ts</code></li><li><code>src/server/queue/job-idempotency.ts</code></li><li><code>src/server/queue/queue-service.ts</code></li><li><code>src/server/queue/workers/run-worker.ts</code></li><li><code>src/server/replay/causality-replay-service.ts</code></li><li><code>src/server/requirement-gap-service.test.ts</code></li><li><code>src/server/requirement-gap-service.ts</code></li><li><code>src/server/retro-service.ts</code></li><li><code>src/server/review-result-service.ts</code></li><li><code>src/server/review-service.test.ts</code></li><li><code>src/server/review-service.ts</code></li><li><code>src/server/run-service.ts</code></li><li><code>src/server/scaling/index.ts</code></li><li><code>src/server/scaling/scaler-service.ts</code></li><li><code>src/server/search-service.test.ts</code></li><li><code>src/server/search-service.ts</code></li><li><code>src/server/secret-store.test.ts</code></li><li><code>src/server/secret-store.ts</code></li><li><code>src/server/security.test.ts</code></li><li><code>src/server/security.ts</code></li><li><code>src/server/settings-service.ts</code></li><li><code>src/server/skill-service.test.ts</code></li><li><code>src/server/skill-service.ts</code></li><li><code>src/server/smtp-client.ts</code></li><li><code>src/server/sovereign-data-service.ts</code></li><li><code>src/server/task-event-service.test.ts</code></li><li><code>src/server/task-event-service.ts</code></li><li><code>src/server/task-result-report.test.ts</code></li><li><code>src/server/task-result-report.ts</code></li><li><code>src/server/task-state-machine.ts</code></li><li><code>src/server/task-status-report.test.ts</code></li><li><code>src/server/task-status-report.ts</code></li><li><code>src/server/tool-gateway.test.ts</code></li><li><code>src/server/tool-gateway.ts</code></li><li><code>src/server/tool-invocation-service.ts</code></li><li><code>src/server/tool-policy.test.ts</code></li><li><code>src/server/tool-policy.ts</code></li><li><code>src/server/tool-router.ts</code></li><li><code>src/server/tools/ask-user.ts</code></li><li><code>src/server/tools/bash.ts</code></li><li><code>src/server/tools/deploy-artifact.ts</code></li><li><code>src/server/tools/deploy-workspace.ts</code></li><li><code>src/server/tools/etf-lab.ts</code></li><li><code>src/server/tools/fds-sim.test.ts</code></li><li><code>src/server/tools/fds-sim.ts</code></li><li><code>src/server/tools/fs-list.ts</code></li><li><code>src/server/tools/fs-read.ts</code></li><li><code>src/server/tools/fs-write.ts</code></li><li><code>src/server/tools/plan-tasks.ts</code></li><li><code>src/server/tools/read-artifact.ts</code></li><li><code>src/server/tools/read-attachment.ts</code></li><li><code>src/server/tools/registry.ts</code></li><li><code>src/server/tools/report-task-result.ts</code></li><li><code>src/server/tools/report-task-status.ts</code></li><li><code>src/server/tools/types.ts</code></li><li><code>src/server/tools/web-fetch.ts</code></li><li><code>src/server/tools/write-artifact.ts</code></li><li><code>src/server/trace/trace-export.ts</code></li><li><code>src/server/trace/trace-service.ts</code></li><li><code>src/server/trust-contract-service.ts</code></li><li><code>src/server/trusted-marketplace-service.ts</code></li><li><code>src/server/validation-cleanup-cli.ts</code></li><li><code>src/server/validation-cleanup.test.ts</code></li><li><code>src/server/validation-cleanup.ts</code></li><li><code>src/server/webhook-delivery-service.ts</code></li><li><code>src/server/webhook-service.test.ts</code></li><li><code>src/server/webhook-service.ts</code></li><li><code>src/server/worker-lite-service.ts</code></li><li><code>src/server/worker-registry-service.ts</code></li><li><code>src/server/workflow/workflow-adapter.ts</code></li><li><code>src/server/workflow/workflow-service.ts</code></li><li><code>src/server/workflow/workflow3-adapter.ts</code></li><li><code>src/server/workspace-manager-service.ts</code></li><li><code>src/server/workspace-utils.test.ts</code></li><li><code>src/server/workspace-utils.ts</code></li><li><code>src/shared/agent-builder-config.test.ts</code></li><li><code>src/shared/agent-builder-config.ts</code></li><li><code>src/shared/agent-config.test.ts</code></li><li><code>src/shared/agent-config.ts</code></li><li><code>src/shared/artifact-version-diff.test.ts</code></li><li><code>src/shared/artifact-version-diff.ts</code></li><li><code>src/shared/codex-compat.ts</code></li><li><code>src/shared/constants.ts</code></li><li><code>src/shared/mcp-command-risk.test.ts</code></li><li><code>src/shared/mcp-command-risk.ts</code></li><li><code>src/shared/mermaid-normalize.test.ts</code></li><li><code>src/shared/mermaid-normalize.ts</code></li><li><code>src/shared/model-registry.ts</code></li><li><code>src/shared/openai-compatible.ts</code></li><li><code>src/shared/ppt-normalize.test.ts</code></li><li><code>src/shared/ppt-normalize.ts</code></li><li><code>src/shared/ppt-theme.test.ts</code></li><li><code>src/shared/ppt-theme.ts</code></li><li><code>src/shared/types.ts</code></li><li><code>src/shared/workspace-path-allowlist.test.ts</code></li><li><code>src/shared/workspace-path-allowlist.ts</code></li><li><code>src/stores/app-store.test.ts</code></li><li><code>src/stores/app-store.ts</code></li><li><code>src/stores/search-store.test.ts</code></li><li><code>src/stores/search-store.ts</code></li><li><code>src/templates/index.ts</code></li><li><code>src/templates/landing-page/README.md</code></li><li><code>src/templates/landing-page/template.json</code></li><li><code>src/templates/todo-app/README.md</code></li><li><code>src/templates/todo-app/template.json</code></li><li><code>src/test/native-handoff-fixtures.ts</code></li><li><code>src/test/native-handoff-test-db.ts</code></li><li><code>src/test/route-test-utils.ts</code></li><li><code>src/types/gsap.d.ts</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>tsconfig.json</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>tsconfig.json</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>vitest.config.mjs</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>vitest.config.mjs</code></li>
+      </ul>
+    </details>
+
+    <details class="group">
+      <summary><span>vitest.config.ts</span><span class="count">1</span></summary>
+      <ul class="file-list">
+        <li><code>vitest.config.ts</code></li>
+      </ul>
+    </details>
+
+    </section>
+
+    <section>
+      <h2>Interpretation</h2>
+      <div class="panel">
+        <p>
+          The repository is materially past the prototype stage. The current codebase has a broad capability surface across
+          agent orchestration, governance, mobile, deployment, and project workspace control. The most important current
+          deltas are operational rather than architectural: the console dashboard is being unified, V6 is being treated as
+          released instead of planned, and the worktree contains a fairly large set of in-progress changes that should be
+          reviewed as one coherent set before release decisions are made.
+        </p>
+        <p>
+          In practical terms, the project is not blocked by missing core primitives; it is blocked by cleanup, consistency,
+          and release-state discipline. The next meaningful step is to reconcile the dirty worktree with the release record,
+          then decide which of the active OpenSpec changes are still intended for this branch.
+        </p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

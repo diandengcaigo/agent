@@ -1,5 +1,10 @@
 # Native Multi-Agent v1 Acceptance Record
 
+## Status Note
+
+This is a historical acceptance record for v1 validation.
+Current project state is summarized in `OVERVIEW.md`; audit snapshots live under `docs/audit/`.
+
 ## Baseline
 
 - Date: 2026-06-21

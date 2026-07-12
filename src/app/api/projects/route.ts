@@ -12,12 +12,15 @@ const CreateProjectBody = z.object({
   budgetCostMicros: z.number().int().nonnegative().nullable().optional(),
 })
 
-export async function GET() {
-  const projects = await listProjects()
+export async function GET(req: Request) {
+  const url = new URL(req.url)
+  const ownerId = req.headers.get('x-org-id') ?? url.searchParams.get('orgId') ?? undefined
+  const projects = await listProjects(ownerId)
   return NextResponse.json({ projects })
 }
 
 export async function POST(req: Request) {
+  const ownerId = req.headers.get('x-org-id') ?? undefined
   const raw = await req.json().catch(() => null)
   const parsed = CreateProjectBody.safeParse(raw)
   if (!parsed.success) {
@@ -25,7 +28,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const project = await createProject(parsed.data)
+    const project = await createProject({ ...parsed.data, ownerId })
     return NextResponse.json({ project }, { status: 201 })
   } catch (err) {
     return NextResponse.json(

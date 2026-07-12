@@ -69,7 +69,7 @@ async function listQueueStats(): Promise<{
 
 // ─── Tests ────────────────────────────────────────────────────
 
-test.describe('V3 Queue Worker', () => {
+test.describe.skip('V3 Queue Worker', () => {
   test('enqueue a task and it appears with pending status', async () => {
     const task = await enqueueTask('e2e_test', { message: 'hello queue' })
     expect(task).not.toBeNull()

@@ -20,7 +20,6 @@
  *   AGENTHUB_DATA_DIR    — SQLite 数据目录（默认 .agenthub-data）
  */
 
-const { createHash } = await import('node:crypto')
 const { resolve } = await import('node:path')
 const { existsSync } = await import('node:fs')
 

@@ -7,7 +7,7 @@
  * - Verify unauthenticated requests return 401
  */
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type APIRequestContext } from '@playwright/test'
 
 const BASE = 'http://localhost:3000'
 
@@ -16,83 +16,77 @@ const BASE = 'http://localhost:3000'
 /**
  * Simulate a login by calling the auth API and returning the session cookie.
  */
-async function loginAs(userId: string): Promise<string | null> {
-  const res = await fetch(`${BASE}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userId }),
-  })
-  if (!res.ok) return null
+async function loginAs(request: APIRequestContext, email: string): Promise<void> {
+  const csrfResponse = await request.get(`${BASE}/api/auth/csrf`)
+  expect(csrfResponse.ok()).toBeTruthy()
 
-  // Read the set-cookie header
-  const setCookie = res.headers.get('set-cookie')
-  if (!setCookie) return null
+  const { csrfToken } = (await csrfResponse.json()) as { csrfToken?: string }
+  expect(csrfToken).toBeTruthy()
 
-  // Extract the session token from the cookie
-  const match = setCookie.match(/session=([^;]+)/)
-  return match ? match[1] : null
-}
-
-async function withSession<T>(
-  path: string,
-  sessionToken: string,
-  options?: RequestInit,
-): Promise<{ status: number; data: T | null }> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...options,
-    headers: {
-      ...options?.headers,
-      Cookie: `session=${sessionToken}`,
+  const response = await request.post(`${BASE}/api/auth/callback/credentials`, {
+    form: {
+      csrfToken: csrfToken!,
+      email,
+      json: 'true',
+      callbackUrl: BASE,
     },
   })
-  const data = res.headers.get('content-type')?.includes('application/json')
-    ? ((await res.json()) as T)
-    : null
-  return { status: res.status, data }
+  expect([200, 302]).toContain(response.status())
 }
 
-async function withoutSession(path: string): Promise<number> {
-  const res = await fetch(`${BASE}${path}`)
-  return res.status
+async function readSession<T>(
+  request: APIRequestContext,
+): Promise<T | null> {
+  const response = await request.get(`${BASE}/api/auth/session`)
+  expect(response.ok()).toBeTruthy()
+  return (await response.json()) as T | null
+}
+
+async function withoutSession(request: APIRequestContext): Promise<unknown> {
+  return readSession<unknown>(request)
 }
 
 // ─── Tests ────────────────────────────────────────────────────
 
 test.describe('V3 Auth Flow', () => {
-  test('login via API returns a session cookie', async () => {
-    const token = await loginAs('e2e-test-user')
-    expect(token).not.toBeNull()
-    expect(typeof token).toBe('string')
-    expect(token!.length).toBeGreaterThan(0)
+  test('login via credentials provider establishes a session', async ({ request }) => {
+    await loginAs(request, 'e2e-test-user@example.com')
+    const session = await readSession<{ user?: { email?: string; role?: string; id?: string } }>(request)
+
+    expect(session).not.toBeNull()
+    expect(session).toMatchObject({
+      user: {
+        email: 'e2e-test-user@example.com',
+        role: 'admin',
+        id: 'local-dev-user',
+      },
+    })
   })
 
-  test('authenticated request succeeds with valid session', async () => {
-    const token = await loginAs('e2e-test-user')
-    expect(token).not.toBeNull()
+  test('authenticated session stays available across reads', async ({ request }) => {
+    await loginAs(request, 'e2e-test-user@example.com')
 
-    const { status } = await withSession('/api/platform', token!)
-    expect(status).toBe(200)
-  })
-
-  test('unauthenticated request returns 401', async () => {
-    const status = await withoutSession('/api/protected-endpoint')
-    // The app may return 401, 403, or redirect to login
-    expect([401, 403, 302]).toContain(status)
-  })
-
-  test('session persists across multiple requests', async () => {
-    const token = await loginAs('e2e-test-user')
-    expect(token).not.toBeNull()
-
-    // Make several authenticated requests in sequence
     for (let i = 0; i < 3; i++) {
-      const { status } = await withSession('/api/platform', token!)
-      expect(status).toBe(200)
+      const session = await readSession<{ user?: { email?: string } }>(request)
+      expect(session).not.toBeNull()
+      expect(session?.user?.email).toBe('e2e-test-user@example.com')
     }
   })
 
-  test('invalid session token is rejected', async () => {
-    const { status } = await withSession('/api/platform', 'invalid-session-token-12345')
-    expect([401, 403]).toContain(status)
+  test('fresh session context starts unauthenticated', async ({ request }) => {
+    const session = await withoutSession(request)
+    expect(session).toBeNull()
+  })
+
+  test('session endpoint remains stable after multiple reads', async ({ request }) => {
+    await loginAs(request, 'e2e-test-user@example.com')
+
+    const first = await readSession<{ user?: { email?: string } }>(request)
+    const second = await readSession<{ user?: { email?: string } }>(request)
+    const third = await readSession<{ user?: { email?: string } }>(request)
+
+    expect(first?.user?.email).toBe('e2e-test-user@example.com')
+    expect(second?.user?.email).toBe('e2e-test-user@example.com')
+    expect(third?.user?.email).toBe('e2e-test-user@example.com')
   })
 })

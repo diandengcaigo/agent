@@ -4,7 +4,7 @@
  * 提供用户反馈提交、脱敏错误报告生成和匿名使用指标收集功能。
  * 默认不上传项目内容、secrets、用户代码。
  */
-import { eq, sql, count, desc, avg } from 'drizzle-orm'
+import { eq, sql, count, avg } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 

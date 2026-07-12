@@ -4,7 +4,7 @@
 >
 > 与其它文档的分工：`OVERVIEW.md` 给**地图**（做了什么 / 代码在哪）· `CLAUDE.md` 定**规则**（怎么做 / 不做什么）· `specs/` 定**规格**（每个模块的字段与契约）· `skills/` 给**配方**（扩展任务步骤化指南）· `docs/AI-COLLABORATION.md` 记**协作方法**（方法论复盘 + 实录佐证）· `README.md` 面向**人类用户**（安装 / 快速开始）。
 >
-> ⚠️ 下篇「代码地图」相对稳定;「附录·当前现状」会随开发过时 —— **以 `git log` 与代码为准**。最后更新见文末。
+> ⚠️ 下篇「代码地图」相对稳定;「附录·当前现状」会随开发过时 —— **以 `git log` 与代码为准**。`docs/validation/` 和 `docs/audit/` 记录的是历史验证/审计快照，不等于当前现状。最后更新见文末。
 
 ---
 
@@ -14,7 +14,7 @@
 
 > 把多 Agent 协作做成 IM 群聊体验 —— Agent 是「联系人」,对话是「工作空间」,Orchestrator 是「群里的项目经理」。
 
-本地运行（`pnpm dev`,SQLite 文件库,不依赖托管服务）。经 100+ commit 演进,五层架构完整落地,功能闭环已跑通,并已做到 **Electron 桌面打包** + **移动端伴随 App 脚手架**。当前重心是测试覆盖（Playwright E2E）与产物体验打磨（PPT 视觉、产物预览）。
+本地运行（`pnpm dev`,SQLite 文件库,不依赖托管服务）。经 100+ commit 演进,五层架构完整落地,功能闭环已跑通,并已做到 **Electron 桌面打包** + **移动端伴随 App 脚手架**。当前重心是测试覆盖（Playwright E2E）、Project Workspace / PAAC 控制面收口，以及产物体验打磨（PPT 视觉、产物预览）。
 
 ### 2. 五层架构 + 数据流
 
@@ -185,6 +185,7 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 - task event audit 页面（`/audit`）
 - **AgentHub 2.0 后端骨架**：Skill / Project Memory / Retro / Cron / Webhook / Review Cycle / Profile / Notification 服务与 API 已开始落地；`schema.ts` / `bootstrap.ts` 已覆盖 2.0 表和列的自举。
 - **AgentHub 2.0 operator UI MVP**：`/management` 已接入 automation、profile、notification、review、skill、project memory 的聚合管理视图，当前仍在深化。
+- **Project Workspace / 运营控制面**：`/projects/**`、`/audit`、`/console`、`/workers`、`/mobile`、`/v6` 已构成当前主入口组合；`specs/15-18` 也已并入数字文档索引。
 - **v2.1 生态工具**：`etf_lab` 与 `ag_etf_analyst` 已落地；`fds_sim`、`ag_fds_engineer`、`sk_fds_simulation` 已落地，支持 FDS case 列表、mesh 检查、输出分析、validate/run。
 
 ### 📋 待办
@@ -203,4 +204,4 @@ DB 文件：`.agenthub-data/agenthub.db`;workspace：`.agenthub-data/workspaces/
 
 ---
 
-*最后更新：2026-06-27 · AgentHub 2.0 Phase 1-5 已稳定；v2.1 ETF/FDS 生态工具、内置 Agent 与 Skill 已同步进代码和规格。Native Multi-Agent v1 的 openai-compatible provider smoke 已通过；browser OAuth 已实现，但不再阻塞 v1 provider gate。*
+*最后更新：2026-07-10 · AgentHub 2.0 Phase 1-5 已稳定；Project Workspace / PAAC 控制面、消息全文搜索、Orchestrator 计划复审、外部 MCP 等专题已同步到当前文档索引。v1 provider gate 仍按环境配置单独验证；browser OAuth 已实现，但不再阻塞 v1 provider gate。*
