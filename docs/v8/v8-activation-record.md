@@ -1,0 +1,64 @@
+# AgentHub V8 Activation Record
+
+## Activation metadata
+
+| Field | Value |
+|---|---|
+| Activation Date | 2026-07-12 |
+| Activation Base Commit | `22b12a18` |
+| V8 Plan Commit | `c9646cc1` |
+| develop/v8 Branch | `develop/v8` |
+| V7 Maintenance Boundary | `maintenance/v7.0.x` |
+| Workspace | `CLEAN` |
+| Activation Conclusion | `PASS` |
+
+## Baseline summary
+
+- V7.0.2 GA is released and sealed.
+- The `v7.0.2` tag remains immutable.
+- The post-tag release record addendum `69f75999` is preserved as reference evidence only.
+- The V8 master execution plan is committed and linked from the V8 docs hub.
+- Electron dependency changes are isolated in a separate commit.
+- The working tree is clean at activation time.
+
+## V8 OpenSpec mapping
+
+| Change ID | Work package | Status | Evidence path |
+|---|---|---|---|
+| `add-agent-create-wizard` | WP1 | ACTIVATED | `openspec/changes/add-agent-create-wizard/` |
+| `add-diagram-artifacts` | WP2 | ACTIVATED | `openspec/changes/add-diagram-artifacts/` |
+| `add-openai-compatible-custom-provider` | WP3 | ACTIVATED | `openspec/changes/add-openai-compatible-custom-provider/` |
+| `add-task-contract-artifact-handoff` | WP2 / WP3 | ACTIVATED | `openspec/changes/add-task-contract-artifact-handoff/` |
+| `enhance-ppt-design-dsl` | WP7 / WP8 | ACTIVATED | `openspec/changes/enhance-ppt-design-dsl/` |
+| `ui-refresh-react-bits` | WP7 | ACTIVATED | `openspec/changes/ui-refresh-react-bits/` |
+
+## Baseline gates
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Typecheck | PASS | `pnpm typecheck` |
+| Lint | PASS | `pnpm lint` |
+| Tests | PASS | `pnpm test` |
+| Build | PASS | `pnpm build` |
+| Playwright | PASS | `pnpm exec playwright test --reporter=line` |
+| Production audit | PASS | `pnpm audit --prod --registry=https://registry.npmjs.org/` |
+| Diff check | PASS | `git diff --check` |
+| Workspace | CLEAN | `git status --short` |
+
+## Boundary rules
+
+- `maintenance/v7.0.x` only accepts production maintenance, P0/P1, and integrity fixes.
+- `develop/v8` is the only branch that may absorb V8 POC, Alpha, Beta, RC, and GA work.
+- V8 work must not be backported into V7 without explicit review.
+- V7 maintenance work may enter V8 only when it is compatible, reviewed, and not a maintenance-only emergency fix.
+
+## Conclusion
+
+V8 activation is approved. The working baseline is ready for implementation on `develop/v8`.
+
+## Related docs
+
+- [`docs/v8/v8-master-execution-plan.md`](./v8-master-execution-plan.md)
+- [`docs/v8/v8-implementation-ledger.md`](./v8-implementation-ledger.md)
+- [`docs/v8/v8-validation-ledger.md`](./v8-validation-ledger.md)
+- [`docs/v8/v8-risk-register.md`](./v8-risk-register.md)

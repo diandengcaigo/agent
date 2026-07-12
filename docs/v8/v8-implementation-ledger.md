@@ -1,0 +1,46 @@
+# AgentHub V8 Implementation Ledger
+
+## Purpose
+
+This ledger records the six V8 OpenSpec items activated at WP0 and keeps the
+implementation status separate from release evidence.
+
+## Activation method
+
+| Field | Value |
+|---|---|
+| Activation Method | Repository directory operation |
+| OpenSpec CLI | UNAVAILABLE |
+| Workspace | `develop/v8` |
+| Content Integrity Check | PASS |
+
+## Ledger
+
+| Change ID | V8 Work Package | Problem Statement | POC Hypothesis | Acceptance Criteria | Dependencies | Risk Level | Rollback Strategy | Evidence Path | Owner | Status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `add-agent-create-wizard` | WP1 | Guided agent creation is missing in the V8 product surface. | A wizard can reduce setup friction without bypassing the agent registry. | Wizard pages, validation, and agent binding smoke all pass. | Agent registry, frontend shell, auth. | Medium | Hide the wizard behind a route flag and keep the existing creation flow. | `openspec/changes/add-agent-create-wizard/` | Product / frontend | ACTIVATED |
+| `add-diagram-artifacts` | WP2 | Diagram artifacts need a first-class renderer and export path. | A diagram artifact can be created, previewed, and exported without breaking existing artifacts. | Artifact render, export, and regression checks pass. | Artifact runtime, renderer, storage. | Medium | Keep the renderer behind feature flags and preserve the current artifact type set. | `openspec/changes/add-diagram-artifacts/` | Artifacts / frontend | ACTIVATED |
+| `add-openai-compatible-custom-provider` | WP3 | V8 needs a broader adapter surface for custom OpenAI-compatible providers. | A custom provider can be configured and exercised without weakening adapter isolation. | Adapter tests, provider smoke, and config validation pass. | Adapter layer, settings, auth. | High | Disable the provider entry and fall back to existing adapters. | `openspec/changes/add-openai-compatible-custom-provider/` | Adapters | ACTIVATED |
+| `add-task-contract-artifact-handoff` | WP2 / WP3 | Task completion needs a stronger artifact handoff contract. | Task and artifact handoff can be made explicit without breaking orchestration flow. | Orchestration regression and contract tests pass. | Orchestrator, artifact service, event bus. | High | Revert the handoff contract and preserve the existing task completion path. | `openspec/changes/add-task-contract-artifact-handoff/` | Orchestrator | ACTIVATED |
+| `enhance-ppt-design-dsl` | WP7 / WP8 | Presentation export needs a richer DSL and layout model. | The DSL can be expanded without degrading export reliability. | Unit, export smoke, and visual regression checks pass. | Artifact pipeline, presentation renderer. | Medium | Keep the current PPT export path and disable the richer DSL surface. | `openspec/changes/enhance-ppt-design-dsl/` | Artifacts / frontend | ACTIVATED |
+| `ui-refresh-react-bits` | WP7 | The working surface needs a visual and interaction refresh. | The refreshed UI can improve usability without changing the shell contract. | Browser smoke, visual QA, and accessibility checks pass. | Frontend shell, shared components, design tokens. | Low | Keep the existing shell and remove the refreshed styling layer. | `openspec/changes/ui-refresh-react-bits/` | Frontend / design | ACTIVATED |
+
+## Status rules
+
+- Implementation: NOT STARTED
+- Validation: NOT STARTED
+- Release target: V8 POC / Alpha
+- V7 backport: FORBIDDEN
+
+## Notes
+
+- The six items stay on `develop/v8`.
+- No V8 implementation work may re-enter `maintenance/v7.0.x` by default.
+- Any V7 backport exception must be reviewed as a separate maintenance action.
+
+## Related docs
+
+- [`docs/v8/v8-activation-record.md`](./v8-activation-record.md)
+- [`docs/v8/v8-validation-ledger.md`](./v8-validation-ledger.md)
+- [`docs/v8/v8-risk-register.md`](./v8-risk-register.md)
+- [`docs/v8/v8-master-execution-plan.md`](./v8-master-execution-plan.md)

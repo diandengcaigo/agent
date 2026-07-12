@@ -6,12 +6,16 @@ const DOCS = [
   { href: '/v8/docs/product-vision-draft', title: 'Product Vision Draft', description: 'V8 Autonomous Enterprise OS 的初始愿景。' },
   { href: '/v8/docs/evidence-gate', title: 'Evidence Gate', description: '进入 POC 前的最小证据条件。' },
   { href: '/v8/docs/poc-backlog', title: 'POC Backlog', description: '6 个高风险 POC 的 keep / kill 候选。' },
+  { href: '/v8/docs/master-execution-plan', title: 'Master Execution Plan', description: 'V8 激活门禁、任务顺序和实施总纲。' },
+  { href: '/v8/docs/activation-record', title: 'Activation Record', description: 'V8 激活基线、分支和台账结果。' },
+  { href: '/v8/docs/implementation-ledger', title: 'Implementation Ledger', description: '6 个 V8 OpenSpec 的工作包映射。' },
+  { href: '/v8/docs/validation-ledger', title: 'Validation Ledger', description: 'V8 的基线验证和门禁结果。' },
+  { href: '/v8/docs/risk-register', title: 'Risk Register', description: 'V8 的激活与实施风险台账。' },
   { href: '/v8/docs/poc-sprint-0-plan', title: 'POC Sprint 0 Plan', description: 'Sprint 0 的 keep / kill 实验计划。' },
   { href: '/v8/docs/poc-sprint-0-results', title: 'POC Sprint 0 Results', description: 'Sprint 0 的 keep / defer 结果。' },
   { href: '/v8/docs/poc-sprint-1-plan', title: 'POC Sprint 1 Plan', description: 'Sprint 1 的 runtime spine 接线计划。' },
   { href: '/v8/docs/poc-sprint-1-results', title: 'POC Sprint 1 Results', description: 'Sprint 1 的 runtime spine 冻结结果。' },
   { href: '/v8/docs/release-note', title: 'Release Note', description: 'V8 当前发布姿态与范围说明。' },
-  { href: '/v8/docs/master-execution-plan', title: 'Master Execution Plan', description: 'V8 激活门禁、任务顺序和实施总纲。' },
   { href: '/v8/docs/release-manifest', title: 'Release Manifest', description: '能力阶段与证据清单。' },
   { href: '/v8/docs/release-record', title: 'Release Record', description: '最终签发前的追踪记录。' },
   { href: '/v8/docs/customer-ready-pack', title: 'Customer-Ready Pack', description: '客户交付包、支持包和 GA 门禁。' },
@@ -83,13 +87,13 @@ export default function V8DocsPage() {
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
                     <div className="text-[11px] uppercase tracking-[0.2em] text-slate-400">POC</div>
-                    <div className="mt-2 text-3xl font-semibold text-white">5</div>
+                    <div className="mt-2 text-3xl font-semibold text-white">4</div>
                     <div className="mt-1 text-xs text-slate-300">backlog / plans / results</div>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
                     <div className="text-[11px] uppercase tracking-[0.2em] text-slate-400">Release</div>
-                    <div className="mt-2 text-3xl font-semibold text-white">16</div>
-                    <div className="mt-1 text-xs text-slate-300">manifest / pack / ops / archive</div>
+                    <div className="mt-2 text-3xl font-semibold text-white">22</div>
+                    <div className="mt-1 text-xs text-slate-300">manifest / pack / ops / archive / activation</div>
                   </div>
                 </div>
               </div>
@@ -117,6 +121,18 @@ export default function V8DocsPage() {
                   </Link>
                   <Link href="/v8/docs/master-execution-plan" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
                     Master execution plan
+                  </Link>
+                  <Link href="/v8/docs/activation-record" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
+                    Activation record
+                  </Link>
+                  <Link href="/v8/docs/implementation-ledger" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
+                    Implementation ledger
+                  </Link>
+                  <Link href="/v8/docs/validation-ledger" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
+                    Validation ledger
+                  </Link>
+                  <Link href="/v8/docs/risk-register" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
+                    Risk register
                   </Link>
                   <Link href="/v8/docs/release-manifest" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
                     Release manifest

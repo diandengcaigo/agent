@@ -44,15 +44,35 @@ const DOCS = {
     path: 'docs/v8/v8-poc-sprint-1-results.md',
     summary: 'Sprint 1 的 runtime spine freeze 结果。',
   },
-  'release-note': {
-    title: 'Release Note',
-    path: 'docs/v8/v8-release-note.md',
-    summary: 'V8 当前发布姿态与范围。 ',
-  },
   'master-execution-plan': {
     title: 'Master Execution Plan',
     path: 'docs/v8/v8-master-execution-plan.md',
     summary: 'V8 的激活门禁、任务顺序和实施总纲。',
+  },
+  'activation-record': {
+    title: 'Activation Record',
+    path: 'docs/v8/v8-activation-record.md',
+    summary: 'V8 激活基线、分支和台账结果。',
+  },
+  'implementation-ledger': {
+    title: 'Implementation Ledger',
+    path: 'docs/v8/v8-implementation-ledger.md',
+    summary: '6 个 V8 OpenSpec 的工作包映射。',
+  },
+  'validation-ledger': {
+    title: 'Validation Ledger',
+    path: 'docs/v8/v8-validation-ledger.md',
+    summary: 'V8 的基线验证和门禁结果。',
+  },
+  'risk-register': {
+    title: 'Risk Register',
+    path: 'docs/v8/v8-risk-register.md',
+    summary: 'V8 的激活与实施风险台账。',
+  },
+  'release-note': {
+    title: 'Release Note',
+    path: 'docs/v8/v8-release-note.md',
+    summary: 'V8 当前发布姿态与范围。 ',
   },
   'release-manifest': {
     title: 'Release Manifest',
