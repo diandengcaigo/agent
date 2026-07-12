@@ -21,5 +21,5 @@ Defines the customer-ready document chain for V8 discovery and future GA work.
 
 ## Notes
 
-- V8 is still in discovery; this chain is intentionally conservative.
-- The purpose of the chain is to keep the future GA evidence structure visible.
+- This chain records the sealed V8 release and support documents.
+- The purpose of the chain is to keep the GA evidence structure visible without implying unfinished scope.

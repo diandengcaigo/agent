@@ -169,6 +169,31 @@ export default function V8DocsPage() {
             ))}
           </div>
         </section>
+
+        <section className="mt-8 rounded-[1.75rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.025))] p-5 shadow-[0_20px_60px_rgba(0,0,0,.18)]">
+          <div>
+            <div className="text-xs uppercase tracking-[0.24em] text-slate-400">Functional surfaces</div>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight">V8 live capability入口</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+              这些页面直接落到 live project、skill、routing、settlement 和 policy 数据，不再只是文档说明。
+            </p>
+          </div>
+
+          <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {[
+              ['/v8/self-improvement', 'Controlled self-improvement'],
+              ['/v8/digital-twin', 'Enterprise digital twin'],
+              ['/v8/workspace', 'Human-agent workspace'],
+              ['/v8/skills', 'Skill evolution'],
+              ['/v8/industry-packs', 'Industry packs'],
+              ['/v8/commercialization', 'Commercialization'],
+            ].map(([href, label]) => (
+              <Link key={href} href={href} className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
+                {label}
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   )

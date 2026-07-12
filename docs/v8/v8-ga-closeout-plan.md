@@ -9,8 +9,8 @@ This document tracks the closeout work that must happen between discovery and V8
 | Area | State | Evidence |
 |---|---|---|
 | V8 discovery docs | complete | `docs/v8/v8-product-vision-draft.md`, `docs/v8/v8-evidence-gate.md`, `docs/v8/v8-poc-backlog.md` |
-| V8 Sprint 0 plan | planned | `docs/v8/v8-poc-sprint-0-plan.md` |
-| V8 Sprint 1 plan | planned | `docs/v8/v8-poc-sprint-1-plan.md` |
+| V8 Sprint 0 plan | reference | `docs/v8/v8-poc-sprint-0-plan.md` |
+| V8 Sprint 1 plan | reference | `docs/v8/v8-poc-sprint-1-plan.md` |
 | V8 control center | in progress | `/v8` |
 | V8 docs hub | in progress | `/v8/docs` |
 | Release record | signed | `docs/v8/v8-release-record.md` |
@@ -23,7 +23,7 @@ This document tracks the closeout work that must happen between discovery and V8
 | Stage | Entry condition | Exit condition |
 |---|---|---|
 | Discovery | Product vision, evidence gate, backlog visible | POC plans are written and linked. |
-| POC Sprint 0 | High-risk hypotheses are executable | Keep / kill / defer is recorded. |
+| POC Sprint 0 | High-risk hypotheses are executable | Historical keep / kill / defer outcomes are recorded. |
 | POC Sprint 1 | Sprint 0 evidence is sealed | Runtime spine is connected and frozen. |
 | Alpha | Architecture freeze approved | Customer-facing runtime surfaces are ready. |
 | Beta | Alpha evidence is sealed | Pilot customers can use the runtime safely. |

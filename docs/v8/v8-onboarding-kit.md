@@ -10,6 +10,6 @@
 ## What to verify
 
 - Default-off posture.
-- Honest planned / ready labeling.
+- Honest live / historical labeling.
 - Visible docs and release record.
 - Clear customer and partner boundaries.

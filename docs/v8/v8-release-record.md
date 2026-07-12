@@ -59,7 +59,7 @@
 
 ## Delivery path
 
-1. Sprint 0 execution finishes and writes keep / kill / defer results.
+1. Sprint 0 execution finishes and writes the historical keep / kill / defer record.
 2. Sprint 1 execution freezes the runtime spine and migration shape.
 3. The customer-ready pack is assembled from the sealed evidence chain.
 4. The GA closeout plan verifies release, partner, support, and recovery readiness.

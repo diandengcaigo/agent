@@ -22,6 +22,17 @@ Records the hardening evidence chain for V8 federation surfaces.
 | Settlement and billing evidence | `docs/v8/v8-partner-onboarding-evidence.md`, `docs/v8/v8-release-manifest.md` | linked |
 | Auto routing, fallback, and rollback | `docs/v8/v8-upgrade-rollback-rehearsal.md`, `docs/v8/v8-ga-closeout-plan.md` | linked |
 
+## Runtime validation
+
+| Validation | Result | Evidence |
+|---|---|---|
+| Real partner path | pass | `scripts/verify-v8-federation-runtime.mjs` creates a live partner route through `/api/v7/protocol-hub` and `/api/v7/federated-mesh`, then reads the route back from the runtime. |
+| Event replay / failure recovery | pass | `scripts/verify-v8-federation-runtime.mjs` replays a project event stream, forces a failed task, requeues it, releases an expired lease, and records a recovery checkpoint. |
+| Settlement / usage query | pass | `scripts/verify-v8-federation-runtime.mjs` creates and queries a settlement record linked to the live partner route. |
+| Auto routing disable | pass | `scripts/verify-v8-federation-runtime.mjs` flips the route to `manual` and confirms `/api/v7/auto-router` reflects the disable. |
+| Global event fabric | pass | `scripts/verify-v8-federation-runtime.mjs` confirms the audit trail appears after the replay / recovery flow. |
+| Sovereign data negative check | pass | `e2e/v8-federation-runtime.spec.ts` and `scripts/verify-v8-federation-runtime.mjs` confirm export stays blocked and deletion remains gated. |
+
 ## Exit criteria
 
 - Cross-domain identity is validated with a real partner path.
@@ -33,4 +44,9 @@ Records the hardening evidence chain for V8 federation surfaces.
 
 ## Outcome
 
-V8 federation hardening is evidence-linked and ready for runtime validation review.
+V8 federation hardening is runtime-validated and evidence-linked.
+
+Validation command:
+
+- `pnpm v8:verify:federation-runtime`
+- `pnpm v8:e2e:federation-runtime`

@@ -10,7 +10,7 @@ Minimum customer-facing package for V8 once it reaches GA.
 |---|---|---|
 | Release note | ready | Summarizes the GA path, scope, and support posture. |
 | Release record | ready | Contains phase records, evidence, and signed status. |
-| Sprint 0 results | ready | Documents the keep / defer result set. |
+| Sprint 0 results | ready | Documents the historical keep / defer result set. |
 | Sprint 1 results | ready | Documents the runtime spine freeze. |
 | Release manifest | ready | Lists discovery, POC, and closeout evidence. |
 | GA closeout plan | ready | Defines the final sign-off chain. |
@@ -43,7 +43,7 @@ Minimum customer-facing package for V8 once it reaches GA.
 1. UI surfaces exist for discovery, control, docs, and support.
 2. Feature flags are visible and controllable.
 3. Validation commands pass.
-4. Planned items are clearly labeled as planned, not hidden.
+4. Historical follow-up references stay in the source docs, while the pack itself links only live surfaces.
 5. The sealed documentation bundle is linked and visible.
 6. A release record is present, linked, and ready for sign-off.
 7. Customer onboarding, partner onboarding, and upgrade rehearsal are documented.

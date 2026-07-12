@@ -30,19 +30,13 @@ const GOALS = [
   },
 ] as const
 
-const WORKPACKAGES = [
-  { id: 'WP0', title: 'Product vision and RFC', note: 'V8 定位、非目标、威胁模型、里程碑与淘汰条件。', state: 'sealed' },
-  { id: 'WP1', title: 'AI workforce catalog', note: 'Agent 目录、所有权、技能、履历、成本与信任。', state: 'keep' },
-  { id: 'WP2', title: 'Goal-to-portfolio', note: 'Goal → Program → Project → Task Graph 的编排主线。', state: 'keep' },
-  { id: 'WP3', title: 'Controlled self-improvement', note: 'Trace/Eval → Proposal → Sandbox → Approval → Canary。', state: 'defer' },
-  { id: 'WP4', title: 'Organizational memory', note: '版本、血缘、权限、保留、删除与冲突治理。', state: 'keep' },
-  { id: 'WP5', title: 'Enterprise digital twin', note: '模拟、容量、失败场景、成本预测和恢复预演。', state: 'defer' },
-  { id: 'WP6', title: 'Continuous compliance', note: '策略、审计、供应链、证据包与客户可交付材料。', state: 'keep' },
-  { id: 'WP7', title: 'Human-agent workspace', note: '把团队协作、审批、评论和交付物放在同一工作台。', state: 'after freeze' },
-  { id: 'WP8', title: 'Skill evolution', note: '技能模板、版本、评测、回滚和灰度发布。', state: 'after freeze' },
-  { id: 'WP9', title: 'Industry packs', note: '面向行业的解决方案包与商业化打包。', state: 'later' },
-  { id: 'WP10', title: 'Commercialization', note: '试点、套餐、许可、支持和结算。', state: 'later' },
-  { id: 'WP11', title: 'Release hardening', note: 'RC、GA、维护线、升级、回滚和支持体系。', state: 'sealed' },
+const FUNCTION_LANES = [
+  { id: 'WP3', title: 'Controlled self-improvement', note: 'Live project approvals, rollback, and recovery are wired.', state: 'landed', href: '/v8/self-improvement' },
+  { id: 'WP5', title: 'Enterprise digital twin', note: 'Protocol lab, routing, policy, and finance are queryable.', state: 'landed', href: '/v8/digital-twin' },
+  { id: 'WP7', title: 'Human-agent workspace', note: 'Projects, tasks, approvals, artifacts, and recovery are one workspace.', state: 'landed', href: '/v8/workspace' },
+  { id: 'WP8', title: 'Skill evolution', note: 'Skill CRUD, import/export, and usage tracking are live.', state: 'landed', href: '/v8/skills' },
+  { id: 'WP9', title: 'Industry packs', note: 'Trusted marketplace, certification, and sovereign data are linked.', state: 'landed', href: '/v8/industry-packs' },
+  { id: 'WP10', title: 'Commercialization', note: 'Settlement, costs, and budgets are queryable from the runtime.', state: 'landed', href: '/v8/commercialization' },
 ] as const
 
 const MILESTONES = [
@@ -57,30 +51,24 @@ const MILESTONES = [
   { stage: 'v8.0.0 GA', note: '签名客户包、维护线和客户支持机制发布。' },
 ] as const
 
-const EXECUTION_BOARD = [
+const VALIDATION_BOARD = [
   {
-    title: 'Current phase',
-    value: 'GA complete',
-    note: 'release signed, archive published, tag sealed.',
-    href: '/v8/poc',
+    title: 'Runtime validation',
+    value: 'Runtime validated',
+    note: 'Partner path, replay/recovery, settlement query, and routing disable all pass.',
+    href: '/v8/docs/federation-runtime-hardening',
   },
   {
-    title: 'Next gate',
-    value: 'Archive reference',
-    note: 'post-GA only: reference, maintenance, and support.',
-    href: '/v8/poc/sprint-0',
+    title: 'Command',
+    value: 'pnpm v8:verify:federation-runtime',
+    note: 'Repeatable CLI gate for the live runtime chain.',
+    href: '/v8/docs/federation-runtime-hardening',
   },
   {
-    title: 'Freeze line',
-    value: 'Signed record',
-    note: 'release record is signed and sealed.',
-    href: '/v8/poc/sprint-1',
-  },
-  {
-    title: 'Customer ready',
-    value: 'Sealed bundle',
-    note: 'customer pack, archive, and tag are published.',
-    href: '/v8/docs/customer-ready-pack',
+    title: 'Playwright gate',
+    value: 'v8:e2e:federation-runtime',
+    note: 'Browser-backed gate on isolated port 3100 and seeded E2E data.',
+    href: '/v8/docs/federation-runtime-hardening',
   },
 ] as const
 
@@ -93,7 +81,10 @@ const CLOSEOUT_LANES = [
   { title: 'GA tag', value: 'v8.0.0', note: '把最终发布锚点固定成不可变标签。', href: '/v8/docs/ga-tag' },
 ] as const
 
-function stateClass(status: 'ready' | 'pending') {
+function stateClass(status: 'ready' | 'pending' | 'landed') {
+  if (status === 'landed') {
+    return 'border-cyan-400/30 bg-cyan-500/10 text-cyan-200'
+  }
   return status === 'ready'
     ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
     : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
@@ -105,30 +96,50 @@ export default function V8Page() {
       <V8HeroPanel
         kicker="V8 delivery control center"
         title="把 V8 做成一个"
-        titleAccent="已签发的企业操作系统"
-        summary="V8 的 runtime、customer-ready pack、signed archive 和 GA tag 都已经在文档层封装完毕。Sprint 0 的 keep / defer 结果、Sprint 1 的 runtime spine freeze 和 federation hardening 证据链也已接入。"
+        titleAccent="runtime validated 的企业操作系统"
+        summary="V8 的 runtime 已经跑通真实 partner path、replay/recovery、settlement query 和 auto routing disable。现在 6 个功能面也已经接到真实服务，不再停留在 deferred 说明卡。"
         primaryHref="/v8/docs"
         primaryLabel="Open V8 docs hub"
         secondaryHref="/v8/poc"
         secondaryLabel="Open V8 POC hub"
         metrics={[
-          { label: 'Evidence', value: 'sealed', hint: 'customer + partner' },
+          { label: 'Evidence', value: 'validated', hint: 'customer + partner' },
           { label: 'POCs', value: '6', hint: 'kept and recorded' },
-          { label: 'Flags', value: 'released', hint: 'signoff complete' },
+          { label: 'Flags', value: 'runtime on', hint: 'signoff complete' },
         ]}
         sideTitle="Release signals"
-        sideItems={['证据、收口、签发都已完成。', 'POC Sprint 0 / 1 结果已接入 docs hub。', 'GA archive、tag 和 hardening 链已在路径中。']}
+        sideItems={['真实 runtime 验证已完成。', '六个功能工作包已连接到 live surface。', 'GA archive、tag 和 hardening 链已在路径中。']}
         sideStats={[
           { label: 'Baseline', value: 'V8.0.0', hint: 'signed reference' },
-          { label: 'Mode', value: 'Delivery', hint: 'post-GA reference' },
+          { label: 'Mode', value: 'Validated', hint: 'runtime-backed' },
           { label: 'Target', value: 'Maintenance', hint: 'archive only' },
         ]}
       />
 
       <V8SectionPanel
+        kicker="Validation"
+        title="Runtime validated entry"
+        summary="这条入口明确指向可重复验证命令、Playwright 门禁和实际功能页。"
+      >
+        <div className="grid gap-4 md:grid-cols-3">
+          {VALIDATION_BOARD.map((item) => (
+            <Link
+              key={item.title}
+              href={item.href}
+              className="rounded-[1.5rem] border border-sky-300/15 bg-[linear-gradient(180deg,rgba(125,211,252,.08),rgba(255,255,255,.04))] p-5 transition hover:-translate-y-1 hover:border-sky-300/30 hover:bg-[linear-gradient(180deg,rgba(125,211,252,.12),rgba(255,255,255,.06))]"
+            >
+              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">{item.title}</div>
+              <div className="mt-2 text-lg font-semibold text-white">{item.value}</div>
+              <p className="mt-3 text-sm leading-6 text-slate-300">{item.note}</p>
+            </Link>
+          ))}
+        </div>
+      </V8SectionPanel>
+
+      <V8SectionPanel
         kicker="Gate ledger"
         title="Evidence gate"
-        summary="V8 现在以 signed reference 的姿态展示：证据、签发、归档和维护已经连通。"
+        summary="V8 现在以 runtime validated 的姿态展示：证据、签发、归档、维护和功能入口都已经连通。"
       >
         <div className="grid gap-3">
           {GOALS.map((goal, index) => (
@@ -175,18 +186,19 @@ export default function V8Page() {
 
       <V8SectionPanel
         kicker="Execution"
-        title="Execution board"
-        summary="把当前阶段、下一道门禁和客户交付线放在同一块看板上，作为 post-GA 参考。"
+        title="Functional surfaces"
+        summary="这 6 个工作包现在都能进入真实页面，不再只是计划状态。"
       >
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {EXECUTION_BOARD.map((item) => (
+          {FUNCTION_LANES.map((item) => (
             <Link
               key={item.title}
               href={item.href}
               className="rounded-[1.5rem] border border-white/10 bg-white/5 p-5 transition hover:-translate-y-1 hover:border-sky-300/25 hover:bg-white/8"
             >
-              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">{item.title}</div>
-              <div className="mt-2 text-lg font-semibold text-white">{item.value}</div>
+              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">{item.id}</div>
+              <div className="mt-2 text-lg font-semibold text-white">{item.title}</div>
+              <div className="mt-2 text-xs uppercase tracking-[0.2em] text-sky-200">{item.state}</div>
               <p className="mt-3 text-sm leading-6 text-slate-300">{item.note}</p>
             </Link>
           ))}
@@ -196,7 +208,7 @@ export default function V8Page() {
       <V8SectionPanel
         kicker="GA closeout"
         title="Closeout lanes"
-        summary="GA 最后一段收口已经完成，这里保留的是签发、客户包、演练和 archive/tag 入口。"
+        summary="GA 最后一段收口已经完成，这里保留的是验证、客户包、演练和 archive/tag 入口。"
       >
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {CLOSEOUT_LANES.map((lane) => (
@@ -214,20 +226,14 @@ export default function V8Page() {
       </V8SectionPanel>
 
       <div className="mt-8 grid gap-5 xl:grid-cols-[1.05fr_0.95fr]">
-        <section className="rounded-[1.75rem] border border-white/10 bg-[linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.028))] p-5 shadow-[0_20px_60px_rgba(0,0,0,.18)]">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="text-xs uppercase tracking-[0.24em] text-slate-400">Plan</div>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">Work packages</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-300">把 V8 拆成可以逐个释放、逐个收口的工作包。</p>
-            </div>
-            <Link href="/v8/docs/release-manifest" className="text-sm font-medium text-sky-200 underline-offset-4 hover:underline">
-              Release manifest
-            </Link>
-          </div>
-
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {WORKPACKAGES.map((item) => (
+        <V8SectionPanel
+          kicker="Plan"
+          title="Work packages"
+          summary="把 V8 拆成可以逐个释放、逐个收口的工作包。"
+          className="mt-0"
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            {FUNCTION_LANES.map((item) => (
               <div key={item.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -242,7 +248,7 @@ export default function V8Page() {
               </div>
             ))}
           </div>
-        </section>
+        </V8SectionPanel>
 
         <V8SectionPanel
           kicker="Discovery"

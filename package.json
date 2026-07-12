@@ -18,6 +18,8 @@
     "e2e:ui": "corepack pnpm sqlite:ensure:node && playwright test --ui",
     "validation:cleanup": "corepack pnpm sqlite:ensure:node && tsx src/server/validation-cleanup-cli.ts",
     "validation:provider-smoke:check": "corepack pnpm sqlite:ensure:node && tsx src/server/provider-smoke-readiness-cli.ts",
+    "v8:verify:federation-runtime": "corepack pnpm sqlite:ensure:node && node scripts/verify-v8-federation-runtime.mjs",
+    "v8:e2e:federation-runtime": "corepack pnpm sqlite:ensure:node && playwright test e2e/v8-federation-runtime.spec.ts --config=playwright.v8.config.ts --project=chromium",
     "golden-path:verify": "corepack pnpm sqlite:ensure:node && node scripts/verify-golden-path.mjs",
     "typecheck": "tsc --noEmit",
     "db:generate": "corepack pnpm sqlite:ensure:electron && node scripts/run-electron-node.mjs node_modules/drizzle-kit/bin.cjs generate",

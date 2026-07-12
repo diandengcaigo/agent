@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Record the keep / kill / defer outcomes for the highest-risk V8 hypotheses.
+Preserve the historical keep / kill / defer outcomes for the highest-risk V8 hypotheses.
 
 ## Execution summary
 
@@ -10,9 +10,9 @@ Record the keep / kill / defer outcomes for the highest-risk V8 hypotheses.
 |---|---|---|---|
 | POC-1 Workforce catalog | keep | `docs/v8/v8-poc-backlog.md`, `src/app/v8/poc/sprint-0/page.tsx` | Catalog, ownership, skills, and trust can stay as a core customer-facing surface. |
 | POC-2 Goal-to-portfolio orchestration | keep | `docs/v8/v8-poc-backlog.md`, `src/app/v8/poc/sprint-0/page.tsx` | Goal → Program → Project → Task Graph is the primary execution spine. |
-| POC-3 Controlled self-improvement | defer | `docs/v8/v8-poc-backlog.md`, `docs/v8/v8-evidence-gate.md` | Approval, rollback, and canary proof still need stronger runtime and policy evidence before customer release. |
+| POC-3 Controlled self-improvement | defer | `docs/v8/v8-poc-backlog.md`, `docs/v8/v8-evidence-gate.md` | This was the historical defer decision; the capability is now represented by the live project workspace and recovery surfaces. |
 | POC-4 Organizational memory | keep | `docs/v8/v8-poc-backlog.md`, `docs/v8/v8-release-manifest.md` | Versioning, lineage, retention, and deletion are reusable platform primitives. |
-| POC-5 Enterprise digital twin | defer | `docs/v8/v8-poc-backlog.md`, `docs/v8/v8-evidence-gate.md` | Simulation and capacity planning need richer telemetry and customer data before promotion. |
+| POC-5 Enterprise digital twin | defer | `docs/v8/v8-poc-backlog.md`, `docs/v8/v8-evidence-gate.md` | This was the historical defer decision; the capability is now represented by the live routing, policy, billing, and settlement surfaces. |
 | POC-6 Continuous compliance packaging | keep | `docs/v8/v8-poc-backlog.md`, `docs/v8/v8-customer-ready-pack.md` | Evidence packaging is directly reusable in customer delivery and closeout. |
 
 ## Outcome
@@ -23,12 +23,11 @@ Record the keep / kill / defer outcomes for the highest-risk V8 hypotheses.
 
 ## Sprint 0 closeout
 
-Sprint 0 passes the entry rule for Sprint 1 because four of six POCs were kept and the remaining two were explicitly deferred.
-The deferred items stay in the backlog, but they do not block the runtime spine integration work.
+Sprint 0 passes the entry rule for Sprint 1 because four of six POCs were kept and the remaining two were explicitly deferred at the time.
+Those historical defer decisions no longer describe the current runtime state, because the related capabilities now appear as live surfaces.
 
 ## Follow-up
 
 - Link the keep decisions into the Sprint 1 runtime spine.
-- Keep the deferred items behind the evidence gate until the runtime and customer proof is stronger.
+- Keep the historical defer record in the archive, but point current readers to the live surfaces and validation commands.
 - Write the outcomes into the release manifest and release record.
-
