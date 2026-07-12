@@ -10,6 +10,10 @@ function printResult(result) {
   if (result.stderr) process.stderr.write(result.stderr)
 }
 
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
 const first = runElectronSqliteCheck()
 if (first.error) throw first.error
 if (first.status === 0) process.exit(0)
@@ -21,6 +25,7 @@ if (!isNativeBindingLoadError(output)) {
 }
 
 console.log('[electron] better-sqlite3 ABI mismatch; rebuilding for Electron...')
+sleep(1000)
 rebuildBetterSqliteForElectron()
 
 const retry = runElectronSqliteCheck()
