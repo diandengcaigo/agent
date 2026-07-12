@@ -6,6 +6,14 @@ export const dynamic = 'force-dynamic'
 export default function FinOpsPage() {
   const enabled = isV6Enabled('finops3')
   const snapshot = getCostSnapshot()
+  const summaryCards: Array<{
+    label: string
+    summary: { totalCost: number; recordCount: number } | null
+  }> = [
+    { label: 'Tenant', summary: snapshot.tenantSummary },
+    { label: 'Project', summary: snapshot.projectSummary },
+    { label: 'Agent', summary: snapshot.agentSummary },
+  ]
 
   return (
     <div className="mx-auto max-w-6xl p-6">
@@ -62,12 +70,8 @@ export default function FinOpsPage() {
         <div className="rounded-2xl border bg-card p-5 shadow-sm">
           <h2 className="text-xl font-semibold">Cost snapshot</h2>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
-            {[
-              ['Tenant', snapshot.tenantSummary],
-              ['Project', snapshot.projectSummary],
-              ['Agent', snapshot.agentSummary],
-            ].map(([label, summary]) => (
-              <article key={String(label)} className="rounded-xl border p-4">
+            {summaryCards.map(({ label, summary }) => (
+              <article key={label} className="rounded-xl border p-4">
                 <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">{label}</div>
                 <div className="mt-2 text-2xl font-semibold">
                   {summary ? summary.totalCost.toFixed(2) : 'n/a'}

@@ -307,15 +307,15 @@ function SummaryCard({
   )
 }
 
-function ActivityDot({ type }: { type: ActivityItem['type'] }) {
-  const colors: Record<ActivityItem['type'], string> = {
+function ActivityDot({ type }: { type: ConsoleActivityItem['type'] }) {
+  const colors: Partial<Record<ConsoleActivityItem['type'], string>> = {
     run: 'bg-blue-500',
     approval: 'bg-amber-500',
     deploy: 'bg-green-500',
     error: 'bg-red-500',
     review: 'bg-purple-500',
   }
-  return <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', colors[type])} />
+  return <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', colors[type] ?? 'bg-zinc-400')} />
 }
 
 function WorkerStatRow({ label, count, total, color }: { label: string; count: number; total: number; color: string }) {

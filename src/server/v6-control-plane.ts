@@ -2,7 +2,7 @@ import { AgentNetworkService, type AgentProfile, type DelegationRecord } from '.
 import { AutonomyGuardService, type Action, type ActionAssessment } from './autonomy/autonomy-guard-service'
 import { ContextFabricService, type SearchResult, type ContextSource } from './context/context-fabric-service'
 import { CausalityReplayService, type TraceEvent, type CausalityGraph } from './replay/causality-replay-service'
-import { type Workflow } from './workflow/workflow-adapter'
+import { type Workflow } from './workflow/workflow-service'
 import { WorkflowService } from './workflow/workflow-service'
 import { costMeter, type UsageRecord, type CostSummary, type AggregatedCost } from './billing/cost-meter'
 

@@ -55,11 +55,11 @@ export default async function V8IndustryPacksPage() {
               <CardHeader className="space-y-2">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <CardTitle className="text-lg">{entry.name}</CardTitle>
-                    <CardDescription className="text-slate-300">{entry.description ?? 'Marketplace entry'}</CardDescription>
+                    <CardTitle className="text-lg">{entry.packageName}</CardTitle>
+                    <CardDescription className="text-slate-300">{entry.notes ?? 'Marketplace entry'}</CardDescription>
                   </div>
                   <Badge variant="outline" className="border-white/15 text-slate-200">
-                    {entry.lifecycle ?? 'experimental'}
+                    {entry.certificationStatus}
                   </Badge>
                 </div>
               </CardHeader>
@@ -80,7 +80,7 @@ export default async function V8IndustryPacksPage() {
             {protocolLab.experiments.slice(0, 4).map((experiment) => (
               <div key={experiment.id} className="rounded-[1.5rem] border border-white/10 bg-white/5 p-4">
                 <div className="text-xs uppercase tracking-[0.24em] text-slate-400">{experiment.protocolFamily}</div>
-                <div className="mt-1 text-base font-semibold text-white">{experiment.name}</div>
+                <div className="mt-1 text-base font-semibold text-white">{experiment.experimentName}</div>
                 <p className="mt-3 text-sm leading-6 text-slate-300">{experiment.runtimeHint}</p>
               </div>
             ))}

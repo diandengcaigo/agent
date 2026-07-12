@@ -297,6 +297,7 @@ test.describe('V8 federation runtime gate', () => {
     expect(skillSeed.skill?.id).toBeTruthy()
 
     const sovereignAfter = await getJson<{
+      total: number
       exportBlocked: number
       deletionGated: number
       policies: Array<{ exportAllowedFlag: boolean }>
@@ -412,6 +413,6 @@ function getTaskVersion(taskId: string): number {
   }
 }
 
-function pickDomain(domains: Array<{ name?: string }>, name: string) {
+function pickDomain(domains: Array<{ id: string; name?: string }>, name: string) {
   return domains.find((domain) => domain?.name === name) ?? null
 }

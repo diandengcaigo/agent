@@ -138,7 +138,7 @@ export default async function V8DigitalTwinPage() {
               <CardHeader className="space-y-2">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <CardTitle className="text-lg">{experiment.name}</CardTitle>
+                    <CardTitle className="text-lg">{experiment.experimentName}</CardTitle>
                     <CardDescription className="text-slate-300">{experiment.runtimeHint}</CardDescription>
                   </div>
                   <Badge variant="outline" className="border-white/15 text-slate-200">
@@ -149,7 +149,7 @@ export default async function V8DigitalTwinPage() {
               <CardContent className="space-y-2 text-sm text-slate-300">
                 <div>Band: {experiment.conformanceBand}</div>
                 <div>Score: {experiment.conformanceScore}</div>
-                <div>{experiment.description}</div>
+                <div>{experiment.notes ?? 'No experiment notes'}</div>
               </CardContent>
             </Card>
           ))}
@@ -189,7 +189,7 @@ export default async function V8DigitalTwinPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs uppercase tracking-[0.24em] text-slate-400">{policy.residencyLabel}</div>
-                    <div className="mt-1 text-base font-semibold text-white">{policy.name}</div>
+                    <div className="mt-1 text-base font-semibold text-white">{policy.dataDomain}</div>
                   </div>
                   <Badge variant="outline" className="border-white/15 text-slate-200">
                     {policy.exportAllowedFlag ? 'export allowed' : 'export blocked'}

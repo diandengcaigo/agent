@@ -1,11 +1,11 @@
-/**
+﻿/**
  * AutonomyGuardService - Risk assessment & approval for autonomous agent actions.
  *
  * V6 POC Sprint 1: Autonomy Guard.
  * Scores actions by risk, enforces approval gates, and provides escalation paths.
  */
 
-// Ô Ô Ô Ô Ô Types Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô
+// Types
 
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical'
 
@@ -30,7 +30,7 @@ export interface ActionAssessment {
   assessedAt: string
 }
 
-// Ô Ô Ô Ô Ô Service Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô Ô �
+// Service
 export class AutonomyGuardService {
   private readonly assessments = new Map<string, ActionAssessment>()
 

@@ -42,7 +42,7 @@ export interface WorkflowAdapter {
 import { WorkflowService } from './workflow-service'
 
 export class LocalWorkflowAdapter implements WorkflowAdapter {
-  readonly name = 'local'
+  readonly name: string = 'local'
 
   private readonly service: WorkflowService
 
@@ -96,5 +96,5 @@ export class LocalWorkflowAdapter implements WorkflowAdapter {
  * client is actually wired into the runtime.
  */
 export class TemporalWorkflowAdapter extends LocalWorkflowAdapter {
-  override readonly name = 'temporal'
+  override readonly name: string = 'temporal'
 }

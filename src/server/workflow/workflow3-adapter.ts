@@ -55,7 +55,7 @@ function nextStepId(): string {
 }
 
 export class LocalWorkflow3Adapter implements Workflow3Adapter {
-  readonly name = 'local-3'
+  readonly name: string = 'local-3'
 
   private readonly workflows = new Map<string, Workflow3Instance>()
 
@@ -164,5 +164,5 @@ export class LocalWorkflow3Adapter implements Workflow3Adapter {
  * the in-memory workflow implementation until a Temporal client is wired in.
  */
 export class TemporalWorkflow3Adapter extends LocalWorkflow3Adapter {
-  override readonly name = 'temporal-3'
+  override readonly name: string = 'temporal-3'
 }

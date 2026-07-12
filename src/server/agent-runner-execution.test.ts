@@ -6,9 +6,12 @@ import {
   MAX_CHILD_TASK_ATTEMPTS,
 } from './agent-runner-execution'
 
+type ContinuationEvaluation = Parameters<typeof buildTaskContinuationContext>[1]
+type ContinuationTask = Parameters<typeof buildContinuationPrompt>[1]
+
 describe('agent-runner-execution continuation helpers', () => {
   it('embeds bounded attempt metadata and previous failure context in continuation prompts', () => {
-    const task = { id: 't1' } as any
+    const task = { id: 't1' } as ContinuationTask
     const prompt = buildContinuationPrompt('base prompt', task, 2, '<previous_attempt>fail</previous_attempt>')
 
     expect(prompt).toContain('base prompt')
@@ -22,7 +25,7 @@ describe('agent-runner-execution continuation helpers', () => {
     const task = {
       id: 't1',
       targetPaths: ['src/server/foo.ts', 'src/server/bar.ts'],
-    } as any
+    } as ContinuationTask
     const evaluation = {
       result: {
         status: 'failed',
@@ -40,7 +43,7 @@ describe('agent-runner-execution continuation helpers', () => {
           prepare: true,
         },
       ],
-    } as any
+    } as unknown as ContinuationEvaluation
 
     const context = buildTaskContinuationContext(task, evaluation, 3, MAX_CHILD_TASK_ATTEMPTS)
 

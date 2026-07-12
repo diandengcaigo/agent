@@ -124,21 +124,23 @@ async function handleAgents(body: z.infer<typeof BodySchema>) {
 
 function handleContext(body: z.infer<typeof BodySchema>) {
   if (body.action === 'add-source') {
+    const metadata = toRecord(safeJsonParse(body.metadata))
     addContextSource(
       body.capabilityType ?? 'knowledge',
       body.content ?? 'Demo context entry',
-      safeJsonParse(body.metadata),
+      metadata,
     )
   }
 }
 
 async function handleGuard(body: z.infer<typeof BodySchema>) {
+  const input = toRecord(safeJsonParse(body.input))
   const action = {
     type: body.type ?? 'write',
     resource: body.resource ?? 'workspace',
     agentId: body.agentId ?? 'agent-demo',
     orgId: body.orgId ?? 'org-demo',
-    input: safeJsonParse(body.input) ?? {},
+    input: input ?? {},
   }
 
   if (body.action === 'assess') {
@@ -159,8 +161,8 @@ async function handleReplay(body: z.infer<typeof BodySchema>) {
     type: body.eventType ?? 'manual.event',
     timestamp: new Date().toISOString(),
     parentId: body.parentId || undefined,
-    input: safeJsonParse(body.input) ?? undefined,
-    output: safeJsonParse(body.output) ?? undefined,
+    input: toRecord(safeJsonParse(body.input)),
+    output: toRecord(safeJsonParse(body.output)),
   }
   if (body.action === 'record') {
     recordV6TraceEvent(event)
@@ -176,6 +178,13 @@ function safeJsonParse(value?: string): unknown {
   } catch {
     return value
   }
+}
+
+function toRecord(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined
+  }
+  return value as Record<string, unknown>
 }
 
 async function handleWorkflows(body: z.infer<typeof BodySchema>) {

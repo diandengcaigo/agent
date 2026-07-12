@@ -40,13 +40,21 @@ function getQueueKey(name: QueueName, connection: ConnectionOptions = DEFAULT_RE
 }
 
 function serializeConnection(connection: ConnectionOptions): string {
+  const normalizedConnection = connection as Partial<{
+    host: string
+    port: number
+    username: string
+    password: string
+    db: number
+    url: string
+  }>
   const normalized = {
-    host: connection.host ?? null,
-    port: connection.port ?? null,
-    username: connection.username ?? null,
-    password: connection.password ?? null,
-    db: connection.db ?? null,
-    url: connection.url ?? null,
+    host: normalizedConnection.host ?? null,
+    port: normalizedConnection.port ?? null,
+    username: normalizedConnection.username ?? null,
+    password: normalizedConnection.password ?? null,
+    db: normalizedConnection.db ?? null,
+    url: normalizedConnection.url ?? null,
   }
   return JSON.stringify(normalized)
 }
