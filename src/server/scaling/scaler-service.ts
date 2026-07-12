@@ -9,6 +9,8 @@
  * can drive a sidecar gRPC scaler with minimal translation.
  */
 
+import { queueService, type QueueName } from '@/server/queue/queue-service'
+
 // ─── Types ──────────────────────────────────────────────────
 
 export interface ScalerMetadata {
@@ -68,17 +70,7 @@ export class ScalerService {
    * @returns Promise resolving to the number of items in the queue.
    */
   async getQueueLength(): Promise<number> {
-    // TODO: connect to actual BullMQ queue — queueService.getJobCounts()
     const { queueName } = this.metadata
-
-    // POC stub: simulate by reading a metric store or returning 0.
-    // The real implementation will call:
-    //   const counts = await queueService.getJobCounts(queueName)
-    //   return counts.waiting + counts.paused + counts.delayed
-
-    console.log(`[ScalerService] getQueueLength() called for queue "${queueName}"`)
-
-    // Return a pluggable value — for tests, consumers can monkey-patch this.
     return this.measureQueueLength(queueName)
   }
 
@@ -87,9 +79,9 @@ export class ScalerService {
    * Override this in test or wire to real queue infra.
    */
   protected async measureQueueLength(_queueName: string): Promise<number> {
-    void _queueName
-    // Stub returns 0 — replace with real BullMQ integration.
-    return 0
+    if (!isQueueName(_queueName)) return 0
+    const counts = await queueService.getJobCounts(_queueName)
+    return this.sumQueueCounts(counts)
   }
 
   /**
@@ -102,9 +94,6 @@ export class ScalerService {
    * @returns Promise resolving to a load factor between 0 and 1.
    */
   async getWorkerLoad(): Promise<number> {
-    // TODO: query actual worker metrics (e.g. from BullMQ Worker or k8s)
-    console.log('[ScalerService] getWorkerLoad() called')
-
     return this.measureWorkerLoad()
   }
 
@@ -112,8 +101,12 @@ export class ScalerService {
    * Pluggable hook for measuring worker load.
    */
   protected async measureWorkerLoad(): Promise<number> {
-    // Stub returns 0 — replace with real metric source.
-    return 0
+    if (!isQueueName(this.metadata.queueName)) return 0
+    const counts = await queueService.getJobCounts(this.metadata.queueName)
+    const active = counts.active ?? 0
+    const total = this.sumQueueCounts(counts)
+    if (total <= 0) return 0
+    return Math.max(0, Math.min(1, active / total))
   }
 
   /**
@@ -209,4 +202,25 @@ export class ScalerService {
   resetCooldown(): void {
     this.lastScaleDownAt = 0
   }
+
+  private sumQueueCounts(counts: Record<string, number>): number {
+    return (
+      (counts.waiting ?? 0) +
+      (counts.paused ?? 0) +
+      (counts.delayed ?? 0) +
+      (counts.prioritized ?? 0) +
+      (counts.active ?? 0)
+    )
+  }
+}
+
+const QUEUE_NAMES: ReadonlySet<QueueName> = new Set([
+  'agent-run',
+  'tool-exec',
+  'export-job',
+  'webhook-deliver',
+])
+
+function isQueueName(value: string): value is QueueName {
+  return QUEUE_NAMES.has(value as QueueName)
 }

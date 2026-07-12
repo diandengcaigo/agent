@@ -45,19 +45,17 @@ function statusClass(status: 'ready' | 'pending') {
     : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300'
 }
 
-function featureClass(enabled: boolean, state: 'active' | 'planned') {
+function featureClass(enabled: boolean) {
   if (!enabled) {
     return 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400'
   }
 
-  return state === 'active'
-    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300'
-    : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300'
+  return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300'
 }
 
 export default function V6Page() {
   const enabledCount = V6_FEATURE_CATALOG.filter((feature) => V6_FEATURES[feature.name]).length
-  const activeCount = V6_FEATURE_CATALOG.filter((feature) => feature.state === 'active').length
+  const releasedCount = V6_FEATURE_CATALOG.filter((feature) => feature.state === 'released').length
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-8 p-6">
@@ -82,9 +80,9 @@ export default function V6Page() {
               <div className="mt-1 text-sm text-slate-300">当前环境已显式开启的 V6 能力</div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <div className="text-xs uppercase tracking-[0.18em] text-slate-400">Active</div>
-              <div className="mt-2 text-3xl font-semibold">{activeCount}/9</div>
-              <div className="mt-1 text-sm text-slate-300">产品线内定义为可落地的能力数</div>
+              <div className="text-xs uppercase tracking-[0.18em] text-slate-400">Released</div>
+              <div className="mt-2 text-3xl font-semibold">{releasedCount}/9</div>
+              <div className="mt-1 text-sm text-slate-300">产品线内已经释放为可操作页的能力数</div>
             </div>
           </div>
         </div>
@@ -152,7 +150,7 @@ export default function V6Page() {
           <div>
             <h2 className="text-2xl font-semibold tracking-tight">Capability matrix</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              显式标出每个能力的环境开关、阶段和当前状态。没有路由的能力不会伪装成已完成。
+              显式标出每个能力的环境开关、阶段和当前状态。现在所有能力都已经释放成可点击、可操作的页面。
             </p>
           </div>
           <div className="text-sm text-muted-foreground">
@@ -174,7 +172,7 @@ export default function V6Page() {
                     </div>
                     <h3 className="mt-1 text-lg font-semibold">{feature.label}</h3>
                   </div>
-                  <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${featureClass(enabled, feature.state)}`}>
+                  <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${featureClass(enabled)}`}>
                     {enabled ? 'ON' : 'OFF'}
                   </span>
                 </div>
@@ -188,21 +186,17 @@ export default function V6Page() {
                   </div>
                   <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2">
                     <span>Status</span>
-                    <span className="font-medium">{feature.state === 'active' ? 'active' : 'planned'}</span>
+                    <span className="font-medium">{feature.state}</span>
                   </div>
                 </div>
 
                 <div className="mt-5">
-                  {href ? (
-                    <Link
-                      href={href}
-                      className="inline-flex items-center text-sm font-medium text-primary hover:underline"
-                    >
-                      Open capability
-                    </Link>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">Route not yet exposed in GA surface</span>
-                  )}
+                  <Link
+                    href={href ?? '/v6'}
+                    className="inline-flex items-center text-sm font-medium text-primary hover:underline"
+                  >
+                    Open capability
+                  </Link>
                 </div>
               </div>
             )

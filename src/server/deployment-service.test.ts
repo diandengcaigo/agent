@@ -12,6 +12,7 @@ import {
   buildDeploymentSourceZip,
   createLocalStaticDeployment,
   createWorkspaceStaticDeployment,
+  listDeploymentManifests,
   publishDeploymentToStaticDirectory,
   readDeploymentAsset,
 } from './deployment-service'
@@ -207,6 +208,37 @@ describe('deployment-service', () => {
     expect(await sourceZip.file('index.html')?.async('string')).toContain('workspace')
     expect(sourceZip.file('.git/config')).toBeNull()
     expect(await sourceZip.file('README.txt')?.async('string')).toContain('Source path: dist')
+  })
+
+  it('lists deployment manifests from the deployment root', () => {
+    const dataDir = tempDataDir()
+    createLocalStaticDeployment({
+      id: 'dep_list123',
+      artifactId: 'art_list123',
+      title: 'Listed Demo',
+      version: 1,
+      content: webAppContent,
+      dataDir,
+      createdAt: 111,
+    })
+    createLocalStaticDeployment({
+      id: 'dep_list456',
+      artifactId: 'art_list456',
+      title: 'Listed Demo B',
+      version: 2,
+      content: webAppContent,
+      dataDir,
+      createdAt: 222,
+    })
+
+    const entries = listDeploymentManifests({ dataDir })
+
+    expect(entries.map((entry) => entry.id)).toEqual(['dep_list456', 'dep_list123'])
+    expect(entries[0]).toMatchObject({
+      previewPath: '/deployments/dep_list456',
+      sourceDownloadPath: '/api/deployments/dep_list456/download/source',
+      containerDownloadPath: '/api/deployments/dep_list456/download/container',
+    })
   })
 
   it('publishes public deployment files to a configured static directory', () => {

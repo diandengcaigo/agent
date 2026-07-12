@@ -22,69 +22,50 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
+import type { ConsoleActivityItem, ConsoleDashboardSnapshot, ConsoleHealthSummary } from '@/shared/console-dashboard'
 
 export const dynamic = 'force-dynamic'
-
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
-
-interface HealthSummary {
-  totalProjects: number
-  runningTasks: number
-  pendingApprovals: number
-  activeWorkers: number
-  idleWorkers: number
-  totalWorkers: number
-}
-
-interface ActivityItem {
-  id: string
-  type: 'run' | 'approval' | 'deploy' | 'error' | 'review'
-  message: string
-  timestamp: number
-  projectName?: string
-}
 
 /* ------------------------------------------------------------------ */
 /*  Page                                                               */
 /* ------------------------------------------------------------------ */
 
 export default function ConsolePage() {
-  const [health, setHealth] = useState<HealthSummary>({
+  const [health, setHealth] = useState<ConsoleHealthSummary>({
     totalProjects: 0,
     runningTasks: 0,
     pendingApprovals: 0,
     activeWorkers: 0,
     idleWorkers: 0,
+    offlineWorkers: 0,
     totalWorkers: 0,
+    uptime: 0,
   })
-  const [activities, setActivities] = useState<ActivityItem[]>([])
+  const [activities, setActivities] = useState<ConsoleActivityItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   async function loadDashboard() {
     setError(null)
     try {
-      const [healthRes, activityRes] = await Promise.all([
-        fetch('/api/console/health').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))),
-        fetch('/api/console/activities').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))),
-      ])
-      setHealth(healthRes as HealthSummary)
-      setActivities((activityRes as { items: ActivityItem[] }).items ?? [])
+      const res = await fetch('/api/console/dashboard').then((r) =>
+        (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))),
+      )
+      const payload = res as ConsoleDashboardSnapshot
+      setHealth(payload.health)
+      setActivities(payload.activities ?? [])
     } catch (err) {
-      // Fallback: use demo data so the UI renders
-      setHealth({ totalProjects: 12, runningTasks: 3, pendingApprovals: 5, activeWorkers: 4, idleWorkers: 2, totalWorkers: 6 })
-      setActivities([
-        { id: '1', type: 'run', message: 'Agent plutus completed code review', timestamp: Date.now() - 120_000, projectName: 'bitdance-agenthub' },
-        { id: '2', type: 'approval', message: 'Pending approval: deploy to production', timestamp: Date.now() - 300_000, projectName: 'api-gateway' },
-        { id: '3', type: 'error', message: 'Worker node-3 heartbeat timeout', timestamp: Date.now() - 600_000 },
-        { id: '4', type: 'deploy', message: 'hotfix/v1.2 deployed to staging', timestamp: Date.now() - 900_000, projectName: 'frontend-app' },
-        { id: '5', type: 'review', message: 'Run #87 requires human review', timestamp: Date.now() - 1_800_000, projectName: 'data-pipeline' },
-      ] as ActivityItem[])
-      if (err instanceof Error && !String(err).includes('demo')) {
-        setError('Failed to load dashboard data; showing sample data')
-      }
+      setError(err instanceof Error ? err.message : 'Failed to load dashboard data')
+      setHealth({
+        totalProjects: 0,
+        runningTasks: 0,
+        pendingApprovals: 0,
+        activeWorkers: 0,
+        idleWorkers: 0,
+        offlineWorkers: 0,
+        totalWorkers: 0,
+        uptime: 0,
+      })
     } finally {
       setLoading(false)
     }
@@ -97,6 +78,7 @@ export default function ConsolePage() {
   const workerUtilisation = health.totalWorkers > 0
     ? Math.round((health.activeWorkers / health.totalWorkers) * 100)
     : 0
+  const offlineWorkers = health.offlineWorkers
 
   return (
     <main className="min-h-screen overflow-y-auto bg-gradient-to-b from-background via-muted/5 to-background">
@@ -166,7 +148,7 @@ export default function ConsolePage() {
             icon={<Cpu className="size-4 text-green-500" />}
             label="Workers"
             value={`${health.activeWorkers}/${health.totalWorkers}`}
-            sub={`${workerUtilisation}% utilised`}
+            sub={`${workerUtilisation}% utilised · ${offlineWorkers} offline`}
             color="green"
           />
           <SummaryCard
@@ -252,7 +234,7 @@ export default function ConsolePage() {
             <CardContent className="space-y-3 p-4">
               <WorkerStatRow label="Active" count={health.activeWorkers} total={health.totalWorkers} color="bg-green-500" />
               <WorkerStatRow label="Idle" count={health.idleWorkers} total={health.totalWorkers} color="bg-zinc-400" />
-              <WorkerStatRow label="Offline" count={health.totalWorkers - health.activeWorkers - health.idleWorkers} total={health.totalWorkers} color="bg-red-400" />
+              <WorkerStatRow label="Offline" count={health.offlineWorkers} total={health.totalWorkers} color="bg-red-400" />
               <div className="mt-4 pt-3 border-t border-border/50">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Cluster health</span>
@@ -337,7 +319,9 @@ function ActivityDot({ type }: { type: ActivityItem['type'] }) {
 }
 
 function WorkerStatRow({ label, count, total, color }: { label: string; count: number; total: number; color: string }) {
-  const pct = total > 0 ? Math.round((count / total) * 100) : 0
+  const safeCount = Number.isFinite(count) ? count : 0
+  const safeTotal = Number.isFinite(total) ? total : 0
+  const pct = safeTotal > 0 ? Math.round((safeCount / safeTotal) * 100) : 0
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-sm">
@@ -345,7 +329,7 @@ function WorkerStatRow({ label, count, total, color }: { label: string; count: n
         <span>{label}</span>
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="font-medium tabular-nums text-foreground">{count}</span>
+        <span className="font-medium tabular-nums text-foreground">{safeCount}</span>
         <span>{pct}%</span>
       </div>
     </div>

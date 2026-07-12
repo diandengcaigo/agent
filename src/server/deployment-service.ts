@@ -30,6 +30,13 @@ export interface DeploymentManifest {
   workspacePath?: string
 }
 
+export interface DeploymentInventoryEntry extends DeploymentManifest {
+  previewPath: string
+  deploymentPath: string
+  sourceDownloadPath: string
+  containerDownloadPath: string
+}
+
 interface DeploymentOptions {
   dataDir?: string
 }
@@ -372,6 +379,24 @@ export function readDeploymentManifest(
   } catch {
     return null
   }
+}
+
+export function listDeploymentManifests(options: DeploymentOptions = {}): DeploymentInventoryEntry[] {
+  const deploymentsRoot = getDeploymentsRoot(options)
+  if (!existsSync(deploymentsRoot)) return []
+
+  return readdirSync(deploymentsRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && isDeploymentId(entry.name))
+    .map((entry) => readDeploymentManifest(entry.name, options))
+    .filter((manifest): manifest is DeploymentManifest => manifest !== null)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((manifest) => ({
+      ...manifest,
+      previewPath: deploymentPreviewPath(manifest.id),
+      deploymentPath: deploymentPreviewPath(manifest.id),
+      sourceDownloadPath: deploymentDownloadPath(manifest.id, 'source'),
+      containerDownloadPath: deploymentDownloadPath(manifest.id, 'container'),
+    }))
 }
 
 export function normalizeDeploymentFilePath(filePath: string): string | null {

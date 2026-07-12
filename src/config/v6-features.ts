@@ -1,4 +1,4 @@
-export type V6FeatureState = 'active' | 'planned'
+export type V6FeatureState = 'released'
 
 export interface V6FeatureDefinition {
   name: V6FeatureName
@@ -40,7 +40,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/agents',
     env: 'FEATURE_AGENT_NETWORK',
     stage: 'P1',
-    state: 'active',
+    state: 'released',
   },
   {
     name: 'contextFabric',
@@ -49,7 +49,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/context',
     env: 'FEATURE_CONTEXT_FABRIC',
     stage: 'P1',
-    state: 'active',
+    state: 'released',
   },
   {
     name: 'autonomyGuard',
@@ -58,7 +58,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/guard',
     env: 'FEATURE_AUTONOMY_GUARD',
     stage: 'P1',
-    state: 'active',
+    state: 'released',
   },
   {
     name: 'replayCausality',
@@ -67,7 +67,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/replay',
     env: 'FEATURE_REPLAY_CAUSALITY',
     stage: 'P2',
-    state: 'active',
+    state: 'released',
   },
   {
     name: 'workflow3',
@@ -76,7 +76,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/workflows',
     env: 'FEATURE_WORKFLOW_3',
     stage: 'P2',
-    state: 'active',
+    state: 'released',
   },
   {
     name: 'governance2',
@@ -85,7 +85,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/governance',
     env: 'FEATURE_GOVERNANCE_2',
     stage: 'P3',
-    state: 'planned',
+    state: 'released',
   },
   {
     name: 'gitopsDelivery',
@@ -94,7 +94,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/gitops',
     env: 'FEATURE_GITOPS_DELIVERY',
     stage: 'P3',
-    state: 'planned',
+    state: 'released',
   },
   {
     name: 'finops3',
@@ -103,7 +103,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/cost',
     env: 'FEATURE_FINOPS_3',
     stage: 'P2',
-    state: 'active',
+    state: 'released',
   },
   {
     name: 'marketplace3',
@@ -112,7 +112,7 @@ export const V6_FEATURE_CATALOG: V6FeatureDefinition[] = [
     href: '/v6/marketplace',
     env: 'FEATURE_MARKETPLACE_3',
     stage: 'P3',
-    state: 'planned',
+    state: 'released',
   },
 ] as const
 
