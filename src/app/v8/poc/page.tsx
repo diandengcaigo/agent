@@ -4,7 +4,7 @@ import { V8HeroPanel, V8SectionPanel, V8Shell } from '../v8-ui'
 
 const POCS = [
   { id: 'POC-1', title: 'Agent workforce catalog', route: '/v8/poc/sprint-0', note: 'Keep. Agent 目录、所有权、技能和信任模型。' },
-  { id: 'POC-2', title: 'Goal-to-portfolio orchestration', route: '/v8/poc/sprint-0', note: 'Keep. Goal → Program → Project → Task Graph。' },
+  { id: 'POC-2', title: 'Goal-to-portfolio orchestration', route: '/v8/portfolio', note: 'Keep. Goal → Program → Project → Task Graph。' },
   { id: 'POC-3', title: 'Controlled self-improvement', route: '/v8/poc/sprint-0', note: 'Defer. Trace/Eval → Proposal → Approval → Canary。' },
   { id: 'POC-4', title: 'Organizational memory', route: '/v8/poc/sprint-1', note: 'Keep. 版本、血缘、保留与删除。' },
   { id: 'POC-5', title: 'Enterprise digital twin', route: '/v8/poc/sprint-1', note: 'Defer. 模拟、容量、失败场景和恢复预演。' },

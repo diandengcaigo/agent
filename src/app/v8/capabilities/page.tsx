@@ -5,7 +5,7 @@ import { V8Shell, V8SectionPanel, V8HeroPanel } from '../v8-ui'
 const WORK_PACKAGES = [
   { id: 'WP0', title: 'Product vision and RFC', stage: 'Discovery', route: '/v8/docs/product-vision-draft', state: 'set the boundary' },
   { id: 'WP1', title: 'AI workforce catalog', stage: 'POC', route: '/v8/docs/poc-sprint-0-results', state: 'keep' },
-  { id: 'WP2', title: 'Goal-to-portfolio orchestration', stage: 'POC', route: '/v8/docs/poc-sprint-0-results', state: 'keep' },
+  { id: 'WP2', title: 'Goal-to-portfolio orchestration', stage: 'POC', route: '/v8/portfolio', state: 'live POC' },
   { id: 'WP3', title: 'Controlled self-improvement', stage: 'Runtime', route: '/v8/self-improvement', state: 'landed' },
   { id: 'WP4', title: 'Organizational memory', stage: 'POC', route: '/v8/docs/poc-sprint-1-results', state: 'keep' },
   { id: 'WP5', title: 'Enterprise digital twin', stage: 'Runtime', route: '/v8/digital-twin', state: 'landed' },
@@ -40,14 +40,14 @@ export default function V8CapabilitiesPage() {
         kicker="V8 work packages"
         title="把 V8 拆成"
         titleAccent="可逐个推进的工作包"
-        summary="这个页面保留 V8 的工作包 atlas 和 signed GA 参考。WP3 / WP5 / WP7 / WP8 / WP9 / WP10 现在都有真实页面和 live 数据，不再是纯计划态。"
+        summary="这个页面保留 V8 的工作包 atlas 和 signed GA 参考。WP2 / WP3 / WP5 / WP7 / WP8 / WP9 / WP10 现在都有真实页面和 live 数据，不再是纯计划态。"
         primaryHref="/v8"
         primaryLabel="Back to control center"
         secondaryHref="/v8/docs/release-manifest"
         secondaryLabel="Open release manifest"
         metrics={[
           { label: 'Work packages', value: String(WORK_PACKAGES.length), hint: 'discovery to archive' },
-          { label: 'Runtime', value: '6', hint: 'live surfaces' },
+          { label: 'Runtime', value: '7', hint: 'live surfaces' },
           { label: 'GA gates', value: 'sealed', hint: 'sign-off complete' },
         ]}
         sideTitle="Routing"
