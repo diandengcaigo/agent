@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentHub v7.0.1 → V8 GA Master Execution Plan</title>
+<style>
+:root{color-scheme:dark;--bg:#070b16;--panel:#111827;--panel2:#172033;--line:rgba(148,163,184,.18);--text:#e5edf7;--muted:#97a6ba;--cyan:#67e8f9;--blue:#60a5fa;--violet:#a78bfa;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--shadow:0 20px 54px rgba(0,0,0,.34);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--text);line-height:1.58;background:radial-gradient(circle at 8% 0%,rgba(103,232,249,.16),transparent 26%),radial-gradient(circle at 92% 0%,rgba(167,139,250,.15),transparent 26%),linear-gradient(180deg,#050814 0%,var(--bg) 34%,#0c1424 100%)}
+a{color:var(--cyan);text-decoration:none}.page{max-width:1480px;margin:0 auto;padding:28px 18px 64px}.hero,.panel,.toc{border:1px solid var(--line);background:rgba(15,23,42,.88);box-shadow:var(--shadow);border-radius:18px}.hero{padding:30px}.eyebrow{color:var(--cyan);font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}h1{font-size:clamp(32px,4vw,54px);line-height:1.06;margin:10px 0 0;letter-spacing:-.04em}.subtitle{max-width:1080px;color:var(--muted);margin-top:16px;font-size:16px}.meta{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:24px}.meta-card{border:1px solid var(--line);background:rgba(2,6,23,.42);border-radius:14px;padding:13px;min-height:86px}.meta-card span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase}.meta-card strong{display:block;margin-top:7px;font-size:15px}.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}.toc{padding:18px;position:sticky;top:16px}.toc h2{font-size:16px;margin:0 0 10px}.toc ol{padding-left:22px;margin:0}.toc li{margin:7px 0;font-size:13px}.toc a{color:var(--text)}.panel{padding:24px}section{padding:2px 0 22px;margin-bottom:22px;border-bottom:1px solid var(--line)}section:last-child{border-bottom:0}h2{font-size:25px;margin:0 0 12px}h3{font-size:18px;margin:20px 0 10px}h4{font-size:14px;margin:0 0 8px}p{margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:13px}.callout{border-left:4px solid var(--cyan);padding:14px 16px;background:rgba(103,232,249,.07);border-radius:12px;margin:12px 0}.warning{border-left-color:var(--amber);background:rgba(251,191,36,.08)}.danger{border-left-color:var(--red);background:rgba(251,113,133,.08)}.success{border-left-color:var(--green);background:rgba(52,211,153,.08)}.grid-2,.grid-3,.grid-4{display:grid;gap:12px;margin:12px 0}.grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}.card{border:1px solid var(--line);background:rgba(23,32,51,.78);border-radius:14px;padding:14px}.tag{display:inline-block;border:1px solid var(--line);padding:5px 10px;border-radius:999px;font-size:12px}.ok{color:#a7f3d0}.warn{color:#fde68a}.bad{color:#fecdd3}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}th,td{text-align:left;vertical-align:top;padding:10px 11px;border-bottom:1px solid rgba(148,163,184,.13)}th{color:var(--muted);font-size:11px;text-transform:uppercase}code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}pre{white-space:pre-wrap;overflow:auto;border:1px solid var(--line);background:#080f1d;border-radius:14px;padding:15px;color:#dbeafe;font-size:12px}ul,ol{margin:8px 0 12px 20px}li{margin:5px 0}.timeline{display:grid;gap:9px}.timeline-item{display:grid;grid-template-columns:190px minmax(0,1fr);gap:14px;border:1px solid var(--line);background:rgba(2,6,23,.34);padding:12px 14px;border-radius:13px}.when{font-size:12px;color:var(--cyan);font-weight:800}.phase{font-weight:800}.gate-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.gate{border:1px solid var(--line);background:rgba(2,6,23,.34);border-radius:12px;padding:11px;font-size:12px}.gantt-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px}.gantt{min-width:1220px;display:grid;grid-template-columns:260px repeat(15,64px)}.gantt div{padding:8px 6px;border-right:1px solid rgba(148,163,184,.11);border-bottom:1px solid rgba(148,163,184,.11);font-size:11px;text-align:center;min-height:34px}.gantt .head{font-weight:800;color:var(--muted);background:rgba(15,23,42,.9)}.gantt .task{text-align:left;font-weight:700;background:rgba(15,23,42,.55);position:sticky;left:0;z-index:2}.bar{border-radius:7px;margin:4px;padding:4px!important;min-height:24px!important}.b-maint{background:rgba(52,211,153,.24)}.b-v8{background:rgba(96,165,250,.25)}.b-pilot{background:rgba(167,139,250,.25)}.b-ga{background:rgba(251,191,36,.28)}.raci td:nth-child(n+3){text-align:center;font-weight:800}.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+@media(max-width:1180px){.meta{grid-template-columns:repeat(3,minmax(0,1fr))}.layout{grid-template-columns:1fr}.toc{position:static}.grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.page{padding:12px}.hero,.panel,.toc{padding:16px}.meta,.grid-2,.grid-3,.grid-4,.gate-list{grid-template-columns:1fr}.timeline-item{grid-template-columns:1fr}}
+@media print{body{background:#fff;color:#111}.page{max-width:none;padding:0}.hero,.panel,.toc,.card,.meta-card,.timeline-item,.gate{box-shadow:none;background:#fff;border-color:#ccc}.toc{display:none}.layout{display:block}a{color:#111}.muted{color:#555}}
+</style>
+</head>
+<body>
+<div class="page">
+<header class="hero">
+<div class="eyebrow">AgentHub / PAAC · Master Release Program</div>
+<h1>v7.0.1 Implementation → v8.0.0 GA<br>总执行排期与发布治理计划</h1>
+<p class="subtitle">从当前已冻结的 <strong>v7.0.1 Implementation &amp; Validation</strong> 阶段出发，完成 V7 维护线、客户验证、V8 激活、预研、POC、Alpha、Beta、RC、GA 的完整执行路线。计划坚持开源复用优先、版本边界隔离、证据驱动发布和客户可交付标准。</p>
+<div class="meta">
+<div class="meta-card"><span>Current Phase</span><strong>v7.0.1 Implementation &amp; Validation</strong></div>
+<div class="meta-card"><span>Maintenance Branch</span><strong>maintenance/v7.0.x</strong></div>
+<div class="meta-card"><span>Workspace</span><strong>CLEAN / Remote Synced</strong></div>
+<div class="meta-card"><span>OpenSpec Split</span><strong>5 / 4 / 6</strong></div>
+<div class="meta-card"><span>Program Start</span><strong>2026-07-13</strong></div>
+<div class="meta-card"><span>Target V8 GA</span><strong>2027-09-24</strong></div>
+</div>
+</header>
+
+<div class="layout">
+<aside class="toc">
+<h2>目录</h2>
+<ol>
+<li><a href="#baseline">当前基线</a></li>
+<li><a href="#principles">计划原则</a></li>
+<li><a href="#roadmap">总路线与日期</a></li>
+<li><a href="#gantt">甘特式总览</a></li>
+<li><a href="#v701">v7.0.1 实施与发布</a></li>
+<li><a href="#v702">v7.0.2 客户稳定版</a></li>
+<li><a href="#customer">客户验证与商业准备</a></li>
+<li><a href="#activation">V8 Activation Gate</a></li>
+<li><a href="#v8phases">V8 发布阶段</a></li>
+<li><a href="#workpackages">V8 WP0–WP13</a></li>
+<li><a href="#openspec">V8 OpenSpec 迁移</a></li>
+<li><a href="#branches">分支与版本策略</a></li>
+<li><a href="#standard">统一 Release Standard</a></li>
+<li><a href="#opensource">开源复用矩阵</a></li>
+<li><a href="#raci">RACI</a></li>
+<li><a href="#risk">风险矩阵</a></li>
+<li><a href="#first30">首 30 天</a></li>
+<li><a href="#final">GA 判定</a></li>
+</ol>
+</aside>
+
+<main class="panel">
+<section id="baseline">
+<h2>1. 当前权威基线</h2>
+<div class="callout success"><strong>项目阶段：</strong>v7.0.1 Implementation &amp; Validation。V7.0.0 GA 已完成，维护线已同步远端，工作区干净，OpenSpec 已完成 5/4/6 分类，v7.0.1 范围已冻结并成为唯一准入依据。</div>
+<table><thead><tr><th>项目</th><th>当前状态</th><th>后续动作</th></tr></thead><tbody>
+<tr><td>V7.0.0 GA</td><td><span class="tag ok">Complete</span></td><td>保持归档，不回写新功能</td></tr>
+<tr><td>maintenance/v7.0.x</td><td><span class="tag ok">Synced / Clean</span></td><td>只接收修复、稳定、兼容、支持</td></tr>
+<tr><td>Active OpenSpec</td><td>v7.0.1=5；v7.0.2=4；V8=6</td><td>按分类执行，禁止跨版本污染</td></tr>
+<tr><td>v7.0.1 Scope</td><td><span class="tag ok">FROZEN</span></td><td>仅 P0/P1 可走晚入场变更控制</td></tr>
+<tr><td>V8</td><td><span class="tag warn">Planning assets present</span></td><td>客户证据 Gate 通过后激活</td></tr>
+</tbody></table>
+</section>
+
+<section id="principles">
+<h2>2. 计划原则与硬边界</h2>
+<div class="grid-3">
+<div class="card"><h4>维护线原则</h4><p>V7 只处理 Fix、Hardening、Compatibility、Security、Support，不承担下一代架构探索。</p></div>
+<div class="card"><h4>V8 原则</h4><p>Pre-RFC 与 POC 先行；没有客户证据、可观测性和回滚能力，不进入 Alpha。</p></div>
+<div class="card"><h4>工程原则</h4><p>优先复用 GitHub / npm / CNCF 成熟方案，不重写工作流、事件、身份、授权、观测和供应链基础设施。</p></div>
+</div>
+<div class="callout danger"><strong>禁止事项：</strong>不得把 V8 的 6 个 OpenSpec、新协议、新计费模型、破坏性数据库迁移或实验性重构混入 v7.0.1 / v7.0.2。</div>
+</section>
+
+<section id="roadmap">
+<h2>3. 总路线与正式排期</h2>
+<p class="muted">目标 V8 GA 日期为 <strong>2027-09-24</strong>。该日期以所有阶段 Gate 通过为前提；任何核心 Gate 失败，发布日期顺延，不允许带病跨阶段。</p>
+<div class="timeline">
+<div class="timeline-item"><div class="when">2026-07-13 → 2026-09-11</div><div><span class="phase">v7.0.1 Implementation / RC / Release</span><br>完成 5 个 OpenSpec、全量验证、客户 smoke、发布 v7.0.1。</div></div>
+<div class="timeline-item"><div class="when">2026-09-14 → 2026-10-30</div><div><span class="phase">v7.0.2 Customer Stabilization</span><br>完成 4 个 OpenSpec、体验/诊断/支持增强和第二轮客户验证。</div></div>
+<div class="timeline-item"><div class="when">2026-09-14 → 2026-11-20</div><div><span class="phase">First Customer Onboarding</span><br>至少 2–3 个真实环境，形成 P0/P1/P2 数据、SLA 与支持闭环。</div></div>
+<div class="timeline-item"><div class="when">2026-11-23 → 2026-12-04</div><div><span class="phase">V8 Activation Gate</span><br>审查客户证据、稳定性指标、商业需求和 V8 范围。</div></div>
+<div class="timeline-item"><div class="when">2026-12-07 → 2027-01-22</div><div><span class="phase">V8 Pre-RFC / Architecture Freeze</span><br>完成 Product Vision、Architecture RFC、ADR、风险登记、开源复用矩阵和 GA 标准。</div></div>
+<div class="timeline-item"><div class="when">2027-01-25 → 2027-02-19</div><div><span class="phase">POC Sprint 0</span><br>验证最关键技术风险与 V7/V8 迁移边界。</div></div>
+<div class="timeline-item"><div class="when">2027-02-22 → 2027-03-19</div><div><span class="phase">POC Sprint 1</span><br>打通最小产品链和客户场景，决定进入 Alpha 的能力。</div></div>
+<div class="timeline-item"><div class="when">2027-03-22 → 2027-04-23</div><div><span class="phase">v8.0.0-alpha.1</span><br>AI Workforce、组织工作台、Goal-to-Portfolio 基础。</div></div>
+<div class="timeline-item"><div class="when">2027-04-26 → 2027-05-28</div><div><span class="phase">v8.0.0-alpha.2</span><br>Self-Improvement、Organizational Memory、治理闭环。</div></div>
+<div class="timeline-item"><div class="when">2027-05-31 → 2027-06-25</div><div><span class="phase">v8.0.0-beta.1</span><br>Digital Twin、Autonomous Operations、Agent Training，启动 Design Partner。</div></div>
+<div class="timeline-item"><div class="when">2027-06-28 → 2027-07-30</div><div><span class="phase">v8.0.0-beta.2</span><br>Continuous Compliance、行业方案、商业与授权能力。</div></div>
+<div class="timeline-item"><div class="when">2027-08-02 → 2027-08-27</div><div><span class="phase">v8.0.0-rc.1</span><br>冻结功能、全量回归、升级/回滚、性能、安全和客户验收。</div></div>
+<div class="timeline-item"><div class="when">2027-08-30 → 2027-09-17</div><div><span class="phase">GA Hardening & Sign-off</span><br>签名制品、SBOM、支持包、发布记录、客户包、运营演练。</div></div>
+<div class="timeline-item"><div class="when">2027-09-24</div><div><span class="phase">v8.0.0 GA</span><br>Release Record Final、Customer Pack Sealed、maintenance/v8.0.x 建立。</div></div>
+</div>
+</section>
+
+<section id="gantt">
+<h2>4. 甘特式总览</h2>
+<div class="gantt-wrap"><div class="gantt">
+<div class="head task">阶段</div><div class="head">26/07</div><div class="head">26/08</div><div class="head">26/09</div><div class="head">26/10</div><div class="head">26/11</div><div class="head">26/12</div><div class="head">27/01</div><div class="head">27/02</div><div class="head">27/03</div><div class="head">27/04</div><div class="head">27/05</div><div class="head">27/06</div><div class="head">27/07</div><div class="head">27/08</div><div class="head">27/09</div>
+<div class="task">v7.0.1 Implementation / Validation</div><div class="bar b-maint">●</div><div class="bar b-maint">●</div><div class="bar b-maint">Release</div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+<div class="task">v7.0.2 Stabilization</div><div></div><div></div><div class="bar b-maint">●</div><div class="bar b-maint">Release</div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+<div class="task">Customer Onboarding / Feedback</div><div></div><div></div><div class="bar b-pilot">●</div><div class="bar b-pilot">●</div><div class="bar b-pilot">Gate</div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+<div class="task">V8 Pre-RFC / Architecture</div><div></div><div></div><div></div><div></div><div class="bar b-v8">Gate</div><div class="bar b-v8">●</div><div class="bar b-v8">Freeze</div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+<div class="task">V8 POC Sprint 0 / 1</div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bar b-v8">S0</div><div class="bar b-v8">S0/S1</div><div class="bar b-v8">S1</div><div></div><div></div><div></div><div></div><div></div><div></div>
+<div class="task">Alpha.1 / Alpha.2</div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bar b-v8">A1</div><div class="bar b-v8">A1/A2</div><div class="bar b-v8">A2</div><div></div><div></div><div></div><div></div>
+<div class="task">Beta.1 / Beta.2</div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bar b-pilot">B1</div><div class="bar b-pilot">B2</div><div></div><div></div>
+<div class="task">RC / GA Hardening / GA</div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bar b-ga">RC</div><div class="bar b-ga">GA</div>
+</div></div>
+</section>
+
+<section id="v701">
+<h2>5. v7.0.1 实施、验证与发布</h2>
+<div class="callout"><strong>唯一准入来源：</strong><code>docs/v7/maintenance/v7.0.1-scope-freeze.md</code>。只实施分类台账中的 5 个 v7.0.1 OpenSpec。</div>
+<table><thead><tr><th>周次</th><th>日期</th><th>任务</th><th>退出条件</th></tr></thead><tbody>
+<tr><td>W1</td><td>07-13 → 07-17</td><td>实施提交计划、验证台账、基线测试、5 项依赖排序</td><td>DoR 全通过</td></tr>
+<tr><td>W2</td><td>07-20 → 07-24</td><td>OpenSpec #1、#2 最小修复与回归</td><td>单元/集成 PASS</td></tr>
+<tr><td>W3</td><td>07-27 → 07-31</td><td>OpenSpec #3；#1/#2 E2E</td><td>目标路径可回滚</td></tr>
+<tr><td>W4</td><td>08-03 → 08-07</td><td>OpenSpec #4、#5</td><td>5 项代码完成</td></tr>
+<tr><td>W5</td><td>08-10 → 08-14</td><td>API、Flag、权限、可观测性、集成验证</td><td>Integration/E2E PASS</td></tr>
+<tr><td>W6</td><td>08-17 → 08-21</td><td>升级、回滚、支持包、安全扫描、依赖固定</td><td>Upgrade/Rollback/Security PASS</td></tr>
+<tr><td>W7</td><td>08-24 → 08-28</td><td>客户 smoke、文档、Known Issues、Release Notes</td><td>证据齐全</td></tr>
+<tr><td>W8</td><td>08-31 → 09-04</td><td>v7.0.1-rc.1、全量回归</td><td>P0/P1 清零</td></tr>
+<tr><td>Release</td><td>09-11</td><td>tag、发布记录、维护资产归档</td><td>Release Record Final</td></tr>
+</tbody></table>
+<h3>提交模板</h3>
+<pre>test(v7): reproduce &lt;issue&gt;
+fix(v7): implement minimum correction for &lt;scope-id&gt;
+test(v7): add regression coverage for &lt;scope-id&gt;
+docs(v7): update runbook / known issues / release note
+chore(openspec): close evidence for &lt;change-name&gt;</pre>
+<h3>Release Gate</h3>
+<div class="gate-list">
+<div class="gate">workspace CLEAN</div><div class="gate">diff --check PASS</div><div class="gate">typecheck PASS</div><div class="gate">lint PASS</div><div class="gate">unit/integration PASS</div><div class="gate">targeted E2E PASS</div><div class="gate">upgrade/rollback PASS</div><div class="gate">security scan PASS</div><div class="gate">customer smoke PASS</div><div class="gate">support bundle VERIFIED</div><div class="gate">release notes COMPLETE</div><div class="gate">P0/P1 = 0 open</div>
+</div>
+</section>
+
+<section id="v702">
+<h2>6. v7.0.2 客户稳定版</h2>
+<p>时间窗：<strong>2026-09-14 → 2026-10-30</strong>。只实施分类台账中的 4 个 v7.0.2 OpenSpec，以及客户验证中确认的稳定性、体验和支持问题。</p>
+<table><thead><tr><th>阶段</th><th>内容</th><th>门禁</th></tr></thead><tbody>
+<tr><td>Scope Review</td><td>复核 4 个 OpenSpec，吸收 v7.0.1 客户反馈</td><td>无 V8 依赖，无 breaking change</td></tr>
+<tr><td>Implementation</td><td>UX、诊断、支持工具、部署示例、非破坏性能优化</td><td>单项测试与证据同步</td></tr>
+<tr><td>Customer Validation</td><td>第二批部署、支持工单回归、Support Bundle 验证</td><td>关键客户路径成功率达标</td></tr>
+<tr><td>Release</td><td>v7.0.2 tag</td><td>与 v7.0.1 同等级 Gate</td></tr>
+</tbody></table>
+</section>
+
+<section id="customer">
+<h2>7. 客户验证、SLA 与商业准备</h2>
+<div class="grid-3">
+<div class="card"><h4>Wave 1</h4><p>2026-09-14 → 10-09</p><p class="muted">1–2 个友好客户，验证安装、身份、组织、Agent 执行、联邦与支持流程。</p></div>
+<div class="card"><h4>Wave 2</h4><p>2026-10-12 → 11-06</p><p class="muted">2–3 个真实场景，采集成功率、耗时、成本、工单与回滚证据。</p></div>
+<div class="card"><h4>Evidence Closeout</h4><p>2026-11-09 → 11-20</p><p class="muted">客户证据包、需求聚类、购买意愿、V8 候选能力优先级。</p></div>
+</div>
+<ul>
+<li>部署环境清单、版本、基础设施、配置差异。</li>
+<li>Golden Path 完成率、失败原因、平均恢复时间、支持触点。</li>
+<li>P0/P1/P2 问题列表及版本归属。</li>
+<li>至少 3 个高频任务路径和 2 个可量化业务结果。</li>
+<li>SLA、Severity、Escalation、Support Bundle、Customer Success SOP。</li>
+</ul>
+</section>
+
+<section id="activation">
+<h2>8. V8 Activation Gate</h2>
+<div class="callout warning"><strong>V8 不因文档或 POC 已存在而自动启动。</strong>必须在 2026-11-23 至 12-04 完成正式 Gate Review。</div>
+<table><thead><tr><th>Gate</th><th>最低条件</th><th>不通过时</th></tr></thead><tbody>
+<tr><td>V7 Maintenance</td><td>v7.0.1 已发布；v7.0.2 已完成或进入最终发布</td><td>延迟 V8 启动</td></tr>
+<tr><td>Customer Evidence</td><td>至少 2 个真实部署、1 个持续使用场景</td><td>继续客户验证</td></tr>
+<tr><td>Stability</td><td>P0=0；P1 有关闭计划；升级/回滚成功</td><td>先修复 V7</td></tr>
+<tr><td>Value Validation</td><td>V8 候选能力对应明确客户问题与价值</td><td>删除或降级候选能力</td></tr>
+<tr><td>Architecture</td><td>V7/V8 数据、API、分支和迁移边界可解释</td><td>补充 RFC / ADR</td></tr>
+<tr><td>Capacity</td><td>有 Owner、预算、测试与 Pilot 资源</td><td>不进入 Alpha 承诺</td></tr>
+</tbody></table>
+<p><strong>结果：</strong>GO、CONDITIONAL GO、NO-GO。</p>
+</section>
+
+<section id="v8phases">
+<h2>9. V8 完整发布链</h2>
+<table><thead><tr><th>阶段</th><th>时间</th><th>核心目标</th><th>关键交付物</th><th>退出条件</th></tr></thead><tbody>
+<tr><td>Pre-RFC</td><td>2026-12-07 → 2027-01-22</td><td>冻结价值、架构边界和非目标</td><td>Vision、RFC、ADR、Risk、Reuse Matrix、GA Criteria</td><td>Architecture Review PASS</td></tr>
+<tr><td>POC Sprint 0</td><td>2027-01-25 → 02-19</td><td>验证最高风险技术假设</td><td>POC、基准、故障实验、Go/No-Go</td><td>关键风险有数据结论</td></tr>
+<tr><td>POC Sprint 1</td><td>2027-02-22 → 03-19</td><td>打通最小客户价值链</td><td>Golden Path、Demo、E2E、Pilot Draft</td><td>Alpha Scope FROZEN</td></tr>
+<tr><td>alpha.1</td><td>2027-03-22 → 04-23</td><td>AI Workforce + Goal-to-Portfolio</td><td>UI/API、Feature Flags、核心数据模型</td><td>Internal Preview PASS</td></tr>
+<tr><td>alpha.2</td><td>2027-04-26 → 05-28</td><td>Self-Improvement + Memory + Governance</td><td>受控优化闭环、记忆血缘、审批与回滚</td><td>Internal Pilot PASS</td></tr>
+<tr><td>beta.1</td><td>2027-05-31 → 06-25</td><td>Simulation + Autonomous Ops + Training</td><td>Design Partner Build、SLO、Runbook</td><td>2 个 Pilot 环境稳定运行</td></tr>
+<tr><td>beta.2</td><td>2027-06-28 → 07-30</td><td>Compliance + Industry Packs + Commercial</td><td>行业包、授权、审计证据、商业包装</td><td>Customer RC Ready</td></tr>
+<tr><td>rc.1</td><td>2027-08-02 → 08-27</td><td>功能冻结与发布级验证</td><td>全回归、升级/回滚、安全、性能、SBOM</td><td>P0/P1=0</td></tr>
+<tr><td>GA Hardening</td><td>2027-08-30 → 09-17</td><td>最终签署与交付链收口</td><td>Release Record、Customer Pack、Support Bundle、签名制品</td><td>Final Sign-off</td></tr>
+<tr><td>v8.0.0 GA</td><td>2027-09-24</td><td>正式发布</td><td>tag、manifest、maintenance/v8.0.x、公告</td><td>GA Complete</td></tr>
+</tbody></table>
+</section>
+
+<section id="workpackages">
+<h2>10. V8 工作包 WP0–WP13</h2>
+<table><thead><tr><th>WP</th><th>能力</th><th>阶段</th><th>复用优先</th><th>验收</th></tr></thead><tbody>
+<tr><td>WP0</td><td>Product Vision / RFC / ADR</td><td>Pre-RFC</td><td>OpenSpec、Docusaurus</td><td>范围、非目标、迁移和 GA 标准冻结</td></tr>
+<tr><td>WP1</td><td>AI Workforce Management</td><td>alpha.1</td><td>Backstage、OpenFGA</td><td>角色、技能、履历、负载、信任等级</td></tr>
+<tr><td>WP2</td><td>Goal-to-Portfolio</td><td>alpha.1–alpha.2</td><td>Temporal、BullMQ、PostgreSQL</td><td>目标→项目组合→Agent→业务结果</td></tr>
+<tr><td>WP3</td><td>Self-Improvement Engine</td><td>alpha.2</td><td>OpenTelemetry、promptfoo、Temporal</td><td>建议→沙箱→Eval→审批→Canary→回滚</td></tr>
+<tr><td>WP4</td><td>Organizational Memory Fabric</td><td>alpha.2</td><td>PostgreSQL、对象存储、OpenFGA</td><td>血缘、版本、权限、保留、冲突检测</td></tr>
+<tr><td>WP5</td><td>Enterprise Digital Twin</td><td>beta.1</td><td>Temporal、Testcontainers、Toxiproxy</td><td>成本、资源、风险和故障模拟</td></tr>
+<tr><td>WP6</td><td>Autonomous Operations</td><td>beta.1</td><td>OpenTelemetry、KEDA、Argo CD</td><td>检测→诊断→修复建议→灰度→回滚</td></tr>
+<tr><td>WP7</td><td>Continuous Compliance</td><td>beta.2</td><td>OPA、OpenFGA、Sigstore、Trivy</td><td>Policy-as-Code、Evidence-as-Code</td></tr>
+<tr><td>WP8</td><td>Human-Agent Organization Workspace</td><td>alpha.1–alpha.2</td><td>Next.js、React、Backstage</td><td>人/Agent 协作、审批、职责闭环</td></tr>
+<tr><td>WP9</td><td>Agent Training & Skill Evolution</td><td>beta.1</td><td>promptfoo、Eval datasets</td><td>训练、考核、版本、晋级与回退</td></tr>
+<tr><td>WP10</td><td>Industry Solution Packs</td><td>beta.2</td><td>Docusaurus、Template Catalog</td><td>至少 3 个方案包可部署、演示、计量</td></tr>
+<tr><td>WP11</td><td>Commercialization & Licensing</td><td>beta.2–RC</td><td>现有 Billing、FinOps</td><td>套餐、授权、计量、报价、支持边界</td></tr>
+<tr><td>WP12</td><td>Pilot Customer Program</td><td>beta.1–RC</td><td>Issue Tracker、k6、Support Bundle</td><td>3–5 个 Design Partner</td></tr>
+<tr><td>WP13</td><td>Release Hardening</td><td>RC–GA</td><td>Playwright、k6、Chaos Mesh、cosign、Syft</td><td>签名制品、SBOM、客户包</td></tr>
+</tbody></table>
+</section>
+
+<section id="openspec">
+<h2>11. 6 个 V8 OpenSpec 的迁移</h2>
+<div class="callout warning">本计划不猜测分类台账中的具体 6 个名称。正式执行时，必须从 <code>v7.0.1-openspec-classification-ledger.md</code> 原样引用名称，绑定 V8-OS-01～06。</div>
+<table><thead><tr><th>ID</th><th>原始名称</th><th>目标阶段</th><th>必须补齐</th><th>迁移门禁</th></tr></thead><tbody>
+<tr><td>V8-OS-01</td><td>从分类台账引用</td><td>POC Sprint 0</td><td>Problem、Non-goals、Benchmark、Rollback</td><td>不得依赖维护线实验提交</td></tr>
+<tr><td>V8-OS-02</td><td>从分类台账引用</td><td>POC Sprint 0</td><td>数据模型、接口、失败模式</td><td>有替代方案比较</td></tr>
+<tr><td>V8-OS-03</td><td>从分类台账引用</td><td>POC Sprint 1</td><td>UI/API/权限/Feature Flag</td><td>可演示 Golden Path</td></tr>
+<tr><td>V8-OS-04</td><td>从分类台账引用</td><td>alpha.1</td><td>单元、集成、E2E、运维入口</td><td>Internal Preview Ready</td></tr>
+<tr><td>V8-OS-05</td><td>从分类台账引用</td><td>alpha.2</td><td>可观测、审计、回滚、文档</td><td>Internal Pilot Ready</td></tr>
+<tr><td>V8-OS-06</td><td>从分类台账引用</td><td>beta.1 / beta.2</td><td>客户证据、SLO、商业价值</td><td>Design Partner Ready</td></tr>
+</tbody></table>
+</section>
+
+<section id="branches">
+<h2>12. 分支、回流与版本策略</h2>
+<pre>main
+├─ maintenance/v7.0.x
+│  ├─ release/v7.0.1-rc.1
+│  └─ release/v7.0.2-rc.1
+└─ develop/v8
+   ├─ feature/v8-wp1-workforce
+   ├─ feature/v8-wp2-portfolio
+   ├─ feature/v8-wp3-self-improvement
+   ├─ feature/v8-wp4-memory
+   ├─ feature/v8-wp5-simulation
+   ├─ feature/v8-wp6-autonomous-ops
+   ├─ feature/v8-wp7-compliance
+   └─ release/v8.0.0-{alpha.1|alpha.2|beta.1|beta.2|rc.1}</pre>
+<table><thead><tr><th>方向</th><th>允许</th><th>禁止</th></tr></thead><tbody>
+<tr><td>V7 → V8</td><td>稳定修复、通用安全补丁、已验证基础能力</td><td>复制历史技术债或临时兼容层</td></tr>
+<tr><td>V8 → V7</td><td>仅独立验证且不改变行为的安全/严重缺陷修复</td><td>新数据模型、新协议、新 UI、新权限语义</td></tr>
+<tr><td>Feature → develop/v8</td><td>RFC、测试、Feature Flag、回滚</td><td>无 Owner、无证据、无边界的大合并</td></tr>
+<tr><td>RC → GA</td><td>Blocker 修复、文档和证据</td><td>新增功能与架构变更</td></tr>
+</tbody></table>
+</section>
+
+<section id="standard">
+<h2>13. 统一 Release Standard</h2>
+<div class="grid-4">
+<div class="card"><h4>Product</h4><p>UI 或运维入口、导航、错误状态、帮助。</p></div>
+<div class="card"><h4>Control</h4><p>Feature Flag、Permission、隔离、审批、审计。</p></div>
+<div class="card"><h4>Contract</h4><p>稳定 API、数据模型、SDK、迁移说明。</p></div>
+<div class="card"><h4>Quality</h4><p>Unit、Integration、E2E、Error、Rollback、Performance。</p></div>
+<div class="card"><h4>Operations</h4><p>日志、指标、Trace、告警、健康检查、Support Bundle。</p></div>
+<div class="card"><h4>Security</h4><p>权限测试、依赖扫描、SBOM、签名。</p></div>
+<div class="card"><h4>Documentation</h4><p>用户、管理员、运维、升级、回滚、Known Issues。</p></div>
+<div class="card"><h4>Evidence</h4><p>Release Notes、客户 smoke、Pilot 证据、Release Record。</p></div>
+</div>
+</section>
+
+<section id="opensource">
+<h2>14. 开源复用矩阵与自研边界</h2>
+<table><thead><tr><th>领域</th><th>优先复用</th><th>AgentHub 只做</th></tr></thead><tbody>
+<tr><td>Durable Workflow</td><td>Temporal；轻量任务 BullMQ</td><td>任务语义、审批、业务补偿</td></tr>
+<tr><td>Event / State</td><td>NATS JetStream、Redis</td><td>统一事件模型、租户映射、幂等</td></tr>
+<tr><td>Identity</td><td>SPIFFE/SPIRE、OIDC</td><td>Agent/Partner 身份体验与信任域编排</td></tr>
+<tr><td>Authorization / Policy</td><td>OpenFGA、OPA</td><td>产品权限模型、策略映射、审批体验</td></tr>
+<tr><td>Observability</td><td>OpenTelemetry</td><td>AgentOps 语义、跨任务因果与客户视图</td></tr>
+<tr><td>Deployment / GitOps</td><td>Kubernetes、Helm、Argo CD、Kustomize</td><td>发布编排和客户 Golden Path</td></tr>
+<tr><td>Scaling</td><td>KEDA</td><td>Agent/Worker 调度策略、预算联动</td></tr>
+<tr><td>Supply Chain</td><td>Sigstore/cosign、Syft、Trivy/Grype</td><td>Marketplace 信任策略与证据链</td></tr>
+<tr><td>Developer Portal</td><td>Backstage</td><td>Agent/Skill/Workflow 目录模型</td></tr>
+<tr><td>Testing</td><td>Playwright、Testcontainers、Toxiproxy、Chaos Mesh、k6</td><td>业务场景、Release Gate、客户脚本</td></tr>
+<tr><td>EvalOps</td><td>promptfoo</td><td>企业质量门禁、Agent 晋级与发布判定</td></tr>
+<tr><td>Protocols</td><td>MCP SDK、A2A</td><td>协议编排、权限、联邦治理与体验</td></tr>
+<tr><td>Docs</td><td>Docusaurus</td><td>版本化内容、客户包、证据索引</td></tr>
+<tr><td>Persistence</td><td>PostgreSQL、对象存储</td><td>统一领域模型、迁移与数据主权规则</td></tr>
+</tbody></table>
+<div class="callout"><strong>AgentHub 自研边界：</strong>产品编排、统一领域模型、Agent Experience、治理层、客户工作流、差异化业务闭环和交付体验。</div>
+</section>
+
+<section id="raci">
+<h2>15. RACI 责任矩阵</h2>
+<table class="raci"><thead><tr><th>事项</th><th>主要输出</th><th>Product</th><th>Architecture</th><th>Engineering</th><th>QA</th><th>Security/Ops</th><th>Customer Success</th></tr></thead><tbody>
+<tr><td>v7.0.1 Scope & Release</td><td>修复、验证、发布</td><td>A</td><td>C</td><td>R</td><td>R</td><td>C</td><td>C</td></tr>
+<tr><td>V8 Activation Gate</td><td>Go/No-Go</td><td>R/A</td><td>R</td><td>C</td><td>C</td><td>C</td><td>R</td></tr>
+<tr><td>Architecture RFC</td><td>边界、数据、依赖</td><td>C</td><td>R/A</td><td>R</td><td>C</td><td>C</td><td>I</td></tr>
+<tr><td>Alpha/Beta</td><td>产品能力</td><td>A</td><td>C</td><td>R</td><td>R</td><td>C</td><td>C</td></tr>
+<tr><td>Pilot Program</td><td>客户证据</td><td>A</td><td>C</td><td>C</td><td>R</td><td>R</td><td>R</td></tr>
+<tr><td>RC / GA Sign-off</td><td>发布签署</td><td>A</td><td>A</td><td>R</td><td>R</td><td>R</td><td>R</td></tr>
+</tbody></table>
+<p class="muted small">R=Responsible；A=Accountable；C=Consulted；I=Informed。</p>
+</section>
+
+<section id="risk">
+<h2>16. 主要风险矩阵</h2>
+<table><thead><tr><th>风险</th><th>概率</th><th>影响</th><th>预防</th><th>处理</th></tr></thead><tbody>
+<tr><td>V7/V8 范围污染</td><td>中</td><td>高</td><td>分支规则、OpenSpec 分类、PR Gate</td><td>撤回合并、迁移 develop/v8</td></tr>
+<tr><td>客户证据不足</td><td>中</td><td>高</td><td>Wave 1/2 Pilot、Evidence Gate</td><td>延迟 V8 Activation</td></tr>
+<tr><td>V8 能力过多导致延期</td><td>高</td><td>高</td><td>POC Go/No-Go、Alpha Scope Freeze</td><td>低价值 WP 转 V8.1</td></tr>
+<tr><td>自我优化越权</td><td>中</td><td>极高</td><td>沙箱、审批、Canary、OPA/OpenFGA</td><td>禁用能力、回退稳定版</td></tr>
+<tr><td>记忆污染或数据泄露</td><td>中</td><td>极高</td><td>血缘、权限、保留、主权、审计</td><td>隔离数据域、吊销访问、事故响应</td></tr>
+<tr><td>第三方依赖不稳定</td><td>中</td><td>中</td><td>版本固定、适配层、替代方案、SBOM</td><td>回退版本或切换适配器</td></tr>
+<tr><td>升级/回滚失败</td><td>低-中</td><td>高</td><td>每阶段 rehearsal、备份、兼容迁移</td><td>停止发布、恢复快照、Hotfix</td></tr>
+</tbody></table>
+</section>
+
+<section id="first30">
+<h2>17. 首 30 天行动清单</h2>
+<table><thead><tr><th>日期</th><th>必须完成</th><th>产物</th></tr></thead><tbody>
+<tr><td>07-13 → 07-15</td><td>建立 5 个 OpenSpec 实施提交计划</td><td><code>v7.0.1-implementation-commit-plan.md</code></td></tr>
+<tr><td>07-13 → 07-16</td><td>建立验证/验收台账</td><td><code>v7.0.1-validation-acceptance-ledger.md</code></td></tr>
+<tr><td>07-16 → 07-17</td><td>执行基线测试、固定依赖与环境</td><td>Baseline Evidence</td></tr>
+<tr><td>07-20 → 07-24</td><td>完成 OpenSpec #1 / #2</td><td>代码、测试、回滚、证据</td></tr>
+<tr><td>07-27 → 07-31</td><td>完成 OpenSpec #3 与前两项 E2E</td><td>Regression Evidence</td></tr>
+<tr><td>08-03 → 08-07</td><td>完成 OpenSpec #4 / #5</td><td>5 项代码完成</td></tr>
+<tr><td>08-10 → 08-12</td><td>全量集成、权限、Flag、API 契约</td><td>Integration Report</td></tr>
+</tbody></table>
+</section>
+
+<section id="final">
+<h2>18. V8 GA 最终判定</h2>
+<div class="callout success"><strong>目标日期：</strong>2027-09-24。只有以下条件全部满足，才能标记为 <code>v8.0.0 GA</code>。</div>
+<ul>
+<li>所有 GA Scope 能力达到 Customer Released 或 Infrastructure Released 标准。</li>
+<li>3–5 个 Pilot/Design Partner 完成，至少 2 个持续运行并提供验收证据。</li>
+<li>P0=0、P1=0；P2 有 Known Issues、规避方案和维护版本归属。</li>
+<li>升级、回滚、灾备、性能、安全、Chaos、供应链和成本门禁通过。</li>
+<li>Release Record Final、Manifest 完整、Customer Pack Sealed、Support Bundle Verified。</li>
+<li>签名制品、SBOM、漏洞报告、运维手册、SLA、发布说明和客户成功流程完成。</li>
+<li>建立 <code>maintenance/v8.0.x</code>，V8.1 候选功能与 GA 维护线隔离。</li>
+</ul>
+<pre>v7.0.1 Implementation & Validation
+→ v7.0.1 RC / Release
+→ v7.0.2 Customer Stabilization
+→ First Customer Evidence
+→ V8 Activation Gate
+→ Pre-RFC / Architecture Freeze
+→ POC Sprint 0 / 1
+→ alpha.1 / alpha.2
+→ beta.1 / beta.2
+→ rc.1
+→ GA Hardening
+→ v8.0.0 GA
+→ maintenance/v8.0.x</pre>
+</section>
+</main>
+</div>
+<div class="footer">AgentHub / PAAC Master Execution Plan · Baseline: 2026-07-12 · Target GA: 2027-09-24</div>
+</div>
+</body>
+</html>
