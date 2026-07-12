@@ -139,7 +139,7 @@ const ORCHESTRATOR_PLAN_ALLOWED_TOOLS = new Set([
   'read_attachment',
 ])
 const MAX_DISPATCH_ROUNDS = 4
-const MAX_CHILD_TASK_ATTEMPTS = 4
+export const MAX_CHILD_TASK_ATTEMPTS = 4
 const DEFAULT_VERIFICATION_TIMEOUT_MS = 5 * 60_000
 const DEFAULT_PREPARE_TIMEOUT_MS = 10 * 60_000
 const MAX_CONCURRENT_SUB_AGENT_RUNS = 4
@@ -1320,7 +1320,7 @@ function buildPrepareCommand(
   return { command: 'pnpm install', ...(cwd ? { cwd } : {}) }
 }
 
-function buildContinuationPrompt(
+export function buildContinuationPrompt(
   basePrompt: string,
   task: DispatchPlanItem,
   attempt: number,
@@ -1337,7 +1337,7 @@ function buildContinuationPrompt(
   ].join('\n')
 }
 
-function buildTaskContinuationContext(
+export function buildTaskContinuationContext(
   task: DispatchPlanItem,
   evaluation: ChildAttemptEvaluation,
   attempt: number,
