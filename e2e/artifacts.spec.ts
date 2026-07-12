@@ -34,7 +34,9 @@ async function createGroupConversation(page: Page, title: string, agentIds: stri
 
 async function openConversation(page: Page, title: string) {
   await page.goto('/')
-  await page.locator('aside').getByText(title).click()
+  const item = page.locator('aside').getByText(title).first()
+  await expect(item).toBeVisible({ timeout: 30_000 })
+  await item.click()
   await expect(page.getByText(title).first()).toBeVisible()
 }
 
@@ -93,22 +95,10 @@ test('group dispatch: orchestrator dispatches to two agents producing artifacts'
   }).toPass({ timeout: 60_000 })
 
   // 验证两个 agents 都产生了产物卡片
-  const allAgentMsgs = page.locator('[data-role="agent"][data-status="complete"]')
-  const msgCount = await allAgentMsgs.count()
-
-  let foundMockArtifact = false
-  let foundArtifactMakerArtifact = false
-
-  for (let i = 0; i < msgCount; i++) {
-    const msg = allAgentMsgs.nth(i)
-    const text = await msg.textContent()
-    if (text?.includes('E2E Mock 分析报告')) foundMockArtifact = true
-    if (text?.includes('E2E 演示网页')) foundArtifactMakerArtifact = true
-  }
-
-  expect(foundMockArtifact, 'E2E Mock should produce artifact card').toBe(true)
-  expect(
-    foundArtifactMakerArtifact,
-    'E2E Artifact Maker should produce artifact card',
-  ).toBe(true)
+  await expect(page.getByRole('button', { name: 'E2E Mock 分析报告' }).first()).toBeVisible({
+    timeout: 15_000,
+  })
+  await expect(page.getByRole('button', { name: 'E2E 演示网页' }).first()).toBeVisible({
+    timeout: 15_000,
+  })
 })
