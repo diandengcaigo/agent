@@ -32,7 +32,7 @@ const GOALS = [
 
 const FUNCTION_LANES = [
   { id: 'WP2', title: 'Goal-to-portfolio orchestration', note: 'Goal clusters, synthetic program lanes, project DAG, and task execution are wired.', state: 'landed', href: '/v8/portfolio' },
-  { id: 'WP3', title: 'Controlled self-improvement', note: 'Live project approvals, rollback, and recovery are wired.', state: 'landed', href: '/v8/self-improvement' },
+  { id: 'WP3', title: 'Controlled self-improvement', note: 'Live project approvals, rollback, and recovery are wired.', state: 'landed', href: '/v8/improvements' },
   { id: 'WP5', title: 'Enterprise digital twin', note: 'Protocol lab, routing, policy, and finance are queryable.', state: 'landed', href: '/v8/digital-twin' },
   { id: 'WP7', title: 'Human-agent workspace', note: 'Projects, tasks, approvals, artifacts, and recovery are one workspace.', state: 'landed', href: '/v8/workspace' },
   { id: 'WP8', title: 'Skill evolution', note: 'Skill CRUD, import/export, and usage tracking are live.', state: 'landed', href: '/v8/skills' },

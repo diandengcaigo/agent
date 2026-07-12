@@ -6,7 +6,7 @@ const WORK_PACKAGES = [
   { id: 'WP0', title: 'Product vision and RFC', stage: 'Discovery', route: '/v8/docs/product-vision-draft', state: 'set the boundary' },
   { id: 'WP1', title: 'AI workforce catalog', stage: 'POC', route: '/v8/docs/poc-sprint-0-results', state: 'keep' },
   { id: 'WP2', title: 'Goal-to-portfolio orchestration', stage: 'POC', route: '/v8/portfolio', state: 'live POC' },
-  { id: 'WP3', title: 'Controlled self-improvement', stage: 'Runtime', route: '/v8/self-improvement', state: 'landed' },
+  { id: 'WP3', title: 'Controlled self-improvement', stage: 'Runtime', route: '/v8/improvements', state: 'landed' },
   { id: 'WP4', title: 'Organizational memory', stage: 'POC', route: '/v8/docs/poc-sprint-1-results', state: 'keep' },
   { id: 'WP5', title: 'Enterprise digital twin', stage: 'Runtime', route: '/v8/digital-twin', state: 'landed' },
   { id: 'WP6', title: 'Continuous compliance', stage: 'POC', route: '/v8/docs/poc-sprint-1-results', state: 'keep' },

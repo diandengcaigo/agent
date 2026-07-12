@@ -201,7 +201,7 @@ export default function V8DocsPage() {
 
           <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {[
-              ['/v8/self-improvement', 'Controlled self-improvement'],
+              ['/v8/improvements', 'Controlled self-improvement'],
               ['/v8/digital-twin', 'Enterprise digital twin'],
               ['/v8/workspace', 'Human-agent workspace'],
               ['/v8/skills', 'Skill evolution'],
