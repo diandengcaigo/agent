@@ -49,6 +49,11 @@ const DOCS = {
     path: 'docs/v8/v8-release-note.md',
     summary: 'V8 当前发布姿态与范围。 ',
   },
+  'master-execution-plan': {
+    title: 'Master Execution Plan',
+    path: 'docs/v8/v8-master-execution-plan.md',
+    summary: 'V8 的激活门禁、任务顺序和实施总纲。',
+  },
   'release-manifest': {
     title: 'Release Manifest',
     path: 'docs/v8/v8-release-manifest.md',

@@ -11,6 +11,7 @@ const DOCS = [
   { href: '/v8/docs/poc-sprint-1-plan', title: 'POC Sprint 1 Plan', description: 'Sprint 1 的 runtime spine 接线计划。' },
   { href: '/v8/docs/poc-sprint-1-results', title: 'POC Sprint 1 Results', description: 'Sprint 1 的 runtime spine 冻结结果。' },
   { href: '/v8/docs/release-note', title: 'Release Note', description: 'V8 当前发布姿态与范围说明。' },
+  { href: '/v8/docs/master-execution-plan', title: 'Master Execution Plan', description: 'V8 激活门禁、任务顺序和实施总纲。' },
   { href: '/v8/docs/release-manifest', title: 'Release Manifest', description: '能力阶段与证据清单。' },
   { href: '/v8/docs/release-record', title: 'Release Record', description: '最终签发前的追踪记录。' },
   { href: '/v8/docs/customer-ready-pack', title: 'Customer-Ready Pack', description: '客户交付包、支持包和 GA 门禁。' },
@@ -47,7 +48,7 @@ export default function V8DocsPage() {
               </h1>
               <p className="mt-5 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
                 这里放 V8 的愿景、证据门禁、POC 候选、发布姿态、GA 收口和最终封装动作。
-                当前 V8 已进入 signed / archived 参考态，文档页用于追踪交付链和 post-GA 参考。
+                文档页用于追踪激活、执行和 post-GA 参考，不把单一状态当成唯一真相。
               </p>
 
               <div className="mt-6 flex flex-wrap gap-3">
@@ -77,8 +78,8 @@ export default function V8DocsPage() {
                 <div className="mt-4 grid grid-cols-3 gap-3">
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
                     <div className="text-[11px] uppercase tracking-[0.2em] text-slate-400">Discovery</div>
-                    <div className="mt-2 text-3xl font-semibold text-white">3</div>
-                    <div className="mt-1 text-xs text-slate-300">vision / gate / backlog</div>
+                    <div className="mt-2 text-3xl font-semibold text-white">4</div>
+                    <div className="mt-1 text-xs text-slate-300">vision / gate / backlog / plan</div>
                   </div>
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
                     <div className="text-[11px] uppercase tracking-[0.2em] text-slate-400">POC</div>
@@ -113,6 +114,9 @@ export default function V8DocsPage() {
                   </Link>
                   <Link href="/v8/docs/poc-sprint-1-results" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
                     Sprint 1 results
+                  </Link>
+                  <Link href="/v8/docs/master-execution-plan" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
+                    Master execution plan
                   </Link>
                   <Link href="/v8/docs/release-manifest" className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
                     Release manifest
