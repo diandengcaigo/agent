@@ -18,6 +18,7 @@ async function createProject(orgId: string, name: string, goal: string) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      Origin: BASE,
       'x-org-id': orgId,
     },
     body: JSON.stringify({ name, goal }),
@@ -26,7 +27,7 @@ async function createProject(orgId: string, name: string, goal: string) {
     const text = await res.text()
     throw new Error(`createProject failed (${res.status}): ${text}`)
   }
-  return res.json() as Promise<{ id: string }>
+  return res.json() as Promise<{ project: { id: string } }>
 }
 
 async function listProjects(orgId: string) {
@@ -37,7 +38,8 @@ async function listProjects(orgId: string) {
     const text = await res.text()
     throw new Error(`listProjects failed (${res.status}): ${text}`)
   }
-  return res.json() as Promise<Array<{ id: string; name: string }>>
+  const body = (await res.json()) as { projects?: Array<{ id: string; name: string }> }
+  return body.projects ?? []
 }
 
 // ─── Tests ────────────────────────────────────────────────────
@@ -49,17 +51,17 @@ test.describe('V3 Org Isolation', () => {
   test('Org A creates a project; Org B should not see it', async () => {
     // 1. Create project in Org A
     const project = await createProject(orgA, 'Org A Secret Project', 'This is for Org A only')
-    expect(project).toHaveProperty('id')
-    expect(typeof project.id).toBe('string')
+    expect(project.project).toHaveProperty('id')
+    expect(typeof project.project.id).toBe('string')
 
     // 2. List projects for Org A — should include the new project
     const orgAProjects = await listProjects(orgA)
-    const foundInA = orgAProjects.some((p) => p.id === project.id)
+    const foundInA = orgAProjects.some((p) => p.id === project.project.id)
     expect(foundInA).toBe(true)
 
     // 3. List projects for Org B — should NOT include the project
     const orgBProjects = await listProjects(orgB)
-    const foundInB = orgBProjects.some((p) => p.id === project.id)
+    const foundInB = orgBProjects.some((p) => p.id === project.project.id)
     expect(foundInB).toBe(false)
 
     // 4. List projects for Org B explicitly — should be empty or unrelated
@@ -78,9 +80,9 @@ test.describe('V3 Org Isolation', () => {
     const idsB = new Set(projectsB.map((p) => p.id))
 
     // Each project should only appear in its own org
-    expect(idsA.has(projectA.id)).toBe(true)
-    expect(idsA.has(projectB.id)).toBe(false)
-    expect(idsB.has(projectB.id)).toBe(true)
-    expect(idsB.has(projectA.id)).toBe(false)
+    expect(idsA.has(projectA.project.id)).toBe(true)
+    expect(idsA.has(projectB.project.id)).toBe(false)
+    expect(idsB.has(projectB.project.id)).toBe(true)
+    expect(idsB.has(projectA.project.id)).toBe(false)
   })
 })

@@ -14,10 +14,10 @@ export default defineConfig({
   reporter: 'list',
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',
   use: {
     baseURL: 'http://localhost:3000',
+    extraHTTPHeaders: { Origin: 'http://localhost:3000' },
     trace: 'on-first-retry',
   },
   projects: [
@@ -32,10 +32,21 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm dev',
+    // The release pipeline builds first; E2E then seeds an isolated database
+    // and exercises that immutable production route manifest.
+    command:
+      'pnpm exec tsx e2e/global-teardown.ts && pnpm sqlite:ensure:node && pnpm exec tsx e2e/global-setup.ts && pnpm exec next start',
     url: 'http://localhost:3000/api/platform',
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { ...process.env, AGENTHUB_DATA_DIR: E2E_DATA_DIR },
+    env: {
+      ...process.env,
+      AGENTHUB_DATA_DIR: E2E_DATA_DIR,
+      AUTH_SECRET: 'agenthub-e2e-auth-secret',
+      NEXTAUTH_SECRET: 'agenthub-e2e-auth-secret',
+      // The deterministic suite exercises dense local UI polling. Provider smoke
+      // remains isolated and production/dev rate limiting keeps its default.
+      AGENTHUB_PROXY_MAX_REQUESTS: '0',
+    },
   },
 })

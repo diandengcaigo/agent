@@ -10,3 +10,7 @@ export default function globalTeardown() {
     // server 进程可能仍持有 db 文件句柄（Windows）；下次 globalSetup 会重清。
   }
 }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('e2e/global-teardown.ts')) {
+  globalTeardown()
+}

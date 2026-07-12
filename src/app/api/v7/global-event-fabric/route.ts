@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 
 import { loadGlobalEventFabricSnapshot } from '@/server/global-event-fabric-service'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   try {
     const snapshot = await loadGlobalEventFabricSnapshot()

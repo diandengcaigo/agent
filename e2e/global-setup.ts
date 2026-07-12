@@ -127,3 +127,7 @@ export default function globalSetup() {
     sqlite.close()
   }
 }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('e2e/global-setup.ts')) {
+  globalSetup()
+}

@@ -47,7 +47,7 @@ test.describe('V7 release runtime', () => {
     await page.goto('/v7/capabilities/trust-domains')
     await expect(page.getByRole('heading', { name: 'Trust Domains', exact: true })).toBeVisible()
     await expect(page.getByText('/api/v7/trust-domains')).toBeVisible()
-    await expect(page.getByText('2 live record(s)')).toBeVisible()
+    await expect(page.getByText('4 live record(s)')).toBeVisible()
     await expect(page.getByText('Browser Validation Target Trust')).toBeVisible()
     await expect(page.getByText('workload/browser-validation-target')).toBeVisible()
 
@@ -89,7 +89,7 @@ test.describe('V7 release runtime', () => {
     await expect(page.getByRole('heading', { name: 'Federated Mesh', exact: true })).toBeVisible()
     await expect(page.getByText('/api/v7/federated-mesh')).toBeVisible()
     await expect(page.getByText('2 live record(s)')).toBeVisible()
-    await expect(page.getByText('browser validation route established')).toBeVisible()
+    await expect(page.getByText('manual override after evaluation')).toBeVisible()
     expect(seededRuntimeIds).not.toBeNull()
     await expect(page.getByText(seededRuntimeIds!.sourceTrustDomainId)).toBeVisible()
     await expect(page.getByText(seededRuntimeIds!.targetTrustDomainId)).toBeVisible()
