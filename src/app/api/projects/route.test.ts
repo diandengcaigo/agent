@@ -25,7 +25,7 @@ describe('/api/projects', () => {
   it('lists projects', async () => {
     service.listProjects.mockResolvedValue([{ id: 'prj_1', name: 'One' }])
 
-    const response = await GET()
+    const response = await GET(new Request('http://localhost/api/projects'))
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ projects: [{ id: 'prj_1', name: 'One' }] })

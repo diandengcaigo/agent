@@ -42,23 +42,6 @@ async function readSession<T>(
   return (await response.json()) as T | null
 }
 
-async function withSession<T>(
-  request: APIRequestContext,
-  path: string,
-  options?: RequestInit,
-): Promise<{ status: number; data: T | null }> {
-  const res = await request.fetch(`${BASE}${path}`, {
-    ...options,
-    headers: {
-      ...options?.headers,
-    },
-  })
-  const data = res.headers.get('content-type')?.includes('application/json')
-    ? ((await res.json()) as T)
-    : null
-  return { status: res.status, data }
-}
-
 async function withoutSession(request: APIRequestContext): Promise<unknown> {
   return readSession<unknown>(request)
 }

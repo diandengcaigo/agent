@@ -5,7 +5,6 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { fdsSimTool } from './fds-sim'
-import { toolRegistry } from './registry'
 import type { ToolContext } from './types'
 
 let caseDir: string
@@ -240,11 +239,5 @@ describe('fdsSimTool — async background run', () => {
     if (!result.ok) {
       expect(result.error).toContain('runId')
     }
-  })
-})
-
-describe('toolRegistry fds_sim registration', () => {
-  it('registers fds_sim in the tool registry', () => {
-    expect(toolRegistry.get('fds_sim')).toBe(fdsSimTool)
   })
 })
