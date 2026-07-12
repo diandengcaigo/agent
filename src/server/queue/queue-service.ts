@@ -12,6 +12,11 @@
 import { Queue, Worker, type ConnectionOptions, type Job, type JobsOptions } from 'bullmq'
 import { processRunJob } from './workers/run-worker'
 import { handleFailedJob } from './dead-letter'
+import {
+  processExportJob,
+  processToolExecJob,
+  processWebhookDeliveryJob,
+} from './job-handlers'
 
 /** Supported queue names */
 export type QueueName = 'agent-run' | 'tool-exec' | 'export-job' | 'webhook-deliver'
@@ -24,20 +29,37 @@ const DEFAULT_REDIS: ConnectionOptions = {
   db: Number(process.env.REDIS_DB) || 0,
 }
 
-/** Map from queue name to its BullMQ Queue instance */
-const queues = new Map<QueueName, Queue>()
+/** Map from queue identity to its BullMQ Queue instance */
+const queues = new Map<string, Queue>()
 
-/** Map from queue name to its BullMQ Worker instance */
-const workers = new Map<QueueName, Worker>()
+/** Map from queue identity to its BullMQ Worker instance */
+const workers = new Map<string, Worker>()
+
+function getQueueKey(name: QueueName, connection: ConnectionOptions = DEFAULT_REDIS): string {
+  return `${name}:${serializeConnection(connection)}`
+}
+
+function serializeConnection(connection: ConnectionOptions): string {
+  const normalized = {
+    host: connection.host ?? null,
+    port: connection.port ?? null,
+    username: connection.username ?? null,
+    password: connection.password ?? null,
+    db: connection.db ?? null,
+    url: connection.url ?? null,
+  }
+  return JSON.stringify(normalized)
+}
 
 /**
- * Get or create a BullMQ Queue by name.
+ * Get or create a BullMQ Queue by name and connection identity.
  */
 function getQueue(name: QueueName, connection: ConnectionOptions = DEFAULT_REDIS): Queue {
-  let q = queues.get(name)
+  const key = getQueueKey(name, connection)
+  let q = queues.get(key)
   if (!q) {
     q = new Queue(name, { connection })
-    queues.set(name, q)
+    queues.set(key, q)
   }
   return q
 }
@@ -83,12 +105,21 @@ export const queueService = {
   },
 
   /**
+   * Get aggregated job counts for a queue.
+   */
+  async getJobCounts(queueName: QueueName): Promise<Record<string, number>> {
+    const q = getQueue(queueName)
+    return q.getJobCounts('waiting', 'active', 'paused', 'delayed', 'completed', 'failed', 'prioritized')
+  },
+
+  /**
    * Start a Worker for the given queue.
    * Workers are started lazily — call this once at app init for each queue you want to consume.
    */
   startWorker(queueName: QueueName, connection: ConnectionOptions = DEFAULT_REDIS): Worker {
-    if (workers.has(queueName)) {
-      return workers.get(queueName)!
+    const key = getQueueKey(queueName, connection)
+    if (workers.has(key)) {
+      return workers.get(key)!
     }
 
     const worker = new Worker(
@@ -97,7 +128,12 @@ export const queueService = {
         switch (queueName) {
           case 'agent-run':
             return processRunJob(job)
-          // TODO: add handlers for tool-exec, export-job, webhook-deliver
+          case 'tool-exec':
+            return processToolExecJob(job as Job)
+          case 'export-job':
+            return processExportJob(job as Job)
+          case 'webhook-deliver':
+            return processWebhookDeliveryJob(job as Job)
           default:
             throw new Error(`No handler registered for queue: ${queueName}`)
         }
@@ -122,7 +158,7 @@ export const queueService = {
       console.log(`[QueueService] Job ${job.id} completed on ${queueName}`)
     })
 
-    workers.set(queueName, worker)
+    workers.set(key, worker)
     console.log(`[QueueService] Worker started for queue: ${queueName}`)
     return worker
   },

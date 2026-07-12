@@ -1,5 +1,7 @@
 import { RiskLevel, type Permission, type PluginManifest } from './plugin-manifest'
 import { defaultRegistry } from './plugin-registry'
+import { toolRegistry } from '../tools/registry'
+import type { ToolContext } from '../tools/types'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -54,8 +56,10 @@ export function computeRiskLevel(permissions: Permission[]): RiskLevel {
  * PluginSandbox wraps the execution of plugin tool calls with permission
  * checks, risk-level-based approval gating, and audit logging.
  *
- * In this POC the "execution" is a no-op placeholder; a production sandbox
- * would dispatch to a WASM/Docker/host runtime and enforce resource limits.
+ * The sandbox validates permissions and risk, then dispatches to registered
+ * tool handlers using either the supplied runtime context or a synthetic one.
+ * A full WASM/Docker host sandbox can be layered on later without changing
+ * the external API.
  */
 export class PluginSandbox {
   private registry: typeof defaultRegistry
@@ -96,6 +100,7 @@ export class PluginSandbox {
     pluginName: string,
     toolName: string,
     args: Record<string, unknown>,
+    context?: Partial<ToolContext>,
   ): Promise<{ success: boolean; data?: unknown; reason?: string }> {
     // 1. Resolve plugin
     const plugin = this.registry.getPlugin(pluginName)
@@ -173,7 +178,42 @@ export class PluginSandbox {
       })
     }
 
-    // 4. Execute (POC placeholder — real impl dispatches to WASM/Docker)
+    if (
+      (riskLevel === RiskLevel.High || riskLevel === RiskLevel.Critical) &&
+      !this.approvalCallback
+    ) {
+      return {
+        success: false,
+        reason: `Operation "${toolName}" by plugin "${pluginName}" requires an approval callback for risk level "${riskLevel}"`,
+      }
+    }
+
+    const tool = toolRegistry.get(toolName)
+    if (!tool) {
+      const event: AuditEvent = {
+        timestamp: new Date().toISOString(),
+        pluginName,
+        toolName,
+        action: 'reject',
+        reason: `Tool "${toolName}" not found`,
+        riskLevel,
+      }
+      this.auditLog.push(event)
+      return {
+        success: false,
+        reason: `Tool "${toolName}" is not registered`,
+      }
+    }
+
+    const executionContext: ToolContext = {
+      conversationId: context?.conversationId ?? `plugin-${pluginName}`,
+      workspacePath: context?.workspacePath ?? process.cwd(),
+      agentId: context?.agentId ?? pluginName,
+      runId: context?.runId ?? `plugin-tool-${Date.now()}`,
+      abortSignal: context?.abortSignal ?? new AbortController().signal,
+    }
+
+    // 4. Execute the resolved tool handler.
     const executeEvent: AuditEvent = {
       timestamp: new Date().toISOString(),
       pluginName,
@@ -183,15 +223,17 @@ export class PluginSandbox {
     }
     this.auditLog.push(executeEvent)
 
-    // Simulated execution result
+    const result = await tool.handler(args, executionContext)
+    if (!result.ok) {
+      return {
+        success: false,
+        reason: result.error,
+      }
+    }
+
     return {
       success: true,
-      data: {
-        status: 'ok',
-        toolName,
-        executedBy: pluginName,
-        result: `[POC] ${toolName} executed with args ${JSON.stringify(args)}`,
-      },
+      data: result.value,
     }
   }
 

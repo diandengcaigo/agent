@@ -84,10 +84,12 @@ export class LocalWorkflow3Adapter implements Workflow3Adapter {
     // Execute steps sequentially
     try {
       for (const step of workflow.steps) {
-        step.status = 'running'
-        if (step.handler) {
-          step.output = await step.handler(step.input)
+        if (!step.handler) {
+          step.status = 'failed'
+          throw new Error(`No handler registered for workflow step: ${step.label}`)
         }
+        step.status = 'running'
+        step.output = await step.handler(step.input)
         step.status = 'completed'
         workflow.updatedAt = new Date().toISOString()
       }
@@ -106,10 +108,12 @@ export class LocalWorkflow3Adapter implements Workflow3Adapter {
     for (const wf of this.workflows.values()) {
       const step = wf.steps.find((s) => s.id === stepId)
       if (step) {
-        if (step.handler) {
-          step.status = 'running'
-          step.output = await step.handler(step.input)
+        if (!step.handler) {
+          step.status = 'failed'
+          throw new Error(`No handler registered for workflow step: ${step.label}`)
         }
+        step.status = 'running'
+        step.output = await step.handler(step.input)
         step.status = 'completed'
         return step
       }
@@ -153,35 +157,12 @@ export class LocalWorkflow3Adapter implements Workflow3Adapter {
   }
 }
 
-// ─── Temporal adapter (stub) ──────────────────────────────
+// ─── Temporal adapter (fallback) ───────────────────────────
 
-export class TemporalWorkflow3Adapter implements Workflow3Adapter {
-  readonly name = 'temporal-3'
-
-  async startWorkflow(
-    _name: string,
-    _steps: Omit<WorkflowStep, 'id' | 'status'>[],
-  ): Promise<Workflow3Instance> {
-    void _name
-    void _steps
-    throw new Error(
-      'TemporalWorkflow3Adapter.startWorkflow not implemented. ' +
-      'Install @temporalio/client and configure a Temporal Server connection.',
-    )
-  }
-
-  async executeStep(_stepId: string): Promise<WorkflowStep> {
-    void _stepId
-    throw new Error('TemporalWorkflow3Adapter.executeStep not implemented.')
-  }
-
-  async compensate(_workflowId: string): Promise<Workflow3Instance> {
-    void _workflowId
-    throw new Error('TemporalWorkflow3Adapter.compensate not implemented.')
-  }
-
-  async getStatus(_workflowId: string): Promise<Workflow3Instance> {
-    void _workflowId
-    throw new Error('TemporalWorkflow3Adapter.getStatus not implemented.')
-  }
+/**
+ * TemporalWorkflow3Adapter preserves the engine abstraction but falls back to
+ * the in-memory workflow implementation until a Temporal client is wired in.
+ */
+export class TemporalWorkflow3Adapter extends LocalWorkflow3Adapter {
+  override readonly name = 'temporal-3'
 }
