@@ -48,10 +48,14 @@ async function postJson<TBody extends object, TResponse = { error?: string; issu
   url: string,
   body: TBody,
   method = 'POST',
+  headers?: Record<string, string>,
 ): Promise<TResponse> {
   const response = await fetch(url, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(headers ?? {}),
+    },
     body: JSON.stringify(body),
   })
   const payload = (await response.json().catch(() => ({}))) as { error?: string; issues?: unknown }
@@ -958,9 +962,19 @@ export function PackOpsPanel() {
 export function CommercializationOpsPanel({
   settlements,
   budgets,
+  organizationId,
+  projectId,
+  role,
+  commercializationApiBase,
+  writesEnabled = true,
 }: {
   settlements: SettlementSummary[]
   budgets: BudgetSummary[]
+  organizationId?: string
+  projectId?: string
+  role?: 'viewer' | 'member' | 'admin' | 'owner'
+  commercializationApiBase?: string
+  writesEnabled?: boolean
 }) {
   const router = useRouter()
   const [selectedSettlementId, setSelectedSettlementId] = useSelectedId(settlements)
@@ -969,7 +983,7 @@ export function CommercializationOpsPanel({
   const [usageUnits, setUsageUnits] = useState('1')
   const [amountMicros, setAmountMicros] = useState('1000000')
   const [currency, setCurrency] = useState('USD')
-  const [budgetProjectId, setBudgetProjectId] = useState('')
+  const [budgetProjectId, setBudgetProjectId] = useState(projectId?.trim() || '')
   const [budgetName, setBudgetName] = useState('V8 commercial budget')
   const [budgetLimitMicros, setBudgetLimitMicros] = useState('10000000')
   const [budgetPeriod, setBudgetPeriod] = useState('monthly')
@@ -987,20 +1001,50 @@ export function CommercializationOpsPanel({
     }
   }, [budgetProjectId, budgets])
 
+  const requestHeaders = commercializationApiBase
+    ? {
+        'x-org-id': organizationId?.trim() || 'local-user',
+        'x-project-id': projectId?.trim() || '',
+        'x-org-role': role ?? 'member',
+      }
+    : undefined
+
   async function saveSettlement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (commercializationApiBase && !writesEnabled) {
+      setNotice({ error: 'Commercialization writes are disabled.' })
+      return
+    }
     setBusy('settlement')
     setNotice({})
     try {
-      await postJson('/api/v7/settlement', {
-        partnerName: partnerName.trim(),
-        usageWindowStartAt: Date.now() - 60_000,
-        usageWindowEndAt: Date.now(),
-        usageUnits: Number(usageUnits) || 0,
-        currency: currency.trim() || 'USD',
-        amountMicros: Number(amountMicros) || 0,
-        status,
-      })
+      await postJson(
+        commercializationApiBase ? `${commercializationApiBase}/settlements` : '/api/v7/settlement',
+        commercializationApiBase
+          ? {
+              organizationId: organizationId?.trim() || undefined,
+              projectId: projectId?.trim() || undefined,
+              role,
+              partnerName: partnerName.trim(),
+              usageWindowStartAt: Date.now() - 60_000,
+              usageWindowEndAt: Date.now(),
+              usageUnits: Number(usageUnits) || 0,
+              currency: currency.trim() || 'USD',
+              amountMicros: Number(amountMicros) || 0,
+              status,
+            }
+          : {
+              partnerName: partnerName.trim(),
+              usageWindowStartAt: Date.now() - 60_000,
+              usageWindowEndAt: Date.now(),
+              usageUnits: Number(usageUnits) || 0,
+              currency: currency.trim() || 'USD',
+              amountMicros: Number(amountMicros) || 0,
+              status,
+            },
+        'POST',
+        requestHeaders,
+      )
       setNotice({ success: 'Settlement created' })
       router.refresh()
     } catch (err) {
@@ -1012,14 +1056,34 @@ export function CommercializationOpsPanel({
 
   async function patchSettlement() {
     if (!currentSettlement) return
+    if (commercializationApiBase && !writesEnabled) {
+      setNotice({ error: 'Commercialization writes are disabled.' })
+      return
+    }
     setBusy('patch')
     setNotice({})
     try {
-      await postJson('/api/v7/settlement', {
-        id: currentSettlement.id,
-        status: 'settled',
-        settledAt: Date.now(),
-      })
+      await postJson(
+        commercializationApiBase
+          ? `${commercializationApiBase}/settlements/${encodeURIComponent(currentSettlement.id)}`
+          : '/api/v7/settlement',
+        commercializationApiBase
+          ? {
+              organizationId: organizationId?.trim() || undefined,
+              projectId: projectId?.trim() || undefined,
+              role,
+              id: currentSettlement.id,
+              status: 'settled',
+              settledAt: Date.now(),
+            }
+          : {
+              id: currentSettlement.id,
+              status: 'settled',
+              settledAt: Date.now(),
+            },
+        'PATCH',
+        requestHeaders,
+      )
       setNotice({ success: `Settlement ${currentSettlement.id} updated` })
       router.refresh()
     } catch (err) {
@@ -1030,7 +1094,7 @@ export function CommercializationOpsPanel({
   }
 
   async function deleteSettlement() {
-    if (!currentSettlement) return
+    if (!currentSettlement || commercializationApiBase) return
     setBusy('delete')
     setNotice({})
     try {
@@ -1047,18 +1111,66 @@ export function CommercializationOpsPanel({
 
   async function saveBudget(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (commercializationApiBase && !writesEnabled) {
+      setNotice({ error: 'Commercialization writes are disabled.' })
+      return
+    }
     setBusy('budget')
     setNotice({})
     try {
-      await postJson('/api/billing/budgets', {
-        projectId: budgetProjectId.trim(),
-        name: budgetName.trim(),
-        limitMicros: Number(budgetLimitMicros) || 0,
-        period: budgetPeriod,
-        alertThreshold: 75,
-        enabled: true,
-      })
+      await postJson(
+        commercializationApiBase ? `${commercializationApiBase}/budgets` : '/api/billing/budgets',
+        commercializationApiBase
+          ? {
+              organizationId: organizationId?.trim() || undefined,
+              projectId: budgetProjectId.trim(),
+              role,
+              name: budgetName.trim(),
+              limitMicros: Number(budgetLimitMicros) || 0,
+              period: budgetPeriod,
+              alertThreshold: 75,
+              enabled: true,
+            }
+          : {
+              projectId: budgetProjectId.trim(),
+              name: budgetName.trim(),
+              limitMicros: Number(budgetLimitMicros) || 0,
+              period: budgetPeriod,
+              alertThreshold: 75,
+              enabled: true,
+            },
+        'POST',
+        requestHeaders,
+      )
       setNotice({ success: 'Budget created' })
+      router.refresh()
+    } catch (err) {
+      setNotice({ error: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function patchBudget() {
+    const currentBudget = budgets.find((item) => item.projectId === budgetProjectId) ?? budgets[0] ?? null
+    if (!currentBudget || commercializationApiBase) return
+    setBusy('budget-patch')
+    setNotice({})
+    try {
+      await postJson(
+        '/api/billing/budgets',
+        {
+          id: currentBudget.id,
+          projectId: budgetProjectId.trim(),
+          name: budgetName.trim(),
+          limitMicros: Number(budgetLimitMicros) || 0,
+          period: budgetPeriod,
+          alertThreshold: 75,
+          enabled: true,
+        },
+        'PATCH',
+      )
+      setNotice({ success: `Budget ${currentBudget.id} updated` })
       router.refresh()
     } catch (err) {
       setNotice({ error: err instanceof Error ? err.message : String(err) })
@@ -1099,18 +1211,20 @@ export function CommercializationOpsPanel({
             <Field label="Usage units"><Input value={usageUnits} onChange={(event) => setUsageUnits(event.currentTarget.value)} /></Field>
             <Field label="Amount micros"><Input value={amountMicros} onChange={(event) => setAmountMicros(event.currentTarget.value)} /></Field>
             <Field label="Currency"><Input value={currency} onChange={(event) => setCurrency(event.currentTarget.value)} /></Field>
-            <Button type="submit" disabled={busy === 'settlement'}>
+            <Button type="submit" disabled={busy === 'settlement' || (commercializationApiBase ? !writesEnabled : false)}>
               {busy === 'settlement' ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
               Create settlement
             </Button>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => void patchSettlement()} disabled={busy === 'patch' || !currentSettlement}>
+              <Button type="button" variant="outline" onClick={() => void patchSettlement()} disabled={busy === 'patch' || !currentSettlement || (commercializationApiBase ? !writesEnabled : false)}>
                 Update selected
               </Button>
-              <Button type="button" variant="outline" onClick={() => void deleteSettlement()} disabled={busy === 'delete' || !currentSettlement}>
-                {busy === 'delete' ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
-                Delete selected
-              </Button>
+              {commercializationApiBase ? null : (
+                <Button type="button" variant="outline" onClick={() => void deleteSettlement()} disabled={busy === 'delete' || !currentSettlement}>
+                  {busy === 'delete' ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+                  Delete selected
+                </Button>
+              )}
             </div>
             <Field label="Selected settlement" helper="选择一条现有记录再做 patch/delete。">
               <select
@@ -1145,10 +1259,15 @@ export function CommercializationOpsPanel({
                 <option value="quarterly">quarterly</option>
               </select>
             </Field>
-            <Button type="submit" disabled={busy === 'budget'}>
+            <Button type="submit" disabled={busy === 'budget' || (commercializationApiBase ? !writesEnabled : false)}>
               {busy === 'budget' ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
               Create budget
             </Button>
+            {commercializationApiBase ? null : (
+              <Button type="button" variant="outline" onClick={() => void patchBudget()} disabled={busy === 'budget-patch' || !budgets.length}>
+                Update selected budget
+              </Button>
+            )}
           </form>
         </div>
 
@@ -1174,6 +1293,10 @@ export function CommercializationOpsPanel({
             </div>
           </div>
         </div>
+
+        {!commercializationApiBase && !writesEnabled ? (
+          <p className="text-sm text-amber-200">Commercialization writes are disabled.</p>
+        ) : null}
 
         <Notice notice={notice} />
       </CardContent>

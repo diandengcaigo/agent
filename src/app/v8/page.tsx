@@ -39,7 +39,7 @@ const FUNCTION_LANES = [
   { id: 'WP7', title: 'Human-agent workspace', note: 'Projects, tasks, approvals, artifacts, and recovery are one workspace.', state: 'landed', href: '/v8/workspace' },
   { id: 'WP8', title: 'Skill evolution', note: 'Skill CRUD, import/export, and usage tracking are behind a default-off gate.', state: 'preview', href: '/v8/skills' },
   { id: 'WP9', title: 'Industry packs', note: 'Built-in pack catalog, install lifecycle, and lineage are under a default-off gate.', state: 'preview', href: '/v8/industry-packs' },
-  { id: 'WP10', title: 'Commercialization', note: 'Settlement, costs, and budgets are queryable from the runtime.', state: 'landed', href: '/v8/commercialization' },
+  { id: 'WP10', title: 'Commercialization', note: 'Settlement, costs, and budgets are queryable from the runtime.', state: 'controlled preview', href: '/v8/commercialization' },
 ] as const
 
 const MILESTONES = [

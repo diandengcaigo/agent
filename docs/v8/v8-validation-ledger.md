@@ -123,6 +123,25 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |
 
+## WP10 First POC validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| OpenSpec Binding | PASS | `openspec/changes/add-commercialization/` |
+| Canonical Route | PASS | `/v8/commercialization` |
+| Default-off Gate | PASS | locked route state when `v8.commercialization.enabled` is off |
+| Org / Project Scope | PASS | scoped view resolves org and project inputs before loading the runtime surface |
+| Writable Commercial Operations | PASS | settlement and budget create / update actions in `src/app/v8/v8-write-panels.tsx` |
+| Runtime APIs | PASS | `/api/v8/commercialization`, `/api/v8/commercialization/settlements`, `/api/v8/commercialization/budgets` |
+| Evidence / Lineage | PASS | settlement and budget audit events plus lineage panel on `/v8/commercialization` |
+| Org Isolation | PASS | scoped requests use `x-org-id` / `x-project-id` and project-scoped data reads |
+| Authorization | PASS | commercialization writes stay behind the feature gate and scoped role context |
+| Feature Flags | PASS | `src/config/v8-features.ts` + Playwright env |
+| Unit / API / E2E Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/app/v8/commercialization/page.test.tsx src/app/api/v8/commercialization/commercialization-routes.test.ts`, `pnpm exec playwright test e2e/v8-commercialization.spec.ts --config=playwright.v8.config.ts --reporter=line` |
+| Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | final commit boundary |
+
 ## Gate order
 
 1. Baseline validation

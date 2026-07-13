@@ -29,7 +29,7 @@ implementation status separate from release evidence.
 | `enhance-ppt-design-dsl` | WP7 | Presentation export needs a richer DSL and layout model. | The DSL can be expanded without degrading export reliability. | Unit, export smoke, and visual regression checks pass. | Artifact pipeline, presentation renderer. | Medium | Keep the current PPT export path and disable the richer DSL surface. | `openspec/changes/enhance-ppt-design-dsl/` | Artifacts / frontend | ACTIVATED |
 | `add-skill-evolution` | WP8 | V8 needs the skill registry treated as a first-class capability with CRUD, import / export, and usage tracking. | The existing registry surface can be formalized without creating a new skill runtime. | Skill CRUD, import / export, usage tracking, and registry presentation checks pass. | Existing skill registry, management console, auth / RBAC, prompt rendering. | Medium | Keep the current registry and management surfaces and do not introduce a parallel executor. | `openspec/changes/add-skill-evolution/` | Skills / platform | COMPLETE |
 | `add-industry-packs` | WP9 | V8 needs versioned, installable industry capability packs with clear installation and rollback boundaries. | A trusted built-in pack can be validated, installed, activated, and removed without introducing a marketplace. | Manifest validation, compatibility, install, activate, deactivate, uninstall, and lineage checks pass. | Project templates, skills, policy packs, approval profiles, compliance, audit, RBAC. | High | Keep the existing templates, pack sources, and runtime surfaces; hide the pack route behind a default-off gate. | `openspec/changes/add-industry-packs/` | Packs / platform | COMPLETE |
-| `add-commercialization` | WP10 | V8 needs commercialization evidence for settlement, costs, and budgets to be queryable from runtime. | Existing billing and settlement surfaces can be composed into one controlled commercial operations lane without a new billing engine. | Commercialization route, mutation checks, evidence capture, and org-scoped query coverage pass. | Settlement, billing costs, budgets, workspace, portfolio, compliance, support evidence. | Medium | Keep the existing billing and settlement APIs and hide the commercialization surface. | `openspec/changes/add-commercialization/` | Finance / platform | ACTIVATED |
+| `add-commercialization` | WP10 | V8 needs commercialization evidence for settlement, costs, and budgets to be queryable from runtime. | Existing billing and settlement surfaces can be composed into one controlled commercial operations lane without a new billing engine. | Commercialization route, mutation checks, evidence capture, and org-scoped query coverage pass. | Settlement, billing costs, budgets, workspace, portfolio, compliance, support evidence. | Medium | Keep the existing billing and settlement APIs and hide the commercialization surface. | `openspec/changes/add-commercialization/` | Finance / platform | PASS |
 | `ui-refresh-react-bits` | WP7 | The working surface needs a visual and interaction refresh. | The refreshed UI can improve usability without changing the shell contract. | Browser smoke, visual QA, and accessibility checks pass. | Frontend shell, shared components, design tokens. | Low | Keep the existing shell and remove the refreshed styling layer. | `openspec/changes/ui-refresh-react-bits/` | Frontend / design | ACTIVATED |
 
 ## Status rules
@@ -88,12 +88,13 @@ implementation status separate from release evidence.
 - WP9 Merge Commit: `236a2fe0`
 - Merged-baseline Validation: PASS
 - WP10 OpenSpec: `add-commercialization`
-- WP10 Status: ACTIVATED
+- WP10 Status: PASS
 - WP10 Target: Beta.2
 - WP10 Route: `/v8/commercialization`
 - WP10 Branch: `feature/v8-wp10-commercialization`
 - WP10 Objective: Settlement, costs, and budgets are queryable from runtime.
-- WP10 First POC: SCOPE INTAKE
+- WP10 First POC: PASS
+- WP10 Validation: PASS
 - V7 Backport: FORBIDDEN
 
 ## Related docs
