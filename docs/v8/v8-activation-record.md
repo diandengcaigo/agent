@@ -28,7 +28,8 @@
 | `add-agent-create-wizard` | WP1 | ACTIVATED | `openspec/changes/add-agent-create-wizard/` |
 | `add-diagram-artifacts` | WP2 | ACTIVATED | `openspec/changes/add-diagram-artifacts/` |
 | `add-openai-compatible-custom-provider` | WP3 | ACTIVATED | `openspec/changes/add-openai-compatible-custom-provider/` |
-| `add-organizational-memory-fabric` | WP4 | ACTIVATED | `openspec/changes/add-organizational-memory-fabric/` |
+| `add-organizational-memory-fabric` | WP4 | COMPLETE | `openspec/changes/add-organizational-memory-fabric/` |
+| `add-enterprise-digital-twin` | WP5 | ACTIVATED | `openspec/changes/add-enterprise-digital-twin/` |
 | `add-task-contract-artifact-handoff` | WP2 / WP3 | ACTIVATED | `openspec/changes/add-task-contract-artifact-handoff/` |
 | `enhance-ppt-design-dsl` | WP7 / WP8 | ACTIVATED | `openspec/changes/enhance-ppt-design-dsl/` |
 | `ui-refresh-react-bits` | WP7 | ACTIVATED | `openspec/changes/ui-refresh-react-bits/` |

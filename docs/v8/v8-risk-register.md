@@ -16,6 +16,7 @@ break activation, POC, or the POC-to-alpha transition.
 | UI refresh regression | Medium | Medium | Validate browser smoke and accessibility on the real shell. | Keep the current shell and remove the refresh layer. | Frontend |
 | Validation debt growth | Medium | High | Track baseline validation and block WP1 on regressions. | Hold V8 feature work until the baseline is restored. | QA / release |
 | Production audit drift | High | Low | Keep `pnpm audit --prod` green and track advisories separately. | Block release work only if runtime exposure appears. | Platform / security |
+| Node / Electron SQLite ABI drift | High | Medium | Rebuild native modules before build gates when Electron or Node ABI changes. | Run `pnpm electron:rebuild` and keep build blocked until the native addon is aligned. | Desktop / build tooling |
 
 ## Governance rules
 
