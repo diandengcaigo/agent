@@ -83,6 +83,9 @@ implementation status separate from release evidence.
 - WP9 Target: First POC
 - WP9 Route: `/v8/industry-packs`
 - WP9 Feature Commit: `cb3ad261`
+- WP9 Validation Commit: `a270c30d`
+- WP9 Merge Commit: `236a2fe0`
+- Merged-baseline Validation: PASS
 - V7 Backport: FORBIDDEN
 
 ## Related docs
