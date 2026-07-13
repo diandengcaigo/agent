@@ -19,11 +19,16 @@ describe('v8 feature flags', () => {
     expect(flags.semanticSearch).toBe(false)
     expect(flags.lineage).toBe(false)
     expect(flags.mcp).toBe(false)
+    expect(flags.complianceEnabled).toBe(false)
+    expect(flags.complianceReplay).toBe(false)
+    expect(flags.complianceEvidencePackage).toBe(false)
+    expect(flags.compliancePolicyAuthoring).toBe(false)
     expect(isV8Enabled('memory')).toBe(false)
   })
 
   it('supports explicit environment overrides', () => {
-    process.env.AGENTHUB_V8_FEATURES = 'memory=true,semanticSearch=true,lineage=false'
+    process.env.AGENTHUB_V8_FEATURES =
+      'memory=true,semanticSearch=true,lineage=false,complianceEnabled=true,complianceReplay=true,complianceEvidencePackage=true,compliancePolicyAuthoring=false'
     resetV8FeatureFlags()
 
     const flags = buildV8FeatureFlags()
@@ -31,5 +36,9 @@ describe('v8 feature flags', () => {
     expect(flags.memory).toBe(true)
     expect(flags.semanticSearch).toBe(true)
     expect(flags.lineage).toBe(false)
+    expect(flags.complianceEnabled).toBe(true)
+    expect(flags.complianceReplay).toBe(true)
+    expect(flags.complianceEvidencePackage).toBe(true)
+    expect(flags.compliancePolicyAuthoring).toBe(false)
   })
 })

@@ -8,7 +8,7 @@ const POCS = [
   { id: 'POC-3', title: 'Controlled self-improvement', route: '/v8/poc/sprint-0', note: 'Defer. Trace/Eval → Proposal → Approval → Canary。' },
   { id: 'POC-4', title: 'Organizational memory', route: '/v8/poc/sprint-1', note: 'Keep. 版本、血缘、保留与删除。' },
   { id: 'POC-5', title: 'Enterprise digital twin', route: '/v8/poc/sprint-1', note: 'Defer. 模拟、容量、失败场景和恢复预演。' },
-  { id: 'POC-6', title: 'Continuous compliance', route: '/v8/poc/sprint-1', note: 'Keep. 策略、审计、供应链和证据包。' },
+  { id: 'POC-6', title: 'Continuous compliance', route: '/v8/compliance', note: 'Keep. 策略、审计、供应链、证据包和 replay。' },
 ] as const
 
 const OUTCOME_SUMMARY = [

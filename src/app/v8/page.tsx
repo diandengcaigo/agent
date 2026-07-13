@@ -35,6 +35,7 @@ const FUNCTION_LANES = [
   { id: 'WP3', title: 'Controlled self-improvement', note: 'Live project approvals, rollback, and recovery are wired.', state: 'landed', href: '/v8/improvements' },
   { id: 'WP4', title: 'Organizational memory', note: 'Org-scoped decision and execution memory is exposed through a controlled POC surface.', state: 'preview', href: '/v8/memory' },
   { id: 'WP5', title: 'Enterprise digital twin', note: 'Read-only simulation snapshots and deterministic comparisons are wired.', state: 'preview', href: '/v8/simulation' },
+  { id: 'WP6', title: 'Continuous compliance', note: 'Release-readiness policy packs, findings, and evidence packages are wired.', state: 'preview', href: '/v8/compliance' },
   { id: 'WP7', title: 'Human-agent workspace', note: 'Projects, tasks, approvals, artifacts, and recovery are one workspace.', state: 'landed', href: '/v8/workspace' },
   { id: 'WP8', title: 'Skill evolution', note: 'Skill CRUD, import/export, and usage tracking are live.', state: 'landed', href: '/v8/skills' },
   { id: 'WP9', title: 'Industry packs', note: 'Trusted marketplace, certification, and sovereign data are linked.', state: 'landed', href: '/v8/industry-packs' },
@@ -102,18 +103,18 @@ export default function V8Page() {
         kicker="V8 delivery control center"
         title="把 V8 做成一个"
         titleAccent="runtime validated 的企业操作系统"
-        summary="V8 的 runtime 已经跑通真实 partner path、replay/recovery、settlement query 和 auto routing disable。现在 7 个功能面也已经接到真实服务，不再停留在 deferred 说明卡。"
+        summary="V8 的 runtime 已经跑通真实 partner path、replay/recovery、settlement query 和 auto routing disable。现在 9 个功能面也已经接到真实服务，不再停留在 deferred 说明卡。"
         primaryHref="/v8/docs"
         primaryLabel="Open V8 docs hub"
         secondaryHref="/v8/poc"
         secondaryLabel="Open V8 POC hub"
         metrics={[
           { label: 'Evidence', value: 'validated', hint: 'customer + partner' },
-          { label: 'POCs', value: '8', hint: 'kept and recorded' },
+          { label: 'POCs', value: '9', hint: 'kept and recorded' },
           { label: 'Flags', value: 'runtime on', hint: 'signoff complete' },
         ]}
         sideTitle="Release signals"
-        sideItems={['真实 runtime 验证已完成。', '七个功能工作包已连接到 live surface。', 'GA archive、tag 和 hardening 链已在路径中。']}
+        sideItems={['真实 runtime 验证已完成。', '九个功能工作包已连接到 live surface。', 'GA archive、tag 和 hardening 链已在路径中。']}
         sideStats={[
           { label: 'Baseline', value: 'V8.0.0', hint: 'signed reference' },
           { label: 'Mode', value: 'Validated', hint: 'runtime-backed' },

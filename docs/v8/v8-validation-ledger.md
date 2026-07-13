@@ -48,6 +48,26 @@ functionality is allowed to advance beyond activation.
 | Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
 | ABI Recovery | CONTROLLED | `pnpm rebuild better-sqlite3`, `pnpm electron:rebuild` |
 
+## WP6 First POC validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| OpenSpec Binding | PASS | `openspec/changes/add-continuous-compliance/` |
+| Fixed Policy Pack | PASS | `release-readiness` policy pack in `src/server/v8/compliance/compliance-service.ts` |
+| Deterministic Run | PASS | `src/server/v8/compliance/compliance-service.test.ts` |
+| Policy Evaluation | PASS | `P0 / P1`, tests, security, upgrade, rollback, smoke, sign-off, workspace checks |
+| Evidence Package | PASS | `GET /api/v8/compliance/runs/[id]/package` |
+| Replay Determinism | PASS | `POST /api/v8/compliance/runs/[id]/replay` |
+| Organization Isolation | PASS | org-scoped run lookup and API tests |
+| Authorization | PASS | viewer role blocked on write routes |
+| Feature Flags | PASS | `src/config/v8-features.ts` + Playwright env |
+| Read-only Guarantee | PASS | preview/replay only reads evidence and writes run records |
+| Unit / Integration Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/server/v8/compliance/compliance-service.test.ts src/app/api/v8/compliance/compliance-routes.test.ts` |
+| Targeted E2E | PASS | `pnpm exec playwright test e2e/v8-compliance.spec.ts --reporter=line` |
+| Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | final commit boundary |
+
 ## Gate order
 
 1. Baseline validation
