@@ -721,6 +721,8 @@ const DDL: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_federated_mesh_routes_source_target ON federated_mesh_routes(source_domain_id, target_domain_id)`,
   `CREATE TABLE IF NOT EXISTS settlement_records (
     id TEXT PRIMARY KEY,
+    organization_id TEXT,
+    project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
     mesh_route_id TEXT REFERENCES federated_mesh_routes(id) ON DELETE SET NULL,
     partner_name TEXT NOT NULL,
     usage_window_start_at INTEGER NOT NULL,
@@ -736,8 +738,6 @@ const DDL: string[] = [
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
-  `CREATE INDEX IF NOT EXISTS idx_settlement_records_status_updated ON settlement_records(status, updated_at)`,
-  `CREATE INDEX IF NOT EXISTS idx_settlement_records_partner_window ON settlement_records(partner_name, usage_window_start_at)`,
   `CREATE TABLE IF NOT EXISTS trusted_marketplace_entries (
     id TEXT PRIMARY KEY,
     package_name TEXT NOT NULL,
@@ -874,6 +874,12 @@ function ensureSchema(sqlite: Database.Database): void {
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_code_verifier TEXT`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_tokens TEXT`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_discovery_state TEXT`)
+  safeAlter(sqlite, `ALTER TABLE settlement_records ADD COLUMN organization_id TEXT`)
+  safeAlter(sqlite, `ALTER TABLE settlement_records ADD COLUMN project_id TEXT`)
+
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_settlement_records_org_project_updated ON settlement_records(organization_id, project_id, updated_at)`)
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_settlement_records_status_updated ON settlement_records(status, updated_at)`)
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_settlement_records_partner_window ON settlement_records(partner_name, usage_window_start_at)`)
 }
 
 function safeAlter(sqlite: Database.Database, stmt: string): void {

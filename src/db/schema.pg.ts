@@ -1289,6 +1289,8 @@ export const settlementRecords = pgTable(
   'settlement_records',
   {
     id: text('id').primaryKey(),
+    organizationId: text('organization_id'),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
     meshRouteId: text('mesh_route_id').references(() => federatedMeshRoutes.id, { onDelete: 'set null' }),
     partnerName: text('partner_name').notNull(),
     usageWindowStartAt: integer('usage_window_start_at').notNull(),
@@ -1305,6 +1307,7 @@ export const settlementRecords = pgTable(
     updatedAt: integer('updated_at').notNull(),
   },
   (t) => [
+    index('idx_settlement_records_org_project_updated').on(t.organizationId, t.projectId, t.updatedAt),
     index('idx_settlement_records_status_updated').on(t.status, t.updatedAt),
     index('idx_settlement_records_partner_window').on(t.partnerName, t.usageWindowStartAt),
   ],

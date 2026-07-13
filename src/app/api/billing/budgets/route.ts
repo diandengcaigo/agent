@@ -37,6 +37,16 @@ interface CreateBudgetInput {
   enabled: boolean
 }
 
+interface PatchBudgetInput {
+  id: string
+  projectId?: string
+  name?: string
+  limitMicros?: number
+  period?: 'daily' | 'weekly' | 'monthly' | 'quarterly'
+  alertThreshold?: number
+  enabled?: boolean
+}
+
 // ─── In-memory store ────────────────────────────────────────────────────────
 
 const budgets: Map<string, Budget> = new Map()
@@ -183,5 +193,59 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { success: false, error: message },
       { status: 400 },
     )
+  }
+}
+
+// ─── PATCH /api/billing/budgets ─────────────────────────────────────────────
+
+/**
+ * Update an existing budget.
+ */
+export async function PATCH(request: NextRequest): Promise<NextResponse> {
+  try {
+    const body = await request.json()
+    const obj = body as Record<string, unknown>
+    if (!obj || typeof obj !== 'object' || typeof obj.id !== 'string' || !obj.id.trim()) {
+      return NextResponse.json({ success: false, error: 'Field "id" is required and must be a non-empty string' }, { status: 400 })
+    }
+
+    const input: PatchBudgetInput = {
+      id: obj.id.trim(),
+      projectId: typeof obj.projectId === 'string' ? obj.projectId.trim() : undefined,
+      name: typeof obj.name === 'string' ? obj.name.trim() : undefined,
+      limitMicros: typeof obj.limitMicros === 'number' ? obj.limitMicros : undefined,
+      period: typeof obj.period === 'string' && ['daily', 'weekly', 'monthly', 'quarterly'].includes(obj.period)
+        ? (obj.period as PatchBudgetInput['period'])
+        : undefined,
+      alertThreshold: typeof obj.alertThreshold === 'number' ? obj.alertThreshold : undefined,
+      enabled: typeof obj.enabled === 'boolean' ? obj.enabled : undefined,
+    }
+
+    const current = budgets.get(input.id)
+    if (!current) {
+      return NextResponse.json({ success: false, error: `Budget not found: ${input.id}` }, { status: 404 })
+    }
+
+    const limitMicros = input.limitMicros ?? current.limitMicros
+    const usedMicros = current.usedMicros
+    const updated: Budget = {
+      ...current,
+      projectId: input.projectId ?? current.projectId,
+      name: input.name ?? current.name,
+      limitMicros,
+      limitDisplay: microsToDisplay(limitMicros),
+      usagePercent: limitMicros > 0 ? Math.min(100, (usedMicros / limitMicros) * 100) : 0,
+      period: input.period ?? current.period,
+      alertThreshold: input.alertThreshold ?? current.alertThreshold,
+      enabled: input.enabled ?? current.enabled,
+      updatedAt: Date.now(),
+    }
+
+    budgets.set(updated.id, updated)
+
+    return NextResponse.json({ success: true, budget: updated })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error'
+    return NextResponse.json({ success: false, error: message }, { status: 400 })
   }
 }

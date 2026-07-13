@@ -28,6 +28,8 @@ export type V8FeatureFlag =
   | 'industryPacksInstallation'
   | 'industryPacksUpgrade'
   | 'industryPacksExternalImport'
+  | 'commercializationEnabled'
+  | 'commercializationWrites'
 
 export type V8FeatureFlags = Record<V8FeatureFlag, boolean>
 
@@ -54,6 +56,8 @@ const V8_DEFAULTS: V8FeatureFlags = {
   industryPacksInstallation: false,
   industryPacksUpgrade: false,
   industryPacksExternalImport: false,
+  commercializationEnabled: false,
+  commercializationWrites: false,
 }
 
 export function buildV8FeatureFlags(overrides?: Partial<V8FeatureFlags>): V8FeatureFlags {
