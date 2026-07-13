@@ -14,6 +14,10 @@ export type V8FeatureFlag =
   | 'semanticSearch'
   | 'lineage'
   | 'mcp'
+  | 'complianceEnabled'
+  | 'complianceReplay'
+  | 'complianceEvidencePackage'
+  | 'compliancePolicyAuthoring'
 
 export type V8FeatureFlags = Record<V8FeatureFlag, boolean>
 
@@ -26,6 +30,10 @@ const V8_DEFAULTS: V8FeatureFlags = {
   semanticSearch: false,
   lineage: false,
   mcp: false,
+  complianceEnabled: false,
+  complianceReplay: false,
+  complianceEvidencePackage: false,
+  compliancePolicyAuthoring: false,
 }
 
 export function buildV8FeatureFlags(overrides?: Partial<V8FeatureFlags>): V8FeatureFlags {

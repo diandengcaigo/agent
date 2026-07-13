@@ -42,6 +42,17 @@ export default defineConfig({
     env: {
       ...process.env,
       AGENTHUB_DATA_DIR: E2E_DATA_DIR,
+      AGENTHUB_V8_FEATURES: [
+        process.env.AGENTHUB_V8_FEATURES,
+        'complianceEnabled=true',
+        'complianceReplay=true',
+        'complianceEvidencePackage=true',
+        'compliancePolicyAuthoring=false',
+      ]
+        .filter(Boolean)
+        .join(','),
+      AGENTHUB_COMPLIANCE_WORKSPACE_CLEAN: 'true',
+      AGENTHUB_COMPLIANCE_DIFF_CHECK_PASS: 'true',
       AUTH_SECRET: 'agenthub-e2e-auth-secret',
       NEXTAUTH_SECRET: 'agenthub-e2e-auth-secret',
       // The deterministic suite exercises dense local UI polling. Provider smoke

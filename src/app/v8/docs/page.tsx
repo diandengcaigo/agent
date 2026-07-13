@@ -199,16 +199,17 @@ export default function V8DocsPage() {
             </p>
           </div>
 
-          <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {[
-              ['/v8/improvements', 'Controlled self-improvement'],
-              ['/v8/memory', 'Organizational memory'],
-              ['/v8/simulation', 'Enterprise digital twin'],
-              ['/v8/workspace', 'Human-agent workspace'],
-              ['/v8/skills', 'Skill evolution'],
-              ['/v8/industry-packs', 'Industry packs'],
-              ['/v8/commercialization', 'Commercialization'],
-            ].map(([href, label]) => (
+              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {[
+                  ['/v8/improvements', 'Controlled self-improvement'],
+                  ['/v8/memory', 'Organizational memory'],
+                  ['/v8/simulation', 'Enterprise digital twin'],
+                  ['/v8/compliance', 'Continuous compliance'],
+                  ['/v8/workspace', 'Human-agent workspace'],
+                  ['/v8/skills', 'Skill evolution'],
+                  ['/v8/industry-packs', 'Industry packs'],
+                  ['/v8/commercialization', 'Commercialization'],
+                ].map(([href, label]) => (
               <Link key={href} href={href} className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10">
                 {label}
               </Link>
