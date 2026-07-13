@@ -1,0 +1,7 @@
+- [ ] 1. Add the organizational memory domain model, status states, and lineage metadata.
+- [ ] 2. Implement org-scoped write, search, revision, conflict, and deletion services.
+- [ ] 3. Enforce permission filtering before retrieval results are ranked or returned.
+- [ ] 4. Add `/v8/memory` and `/api/v8/memory` surfaces for the first POC.
+- [ ] 5. Add feature flags and default-off controls for the memory fabric.
+- [ ] 6. Add focused unit, integration, and browser tests.
+- [ ] 7. Update V8 docs, ledger, and release notes with the new WP4 binding.
