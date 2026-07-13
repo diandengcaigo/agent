@@ -35,6 +35,19 @@ functionality is allowed to advance beyond activation.
 - Dev-only and build-tooling advisories may be tracked, but they do not block V8 activation when production audit is clean.
 - Any regression in typecheck, lint, tests, build, or Playwright is a stop sign before WP1.
 
+## WP5 First POC validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| Simulation Mode | READ-ONLY | `/v8/simulation` reads from project workspace snapshots only. |
+| Organization Isolation | PASS | Snapshot capture and result lookup are organization-scoped. |
+| Deterministic Execution | PASS | `src/server/v8/simulation/simulation-service.test.ts` |
+| Baseline Comparison | PASS | `/v8/simulation` result comparison panel |
+| Targeted Unit Test | PASS | `pnpm exec vitest run src/server/v8/simulation/simulation-service.test.ts` |
+| Targeted E2E | PASS | `pnpm exec playwright test e2e/v8-simulation.spec.ts --reporter=line` |
+| Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
+| ABI Recovery | CONTROLLED | `pnpm rebuild better-sqlite3`, `pnpm electron:rebuild` |
+
 ## Gate order
 
 1. Baseline validation

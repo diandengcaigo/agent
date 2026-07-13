@@ -24,6 +24,7 @@ break activation, POC, or the POC-to-alpha transition.
 - Each risk must have a named owner and a fallback path.
 - The register is updated when evidence changes, not when wishful planning changes.
 - P0 and P1 risks override all lower-priority work.
+- `better-sqlite3` ABI drift is open but controlled; it is not a release blocker for WP5 merge, but it must be hardened before Beta / RC by keeping `pnpm rebuild better-sqlite3` and `pnpm electron:rebuild` in the gate sequence or replacing the manual step with a deterministic script.
 
 ## Related docs
 
