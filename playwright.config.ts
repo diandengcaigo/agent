@@ -53,6 +53,7 @@ export default defineConfig({
         'workspaceArtifacts=true',
         'workspaceRecovery=true',
         'workspaceTimeline=true',
+        'skillsEnabled=true',
       ]
         .filter(Boolean)
         .join(','),

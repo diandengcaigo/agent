@@ -89,6 +89,21 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |
 
+## WP8 First POC validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| OpenSpec Binding | PASS | `openspec/changes/add-skill-evolution/` |
+| Default-off Route Gate | PASS | `/v8/skills` renders a locked gate when `v8.skills.enabled` is off. |
+| Registry Surface | PASS | Live skill registry cards and management actions are rendered when the flag is on. |
+| Management-console Dependency | PASS | The skills surface reuses the existing management editor and registry operations. |
+| Feature Flags | PASS | `src/config/v8-features.ts` + `playwright.config.ts` |
+| Unit Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/app/v8/skills/page.test.tsx` |
+| Targeted E2E | PASS | `pnpm exec playwright test e2e/v8-skills.spec.ts --reporter=line` |
+| Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | final commit boundary |
+
 ## Gate order
 
 1. Baseline validation

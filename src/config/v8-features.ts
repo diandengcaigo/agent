@@ -23,6 +23,7 @@ export type V8FeatureFlag =
   | 'workspaceArtifacts'
   | 'workspaceRecovery'
   | 'workspaceTimeline'
+  | 'skillsEnabled'
 
 export type V8FeatureFlags = Record<V8FeatureFlag, boolean>
 
@@ -44,6 +45,7 @@ const V8_DEFAULTS: V8FeatureFlags = {
   workspaceArtifacts: false,
   workspaceRecovery: false,
   workspaceTimeline: false,
+  skillsEnabled: false,
 }
 
 export function buildV8FeatureFlags(overrides?: Partial<V8FeatureFlags>): V8FeatureFlags {
