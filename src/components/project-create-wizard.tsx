@@ -27,15 +27,27 @@ const AUTONOMY_LABELS: Record<number, { label: string; description: string }> = 
   3: { label: '高自动化', description: 'AI 自动规划和执行，你只需关注最终结果和关键决策。' },
 }
 
-export function ProjectCreateWizard({ conversations }: { conversations: ConversationOption[] }) {
+export function ProjectCreateWizard({
+  conversations,
+  initialName = '',
+  initialGoal = '',
+  initialStylePreference = '',
+  initialAcceptanceCriteria = '',
+}: {
+  conversations: ConversationOption[]
+  initialName?: string
+  initialGoal?: string
+  initialStylePreference?: string
+  initialAcceptanceCriteria?: string
+}) {
   const router = useRouter()
 
   // --- Simplified form fields ---
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName)
   const [projectType, setProjectType] = useState('todo-app')
-  const [goal, setGoal] = useState('')
-  const [stylePreference, setStylePreference] = useState('')
-  const [acceptanceCriteria, setAcceptanceCriteria] = useState('')
+  const [goal, setGoal] = useState(initialGoal)
+  const [stylePreference, setStylePreference] = useState(initialStylePreference)
+  const [acceptanceCriteria, setAcceptanceCriteria] = useState(initialAcceptanceCriteria)
   const [autonomyLevel, setAutonomyLevel] = useState(1)
   const [primaryConversationId, setPrimaryConversationId] = useState('')
   const [riskConfirmed, setRiskConfirmed] = useState(false)

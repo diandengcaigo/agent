@@ -104,6 +104,25 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |
 
+## WP9 First POC validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| OpenSpec Binding | PASS | `openspec/changes/add-industry-packs/` |
+| Built-in Pack Catalog | PASS | `/v8/industry-packs` and `/v8/industry-packs/[slug]` |
+| Manifest and Checksum | PASS | `src/server/v8/industry-packs/industry-pack-service.ts` |
+| Compatibility and Permission Review | PASS | `validateIndustryPackInstallation()` |
+| Install / Activate / Deactivate / Uninstall | PASS | `src/app/api/v8/industry-packs/[slug]/*/route.ts` |
+| Lineage and Provenance | PASS | installation record hashes, evidence refs, and component refs |
+| Org / Auth Boundaries | PASS | org-scoped installation lookup and role-gated mutation routes |
+| Project Template Dependency | PASS | `/projects/new?template=software-delivery-pack` |
+| Approval Profile Dependency | PASS | built-in pack manifest components |
+| Feature Flag Gate | PASS | `src/app/v8/industry-packs/page.test.tsx` |
+| Unit / API / E2E Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/app/v8/industry-packs/page.test.tsx src/server/v8/industry-packs/industry-pack-service.test.ts src/app/api/v8/industry-packs/industry-packs-routes.test.ts`, `pnpm exec playwright test e2e/v8-industry-packs.spec.ts --config=playwright.v8.config.ts --reporter=line` |
+| Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | final commit boundary |
+
 ## Gate order
 
 1. Baseline validation

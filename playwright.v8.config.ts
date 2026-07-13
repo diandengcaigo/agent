@@ -6,7 +6,7 @@ export const E2E_DATA_DIR = path.resolve('.agenthub-data-e2e')
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: /v8-federation-runtime\.spec\.ts/,
+  testMatch: /v8-(federation-runtime|industry-packs)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
@@ -40,6 +40,21 @@ export default defineConfig({
       ...process.env,
       PORT: '3100',
       AGENTHUB_DATA_DIR: E2E_DATA_DIR,
+      AGENTHUB_V8_FEATURES: [
+        process.env.AGENTHUB_V8_FEATURES,
+        'workspaceEnabled=true',
+        'workspaceApprovals=true',
+        'workspaceArtifacts=true',
+        'workspaceRecovery=true',
+        'workspaceTimeline=true',
+        'skillsEnabled=true',
+        'industryPacksEnabled=true',
+        'industryPacksInstallation=true',
+        'industryPacksUpgrade=false',
+        'industryPacksExternalImport=false',
+      ]
+        .filter(Boolean)
+        .join(','),
     },
   },
 })

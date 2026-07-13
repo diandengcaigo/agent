@@ -29,12 +29,16 @@ describe('v8 feature flags', () => {
     expect(flags.workspaceRecovery).toBe(false)
     expect(flags.workspaceTimeline).toBe(false)
     expect(flags.skillsEnabled).toBe(false)
+    expect(flags.industryPacksEnabled).toBe(false)
+    expect(flags.industryPacksInstallation).toBe(false)
+    expect(flags.industryPacksUpgrade).toBe(false)
+    expect(flags.industryPacksExternalImport).toBe(false)
     expect(isV8Enabled('memory')).toBe(false)
   })
 
   it('supports explicit environment overrides', () => {
     process.env.AGENTHUB_V8_FEATURES =
-      'memory=true,semanticSearch=true,lineage=false,complianceEnabled=true,complianceReplay=true,complianceEvidencePackage=true,compliancePolicyAuthoring=false,workspaceEnabled=true,workspaceApprovals=true,workspaceArtifacts=true,workspaceRecovery=true,workspaceTimeline=true,skillsEnabled=true'
+      'memory=true,semanticSearch=true,lineage=false,complianceEnabled=true,complianceReplay=true,complianceEvidencePackage=true,compliancePolicyAuthoring=false,workspaceEnabled=true,workspaceApprovals=true,workspaceArtifacts=true,workspaceRecovery=true,workspaceTimeline=true,skillsEnabled=true,industryPacksEnabled=true,industryPacksInstallation=true,industryPacksUpgrade=false,industryPacksExternalImport=false'
     resetV8FeatureFlags()
 
     const flags = buildV8FeatureFlags()
@@ -52,5 +56,9 @@ describe('v8 feature flags', () => {
     expect(flags.workspaceRecovery).toBe(true)
     expect(flags.workspaceTimeline).toBe(true)
     expect(flags.skillsEnabled).toBe(true)
+    expect(flags.industryPacksEnabled).toBe(true)
+    expect(flags.industryPacksInstallation).toBe(true)
+    expect(flags.industryPacksUpgrade).toBe(false)
+    expect(flags.industryPacksExternalImport).toBe(false)
   })
 })
