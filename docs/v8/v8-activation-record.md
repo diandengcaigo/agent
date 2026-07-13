@@ -33,7 +33,7 @@
 | `add-continuous-compliance` | WP6 | ACTIVATED | `openspec/changes/add-continuous-compliance/` |
 | `add-human-agent-workspace` | WP7 | ACTIVATED | `openspec/changes/add-human-agent-workspace/` |
 | `add-task-contract-artifact-handoff` | WP2 / WP3 | ACTIVATED | `openspec/changes/add-task-contract-artifact-handoff/` |
-| `enhance-ppt-design-dsl` | WP7 / WP8 | ACTIVATED | `openspec/changes/enhance-ppt-design-dsl/` |
+| `enhance-ppt-design-dsl` | WP7 | ACTIVATED | `openspec/changes/enhance-ppt-design-dsl/` |
 | `ui-refresh-react-bits` | WP7 | ACTIVATED | `openspec/changes/ui-refresh-react-bits/` |
 
 ## Baseline gates
@@ -65,6 +65,19 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - `add-human-agent-workspace` is the primary WP7 OpenSpec change.
 - Target stage: `Alpha`.
 - Source: inferred from the V8 execution sequence, so this remains provisional until Alpha planning is frozen.
+
+## WP8 scope intake note
+
+- `add-skill-evolution` is the primary WP8 OpenSpec change.
+- Target stage: `Alpha`.
+- Source: inferred from the V8 execution sequence, so this remains provisional until Alpha planning is frozen.
+- Recommended branch: `feature/v8-wp8-skills`.
+- Objective: skill CRUD, import / export, and usage tracking are first-class.
+- POC core loop: open the skill surface, inspect the registry, edit or import a skill, verify usage metadata, and reuse the existing prompt renderer.
+- Preferred reuse: `/v8/skills`, `/api/agent-skills`, `skill-service`, management console, builtin skill registry.
+- Dependencies: existing agent registry, auth / RBAC, import / export services, usage counters, prompt rendering.
+- Explicitly out of scope: new skill runtime, marketplace, cross-org sharing, mobile parity, V9 backport.
+- V7 backport: `FORBIDDEN`.
 
 ## Related docs
 
