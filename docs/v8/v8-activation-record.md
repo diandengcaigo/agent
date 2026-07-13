@@ -88,6 +88,20 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - V7 backport: `FORBIDDEN`.
 - Explicitly not yet confirmed: objective, target stage, and preferred reuse.
 
+## WP10 scope intake note
+
+- `add-commercialization` is the primary WP10 OpenSpec change.
+- Recommended branch: `feature/v8-wp10-commercialization`.
+- Objective: settlement, costs, and budgets are queryable from runtime.
+- Target stage: `beta.2`.
+- Source: inferred from the V8 execution sequence and the commercial readiness lane.
+- Status: `PROVISIONAL`.
+- POC core loop: open the commercialization surface, inspect settlement / cost / budget state, create or update commercial records with confirmation, and preserve evidence lineage.
+- Preferred reuse: WP1 Workforce, WP2 Portfolio, WP6 Compliance, WP7 Workspace, WP8 Skills, WP9 Industry Pack Runtime, and the existing billing / settlement APIs.
+- Dependencies: settlement records, billing costs, budgets, org / RBAC, workspace review, support evidence, compliance gates.
+- Explicitly out of scope: new payment processor, invoicing engine, marketplace, solution-pack runtime, and V7 backport.
+- V7 backport: `FORBIDDEN`.
+
 ## Related docs
 
 - [`docs/v8/v8-master-execution-plan.md`](./v8-master-execution-plan.md)
