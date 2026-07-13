@@ -79,6 +79,15 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - Explicitly out of scope: new skill runtime, marketplace, cross-org sharing, mobile parity, V9 backport.
 - V7 backport: `FORBIDDEN`.
 
+## WP9 scope intake note
+
+- `add-industry-packs` is the primary WP9 OpenSpec change.
+- Recommended branch: `feature/v8-wp9-industry-packs`.
+- Objective source: derived during WP9 scope intake, so this remains provisional until the scope is confirmed.
+- Status: `PROVISIONAL`.
+- V7 backport: `FORBIDDEN`.
+- Explicitly not yet confirmed: objective, target stage, and preferred reuse.
+
 ## Related docs
 
 - [`docs/v8/v8-master-execution-plan.md`](./v8-master-execution-plan.md)
