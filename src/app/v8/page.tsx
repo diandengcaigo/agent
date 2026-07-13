@@ -33,6 +33,7 @@ const GOALS = [
 const FUNCTION_LANES = [
   { id: 'WP2', title: 'Goal-to-portfolio orchestration', note: 'Goal clusters, synthetic program lanes, project DAG, and task execution are wired.', state: 'landed', href: '/v8/portfolio' },
   { id: 'WP3', title: 'Controlled self-improvement', note: 'Live project approvals, rollback, and recovery are wired.', state: 'landed', href: '/v8/improvements' },
+  { id: 'WP4', title: 'Organizational memory', note: 'Org-scoped decision and execution memory is exposed through a controlled POC surface.', state: 'preview', href: '/v8/memory' },
   { id: 'WP5', title: 'Enterprise digital twin', note: 'Protocol lab, routing, policy, and finance are queryable.', state: 'landed', href: '/v8/digital-twin' },
   { id: 'WP7', title: 'Human-agent workspace', note: 'Projects, tasks, approvals, artifacts, and recovery are one workspace.', state: 'landed', href: '/v8/workspace' },
   { id: 'WP8', title: 'Skill evolution', note: 'Skill CRUD, import/export, and usage tracking are live.', state: 'landed', href: '/v8/skills' },
@@ -82,9 +83,12 @@ const CLOSEOUT_LANES = [
   { title: 'GA tag', value: 'v8.0.0', note: '把最终发布锚点固定成不可变标签。', href: '/v8/docs/ga-tag' },
 ] as const
 
-function stateClass(status: 'ready' | 'pending' | 'landed') {
+function stateClass(status: 'ready' | 'pending' | 'landed' | 'preview') {
   if (status === 'landed') {
     return 'border-cyan-400/30 bg-cyan-500/10 text-cyan-200'
+  }
+  if (status === 'preview') {
+    return 'border-sky-400/30 bg-sky-500/10 text-sky-200'
   }
   return status === 'ready'
     ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
@@ -105,7 +109,7 @@ export default function V8Page() {
         secondaryLabel="Open V8 POC hub"
         metrics={[
           { label: 'Evidence', value: 'validated', hint: 'customer + partner' },
-          { label: 'POCs', value: '7', hint: 'kept and recorded' },
+          { label: 'POCs', value: '8', hint: 'kept and recorded' },
           { label: 'Flags', value: 'runtime on', hint: 'signoff complete' },
         ]}
         sideTitle="Release signals"

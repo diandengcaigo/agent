@@ -1,9 +1,8 @@
 /**
  * V8 Feature Flag 配置
  *
- * V8 进入实施阶段后，仍然保留受控释放边界。
- * 所有 V8 flags 默认关闭，通过环境变量 `AGENTHUB_V8_FEATURES`
- * 按需显式开启，避免把 POC 误标为正式发布能力。
+ * V8 POC 能力默认关闭，通过环境变量 `AGENTHUB_V8_FEATURES`
+ * 显式开启，避免把实验能力误写成正式发布能力。
  */
 
 export type V8FeatureFlag =
@@ -11,6 +10,10 @@ export type V8FeatureFlag =
   | 'evaluation'
   | 'canary'
   | 'temporalPoc'
+  | 'memory'
+  | 'semanticSearch'
+  | 'lineage'
+  | 'mcp'
 
 export type V8FeatureFlags = Record<V8FeatureFlag, boolean>
 
@@ -19,6 +22,10 @@ const V8_DEFAULTS: V8FeatureFlags = {
   evaluation: false,
   canary: false,
   temporalPoc: false,
+  memory: false,
+  semanticSearch: false,
+  lineage: false,
+  mcp: false,
 }
 
 export function buildV8FeatureFlags(overrides?: Partial<V8FeatureFlags>): V8FeatureFlags {
