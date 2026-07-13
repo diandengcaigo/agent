@@ -68,6 +68,27 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |
 
+## WP7 First POC validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| Unified Workspace Route | PASS | `/v8/workspace` |
+| Project / Goal / Task / Dependency Context | PASS | `src/app/v8/workspace/page.tsx` |
+| Human / Agent Assignment | PASS | `src/server/v8/workspace/workspace-service.ts` |
+| Approvals Integration | PASS | `src/app/api/v8/workspace/route.ts` |
+| Artifact Integration | PASS | `src/app/v8/workspace/page.tsx` |
+| Recovery Integration | PASS | `src/server/v8/workspace/workspace-service.ts` |
+| Unified Timeline | PASS | `src/server/v8/workspace/workspace-service.ts` |
+| Organization Isolation | PASS | route context resolution + org-scoped workspace lookup |
+| Authorization | PASS | controlled route gate and role-aware review visibility |
+| Feature Flags | PASS | `src/config/v8-features.ts` + Playwright env |
+| No Parallel Runtime | PASS | read-only composition over existing services |
+| Unit / API Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/server/v8/workspace/workspace-service.test.ts src/app/api/v8/workspace/route.test.ts` |
+| Targeted E2E | PASS | `pnpm exec playwright test e2e/v8-workspace.spec.ts --reporter=line` |
+| Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | final commit boundary |
+
 ## Gate order
 
 1. Baseline validation
