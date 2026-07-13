@@ -82,6 +82,7 @@ implementation status separate from release evidence.
 - WP9 Status: COMPLETE
 - WP9 Target: First POC
 - WP9 Route: `/v8/industry-packs`
+- WP9 Feature Commit: `cb3ad261`
 - V7 Backport: FORBIDDEN
 
 ## Related docs

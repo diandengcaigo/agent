@@ -117,7 +117,8 @@ functionality is allowed to advance beyond activation.
 | Org / Auth Boundaries | PASS | org-scoped installation lookup and role-gated mutation routes |
 | Project Template Dependency | PASS | `/projects/new?template=software-delivery-pack` |
 | Approval Profile Dependency | PASS | built-in pack manifest components |
-| Unit / API / E2E Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/server/v8/industry-packs/industry-pack-service.test.ts src/app/api/v8/industry-packs/industry-packs-routes.test.ts`, `pnpm exec playwright test e2e/v8-federation-runtime.spec.ts --reporter=line` |
+| Feature Flag Gate | PASS | `src/app/v8/industry-packs/page.test.tsx` |
+| Unit / API / E2E Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/app/v8/industry-packs/page.test.tsx src/server/v8/industry-packs/industry-pack-service.test.ts src/app/api/v8/industry-packs/industry-packs-routes.test.ts`, `pnpm exec playwright test e2e/v8-industry-packs.spec.ts --config=playwright.v8.config.ts --reporter=line` |
 | Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |

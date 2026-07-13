@@ -6,7 +6,7 @@ export const E2E_DATA_DIR = path.resolve('.agenthub-data-e2e')
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: /v8-federation-runtime\.spec\.ts/,
+  testMatch: /v8-(federation-runtime|industry-packs)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
