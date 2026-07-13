@@ -23,12 +23,17 @@ describe('v8 feature flags', () => {
     expect(flags.complianceReplay).toBe(false)
     expect(flags.complianceEvidencePackage).toBe(false)
     expect(flags.compliancePolicyAuthoring).toBe(false)
+    expect(flags.workspaceEnabled).toBe(false)
+    expect(flags.workspaceApprovals).toBe(false)
+    expect(flags.workspaceArtifacts).toBe(false)
+    expect(flags.workspaceRecovery).toBe(false)
+    expect(flags.workspaceTimeline).toBe(false)
     expect(isV8Enabled('memory')).toBe(false)
   })
 
   it('supports explicit environment overrides', () => {
     process.env.AGENTHUB_V8_FEATURES =
-      'memory=true,semanticSearch=true,lineage=false,complianceEnabled=true,complianceReplay=true,complianceEvidencePackage=true,compliancePolicyAuthoring=false'
+      'memory=true,semanticSearch=true,lineage=false,complianceEnabled=true,complianceReplay=true,complianceEvidencePackage=true,compliancePolicyAuthoring=false,workspaceEnabled=true,workspaceApprovals=true,workspaceArtifacts=true,workspaceRecovery=true,workspaceTimeline=true'
     resetV8FeatureFlags()
 
     const flags = buildV8FeatureFlags()
@@ -40,5 +45,10 @@ describe('v8 feature flags', () => {
     expect(flags.complianceReplay).toBe(true)
     expect(flags.complianceEvidencePackage).toBe(true)
     expect(flags.compliancePolicyAuthoring).toBe(false)
+    expect(flags.workspaceEnabled).toBe(true)
+    expect(flags.workspaceApprovals).toBe(true)
+    expect(flags.workspaceArtifacts).toBe(true)
+    expect(flags.workspaceRecovery).toBe(true)
+    expect(flags.workspaceTimeline).toBe(true)
   })
 })
