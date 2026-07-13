@@ -48,6 +48,11 @@ export default defineConfig({
         'complianceReplay=true',
         'complianceEvidencePackage=true',
         'compliancePolicyAuthoring=false',
+        'workspaceEnabled=true',
+        'workspaceApprovals=true',
+        'workspaceArtifacts=true',
+        'workspaceRecovery=true',
+        'workspaceTimeline=true',
       ]
         .filter(Boolean)
         .join(','),

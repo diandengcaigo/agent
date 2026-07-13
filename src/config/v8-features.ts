@@ -18,6 +18,11 @@ export type V8FeatureFlag =
   | 'complianceReplay'
   | 'complianceEvidencePackage'
   | 'compliancePolicyAuthoring'
+  | 'workspaceEnabled'
+  | 'workspaceApprovals'
+  | 'workspaceArtifacts'
+  | 'workspaceRecovery'
+  | 'workspaceTimeline'
 
 export type V8FeatureFlags = Record<V8FeatureFlag, boolean>
 
@@ -34,6 +39,11 @@ const V8_DEFAULTS: V8FeatureFlags = {
   complianceReplay: false,
   complianceEvidencePackage: false,
   compliancePolicyAuthoring: false,
+  workspaceEnabled: false,
+  workspaceApprovals: false,
+  workspaceArtifacts: false,
+  workspaceRecovery: false,
+  workspaceTimeline: false,
 }
 
 export function buildV8FeatureFlags(overrides?: Partial<V8FeatureFlags>): V8FeatureFlags {
