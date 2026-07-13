@@ -74,6 +74,8 @@ implementation status separate from release evidence.
 - WP8 Status: COMPLETE
 - WP8 Target: First POC
 - WP8 Route: `/v8/skills`
+- WP8 Merge Commit: `0191c98c`
+- WP8 Merged-baseline Validation: PASS
 - V7 Backport: FORBIDDEN
 
 ## Related docs
