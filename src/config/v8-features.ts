@@ -24,6 +24,10 @@ export type V8FeatureFlag =
   | 'workspaceRecovery'
   | 'workspaceTimeline'
   | 'skillsEnabled'
+  | 'industryPacksEnabled'
+  | 'industryPacksInstallation'
+  | 'industryPacksUpgrade'
+  | 'industryPacksExternalImport'
 
 export type V8FeatureFlags = Record<V8FeatureFlag, boolean>
 
@@ -46,6 +50,10 @@ const V8_DEFAULTS: V8FeatureFlags = {
   workspaceRecovery: false,
   workspaceTimeline: false,
   skillsEnabled: false,
+  industryPacksEnabled: false,
+  industryPacksInstallation: false,
+  industryPacksUpgrade: false,
+  industryPacksExternalImport: false,
 }
 
 export function buildV8FeatureFlags(overrides?: Partial<V8FeatureFlags>): V8FeatureFlags {

@@ -321,8 +321,8 @@ test.describe('V8 federation runtime gate', () => {
     await page.goto('/v8/self-improvement')
     await expect(page.getByRole('heading', { name: /Controlled self-improvement/i })).toBeVisible()
     await expect(page.getByText('V8 Federation Runtime Validation', { exact: true }).first()).toBeVisible()
-    await expect(page.locator('a[href="/projects"]')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Launch project' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open project workspace' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Inspect projects' })).toBeVisible()
 
     await page.goto('/v8/digital-twin')
     await expect(page.getByRole('heading', { name: /Enterprise digital twin/i })).toBeVisible()
@@ -334,8 +334,8 @@ test.describe('V8 federation runtime gate', () => {
     await page.goto('/v8/workspace')
     await expect(page.getByRole('heading', { name: /Human-agent workspace/i })).toBeVisible()
     await expect(page.getByText('V8 Federation Runtime Validation', { exact: true }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create task' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create approval' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open projects' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open project', exact: true })).toBeVisible()
 
     await page.goto('/v8/skills')
     await expect(page.getByRole('heading', { name: /Skill evolution/i })).toBeVisible()
@@ -345,10 +345,50 @@ test.describe('V8 federation runtime gate', () => {
 
     await page.goto('/v8/industry-packs')
     await expect(page.getByRole('heading', { name: /Industry packs/i })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Trusted marketplace', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create trust domain' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create connection' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create route' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Built-in industry pack', exact: true })).toBeVisible()
+    await expect(page.getByText('Software Delivery Pack', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Validate', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Install', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Activate', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Uninstall', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Create project', exact: true })).toBeVisible()
+
+    const packs = await getJson<{
+      catalog: Array<{ slug: string; name: string }>
+      installations: Array<{ installation: { status: string } }>
+    }>(page, '/api/v8/industry-packs')
+    expect(packs.catalog[0]?.slug).toBe('software-delivery-pack')
+
+    const installationBefore = await postJson<{
+      installation: { installation: { status: string; installedBy: string } }
+    }>(page, '/api/v8/industry-packs/software-delivery-pack/install', {
+      installedBy: 'v8-runtime-validation',
+    })
+    expect(installationBefore.installation.installation.status).toBe('installed')
+    expect(installationBefore.installation.installation.installedBy).toBe('v8-runtime-validation')
+
+    const activated = await postJson<{
+      installation: { installation: { status: string } }
+    }>(page, '/api/v8/industry-packs/software-delivery-pack/activate', {})
+    expect(activated.installation.installation.status).toBe('active')
+
+    const detail = await getJson<{
+      pack: { slug: string }
+      installation: { installation: { status: string } } | null
+    }>(page, '/api/v8/industry-packs/software-delivery-pack')
+    expect(detail.pack.slug).toBe('software-delivery-pack')
+    expect(detail.installation?.installation.status).toBe('active')
+
+    const deactivated = await postJson<{
+      installation: { installation: { status: string } }
+    }>(page, '/api/v8/industry-packs/software-delivery-pack/deactivate', {})
+    expect(deactivated.installation.installation.status).toBe('inactive')
+
+    const uninstalled = await postJson<{
+      installation: { installation: { status: string } }
+    }>(page, '/api/v8/industry-packs/software-delivery-pack/uninstall', {})
+    expect(uninstalled.installation.installation.status).toBe('uninstalled')
 
     await page.goto('/v8/commercialization')
     await expect(page.getByRole('heading', { name: /Commercialization/i })).toBeVisible()

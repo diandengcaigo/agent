@@ -54,6 +54,10 @@ export default defineConfig({
         'workspaceRecovery=true',
         'workspaceTimeline=true',
         'skillsEnabled=true',
+        'industryPacksEnabled=true',
+        'industryPacksInstallation=true',
+        'industryPacksUpgrade=false',
+        'industryPacksExternalImport=false',
       ]
         .filter(Boolean)
         .join(','),

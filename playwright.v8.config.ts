@@ -40,6 +40,21 @@ export default defineConfig({
       ...process.env,
       PORT: '3100',
       AGENTHUB_DATA_DIR: E2E_DATA_DIR,
+      AGENTHUB_V8_FEATURES: [
+        process.env.AGENTHUB_V8_FEATURES,
+        'workspaceEnabled=true',
+        'workspaceApprovals=true',
+        'workspaceArtifacts=true',
+        'workspaceRecovery=true',
+        'workspaceTimeline=true',
+        'skillsEnabled=true',
+        'industryPacksEnabled=true',
+        'industryPacksInstallation=true',
+        'industryPacksUpgrade=false',
+        'industryPacksExternalImport=false',
+      ]
+        .filter(Boolean)
+        .join(','),
     },
   },
 })

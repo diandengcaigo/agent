@@ -1180,6 +1180,8 @@ export type SettlementRecordRow = typeof settlementRecords.$inferSelect
 export type SettlementRecordInsert = typeof settlementRecords.$inferInsert
 export type TrustedMarketplaceEntryRow = typeof trustedMarketplaceEntries.$inferSelect
 export type TrustedMarketplaceEntryInsert = typeof trustedMarketplaceEntries.$inferInsert
+export type IndustryPackInstallationRow = typeof industryPackInstallations.$inferSelect
+export type IndustryPackInstallationInsert = typeof industryPackInstallations.$inferInsert
 export type SovereignDataPolicyRow = typeof sovereignDataPolicies.$inferSelect
 export type SovereignDataPolicyInsert = typeof sovereignDataPolicies.$inferInsert
 export type MultiClusterSiteRow = typeof multiClusterSites.$inferSelect
@@ -1329,6 +1331,38 @@ export const trustedMarketplaceEntries = pgTable(
     index('idx_trusted_marketplace_signature_updated').on(t.signatureStatus, t.updatedAt),
     index('idx_trusted_marketplace_certification_updated').on(t.certificationStatus, t.updatedAt),
     index('idx_trusted_marketplace_revocation_updated').on(t.revocationStatus, t.updatedAt),
+  ],
+)
+
+export const industryPackInstallations = pgTable(
+  'industry_pack_installations',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    packId: text('pack_id').notNull(),
+    packSlug: text('pack_slug').notNull(),
+    packName: text('pack_name').notNull(),
+    packVersion: text('pack_version').notNull(),
+    status: text('status').notNull().default('validated'),
+    installedBy: text('installed_by').notNull(),
+    installedAt: integer('installed_at').notNull(),
+    activatedAt: integer('activated_at'),
+    deactivatedAt: integer('deactivated_at'),
+    uninstalledAt: integer('uninstalled_at'),
+    manifestHash: text('manifest_hash').notNull(),
+    checksum: text('checksum').notNull(),
+    componentRefs: jsonb('component_refs').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    sourceRefs: jsonb('source_refs').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    evidenceRef: text('evidence_ref').notNull(),
+    installationPlan: text('installation_plan').notNull(),
+    notes: text('notes'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_industry_pack_installations_org_updated').on(t.organizationId, t.updatedAt),
+    index('idx_industry_pack_installations_pack_version').on(t.packSlug, t.packVersion),
+    uniqueIndex('uq_industry_pack_installations_org_pack').on(t.organizationId, t.packSlug, t.packVersion),
   ],
 )
 
