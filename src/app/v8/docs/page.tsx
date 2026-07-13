@@ -203,7 +203,7 @@ export default function V8DocsPage() {
             {[
               ['/v8/improvements', 'Controlled self-improvement'],
               ['/v8/memory', 'Organizational memory'],
-              ['/v8/digital-twin', 'Enterprise digital twin'],
+              ['/v8/simulation', 'Enterprise digital twin'],
               ['/v8/workspace', 'Human-agent workspace'],
               ['/v8/skills', 'Skill evolution'],
               ['/v8/industry-packs', 'Industry packs'],

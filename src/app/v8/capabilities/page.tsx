@@ -8,7 +8,7 @@ const WORK_PACKAGES = [
   { id: 'WP2', title: 'Goal-to-portfolio orchestration', stage: 'POC', route: '/v8/portfolio', state: 'live POC' },
   { id: 'WP3', title: 'Controlled self-improvement', stage: 'Runtime', route: '/v8/improvements', state: 'landed' },
   { id: 'WP4', title: 'Organizational memory', stage: 'POC', route: '/v8/memory', state: 'controlled preview' },
-  { id: 'WP5', title: 'Enterprise digital twin', stage: 'Runtime', route: '/v8/digital-twin', state: 'landed' },
+  { id: 'WP5', title: 'Enterprise digital twin', stage: 'POC', route: '/v8/simulation', state: 'first POC' },
   { id: 'WP6', title: 'Continuous compliance', stage: 'POC', route: '/v8/docs/poc-sprint-1-results', state: 'keep' },
   { id: 'WP7', title: 'Human-agent workspace', stage: 'Runtime', route: '/v8/workspace', state: 'landed' },
   { id: 'WP8', title: 'Skill evolution', stage: 'Runtime', route: '/v8/skills', state: 'landed' },
