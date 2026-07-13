@@ -31,6 +31,7 @@
 | `add-organizational-memory-fabric` | WP4 | COMPLETE | `openspec/changes/add-organizational-memory-fabric/` |
 | `add-enterprise-digital-twin` | WP5 | ACTIVATED | `openspec/changes/add-enterprise-digital-twin/` |
 | `add-continuous-compliance` | WP6 | ACTIVATED | `openspec/changes/add-continuous-compliance/` |
+| `add-human-agent-workspace` | WP7 | ACTIVATED | `openspec/changes/add-human-agent-workspace/` |
 | `add-task-contract-artifact-handoff` | WP2 / WP3 | ACTIVATED | `openspec/changes/add-task-contract-artifact-handoff/` |
 | `enhance-ppt-design-dsl` | WP7 / WP8 | ACTIVATED | `openspec/changes/enhance-ppt-design-dsl/` |
 | `ui-refresh-react-bits` | WP7 | ACTIVATED | `openspec/changes/ui-refresh-react-bits/` |
@@ -58,6 +59,12 @@
 ## Conclusion
 
 V8 activation is approved. The working baseline is ready for implementation on `develop/v8`.
+
+## WP7 scope intake note
+
+- `add-human-agent-workspace` is the primary WP7 OpenSpec change.
+- Target stage: `Alpha`.
+- Source: inferred from the V8 execution sequence, so this remains provisional until Alpha planning is frozen.
 
 ## Related docs
 
