@@ -11,7 +11,7 @@ const WORK_PACKAGES = [
   { id: 'WP5', title: 'Enterprise digital twin', stage: 'POC', route: '/v8/simulation', state: 'first POC' },
   { id: 'WP6', title: 'Continuous compliance', stage: 'POC', route: '/v8/compliance', state: 'first POC' },
   { id: 'WP7', title: 'Human-agent workspace', stage: 'Runtime', route: '/v8/workspace', state: 'landed' },
-  { id: 'WP8', title: 'Skill evolution', stage: 'Runtime', route: '/v8/skills', state: 'landed' },
+  { id: 'WP8', title: 'Skill evolution', stage: 'POC', route: '/v8/skills', state: 'controlled preview' },
   { id: 'WP9', title: 'Industry packs', stage: 'Runtime', route: '/v8/industry-packs', state: 'landed' },
   { id: 'WP10', title: 'Commercialization', stage: 'Runtime', route: '/v8/commercialization', state: 'landed' },
   { id: 'WP11', title: 'Release hardening', stage: 'RC', route: '/v8/docs/ga-closeout-plan', state: 'final sign-off' },
