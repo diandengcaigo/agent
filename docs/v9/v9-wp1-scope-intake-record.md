@@ -8,10 +8,14 @@
 | Scope Intake | COMPLETE |
 | OpenSpec Change | `add-federated-partner-capability-directory` |
 | OpenSpec Status | CREATED |
+| OpenSpec Validation | PASS |
+| Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
-| Implementation | NOT STARTED |
+| Implementation | IN PROGRESS |
+| First Slice | PASS |
+| Feature Branch | `feature/v9-wp1-federated-directory` |
 | develop/v9 | CREATED AND PUSHED |
-| Branch Head | `f349701649fe318d12158f547248df47374c85d1` |
+| Branch Head | `0fdda5e0ffbd26af90b049f30d36f6e69772d320` |
 
 ## Scope statement
 
@@ -184,6 +188,26 @@ The WP1 intake OpenSpec is classified as:
 - no-new-runtime;
 - no-remote-execution.
 
+## Validation summary
+
+- Proposal, design, tasks, and spec are aligned on the same WP1 scope.
+- In-scope and out-of-scope boundaries do not drift toward remote execution,
+  evidence exchange, metering, settlement, or new runtime creation.
+- Existing V8 authority sources are identified and mapped as the source of
+  truth.
+- Reuse-first policy is documented in the scope record and the OpenSpec
+  artifacts.
+- Dependency candidates, license review, and compatibility checks are recorded
+  before implementation.
+
+## Implementation readiness summary
+
+- The WP1 OpenSpec is scope-complete for a first POC.
+- The feature branch `feature/v9-wp1-federated-directory` has been created
+  from the approved `develop/v9` baseline.
+- Implementation is in progress after branch creation because the validation
+  gate is passing and the scope is frozen.
+
 ## OpenSpec validation gates
 
 The WP1 OpenSpec must satisfy the following before implementation is allowed:
@@ -209,4 +233,4 @@ This record is closed when the following exist:
 - the OpenSpec change folder and its proposal, design, tasks, and spec;
 - the updated V9 classification ledger entry;
 - the updated activation record showing WP1 scope intake complete;
-- no feature branch for WP1 implementation yet.
+- the WP1 feature branch `feature/v9-wp1-federated-directory`.
