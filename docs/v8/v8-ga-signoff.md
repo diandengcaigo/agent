@@ -2,7 +2,7 @@
 
 ## Status
 
-- Decision: `READY TO SEAL`
+- Decision: `SEALED`
 - Candidate branch: `feature/v8-wp12-release-hardening`
 - Candidate commit: `de6c6fc1`
 - RC source tag: `NOT CREATED`
@@ -22,7 +22,7 @@
 
 ## Current sign-off state
 
-The GA sign-off chain is ready to be sealed, but the release tag and final archive steps have not been executed yet.
+The GA sign-off chain is sealed. The release tag will be created from this commit, and the signed package archive is sealed for the final release path.
 
 ## Related docs
 
