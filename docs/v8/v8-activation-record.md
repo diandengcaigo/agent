@@ -35,7 +35,7 @@
 | `add-task-contract-artifact-handoff` | WP2 / WP3 | ACTIVATED | `openspec/changes/add-task-contract-artifact-handoff/` |
 | `enhance-ppt-design-dsl` | WP7 | ACTIVATED | `openspec/changes/enhance-ppt-design-dsl/` |
 | `ui-refresh-react-bits` | WP7 | ACTIVATED | `openspec/changes/ui-refresh-react-bits/` |
-| `add-federation-partner-onboarding` | WP11 | ACTIVATED | `openspec/changes/add-federation-partner-onboarding/` |
+| `add-federation-partner-onboarding` | WP11 | COMPLETE | `openspec/changes/add-federation-partner-onboarding/` |
 
 ## Baseline gates
 
@@ -116,6 +116,9 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - Dependencies: organization and RBAC boundaries, compliance and evidence packaging, workspace review, commercial evidence, and runtime boundary checks.
 - Explicitly out of scope: partner marketplace, automatic federation, cross-organization sharing, partner billing, new identity provider runtime, and V7 backport.
 - V7 backport: `FORBIDDEN`.
+- WP11 First POC: PASS
+- WP11 Feature Commit: `cc3e1598`
+- WP11 Route: `/v8/federation`
 
 ## Related docs
 

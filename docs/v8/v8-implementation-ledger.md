@@ -30,7 +30,7 @@ implementation status separate from release evidence.
 | `add-skill-evolution` | WP8 | V8 needs the skill registry treated as a first-class capability with CRUD, import / export, and usage tracking. | The existing registry surface can be formalized without creating a new skill runtime. | Skill CRUD, import / export, usage tracking, and registry presentation checks pass. | Existing skill registry, management console, auth / RBAC, prompt rendering. | Medium | Keep the current registry and management surfaces and do not introduce a parallel executor. | `openspec/changes/add-skill-evolution/` | Skills / platform | COMPLETE |
 | `add-industry-packs` | WP9 | V8 needs versioned, installable industry capability packs with clear installation and rollback boundaries. | A trusted built-in pack can be validated, installed, activated, and removed without introducing a marketplace. | Manifest validation, compatibility, install, activate, deactivate, uninstall, and lineage checks pass. | Project templates, skills, policy packs, approval profiles, compliance, audit, RBAC. | High | Keep the existing templates, pack sources, and runtime surfaces; hide the pack route behind a default-off gate. | `openspec/changes/add-industry-packs/` | Packs / platform | COMPLETE |
 | `add-commercialization` | WP10 | V8 needs commercialization evidence for settlement, costs, and budgets to be queryable from runtime. | Existing billing and settlement surfaces can be composed into one controlled commercial operations lane without a new billing engine. | Commercialization route, mutation checks, evidence capture, and org-scoped query coverage pass. | Settlement, billing costs, budgets, workspace, portfolio, compliance, support evidence. | Medium | Keep the existing billing and settlement APIs and hide the commercialization surface. | `openspec/changes/add-commercialization/` | Finance / platform | PASS |
-| `add-federation-partner-onboarding` | WP11 | V8 needs a controlled federation lane that can onboard partners with explicit trust and runtime boundary checks. | A single partner onboarding flow can prove trust evidence, org isolation, and revocation without a marketplace or new identity runtime. | Canonical federation route, partner trust review, onboarding, revocation, evidence lineage, and org isolation checks pass. | Compliance, workspace, industry packs, commercialization, identity / RBAC, runtime boundary checks. | High | Keep the existing trust, evidence, and identity surfaces; hide the federation route behind a default-off gate. | `openspec/changes/add-federation-partner-onboarding/` | Federation / platform | ACTIVATED |
+| `add-federation-partner-onboarding` | WP11 | V8 needs a controlled federation lane that can onboard partners with explicit trust and runtime boundary checks. | A single partner onboarding flow can prove trust evidence, org isolation, and revocation without a marketplace or new identity runtime. | Canonical federation route, partner trust review, onboarding, revocation, evidence lineage, and org isolation checks pass. | Compliance, workspace, industry packs, commercialization, identity / RBAC, runtime boundary checks. | High | Keep the existing trust, evidence, and identity surfaces; hide the federation route behind a default-off gate. | `openspec/changes/add-federation-partner-onboarding/` | Federation / platform | COMPLETE |
 | `ui-refresh-react-bits` | WP7 | The working surface needs a visual and interaction refresh. | The refreshed UI can improve usability without changing the shell contract. | Browser smoke, visual QA, and accessibility checks pass. | Frontend shell, shared components, design tokens. | Low | Keep the existing shell and remove the refreshed styling layer. | `openspec/changes/ui-refresh-react-bits/` | Frontend / design | ACTIVATED |
 
 ## Status rules
@@ -99,13 +99,16 @@ implementation status separate from release evidence.
 - WP10 Validation: PASS
 - WP10 Merged-baseline Validation: PASS
 - WP11 OpenSpec: `add-federation-partner-onboarding`
-- WP11 Status: ACTIVATED
+- WP11 Status: PASS
 - WP11 Target: Beta (provisional)
 - WP11 Route: `/v8/federation`
 - WP11 Branch: `feature/v8-wp11-federation`
 - WP11 Objective: Trust, partner evidence, and runtime boundaries are sealed.
 - WP11 Scope Intake: COMPLETE
-- WP11 Implementation: NOT STARTED
+- WP11 First POC: PASS
+- WP11 Feature Commit: `cc3e1598`
+- WP11 Validation: PASS
+- WP11 Implementation: COMPLETE
 - V7 Backport: FORBIDDEN
 
 ## Related docs

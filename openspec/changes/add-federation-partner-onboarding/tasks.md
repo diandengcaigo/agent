@@ -2,13 +2,13 @@
 
 ## First POC
 
-- [ ] Bind WP11 to the V8 implementation ledger.
-- [ ] Confirm the canonical federation route and org-scoped onboarding surface.
-- [ ] Freeze scope to trust evidence, runtime boundary checks, onboarding, and revocation only.
-- [ ] Document partner evidence, trust, and runtime boundary lineage.
-- [ ] Document writable onboarding and revocation boundaries.
-- [ ] Document the runtime APIs that feed partner evidence and onboarding state.
-- [ ] Add or update focused unit, API, and E2E coverage if gaps remain.
+- [x] Bind WP11 to the V8 implementation ledger.
+- [x] Confirm the canonical federation route and org-scoped onboarding surface.
+- [x] Freeze scope to trust evidence, runtime boundary checks, onboarding, and revocation only.
+- [x] Document partner evidence, trust, and runtime boundary lineage.
+- [x] Document writable onboarding and revocation boundaries.
+- [x] Document the runtime APIs that feed partner evidence and onboarding state.
+- [x] Add or update focused unit, API, and E2E coverage if gaps remain.
 
 ## Beta follow-up
 
