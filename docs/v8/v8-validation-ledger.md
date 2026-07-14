@@ -142,6 +142,17 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |
 
+## WP10 merged-baseline validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| Merge Commit | PASS | `8cdad8b9` |
+| Typecheck / Lint | PASS | `pnpm typecheck`, `pnpm lint` |
+| Unit / API / E2E Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/app/v8/commercialization/page.test.tsx src/app/api/v8/commercialization/commercialization-routes.test.ts`, `pnpm exec playwright test e2e/v8-commercialization.spec.ts --config=playwright.v8.config.ts --reporter=line` |
+| Build | PASS | `pnpm build` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | final commit boundary |
+
 ## Gate order
 
 1. Baseline validation

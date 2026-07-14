@@ -94,7 +94,9 @@ implementation status separate from release evidence.
 - WP10 Branch: `feature/v8-wp10-commercialization`
 - WP10 Objective: Settlement, costs, and budgets are queryable from runtime.
 - WP10 First POC: PASS
+- WP10 Merge Commit: `8cdad8b9`
 - WP10 Validation: PASS
+- WP10 Merged-baseline Validation: PASS
 - V7 Backport: FORBIDDEN
 
 ## Related docs
