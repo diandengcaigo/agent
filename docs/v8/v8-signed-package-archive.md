@@ -12,12 +12,13 @@ Defines the final archive step that seals the GA bundle after final sign-off.
 | Customer-ready pack | ready | Must contain the sealed delivery path. |
 | GA closeout plan | ready | Must confirm release, partner, support, and recovery readiness. |
 | Final sign-off | sealed | All required roles have signed. |
-| Release tag | pending | Created as `v8.0.0` after the final sign-off commit is locked. |
+| Release tag | published | Created as `v8.0.0` from the final sign-off commit. |
+| Post-tag addendum | recorded | `fd62cbb0` documents the post-tag release note update. |
 
 ## Archive steps
 
 1. Confirm the release record is final.
-2. Confirm the `v8.0.0` tag exists on the sealed source.
+2. Confirm the `v8.0.0` tag exists on the sealed source and resolves to the GA sign-off commit.
 3. Build the signed package archive from the tagged source.
 4. Attach the archive checksum, SBOM, and support bundle index.
 5. Publish the archive link in the release record and customer-ready pack.
@@ -27,6 +28,7 @@ Defines the final archive step that seals the GA bundle after final sign-off.
 - Signed package archive
 - Archive checksum and provenance
 - Tag reference `v8.0.0`
+- Post-tag documentation addendum reference `fd62cbb0`
 - Customer delivery link
 
 ## Acceptance criteria

@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Release | V8.0 |
-| Status | FINAL |
+| Status | FINAL / RELEASED |
 | Control surface | `/v8` |
 | Docs hub | `/v8/docs` |
 
@@ -70,6 +70,15 @@
 ## Open items
 
 - None. The archive, tag, and delivery path are sealed for GA reference.
+
+## GA publication
+
+| Field | Value |
+|---|---|
+| Immutable GA Tag | `v8.0.0` |
+| GA Tag Commit | `7b69704251ee298380db2f3a1cf909adb45df97f` |
+| Post-tag Documentation Addendum | `fd62cbb0` |
+| Tag Movement | FORBIDDEN |
 
 ## Sign-off
 

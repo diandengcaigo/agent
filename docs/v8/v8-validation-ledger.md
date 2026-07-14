@@ -205,6 +205,18 @@ functionality is allowed to advance beyond activation.
 | Upgrade / Rollback Data Integrity | PASS | seeded rows preserved after bootstrap upgrade; rollback restored the pre-upgrade snapshot |
 | Smoke Route Coverage | PASS | `/v8`, `/v8/capabilities`, `/v8/docs`, `/v8/poc`, `/v8/poc/sprint-0`, `/v8/poc/sprint-1`, `/v8/portfolio`, `/v8/improvements`, `/v8/memory`, `/v8/digital-twin`, `/v8/simulation`, `/v8/compliance`, `/v8/workspace`, `/v8/skills`, `/v8/industry-packs`, `/v8/commercialization`, `/v8/self-improvement`, `/v8/federation` |
 
+## WP12 final release closure
+
+| Check | Result | Evidence |
+|---|---|---|
+| Release Status | FINAL / RELEASED | final release record and published GA tag |
+| V8 GA Tag | PASS | `v8.0.0` |
+| GA Tag Commit | PASS | `7b69704251ee298380db2f3a1cf909adb45df97f` |
+| Post-tag Addendum | PASS | `fd62cbb0` |
+| RC / GA Hardening | COMPLETE | `docs/v8/v8-ga-closeout-plan.md`, `docs/v8/v8-release-record.md` |
+| WP12 | COMPLETE | `docs/v8/v8-implementation-ledger.md` |
+| Next Phase | V8 Post-GA Maintenance | post-GA release record and archive governance |
+
 ## Gate order
 
 1. Baseline validation

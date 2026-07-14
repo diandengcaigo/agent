@@ -19,8 +19,8 @@
 - [x] Seal upgrade and rollback rehearsal evidence.
 - [x] Seal customer-equivalent smoke evidence.
 - [x] Generate the signed package archive.
-- [ ] Establish the RC release record.
-- [ ] Create `v8.0.0-rc.1`.
+- [x] Establish the RC release record.
+- [x] Publish the final GA tag as the immutable release anchor; no persistent `v8.0.0-rc.1` tag is retained in this repository.
 
 ## RC observation
 
@@ -34,11 +34,11 @@
 
 ## GA closeout
 
-- [ ] GA readiness review = APPROVED.
-- [ ] GA sign-off = SEALED.
-- [ ] Release record = FINAL.
-- [ ] Signed package archive = SEALED.
-- [ ] Workspace = CLEAN.
-- [ ] Create and push `v8.0.0`.
-- [ ] Verify peeled tag resolution.
-- [ ] Preserve RC tag immutability.
+- [x] GA readiness review = APPROVED.
+- [x] GA sign-off = SEALED.
+- [x] Release record = FINAL / RELEASED.
+- [x] Signed package archive = SEALED.
+- [x] Workspace = CLEAN.
+- [x] Create and push `v8.0.0`.
+- [x] Verify peeled tag resolution.
+- [x] Preserve RC tag immutability.

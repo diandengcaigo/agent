@@ -144,6 +144,16 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - Explicitly out of scope: new V8 features, continued POC expansion, large architecture rewrites, destructive DB migrations, new industry or commercialization models, and V7 backport.
 - V7 backport: `FORBIDDEN`.
 
+## WP12 final state
+
+- RC / GA hardening: `COMPLETE`
+- WP12: `COMPLETE`
+- V8 GA Tag: `v8.0.0`
+- GA Tag Commit: `7b697042`
+- Post-tag Addendum: `fd62cbb0`
+- Tag Movement: `FORBIDDEN`
+- Next Phase: `V8 Post-GA Maintenance`
+
 ## Related docs
 
 - [`docs/v8/v8-master-execution-plan.md`](./v8-master-execution-plan.md)

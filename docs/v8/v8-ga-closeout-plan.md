@@ -13,7 +13,7 @@ This document tracks the closeout work that must happen between discovery and V8
 | V8 Sprint 1 plan | reference | `docs/v8/v8-poc-sprint-1-plan.md` |
 | V8 control center | in progress | `/v8` |
 | V8 docs hub | in progress | `/v8/docs` |
-| Release record | final | `docs/v8/v8-release-record.md` |
+| Release record | final / released | `docs/v8/v8-release-record.md` |
 | Sprint 0 results | pass | `docs/v8/v8-poc-sprint-0-results.md` |
 | Sprint 1 results | pass | `docs/v8/v8-poc-sprint-1-results.md` |
 | Federation hardening | linked | `docs/v8/v8-federation-runtime-hardening.md` |
@@ -38,7 +38,7 @@ This document tracks the closeout work that must happen between discovery and V8
 4. Attach partner onboarding evidence and federation hardening proof.
 5. Confirm the release record is final.
 6. Archive the signed package and publish its references.
-7. Create and push the `v8.0.0` tag, then publish the signed archive references.
+7. Create and push the `v8.0.0` tag, then publish the signed archive references and post-tag addendum.
 
 ## Closeout goals
 

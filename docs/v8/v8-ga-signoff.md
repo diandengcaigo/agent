@@ -8,6 +8,7 @@
 - RC source tag: `NOT CREATED`
 - Final GA tag: `CREATED`
 - GA tag commit: `7b697042`
+- Post-tag documentation addendum: `fd62cbb0`
 
 ## Sign-off criteria
 
@@ -23,7 +24,7 @@
 
 ## Current sign-off state
 
-The GA sign-off chain is sealed. The release tag is published from the final sign-off commit, and the signed package archive is sealed for the final release path.
+The GA sign-off chain is sealed. The release tag is published from the final sign-off commit, the post-tag documentation addendum is recorded, and the signed package archive is sealed for the final release path.
 
 ## Related docs
 
