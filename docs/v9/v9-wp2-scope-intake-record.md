@@ -8,14 +8,14 @@
 | Scope Intake | COMPLETE |
 | OpenSpec Change | `add-federated-capability-supply-chain` |
 | OpenSpec Status | CREATED |
-| OpenSpec Validation | NOT STARTED |
-| Implementation Readiness | NOT STARTED |
+| OpenSpec Validation | PASS |
+| Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
-| Implementation | NOT STARTED |
+| Implementation | READY TO START |
 | First Slice | NOT STARTED |
-| Feature Branch | NOT CREATED |
+| Feature Branch | `feature/v9-wp2-capability-supply-chain` |
 | develop/v9 | CREATED AND PUSHED |
-| Branch Head | `d36a984f9a22ca2e80a0e49e55fa2c4f3f633da5` |
+| Branch Head | `d39a080de4fd6abed2cc435157e92ed03a9df066` |
 
 ## Scope statement
 
@@ -198,8 +198,9 @@ The WP2 intake OpenSpec is classified as:
 
 - The WP2 scope intake is complete.
 - The federated capability supply-chain OpenSpec is created.
-- Implementation remains blocked until OpenSpec validation and readiness are
-  complete.
+- OpenSpec validation is PASS and implementation readiness is APPROVED.
+- The feature branch `feature/v9-wp2-capability-supply-chain` has been created
+  from the approved `develop/v9` baseline.
 
 ## OpenSpec validation gates
 
@@ -227,4 +228,4 @@ This record is closed when the following exist:
 - the WP2 OpenSpec proposal, design, tasks, and spec;
 - the WP2 validation record;
 - the WP2 implementation readiness review;
-- the WP2 feature branch, if implementation is later authorized.
+- the WP2 feature branch `feature/v9-wp2-capability-supply-chain`.
