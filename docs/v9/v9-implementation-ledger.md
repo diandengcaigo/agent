@@ -12,7 +12,7 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | V9 Implementation | ACTIVATED — WP1 NOT STARTED |
 | develop/v9 | CREATED AND PUSHED |
 | WP0 | COMPLETE |
-| WP1 | AUTHORIZED — NOT STARTED |
+| WP1 | SCOPE INTAKE COMPLETE — NOT STARTED |
 
 ## Ledger entries
 
@@ -24,6 +24,7 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | IL-004 | WP0 | Confirm security and data sovereignty mapping | COMPLETE | [`docs/v9/v9-activation-decision-review.md`](./v9-activation-decision-review.md) | Security review and activation decision review |
 | IL-005 | WP0 | Authorize WP1 scope intake after closeout | COMPLETE | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | WP1 authorization condition |
 | IL-006 | WP0 | Close WP0 activation and publish closeout evidence | COMPLETE | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | Branch push and activation state update |
+| IL-007 | WP1 | Complete scope intake and create WP1 OpenSpec | COMPLETE | [`docs/v9/v9-wp1-scope-intake-record.md`](./v9-wp1-scope-intake-record.md) | Scope intake record and OpenSpec assets |
 
 ## Guardrails
 

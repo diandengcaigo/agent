@@ -13,12 +13,13 @@
 | V9 Master Plan | APPROVED |
 | V9 Activation | COMPLETE |
 | V9 OpenSpec Intake | COMPLETE |
-| WP1 Scope Intake | AUTHORIZED |
+| WP1 Scope Intake | COMPLETE |
+| WP1 OpenSpec | CREATED |
 | V9 Implementation | ACTIVATED — WP1 NOT STARTED |
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP1 Scope Intake Authorized |
+| Current Phase | WP1 OpenSpec Created |
 
 ## Activation baseline
 
@@ -44,7 +45,7 @@
 | V9 Branch | CREATED AND PUSHED |
 | V9 Implementation | ACTIVATED — WP1 NOT STARTED |
 | V9 OpenSpec Intake | COMPLETE |
-| WP1 Scope Intake | AUTHORIZED |
+| WP1 Scope Intake | COMPLETE |
 | V9 Scope Freeze | FROZEN |
 
 ## V9 planning notes
@@ -59,7 +60,8 @@
 - `develop/v9` has been created from the approved baseline commit and pushed to `origin`.
 - The working V9 direction is centered on a federated agent business network rather than a broad autonomous platform umbrella.
 - The activation record follows the RFC-aligned master plan, but it does not authorize V9 implementation.
-- WP1 scope intake is now authorized and remains separate from WP1 implementation.
+- WP1 scope intake is complete and the federated partner / capability directory OpenSpec is created.
+- WP1 implementation remains separate from the scope intake and is not started.
 
 ## Notes
 

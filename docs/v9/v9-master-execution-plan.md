@@ -13,7 +13,7 @@
 | V9 Activation | COMPLETE |
 | Scope | FROZEN |
 | Release Target | NOT COMMITTED |
-| Implementation Authorization | WP1 SCOPE INTAKE AUTHORIZED |
+| Implementation Authorization | WP1 SCOPE INTAKE COMPLETE |
 
 ## Baseline
 
@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP1 Scope Intake Authorized` |
+| V9 Current Phase | `WP1 OpenSpec Created` |
 
 ## Working positioning
 
@@ -52,7 +52,8 @@
 - No V9 feature backports are allowed into V8 maintenance.
 - V9 planning may reuse shipped V8 surfaces, but it may not duplicate their runtimes.
 - `develop/v9` has been created from the approved baseline commit and pushed to `origin`.
-- WP0 is closed; WP1 scope intake is authorized, but WP1 implementation is not.
+- WP0 is closed; WP1 scope intake is complete, but WP1 implementation is not.
+- The WP1 OpenSpec exists and remains scope-only until validation and implementation authorization.
 
 ## Formal review boundary
 
@@ -86,7 +87,7 @@ This document is a review draft only. The entries below describe the intended V9
 | Work package | Objective | Entry criteria | Exit criteria | OpenSpec mapping | Dependencies | Security boundary | Customer evidence | Out of scope |
 |---|---|---|---|---|---|---|---|---|
 | WP0 | Record the V9 architecture, boundary, and scope freeze conditions for formal review. | RFC under formal review, V8 maintenance locked, baseline validation PASS. | Architecture and review boundary are documented; activation remains blocked. | `add-v8-rc-ga-hardening`-style governance docs only, if needed for review traceability. | V8 GA record, RFC, activation record. | No V9 feature work, no `develop/v9`. | Signed review record and architecture evidence. | Any feature implementation or branch creation. |
-| WP1 | Federated partner and capability directory. | V9 activation approved; trust boundary model confirmed. | Partners and capabilities can be discovered, verified, and queried. | `add-federation-partner-onboarding`. | Identity, RBAC, audit log, compliance rules. | Cross-org access must be denied by default. | Partner onboarding and directory query evidence. | Marketplace, autonomous execution. |
+| WP1 | Federated partner and capability directory. | WP1 scope intake complete; trust boundary model confirmed. | Partners and capabilities can be discovered, verified, and queried. | `add-federated-partner-capability-directory`. | Identity, RBAC, audit log, compliance rules. | Cross-org access must be denied by default. | Partner onboarding and directory query evidence. | Marketplace, autonomous execution. |
 | WP2 | Skill and industry pack supply chain. | WP1 directory foundation ready; packaging rules confirmed. | Skills and packs can be versioned, published, installed, upgraded, and traced. | `add-skill-evolution`, `add-industry-packs`. | WP1, V8 skill / pack surfaces, compliance gates. | No arbitrary code installation. | Versioned pack install / upgrade / uninstall evidence. | Duplicate runtimes, external marketplace. |
 | WP3 | Cross-organization execution and evidence exchange. | WP1 and WP2 foundations ready; trust and supply chain mapped. | Federated tasks can run within boundary rules and exchange evidence. | New delta required from federation runtime and evidence exchange. | WP1, WP2, evidence chain, dispatch / replay hardening. | No unapproved autonomous cross-org execution. | At least one constrained federated execution with evidence. | New task runtime, unrestricted routing. |
 | WP4 | Usage metering, budget, and cost attribution. | WP3 evidence chain ready; cost signals available. | Usage, cost, and budget are attributable and verifiable by org / partner / capability. | `add-commercialization`. | WP3, settlement evidence, support bundle chain. | No payment gateway or tax engine. | Metered usage and attribution report evidence. | Real payment processing, invoices, tax. |

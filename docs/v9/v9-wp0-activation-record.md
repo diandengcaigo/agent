@@ -18,7 +18,7 @@
 | Functional OpenSpec Before WP0 | NONE |
 | Workspace State | CLEAN |
 | Remote State | `origin/develop/v9` tracking |
-| WP1 Scope Intake | AUTHORIZED |
+| WP1 Scope Intake | COMPLETE |
 
 ## Activation evidence
 

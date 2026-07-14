@@ -36,3 +36,14 @@ future backlog, or historical duplicate groups before any V9 branch is created.
 - `Future Backlog` means the item is valid product work, but it is not a V9 commitment yet.
 - `Rejected / Duplicate` means the repository already has a live or superseding path.
 - The RFC is the authoritative source for how the candidate directions are composed into WP1-WP7.
+
+## WP1 intake classification
+
+| Change ID | Current State | Source capability | V9 delta required | Reuse boundary | New OpenSpec required | Proposed V9 work package | V8 Backport | Customer evidence | Decision | Decision basis |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `add-federated-partner-capability-directory` | DRAFT; scope intake complete | Federated partner and capability directory | Org-scoped partner and capability projection, trust state projection, lifecycle projection, audit lineage, and controlled metadata drafts; no remote execution or install / invoke path | Reuse federation identity, skill registry, industry pack registry, org identity, RBAC, RLS, audit lineage, and feature flags | YES | WP1 | LOCKED | yes | V9 Candidate | First WP1 intake OpenSpec for the federated directory projection. |
+
+## WP1 notes
+
+- The WP1 intake OpenSpec is scope-only and does not authorize implementation.
+- The directory projection must remain read-first, org-scoped, and no-new-runtime.
