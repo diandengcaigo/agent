@@ -130,6 +130,9 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - Status: `PROVISIONAL`.
 - Deterministic ABI gate: `PASS`.
 - Current phase: `Release Gate Hardening`.
+- Full local release gate: `PASS`.
+- Upgrade / rollback rehearsal: `PASS`.
+- Customer smoke: `PASS`.
 - WP1–WP11 Scope: `FROZEN`
 - New Features: `FORBIDDEN`
 - POC core loop: freeze the RC candidate, run the deterministic release gate, seal upgrade / rollback / smoke evidence, build the signed package archive, and create the immutable GA tag.

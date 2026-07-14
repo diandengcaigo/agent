@@ -29,4 +29,8 @@ Records the upgrade and rollback posture for V8 discovery work and the GA closeo
 
 ## Conclusion
 
-No production upgrade is executed yet. The only acceptable path is to keep V7 stable while V8 discovery gathers evidence.
+The upgrade rehearsal passes on the sealed V7 snapshot copy.
+
+The rehearsal preserved the seeded project, conversation, task, and artifact rows across `bootstrapDatabase()` upgrade passes, added the V8 schema surfaces, and restored the pre-upgrade snapshot cleanly on rollback.
+
+No production upgrade is executed yet. The only acceptable path for live traffic remains to keep V7 stable while V8 hardening gathers evidence.

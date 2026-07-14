@@ -188,6 +188,20 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | `git status --short` |
 
+## WP12 release hardening validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| Validated Commit | PASS | `11958460` |
+| Full Local Release Gate | PASS | `pnpm sqlite:ensure:node`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm electron:rebuild`, `pnpm build`, `pnpm exec playwright test --config=playwright.v8.config.ts --reporter=line`, `pnpm audit --prod --registry=https://registry.npmjs.org/`, `git diff --check`, `git status --short` |
+| Test Totals | PASS | `161 passed / 6 skipped / 802 total` |
+| V8 Playwright Totals | PASS | `22 passed` |
+| Upgrade / Rollback Rehearsal | PASS | `.tmp/wp12-rehearsal.ts` against `.agenthub-data/agenthub.1783791041436.backup.db` |
+| Customer Smoke | PASS | `e2e/v8-release-smoke.spec.ts` |
+| Customer Smoke Totals | PASS | `18 passed` |
+| Upgrade / Rollback Data Integrity | PASS | seeded rows preserved after bootstrap upgrade; rollback restored the pre-upgrade snapshot |
+| Smoke Route Coverage | PASS | `/v8`, `/v8/capabilities`, `/v8/docs`, `/v8/poc`, `/v8/poc/sprint-0`, `/v8/poc/sprint-1`, `/v8/portfolio`, `/v8/improvements`, `/v8/memory`, `/v8/digital-twin`, `/v8/simulation`, `/v8/compliance`, `/v8/workspace`, `/v8/skills`, `/v8/industry-packs`, `/v8/commercialization`, `/v8/self-improvement`, `/v8/federation` |
+
 ## Gate order
 
 1. Baseline validation

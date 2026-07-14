@@ -16,8 +16,8 @@
 ## RC hardening
 
 - [x] Run the full deterministic gate sequence.
-- [ ] Seal upgrade and rollback rehearsal evidence.
-- [ ] Seal customer-equivalent smoke evidence.
+- [x] Seal upgrade and rollback rehearsal evidence.
+- [x] Seal customer-equivalent smoke evidence.
 - [ ] Generate the signed package archive.
 - [ ] Establish the RC release record.
 - [ ] Create `v8.0.0-rc.1`.
