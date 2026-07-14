@@ -6,7 +6,7 @@
 |---|---|
 | Review ID | WP2-OSV-001 |
 | Work Package | WP2 — Skill and Industry Pack Supply Chain |
-| OpenSpec Change | `add-skill-evolution`, `add-industry-packs` |
+| OpenSpec Change | `add-federated-capability-supply-chain` |
 | Validation State | NOT STARTED |
 | Implementation Readiness | NOT STARTED |
 | Target Stage | FIRST POC |
@@ -17,8 +17,8 @@
 
 | Review Item | RFC / Scope Reference | Current Document | Finding | Result |
 |---|---|---|---|---|
-| Scope consistency | WP2 scope intake record, OpenSpec proposal/design/tasks/spec | `docs/v9/v9-wp2-scope-intake-record.md`, `openspec/changes/add-skill-evolution/*`, `openspec/changes/add-industry-packs/*` | Pending validation. | NOT STARTED |
-| In scope / out of scope drift | WP2 intake boundaries | `openspec/changes/add-skill-evolution/*`, `openspec/changes/add-industry-packs/*` | Pending validation. | NOT STARTED |
+| Scope consistency | WP2 scope intake record, OpenSpec proposal/design/tasks/spec | `docs/v9/v9-wp2-scope-intake-record.md`, `openspec/changes/add-federated-capability-supply-chain/*` | Pending validation. | NOT STARTED |
+| In scope / out of scope drift | WP2 intake boundaries | `openspec/changes/add-federated-capability-supply-chain/*` | Pending validation. | NOT STARTED |
 | V8 authority mapping | Existing capability inventory | `docs/v9/v9-wp2-scope-intake-record.md` | Pending validation. | NOT STARTED |
 | No duplicate master data | Reuse-first policy | `docs/v9/v9-wp2-scope-intake-record.md`, OpenSpec artifacts | Pending validation. | NOT STARTED |
 | Dependency review | GitHub / npm candidate assessment | `docs/v9/v9-wp2-scope-intake-record.md` | Pending validation. | NOT STARTED |

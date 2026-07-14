@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP2 Scope Intake Authorized |
+| Current Phase | WP2 Scope Intake Complete |
 
 ## Activation baseline
 
@@ -62,7 +62,8 @@
 - The activation record follows the RFC-aligned master plan, but it does not authorize V9 implementation.
 - WP1 scope intake, OpenSpec validation, implementation, and closeout are complete.
 - The federated partner / capability directory change has been merged into `develop/v9` and closed.
-- WP2 scope intake is authorized and its OpenSpec has not yet been created.
+- WP2 scope intake is complete and its OpenSpec has been created, but
+  implementation is still not started.
 
 ## Notes
 

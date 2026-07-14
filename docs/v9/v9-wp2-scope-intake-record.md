@@ -5,9 +5,9 @@
 | Field | Value |
 |---|---|
 | WP | WP2 — Skill and Industry Pack Supply Chain |
-| Scope Intake | AUTHORIZED |
-| OpenSpec Change | `add-skill-evolution`, `add-industry-packs` |
-| OpenSpec Status | NOT CREATED |
+| Scope Intake | COMPLETE |
+| OpenSpec Change | `add-federated-capability-supply-chain` |
+| OpenSpec Status | CREATED |
 | OpenSpec Validation | NOT STARTED |
 | Implementation Readiness | NOT STARTED |
 | Target Stage | FIRST POC |
@@ -191,13 +191,14 @@ The WP2 intake OpenSpec is classified as:
   artifacts.
 - Dependency candidates, license review, and compatibility checks are recorded
   before implementation.
-- The WP2 OpenSpec remains uncreated until the intake gates are closed.
+- The federated capability supply-chain OpenSpec is created after the intake
+  gates are closed.
 
 ## Implementation readiness summary
 
-- The WP2 scope intake is authorized.
-- The supply-chain OpenSpec has not yet been created.
-- Implementation remains blocked until OpenSpec creation and validation are
+- The WP2 scope intake is complete.
+- The federated capability supply-chain OpenSpec is created.
+- Implementation remains blocked until OpenSpec validation and readiness are
   complete.
 
 ## OpenSpec validation gates
