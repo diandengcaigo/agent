@@ -13,6 +13,7 @@ export type AuditEntityType =
   | 'approval'
   | 'tool_invocation'
   | 'review'
+  | 'partner'
 
 export type AuditAction =
   | 'created'

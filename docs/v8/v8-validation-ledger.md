@@ -153,6 +153,24 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |
 
+## WP11 First POC validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| OpenSpec Binding | PASS | `openspec/changes/add-federation-partner-onboarding/` |
+| Canonical Route | PASS | `/v8/federation` and `/v8/federation/partners/[id]` |
+| Default-off Gate | PASS | locked route state when `v8.federation.enabled` is off |
+| Partner Onboarding | PASS | controlled partner create, evidence, boundary, and credential flow |
+| Trust Review | PASS | deterministic review and revocation-aware trust summary |
+| Evidence Package | PASS | `/api/v8/federation/partners/[id]/evidence-package` |
+| Org Isolation | PASS | org-scoped partner lookup and write scopes |
+| Authorization | PASS | mutable routes reject viewer access and preserve controlled writes |
+| Feature Flags | PASS | `src/config/v8-features.ts` + Playwright env |
+| Unit / API / E2E Tests | PASS | `pnpm exec vitest run src/config/v8-features.test.ts src/app/v8/federation/page.test.tsx src/app/api/v8/federation/federation-routes.test.ts`, `pnpm exec playwright test e2e/v8-federation-partner-onboarding.spec.ts --config=playwright.v8.config.ts --reporter=line` |
+| Typecheck / Lint / Build | PASS | `pnpm typecheck`, `pnpm lint`, `pnpm build` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | final commit boundary |
+
 ## Gate order
 
 1. Baseline validation

@@ -6,7 +6,7 @@ export const E2E_DATA_DIR = path.resolve('.agenthub-data-e2e')
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: /v8-(commercialization|federation-runtime|industry-packs)\.spec\.ts/,
+  testMatch: /v8-(commercialization|federation-partner-onboarding|federation-runtime|industry-packs)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
@@ -54,6 +54,11 @@ export default defineConfig({
         'industryPacksExternalImport=false',
         'commercializationEnabled=true',
         'commercializationWrites=true',
+        'federationEnabled=true',
+        'federationPartnerOnboarding=true',
+        'federationBoundaryEnforcement=true',
+        'federationCredentialIssuance=true',
+        'federationEvidencePackage=true',
       ]
         .filter(Boolean)
         .join(','),

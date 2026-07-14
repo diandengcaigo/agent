@@ -1176,6 +1176,14 @@ export type TrustContractRow = typeof trustContracts.$inferSelect
 export type TrustContractInsert = typeof trustContracts.$inferInsert
 export type FederatedMeshRouteRow = typeof federatedMeshRoutes.$inferSelect
 export type FederatedMeshRouteInsert = typeof federatedMeshRoutes.$inferInsert
+export type FederationPartnerRow = typeof federationPartners.$inferSelect
+export type FederationPartnerInsert = typeof federationPartners.$inferInsert
+export type FederationPartnerEvidenceRow = typeof federationPartnerEvidence.$inferSelect
+export type FederationPartnerEvidenceInsert = typeof federationPartnerEvidence.$inferInsert
+export type FederationBoundaryRow = typeof federationBoundaries.$inferSelect
+export type FederationBoundaryInsert = typeof federationBoundaries.$inferInsert
+export type FederationCredentialRow = typeof federationCredentials.$inferSelect
+export type FederationCredentialInsert = typeof federationCredentials.$inferInsert
 export type SettlementRecordRow = typeof settlementRecords.$inferSelect
 export type SettlementRecordInsert = typeof settlementRecords.$inferInsert
 export type TrustedMarketplaceEntryRow = typeof trustedMarketplaceEntries.$inferSelect
@@ -1282,6 +1290,112 @@ export const federatedMeshRoutes = pgTable(
   (t) => [
     index('idx_federated_mesh_routes_status_updated').on(t.status, t.updatedAt),
     index('idx_federated_mesh_routes_source_target').on(t.sourceDomainId, t.targetDomainId),
+  ],
+)
+
+export const federationPartners = pgTable(
+  'federation_partners',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    name: text('name').notNull(),
+    partnerType: text('partner_type').notNull().default('external'),
+    status: text('status').notNull().default('draft'),
+    trustLevel: text('trust_level').notNull().default('T0'),
+    sourceTrustDomainId: text('source_trust_domain_id').references(() => trustDomains.id, { onDelete: 'set null' }),
+    meshRouteId: text('mesh_route_id').references(() => federatedMeshRoutes.id, { onDelete: 'set null' }),
+    contactRef: text('contact_ref'),
+    createdBy: text('created_by').notNull(),
+    trustPolicyVersion: text('trust_policy_version'),
+    evidenceSnapshotHash: text('evidence_snapshot_hash'),
+    controlResults: jsonb('control_results').$type<Record<string, string>>().notNull().default(sql`'{}'::jsonb`),
+    trustDecision: text('trust_decision'),
+    trustDecisionReason: text('trust_decision_reason'),
+    reviewedAt: integer('reviewed_at'),
+    activatedAt: integer('activated_at'),
+    suspendedAt: integer('suspended_at'),
+    revokedAt: integer('revoked_at'),
+    notes: text('notes'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_federation_partners_org_status_updated').on(t.organizationId, t.status, t.updatedAt),
+    index('idx_federation_partners_trust_level_updated').on(t.trustLevel, t.updatedAt),
+  ],
+)
+
+export const federationPartnerEvidence = pgTable(
+  'federation_partner_evidence',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    partnerId: text('partner_id')
+      .notNull()
+      .references(() => federationPartners.id, { onDelete: 'cascade' }),
+    evidenceType: text('evidence_type').notNull(),
+    sourceRef: text('source_ref').notNull(),
+    checksum: text('checksum').notNull(),
+    verificationStatus: text('verification_status').notNull().default('pending'),
+    expiresAt: integer('expires_at'),
+    reviewedBy: text('reviewed_by'),
+    reviewedAt: integer('reviewed_at'),
+    notes: text('notes'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_federation_partner_evidence_partner_type_updated').on(t.partnerId, t.evidenceType, t.updatedAt),
+    index('idx_federation_partner_evidence_org_updated').on(t.organizationId, t.updatedAt),
+  ],
+)
+
+export const federationBoundaries = pgTable(
+  'federation_boundaries',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    partnerId: text('partner_id')
+      .notNull()
+      .references(() => federationPartners.id, { onDelete: 'cascade' }),
+    allowedOrganizations: jsonb('allowed_organizations').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    allowedProjects: jsonb('allowed_projects').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    allowedCapabilities: jsonb('allowed_capabilities').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    allowedTools: jsonb('allowed_tools').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    dataClassification: text('data_classification').notNull().default('internal'),
+    rateLimitProfile: text('rate_limit_profile').notNull().default('standard'),
+    approvalProfile: text('approval_profile').notNull().default('human-confirmation'),
+    expiresAt: integer('expires_at'),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_federation_boundaries_partner_version').on(t.partnerId, t.version),
+    index('idx_federation_boundaries_org_updated').on(t.organizationId, t.updatedAt),
+  ],
+)
+
+export const federationCredentials = pgTable(
+  'federation_credentials',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    partnerId: text('partner_id')
+      .notNull()
+      .references(() => federationPartners.id, { onDelete: 'cascade' }),
+    credentialType: text('credential_type').notNull().default('restricted'),
+    status: text('status').notNull().default('issued'),
+    scopeHash: text('scope_hash').notNull(),
+    issuedAt: integer('issued_at').notNull(),
+    expiresAt: integer('expires_at'),
+    revokedAt: integer('revoked_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_federation_credentials_partner_status_updated').on(t.partnerId, t.status, t.updatedAt),
+    index('idx_federation_credentials_org_updated').on(t.organizationId, t.updatedAt),
   ],
 )
 
