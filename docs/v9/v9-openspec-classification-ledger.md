@@ -47,13 +47,15 @@ future backlog, or historical duplicate groups before any V9 branch is created.
 
 | Change ID | Current State | Source capability | V9 delta required | Reuse boundary | New OpenSpec required | Proposed V9 work package | V8 Backport | Customer evidence | Decision | Decision basis |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `add-federated-capability-supply-chain` | CREATED; scope intake complete | Federated capability supply chain | Org-scoped skill and pack projection, provenance, lifecycle, trust state, and eligibility projection; no install / invoke runtime | Reuse skill registry, industry pack registry, federation trust, org identity, RBAC, RLS, audit lineage, and feature flags | YES | WP2 | LOCKED | yes | V9 Candidate | First WP2 intake OpenSpec for the federated supply-chain projection. |
+| `add-federated-capability-supply-chain` | COMPLETE; merged and closed | Federated capability supply chain | Org-scoped skill and pack projection, provenance, lifecycle, trust state, and eligibility projection; no install / invoke runtime | Reuse skill registry, industry pack registry, federation trust, org identity, RBAC, RLS, audit lineage, and feature flags | YES | WP2 | LOCKED | yes | V9 Candidate | First WP2 intake OpenSpec for the federated supply-chain projection; implementation has been merged into `develop/v9`. |
 
 ## WP2 notes
 
 - The WP2 intake OpenSpec is scope-only and does not authorize implementation.
 - The supply-chain projection must remain read-first, org-scoped, no-new-runtime,
   and reuse-first.
+- The intake record is now closed with implementation, validation, closeout,
+  and merge evidence.
 
 ## WP1 notes
 

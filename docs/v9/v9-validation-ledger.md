@@ -17,6 +17,7 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 | WP2 First POC | PASS |
 | WP2 Beta Follow-up | PASS |
 | WP2 Validation | PASS |
+| WP2 Merge | COMPLETE |
 
 ## Validation entries
 
@@ -69,3 +70,4 @@ The validation ledger closes WP0 once:
 - The validation baseline is frozen.
 - The activation record is updated to show WP0 complete.
 - The WP1 closeout record is complete and merged into `develop/v9`.
+- The WP2 closeout record is complete and merged into `develop/v9`.

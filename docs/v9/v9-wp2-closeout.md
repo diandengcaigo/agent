@@ -114,8 +114,12 @@ WP2 Closeout: COMPLETE
 WP2 Merge: COMPLETE
 ```
 
-## Remaining merge step
+## Merge status
 
-Merge `feature/v9-wp2-capability-supply-chain` into `develop/v9` only after the
-closeout record, implementation ledger, validation ledger, and OpenSpec task
-status are aligned.
+WP2 has been merged into `develop/v9`.
+
+Closed evidence:
+
+- merge commit `d472fdd1`
+- closeout doc commit `ff3cd62a`
+- `develop/v9` remote sync completed

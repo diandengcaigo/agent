@@ -13,7 +13,7 @@
 | V9 Activation | COMPLETE |
 | Scope | FROZEN |
 | Release Target | NOT COMMITTED |
-| Implementation Authorization | WP1 COMPLETE |
+| Implementation Authorization | WP2 COMPLETE |
 
 ## Baseline
 
@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP2 Implementation Ready` |
+| V9 Current Phase | `WP3 Scope Intake Authorized` |
 
 ## Working positioning
 
@@ -53,6 +53,8 @@
 - V9 planning may reuse shipped V8 surfaces, but it may not duplicate their runtimes.
 - `develop/v9` has been created from the approved baseline commit and pushed to `origin`.
 - WP0 is closed; WP1 scope intake, implementation, and merge closeout are complete.
+- WP2 scope intake, implementation, validation, closeout, and merge are complete.
+- WP3 scope intake is authorized, but WP3 implementation is not started.
 - The WP1 OpenSpec was scope-only during implementation and is now a closed first-POC record.
 
 ## Formal review boundary
