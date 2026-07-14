@@ -2,20 +2,20 @@
 
 ## Release gate hardening
 
-- [ ] Bind WP12 to the V8 implementation ledger.
-- [ ] Confirm the RC / GA hardening route, release record, and archive docs as the canonical closeout surfaces.
-- [ ] Freeze WP1–WP11 scope.
-- [ ] Freeze scope to deterministic release gates, evidence sealing, and tag governance only.
-- [ ] Document the ABI gate order and release validation sequence.
-- [ ] Document the release record, archive, and tag lineage model.
-- [ ] Document upgrade, rollback, smoke, and security evidence boundaries.
-- [ ] Add or update focused release-gate coverage if gaps remain.
-- [ ] Add `pnpm gate:v8:rc` as the deterministic release-gate entrypoint.
-- [ ] Confirm new features are forbidden during RC / GA hardening.
+- [x] Bind WP12 to the V8 implementation ledger.
+- [x] Confirm the RC / GA hardening route, release record, and archive docs as the canonical closeout surfaces.
+- [x] Freeze WP1–WP11 scope.
+- [x] Freeze scope to deterministic release gates, evidence sealing, and tag governance only.
+- [x] Document the ABI gate order and release validation sequence.
+- [x] Document the release record, archive, and tag lineage model.
+- [x] Document upgrade, rollback, smoke, and security evidence boundaries.
+- [x] Add or update focused release-gate coverage if gaps remain.
+- [x] Add `pnpm gate:v8:rc` as the deterministic release-gate entrypoint.
+- [x] Confirm new features are forbidden during RC / GA hardening.
 
 ## RC hardening
 
-- [ ] Run the full deterministic gate sequence.
+- [x] Run the full deterministic gate sequence.
 - [ ] Seal upgrade and rollback rehearsal evidence.
 - [ ] Seal customer-equivalent smoke evidence.
 - [ ] Generate the signed package archive.

@@ -120,6 +120,9 @@ implementation status separate from release evidence.
 - WP12 Scope: FROZEN
 - WP12 New Features: FORBIDDEN
 - WP12 Implementation: NOT STARTED
+- WP12 Deterministic ABI Gate: PASS
+- WP12 Current Phase: Release Gate Hardening
+- WP12 Gate Entrypoint: `pnpm gate:v8:rc`
 - V7 Backport: FORBIDDEN
 
 ## Related docs

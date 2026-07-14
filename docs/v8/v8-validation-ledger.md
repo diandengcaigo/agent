@@ -171,6 +171,23 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |
 
+## WP12 deterministic RC gate validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| Validated Candidate Commit | PASS | `1a8cbd6d` |
+| Deterministic ABI Gate | PASS | `pnpm gate:v8:rc` |
+| Node ABI Prepare | PASS | `pnpm sqlite:ensure:node` |
+| Typecheck | PASS | `pnpm typecheck` |
+| Lint | PASS | `pnpm lint` |
+| Unit / Integration | PASS | `pnpm exec vitest run --maxWorkers=1` |
+| Electron ABI Prepare | PASS | `pnpm electron:rebuild` |
+| Build | PASS | `pnpm build` |
+| V8 Playwright | PASS | per-spec invocations for commercialization, federation partner onboarding, federation runtime, and industry packs |
+| Production Audit | PASS | `pnpm audit --prod --registry=https://registry.npmjs.org/` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | `git status --short` |
+
 ## Gate order
 
 1. Baseline validation
