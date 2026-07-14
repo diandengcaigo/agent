@@ -40,6 +40,7 @@ const FUNCTION_LANES = [
   { id: 'WP8', title: 'Skill evolution', note: 'Skill CRUD, import/export, and usage tracking are behind a default-off gate.', state: 'preview', href: '/v8/skills' },
   { id: 'WP9', title: 'Industry packs', note: 'Built-in pack catalog, install lifecycle, and lineage are under a default-off gate.', state: 'preview', href: '/v8/industry-packs' },
   { id: 'WP10', title: 'Commercialization', note: 'Settlement, costs, and budgets are queryable from the runtime.', state: 'controlled preview', href: '/v8/commercialization' },
+  { id: 'WP11', title: 'Federation and partner onboarding', note: 'Partner trust, evidence, boundary controls, and restricted credentials are under a default-off gate.', state: 'preview', href: '/v8/federation' },
 ] as const
 
 const MILESTONES = [
@@ -103,14 +104,14 @@ export default function V8Page() {
         kicker="V8 delivery control center"
         title="把 V8 做成一个"
         titleAccent="runtime validated 的企业操作系统"
-        summary="V8 的 runtime 已经跑通真实 partner path、replay/recovery、settlement query 和 auto routing disable。现在 9 个功能面也已经接到真实服务，不再停留在 deferred 说明卡。"
+        summary="V8 的 runtime 已经跑通真实 partner path、replay/recovery、settlement query 和 auto routing disable。现在 10 个功能面也已经接到真实服务，不再停留在 deferred 说明卡。"
         primaryHref="/v8/docs"
         primaryLabel="Open V8 docs hub"
         secondaryHref="/v8/poc"
         secondaryLabel="Open V8 POC hub"
         metrics={[
           { label: 'Evidence', value: 'validated', hint: 'customer + partner' },
-          { label: 'POCs', value: '9', hint: 'kept and recorded' },
+          { label: 'POCs', value: String(FUNCTION_LANES.length), hint: 'kept and recorded' },
           { label: 'Flags', value: 'runtime on', hint: 'signoff complete' },
         ]}
         sideTitle="Release signals"

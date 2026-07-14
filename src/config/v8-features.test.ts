@@ -35,12 +35,17 @@ describe('v8 feature flags', () => {
     expect(flags.industryPacksExternalImport).toBe(false)
     expect(flags.commercializationEnabled).toBe(false)
     expect(flags.commercializationWrites).toBe(false)
+    expect(flags.federationEnabled).toBe(false)
+    expect(flags.federationPartnerOnboarding).toBe(false)
+    expect(flags.federationBoundaryEnforcement).toBe(false)
+    expect(flags.federationCredentialIssuance).toBe(false)
+    expect(flags.federationEvidencePackage).toBe(false)
     expect(isV8Enabled('memory')).toBe(false)
   })
 
   it('supports explicit environment overrides', () => {
     process.env.AGENTHUB_V8_FEATURES =
-      'memory=true,semanticSearch=true,lineage=false,complianceEnabled=true,complianceReplay=true,complianceEvidencePackage=true,compliancePolicyAuthoring=false,workspaceEnabled=true,workspaceApprovals=true,workspaceArtifacts=true,workspaceRecovery=true,workspaceTimeline=true,skillsEnabled=true,industryPacksEnabled=true,industryPacksInstallation=true,industryPacksUpgrade=false,industryPacksExternalImport=false,commercializationEnabled=true,commercializationWrites=true'
+      'memory=true,semanticSearch=true,lineage=false,complianceEnabled=true,complianceReplay=true,complianceEvidencePackage=true,compliancePolicyAuthoring=false,workspaceEnabled=true,workspaceApprovals=true,workspaceArtifacts=true,workspaceRecovery=true,workspaceTimeline=true,skillsEnabled=true,industryPacksEnabled=true,industryPacksInstallation=true,industryPacksUpgrade=false,industryPacksExternalImport=false,commercializationEnabled=true,commercializationWrites=true,federationEnabled=true,federationPartnerOnboarding=true,federationBoundaryEnforcement=true,federationCredentialIssuance=true,federationEvidencePackage=true'
     resetV8FeatureFlags()
 
     const flags = buildV8FeatureFlags()
@@ -64,5 +69,10 @@ describe('v8 feature flags', () => {
     expect(flags.industryPacksExternalImport).toBe(false)
     expect(flags.commercializationEnabled).toBe(true)
     expect(flags.commercializationWrites).toBe(true)
+    expect(flags.federationEnabled).toBe(true)
+    expect(flags.federationPartnerOnboarding).toBe(true)
+    expect(flags.federationBoundaryEnforcement).toBe(true)
+    expect(flags.federationCredentialIssuance).toBe(true)
+    expect(flags.federationEvidencePackage).toBe(true)
   })
 })

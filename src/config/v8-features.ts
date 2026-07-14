@@ -30,6 +30,11 @@ export type V8FeatureFlag =
   | 'industryPacksExternalImport'
   | 'commercializationEnabled'
   | 'commercializationWrites'
+  | 'federationEnabled'
+  | 'federationPartnerOnboarding'
+  | 'federationBoundaryEnforcement'
+  | 'federationCredentialIssuance'
+  | 'federationEvidencePackage'
 
 export type V8FeatureFlags = Record<V8FeatureFlag, boolean>
 
@@ -58,6 +63,11 @@ const V8_DEFAULTS: V8FeatureFlags = {
   industryPacksExternalImport: false,
   commercializationEnabled: false,
   commercializationWrites: false,
+  federationEnabled: false,
+  federationPartnerOnboarding: false,
+  federationBoundaryEnforcement: false,
+  federationCredentialIssuance: false,
+  federationEvidencePackage: false,
 }
 
 export function buildV8FeatureFlags(overrides?: Partial<V8FeatureFlags>): V8FeatureFlags {

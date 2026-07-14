@@ -14,7 +14,7 @@ const WORK_PACKAGES = [
   { id: 'WP8', title: 'Skill evolution', stage: 'POC', route: '/v8/skills', state: 'controlled preview' },
   { id: 'WP9', title: 'Industry packs', stage: 'POC', route: '/v8/industry-packs', state: 'controlled preview' },
   { id: 'WP10', title: 'Commercialization', stage: 'Runtime', route: '/v8/commercialization', state: 'controlled preview' },
-  { id: 'WP11', title: 'Release hardening', stage: 'RC', route: '/v8/docs/ga-closeout-plan', state: 'final sign-off' },
+  { id: 'WP11', title: 'Federation and partner onboarding', stage: 'POC', route: '/v8/federation', state: 'controlled preview' },
 ] as const
 
 const CONTROL_LANES = [
@@ -40,14 +40,14 @@ export default function V8CapabilitiesPage() {
         kicker="V8 work packages"
         title="把 V8 拆成"
         titleAccent="可逐个推进的工作包"
-        summary="这个页面保留 V8 的工作包 atlas 和 signed GA 参考。WP2 / WP3 / WP4 / WP5 / WP6 / WP7 / WP8 / WP9 / WP10 现在都有真实页面和 live 数据，不再是纯计划态。"
+        summary="这个页面保留 V8 的工作包 atlas 和 signed GA 参考。WP2 / WP3 / WP4 / WP5 / WP6 / WP7 / WP8 / WP9 / WP10 / WP11 现在都有真实页面和 live 数据，不再是纯计划态。"
         primaryHref="/v8"
         primaryLabel="Back to control center"
         secondaryHref="/v8/docs/release-manifest"
         secondaryLabel="Open release manifest"
         metrics={[
           { label: 'Work packages', value: String(WORK_PACKAGES.length), hint: 'discovery to archive' },
-          { label: 'Runtime', value: '9', hint: 'live surfaces' },
+          { label: 'Runtime', value: String(WORK_PACKAGES.length - 2), hint: 'live surfaces' },
           { label: 'GA gates', value: 'sealed', hint: 'sign-off complete' },
         ]}
         sideTitle="Routing"
