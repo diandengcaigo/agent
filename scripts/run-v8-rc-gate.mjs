@@ -21,7 +21,10 @@ const stages = [
   {
     name: 'Unit / Integration',
     command: 'pnpm',
-    args: ['test'],
+    // Vitest parallel workers can contend on the shared SQLite file during
+    // release-gate runs; keep the coverage full but force a deterministic
+    // single-worker execution here.
+    args: ['exec', 'vitest', 'run', '--maxWorkers=1'],
   },
   {
     name: 'Electron ABI prepare',
