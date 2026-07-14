@@ -8,7 +8,7 @@
 | V9 Activation | COMPLETE |
 | V9 Scope | FROZEN |
 | V9 Master Plan | APPROVED |
-| V9 Implementation | ACTIVATED — WP2 COMPLETE |
+| V9 Implementation | ACTIVATED — WP3 READY |
 | develop/v9 | CREATED AND PUSHED |
 
 ## 1. Strategic Definition

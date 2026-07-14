@@ -13,7 +13,7 @@
 | V9 Activation | COMPLETE |
 | Scope | FROZEN |
 | Release Target | NOT COMMITTED |
-| Implementation Authorization | WP2 COMPLETE |
+| Implementation Authorization | WP3 READY FOR IMPLEMENTATION |
 
 ## Baseline
 
@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP3 Scope Intake Authorized` |
+| V9 Current Phase | `WP3 Implementation Ready` |
 
 ## Working positioning
 
@@ -54,7 +54,9 @@
 - `develop/v9` has been created from the approved baseline commit and pushed to `origin`.
 - WP0 is closed; WP1 scope intake, implementation, and merge closeout are complete.
 - WP2 scope intake, implementation, validation, closeout, and merge are complete.
-- WP3 scope intake is authorized, but WP3 implementation is not started.
+- WP3 scope intake, OpenSpec validation, and implementation readiness are
+  complete, but WP3 implementation is not started.
+- WP4 scope intake remains unauthorized.
 - The WP1 OpenSpec was scope-only during implementation and is now a closed first-POC record.
 
 ## Formal review boundary
@@ -68,7 +70,7 @@ This document is a review draft only. The entries below describe the intended V9
 |---|---|---|---|
 | Partner trust | WP1 | `add-federated-partner-capability-directory` | mapped |
 | Capability supply chain | WP2 | `add-skill-evolution`, `add-industry-packs` | mapped |
-| Cross-org execution | WP3 | delta from federation onboarding + execution evidence | TBD |
+| Cross-org execution | WP3 | delta from federation onboarding + execution evidence | mapped |
 | Metering and cost | WP4 | `add-commercialization` | mapped |
 | Settlement and reputation | WP5 | delta from commercialization + federation runtime | TBD |
 | Customer validation | WP6 | validation-ledger-driven follow-up change | TBD |

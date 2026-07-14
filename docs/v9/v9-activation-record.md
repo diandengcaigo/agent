@@ -15,11 +15,11 @@
 | V9 OpenSpec Intake | COMPLETE |
 | WP1 Scope Intake | COMPLETE |
 | WP1 OpenSpec | CLOSED |
-| V9 Implementation | ACTIVATED — WP2 COMPLETE |
+| V9 Implementation | ACTIVATED — WP3 READY |
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP3 Scope Intake Authorized |
+| Current Phase | WP3 Implementation Ready |
 
 ## Activation baseline
 
@@ -43,7 +43,7 @@
 | Field | Value |
 |---|---|
 | V9 Branch | CREATED AND PUSHED |
-| V9 Implementation | ACTIVATED — WP2 COMPLETE |
+| V9 Implementation | ACTIVATED — WP3 READY |
 | V9 OpenSpec Intake | COMPLETE |
 | WP1 Scope Intake | COMPLETE |
 | V9 Scope Freeze | FROZEN |
@@ -56,7 +56,8 @@
 - Scope freeze review is approved.
 - The V9 scope is frozen and the activation decision review is approved.
 - The V9 activation is complete and WP0 is closed.
-- V9 OpenSpec classification is complete at intake level only.
+- V9 OpenSpec classification now extends through WP3 intake, validation, and
+  implementation readiness.
 - `develop/v9` has been created from the approved baseline commit and pushed to `origin`.
 - The working V9 direction is centered on a federated agent business network rather than a broad autonomous platform umbrella.
 - The activation record follows the RFC-aligned master plan, but it does not authorize V9 implementation.
@@ -64,7 +65,9 @@
 - The federated partner / capability directory change has been merged into `develop/v9` and closed.
 - WP2 scope intake, OpenSpec validation, implementation, validation,
   closeout, and merge are complete.
-- WP3 scope intake is authorized, but WP3 implementation is not started yet.
+- WP3 scope intake, OpenSpec validation, and implementation readiness are
+  complete, but WP3 implementation is not started yet.
+- WP4 scope intake remains unauthorized.
 
 ## Notes
 

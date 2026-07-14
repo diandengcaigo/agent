@@ -2,7 +2,8 @@
 
 ## Purpose
 
-Tracks the validation baseline that WP0 freezes before any V9 implementation work starts.
+Tracks the validation baseline and subsequent V9 validation addenda that are
+used to gate implementation planning and execution.
 
 ## Current status
 
@@ -10,7 +11,7 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 |---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP2 COMPLETE |
+| V9 Implementation | ACTIVATED — WP3 READY |
 | develop/v9 | UPDATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 | WP2 First Slice | PASS |
@@ -18,6 +19,7 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 | WP2 Beta Follow-up | PASS |
 | WP2 Validation | PASS |
 | WP2 Merge | COMPLETE |
+| WP3 OpenSpec Validation | PASS |
 
 ## Validation entries
 
@@ -59,6 +61,8 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-013 | Default-off gate for the V9 supply-chain surface remains enforced by the dual flag check | PASS | `pnpm vitest run src/app/v9/supply-chain/page.test.ts src/app/api/v9/supply-chain/route.test.ts` | [`docs/v9/v9-implementation-ledger.md`](./v9/v9-implementation-ledger.md) |
 | VL-014 | Playwright main path, org isolation, and lifecycle states pass | PASS | `pnpm playwright test e2e/v9-capability-supply-chain.spec.ts --project=chromium` | [`docs/v9/v9-wp2-closeout.md`](./v9-wp2-closeout.md) |
 | VL-015 | Full build completes after clearing the local Electron ABI file lock | PASS | `pnpm build` | [`docs/v9/v9-wp2-closeout.md`](./v9-wp2-closeout.md) |
+| VL-016 | WP3 OpenSpec proposal, design, tasks, and spec remain aligned | PASS | `docs/v9/v9-wp3-scope-intake-record.md`, `openspec/changes/add-federated-execution-evidence-exchange/*` | [`docs/v9/v9-wp3-openspec-validation.md`](./v9-wp3-openspec-validation.md) |
+| VL-017 | WP3 reuse boundaries, security baseline, and no-new-runtime rules are explicit | PASS | `docs/v9/v9-wp3-scope-intake-record.md`, `docs/v9/v9-rfc.md` | [`docs/v9/v9-wp3-openspec-validation.md`](./v9-wp3-openspec-validation.md) |
 
 ## Closure rule
 

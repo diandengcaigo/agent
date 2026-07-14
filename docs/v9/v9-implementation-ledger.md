@@ -2,14 +2,16 @@
 
 ## Purpose
 
-Tracks implementation-bound governance actions for V9. This ledger is active only after activation approval and before WP1 implementation begins.
+Tracks implementation-bound governance actions for V9. This ledger is active
+only after activation approval and extends through the currently authorized
+work packages.
 
 ## Current status
 
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP2 COMPLETE |
+| V9 Implementation | ACTIVATED — WP3 READY |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -19,6 +21,11 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | WP2 Validation | PASS |
 | WP2 Closeout | COMPLETE |
 | WP2 Merge | COMPLETE |
+| WP3 Scope Intake | COMPLETE |
+| WP3 OpenSpec | CREATED |
+| WP3 OpenSpec Validation | PASS |
+| WP3 Implementation Readiness | APPROVED |
+| WP3 Implementation | NOT STARTED |
 
 ## Ledger entries
 
@@ -43,6 +50,10 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | IL-017 | WP2 | Extend the supply-chain projection with submissions, provenance, lifecycle, and eligibility tabs plus API routes | COMPLETE | [`src/app/v9/supply-chain/page.tsx`](../src/app/v9/supply-chain/page.tsx) | Projection and route expansion |
 | IL-018 | WP2 | Add Playwright coverage for the dual gate, org isolation, and lifecycle states | COMPLETE | [`e2e/v9-capability-supply-chain.spec.ts`](../e2e/v9-capability-supply-chain.spec.ts) | `pnpm playwright test e2e/v9-capability-supply-chain.spec.ts --project=chromium` |
 | IL-019 | WP2 | Record WP2 closeout and reuse audit | COMPLETE | [`docs/v9/v9-wp2-closeout.md`](./v9-wp2-closeout.md) | Closeout record and dependency audit |
+| IL-020 | WP3 | Complete scope intake and record the federated execution and evidence exchange boundary | COMPLETE | [`docs/v9/v9-wp3-scope-intake-record.md`](./v9-wp3-scope-intake-record.md) | Scope intake record and reuse decision matrix |
+| IL-021 | WP3 | Create the federated execution and evidence exchange OpenSpec change | COMPLETE | [`openspec/changes/add-federated-execution-evidence-exchange/proposal.md`](../openspec/changes/add-federated-execution-evidence-exchange/proposal.md) | OpenSpec proposal, design, tasks, and spec |
+| IL-022 | WP3 | Validate OpenSpec alignment and reuse boundaries | COMPLETE | [`docs/v9/v9-wp3-openspec-validation.md`](./v9-wp3-openspec-validation.md) | OpenSpec validation record |
+| IL-023 | WP3 | Approve implementation readiness without starting implementation | COMPLETE | [`docs/v9/v9-wp3-implementation-readiness-review.md`](./v9-wp3-implementation-readiness-review.md) | Implementation readiness review |
 
 ## Guardrails
 

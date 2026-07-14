@@ -57,6 +57,21 @@ future backlog, or historical duplicate groups before any V9 branch is created.
 - The intake record is now closed with implementation, validation, closeout,
   and merge evidence.
 
+## WP3 intake classification
+
+| Change ID | Current State | Source capability | V9 delta required | Reuse boundary | New OpenSpec required | Proposed V9 work package | V8 Backport | Customer evidence | Decision | Decision basis |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `add-federated-execution-evidence-exchange` | CREATED; scope intake complete | Federated execution and evidence exchange | Governed cross-organization execution requests, approval projection, artifact return references, evidence envelopes, and recovery / replay boundaries; no new runtime or commerce system | Reuse task runtime, Approval Center, Artifact Runtime, recovery / replay, federation trust, org identity, RBAC, RLS, audit lineage, and feature flags | YES | WP3 | LOCKED | yes | V9 Candidate | First WP3 intake OpenSpec for the federated execution and evidence exchange control plane. |
+
+## WP3 notes
+
+- The WP3 intake OpenSpec is scope-first and does not authorize implementation
+  by itself.
+- The execution and evidence boundary must remain governed, org-scoped, and
+  no-new-runtime.
+- Recovery and replay must remain bounded by the approved policy and evidence
+  envelope.
+
 ## WP1 notes
 
 - The WP1 intake OpenSpec is scope-only and does not authorize implementation.
