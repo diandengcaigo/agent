@@ -223,8 +223,8 @@ export default async function V9SupplyChainPage({
 
       <V8SectionPanel
         kicker="Projection"
-        title="Partner and capability tabs"
-        summary="The tabs keep partner trust projection and capability supply-chain projection separate while sharing the same org-scoped source boundary."
+        title="Partner, capability, and provenance tabs"
+        summary="The tabs keep partner trust projection, submission projection, provenance, and lifecycle view separate while sharing the same org-scoped source boundary."
       >
         <Tabs defaultValue="partners" className="space-y-5">
           <TabsList className="w-full justify-start gap-2 rounded-[1.25rem] bg-white/5 p-2">
@@ -234,8 +234,14 @@ export default async function V9SupplyChainPage({
             <TabsTrigger value="capabilities" className="rounded-full px-4 py-2 text-sm">
               Capabilities
             </TabsTrigger>
-            <TabsTrigger value="lineage" className="rounded-full px-4 py-2 text-sm">
-              Lineage
+            <TabsTrigger value="submissions" className="rounded-full px-4 py-2 text-sm">
+              Submissions
+            </TabsTrigger>
+            <TabsTrigger value="provenance" className="rounded-full px-4 py-2 text-sm">
+              Provenance
+            </TabsTrigger>
+            <TabsTrigger value="lifecycle" className="rounded-full px-4 py-2 text-sm">
+              Lifecycle
             </TabsTrigger>
           </TabsList>
 
@@ -266,7 +272,27 @@ export default async function V9SupplyChainPage({
             </div>
           </TabsContent>
 
-          <TabsContent value="lineage" className="mt-0">
+          <TabsContent value="submissions" className="mt-0">
+            <div className="grid gap-4">
+              {snapshot.submissions.length > 0 ? (
+                snapshot.submissions.map((submission) => (
+                  <SubmissionCard
+                    key={submission.id}
+                    submission={submission}
+                    organizationId={organizationId}
+                    role={role}
+                  />
+                ))
+              ) : (
+                <EmptyState
+                  title="No submissions projected"
+                  message="The first POC keeps submissions as a read-only projection over the existing source registries."
+                />
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="provenance" className="mt-0">
             <div className="grid gap-4 md:grid-cols-2">
               <LineagePanel
                 title="Partner sources"
@@ -279,6 +305,10 @@ export default async function V9SupplyChainPage({
                 items={snapshot.references.capabilitySources}
               />
             </div>
+          </TabsContent>
+
+          <TabsContent value="lifecycle" className="mt-0">
+            <LifecyclePanel capabilities={snapshot.capabilities} />
           </TabsContent>
         </Tabs>
       </V8SectionPanel>
@@ -450,6 +480,75 @@ function SupplyCapabilityCard({
   )
 }
 
+function SubmissionCard({
+  submission,
+  organizationId,
+  role,
+}: {
+  submission: {
+    id: string
+    capabilityType: 'SKILL' | 'INDUSTRY_PACK'
+    name: string
+    partnerLabel: string
+    sourceType: string
+    sourceId: string
+    sourceVersion: string
+    reviewStatus: string
+    trustStatus: string
+    provenanceStatus: string
+    publishEligibility: string
+    installEligibility: string
+    invokeEligibility: string
+    submittedAt: number
+    reviewedAt: number
+    publishedAt: number | null
+    projectionGeneratedAt: number
+    notes: string
+  }
+  organizationId: string
+  role: SupplyChainRole
+}) {
+  return (
+    <Card className="border-white/10 bg-white/5 text-slate-50">
+      <CardHeader className="space-y-2">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <CardTitle className="text-base">{submission.name}</CardTitle>
+            <CardDescription className="text-slate-300">{submission.partnerLabel}</CardDescription>
+          </div>
+          <Badge variant="outline" className="border-white/15 text-slate-200">
+            {submission.reviewStatus}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm text-slate-300">
+        <div>Capability type: {submission.capabilityType}</div>
+        <div>Source: {submission.sourceType}</div>
+        <div>Source id: {submission.sourceId}</div>
+        <div>Source version: {submission.sourceVersion}</div>
+        <div>Trust status: {submission.trustStatus}</div>
+        <div>Provenance status: {submission.provenanceStatus}</div>
+        <div>Publish eligibility: {submission.publishEligibility}</div>
+        <div>Install eligibility: {submission.installEligibility}</div>
+        <div>Invoke eligibility: {submission.invokeEligibility}</div>
+        <div>Submitted: {formatTime(submission.submittedAt)}</div>
+        <div>Reviewed: {formatTime(submission.reviewedAt)}</div>
+        <div>Published: {formatTime(submission.publishedAt)}</div>
+        <div>Projection generated: {formatTime(submission.projectionGeneratedAt)}</div>
+        <div>{submission.notes}</div>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Link
+            href={`/v9/supply-chain?orgId=${encodeURIComponent(organizationId)}&role=${encodeURIComponent(role)}&capabilityId=${encodeURIComponent(submission.id)}`}
+            className="inline-flex rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-white/10"
+          >
+            Inspect capability
+          </Link>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function DetailPanel({
   kicker,
   title,
@@ -573,6 +672,73 @@ function LineagePanel({
       </CardContent>
     </Card>
   )
+}
+
+function LifecyclePanel({ capabilities }: { capabilities: SupplyChainCapabilityEntry[] }) {
+  const grouped = new Map<string, SupplyChainCapabilityEntry[]>()
+  for (const capability of capabilities) {
+    const list = grouped.get(capability.lifecycleStatus) ?? []
+    list.push(capability)
+    grouped.set(capability.lifecycleStatus, list)
+  }
+
+  const orderedStatuses = ['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'PUBLISHED', 'SUSPENDED', 'DEPRECATED', 'REVOKED']
+
+  return (
+    <div className="grid gap-4">
+      <Card className="border-white/10 bg-white/5 text-slate-50">
+        <CardHeader>
+          <CardTitle className="text-base">Lifecycle matrix</CardTitle>
+          <CardDescription className="text-slate-300">
+            Capability lifecycle stays projection-only in WP2. Publish and install remain gated by existing source registries.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {orderedStatuses.map((status) => (
+            <div key={status} className="rounded-2xl border border-white/10 bg-black/10 p-4">
+              <div className="text-xs uppercase tracking-[0.22em] text-slate-400">{status}</div>
+              <div className="mt-2 text-2xl font-semibold text-white">{grouped.get(status)?.length ?? 0}</div>
+              <div className="mt-2 text-sm text-slate-300">{describeLifecycleStatus(status)}</div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card className="border-white/10 bg-white/5 text-slate-50">
+        <CardHeader>
+          <CardTitle className="text-base">Eligibility rules</CardTitle>
+          <CardDescription className="text-slate-300">Read-only lifecycle view keeps install and invoke eligibility projected from the source registries.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-2 text-sm text-slate-300">
+          <div>Draft and review states are never installable or invokable.</div>
+          <div>Published records remain visible only through the existing source registry controls.</div>
+          <div>Suspended or revoked records retain audit visibility and lose normal eligibility.</div>
+          <div>Deprecated records remain visible with warning state and controlled eligibility.</div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function describeLifecycleStatus(status: string): string {
+  switch (status) {
+    case 'DRAFT':
+      return 'Not visible for normal discovery.'
+    case 'UNDER_REVIEW':
+      return 'Visible to review roles only.'
+    case 'APPROVED':
+      return 'Visible but not yet published.'
+    case 'PUBLISHED':
+      return 'Normal projection state.'
+    case 'SUSPENDED':
+      return 'Hidden or warning-only.'
+    case 'DEPRECATED':
+      return 'Visible with warning and controlled eligibility.'
+    case 'REVOKED':
+      return 'Audit-only or hidden.'
+    default:
+      return 'Unknown lifecycle state.'
+  }
 }
 
 function EmptyState({ title, message }: { title: string; message: string }) {

@@ -26,6 +26,27 @@ export interface SupplyChainQuery {
   invokeEligibility?: string
 }
 
+export interface SupplyChainSubmissionEntry {
+  id: string
+  capabilityType: 'SKILL' | 'INDUSTRY_PACK'
+  name: string
+  partnerLabel: string
+  sourceType: string
+  sourceId: string
+  sourceVersion: string
+  reviewStatus: string
+  trustStatus: string
+  provenanceStatus: string
+  publishEligibility: string
+  installEligibility: string
+  invokeEligibility: string
+  submittedAt: number
+  reviewedAt: number
+  publishedAt: number | null
+  projectionGeneratedAt: number
+  notes: string
+}
+
 export interface SupplyChainSummary {
   partners: number
   approvedPartners: number
@@ -92,6 +113,7 @@ export interface SupplyChainSnapshot {
   summary: SupplyChainSummary
   partners: SupplyChainPartnerEntry[]
   capabilities: SupplyChainCapabilityEntry[]
+  submissions: SupplyChainSubmissionEntry[]
   selectedPartner: FederationPartnerView | null
   selectedCapability: SupplyChainCapabilityEntry | null
   facets: {
@@ -144,6 +166,7 @@ export async function getCapabilitySupplyChainSnapshot(
     ...skillRows.map((row) => mapSkillCapability(row, projectionGeneratedAt)),
     ...packView.catalog.map((pack) => mapPackCapability(pack, packView.installations, projectionGeneratedAt)),
   ]
+  const submissions = capabilities.map((capability) => mapSubmissionEntry(capability, projectionGeneratedAt))
 
   const filteredPartners = partnerViews.filter((partner) =>
     matchesTextFilters(partner, query, [
@@ -198,6 +221,7 @@ export async function getCapabilitySupplyChainSnapshot(
     },
     partners: filteredPartners,
     capabilities: filteredCapabilities,
+    submissions,
     selectedPartner: visibleSelectedPartner,
     selectedCapability: visibleSelectedCapability,
     facets: {
@@ -375,6 +399,32 @@ function mapPackCapability(
   }
 }
 
+function mapSubmissionEntry(
+  capability: SupplyChainCapabilityEntry,
+  projectionGeneratedAt: number,
+): SupplyChainSubmissionEntry {
+  return {
+    id: capability.id,
+    capabilityType: capability.capabilityType,
+    name: capability.name,
+    partnerLabel: capability.ownerLabel || 'NOT_DECLARED',
+    sourceType: capability.sourceType,
+    sourceId: capability.sourceId,
+    sourceVersion: capability.sourceVersion,
+    reviewStatus: normalizeSubmissionReviewStatus(capability.lifecycleStatus),
+    trustStatus: capability.trustStatus,
+    provenanceStatus: capability.provenanceStatus,
+    publishEligibility: capability.publishEligibility,
+    installEligibility: capability.installEligibility,
+    invokeEligibility: capability.invokeEligibility,
+    submittedAt: capability.sourceUpdatedAt || capability.projectionGeneratedAt,
+    reviewedAt: capability.sourceUpdatedAt || capability.projectionGeneratedAt,
+    publishedAt: capability.lifecycleStatus === 'PUBLISHED' ? capability.sourceUpdatedAt || capability.projectionGeneratedAt : null,
+    projectionGeneratedAt,
+    notes: capability.lifecycleStatus === 'REVOKED' ? 'Source record revoked' : 'Read-only submission projection',
+  }
+}
+
 function normalizeQuery(query?: string): string {
   return query?.trim().toLowerCase() ?? ''
 }
@@ -459,6 +509,27 @@ function derivePackInvokeEligibility(
       return 'blocked'
     default:
       return 'projection-only'
+  }
+}
+
+function normalizeSubmissionReviewStatus(lifecycleStatus: string): string {
+  switch (lifecycleStatus) {
+    case 'DRAFT':
+      return 'NOT_SUBMITTED'
+    case 'UNDER_REVIEW':
+      return 'UNDER_REVIEW'
+    case 'APPROVED':
+      return 'APPROVED'
+    case 'PUBLISHED':
+      return 'PUBLISHED'
+    case 'SUSPENDED':
+      return 'SUSPENDED'
+    case 'DEPRECATED':
+      return 'DEPRECATED'
+    case 'REVOKED':
+      return 'REVOKED'
+    default:
+      return 'UNKNOWN'
   }
 }
 

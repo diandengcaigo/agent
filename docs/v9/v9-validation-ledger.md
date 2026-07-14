@@ -7,13 +7,16 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 ## Current status
 
 | Field | Value |
-|---|---|---|
+|---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP2 IN PROGRESS |
+| V9 Implementation | ACTIVATED — WP2 COMPLETE |
 | develop/v9 | CREATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 | WP2 First Slice | PASS |
+| WP2 First POC | PASS |
+| WP2 Beta Follow-up | PASS |
+| WP2 Validation | PASS |
 
 ## Validation entries
 
@@ -53,6 +56,8 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-011 | Targeted Vitest coverage for the federated capability supply-chain first slice | PASS | `pnpm vitest run src/server/v9/supply-chain/supply-chain-service.test.ts src/app/v9/supply-chain/page.test.ts src/app/api/v9/supply-chain/route.test.ts` | [`docs/v9/v9-implementation-ledger.md`](./v9-implementation-ledger.md) |
 | VL-012 | Server build includes the new V9 supply-chain route and page skeleton | PASS | `pnpm build:server` | [`docs/v9/v9-implementation-ledger.md`](./v9/v9-implementation-ledger.md) |
 | VL-013 | Default-off gate for the V9 supply-chain surface remains enforced by the dual flag check | PASS | `pnpm vitest run src/app/v9/supply-chain/page.test.ts src/app/api/v9/supply-chain/route.test.ts` | [`docs/v9/v9-implementation-ledger.md`](./v9/v9-implementation-ledger.md) |
+| VL-014 | Playwright main path, org isolation, and lifecycle states pass | PASS | `pnpm playwright test e2e/v9-capability-supply-chain.spec.ts --project=chromium` | [`docs/v9/v9-wp2-closeout.md`](./v9-wp2-closeout.md) |
+| VL-015 | Full build completes after clearing the local Electron ABI file lock | PASS | `pnpm build` | [`docs/v9/v9-wp2-closeout.md`](./v9-wp2-closeout.md) |
 
 ## Closure rule
 

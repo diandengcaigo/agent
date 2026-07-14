@@ -154,6 +154,28 @@ describe('/v9/supply-chain page', () => {
           updatedAt: 3,
         },
       ],
+      submissions: [
+        {
+          id: 'skill:skill-1',
+          capabilityType: 'SKILL',
+          name: 'Skill One',
+          partnerLabel: 'global',
+          sourceType: 'V8 Skill Evolution Registry',
+          sourceId: 'skill-1',
+          sourceVersion: 'current',
+          reviewStatus: 'APPROVED',
+          trustStatus: 'registry-backed',
+          provenanceStatus: 'registry-backed',
+          publishEligibility: 'eligible',
+          installEligibility: 'projection-only',
+          invokeEligibility: 'projection-only',
+          submittedAt: 2,
+          reviewedAt: 2,
+          publishedAt: null,
+          projectionGeneratedAt: 3,
+          notes: 'Read-only submission projection',
+        },
+      ],
       selectedPartner: null,
       selectedCapability: {
         id: 'pack:software-delivery-pack',
@@ -200,10 +222,12 @@ describe('/v9/supply-chain page', () => {
     const html = renderToStaticMarkup(element)
 
     expect(html).toContain('Federated Capability Supply Chain')
-    expect(html).toContain('Partner and capability tabs')
+    expect(html).toContain('Partner, capability, and provenance tabs')
     expect(html).toContain('Partners')
     expect(html).toContain('Capabilities')
-    expect(html).toContain('Lineage')
+    expect(html).toContain('Submissions')
+    expect(html).toContain('Provenance')
+    expect(html).toContain('Lifecycle')
     expect(html).toContain('Partner One')
     expect(html).toContain('Software Delivery Pack')
     expect(supplyChainMocks.getCapabilitySupplyChainSnapshot).toHaveBeenCalled()
