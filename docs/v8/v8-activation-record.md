@@ -35,6 +35,7 @@
 | `add-task-contract-artifact-handoff` | WP2 / WP3 | ACTIVATED | `openspec/changes/add-task-contract-artifact-handoff/` |
 | `enhance-ppt-design-dsl` | WP7 | ACTIVATED | `openspec/changes/enhance-ppt-design-dsl/` |
 | `ui-refresh-react-bits` | WP7 | ACTIVATED | `openspec/changes/ui-refresh-react-bits/` |
+| `add-federation-partner-onboarding` | WP11 | ACTIVATED | `openspec/changes/add-federation-partner-onboarding/` |
 
 ## Baseline gates
 
@@ -100,6 +101,20 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - Preferred reuse: WP1 Workforce, WP2 Portfolio, WP6 Compliance, WP7 Workspace, WP8 Skills, WP9 Industry Pack Runtime, and the existing billing / settlement APIs.
 - Dependencies: settlement records, billing costs, budgets, org / RBAC, workspace review, support evidence, compliance gates.
 - Explicitly out of scope: new payment processor, invoicing engine, marketplace, solution-pack runtime, and V7 backport.
+- V7 backport: `FORBIDDEN`.
+
+## WP11 scope intake note
+
+- `add-federation-partner-onboarding` is the primary WP11 OpenSpec change.
+- Recommended branch: `feature/v8-wp11-federation`.
+- Objective: trust, partner evidence, and runtime boundaries are sealed.
+- Target stage: `Beta`.
+- Source: inferred from the V8 execution sequence and remains provisional until beta planning is frozen.
+- Status: `PROVISIONAL`.
+- POC core loop: open the federation surface, inspect partner trust evidence, validate runtime boundaries, onboard a partner with human confirmation, record evidence lineage, and revoke or suspend the partner.
+- Preferred reuse: WP6 Compliance, WP7 Workspace, WP9 Industry Pack Runtime, WP10 Commercialization, and existing identity / RBAC surfaces.
+- Dependencies: organization and RBAC boundaries, compliance and evidence packaging, workspace review, commercial evidence, and runtime boundary checks.
+- Explicitly out of scope: partner marketplace, automatic federation, cross-organization sharing, partner billing, new identity provider runtime, and V7 backport.
 - V7 backport: `FORBIDDEN`.
 
 ## Related docs
