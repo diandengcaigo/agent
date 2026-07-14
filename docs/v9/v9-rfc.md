@@ -5,11 +5,11 @@
 | Field | Value |
 |---|---|
 | V9 RFC | FORMALLY REVIEWED |
-| V9 Activation | APPROVED — WP0 IN PROGRESS |
+| V9 Activation | COMPLETE |
 | V9 Scope | FROZEN |
 | V9 Master Plan | APPROVED |
-| V9 Implementation | NOT STARTED |
-| develop/v9 | CREATED |
+| V9 Implementation | ACTIVATED — WP1 NOT STARTED |
+| develop/v9 | CREATED AND PUSHED |
 
 ## 1. Strategic Definition
 

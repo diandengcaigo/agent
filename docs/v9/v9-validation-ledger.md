@@ -8,10 +8,10 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 
 | Field | Value |
 |---|---|---|
-| Validation Baseline | APPROVED |
-| V9 Activation | APPROVED — WP0 IN PROGRESS |
-| V9 Implementation | NOT STARTED |
-| develop/v9 | CREATED |
+| Validation Baseline | CONFIRMED |
+| V9 Activation | COMPLETE |
+| V9 Implementation | ACTIVATED — WP1 NOT STARTED |
+| develop/v9 | CREATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 
 ## Validation entries
@@ -20,9 +20,9 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 |---|---|---|---|---|
 | VL-001 | Approved baseline commit matches `develop/v8` HEAD before branch creation | PASS | `git switch develop/v8`, `git status`, `git rev-parse HEAD` | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) |
 | VL-002 | Branch creation uses the exact approved baseline commit | PASS | `git switch -c develop/v9 106dc71b68c3c8b28abe328f6cf25de46794f97b` | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) |
-| VL-003 | Remote branch push completes successfully | PENDING | `git push -u origin develop/v9` | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) |
+| VL-003 | Remote branch push completes successfully | PASS | `git push -u origin develop/v9` | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) |
 | VL-004 | ABI validation order is frozen | PASS | Validation baseline section | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) |
-| VL-005 | No business runtime or later WP OpenSpec is introduced early | PENDING | Branch history and doc review | [`docs/v9/v9-wp0-activation-record.md`](./v9/v9-wp0-activation-record.md) |
+| VL-005 | No business runtime or later WP OpenSpec is introduced early | PASS | Branch history and doc review | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) |
 
 ## Validation order
 
@@ -42,7 +42,7 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 
 ## Closure rule
 
-The validation ledger may close WP0 only when:
+The validation ledger closes WP0 once:
 
 - The branch was created from the approved baseline commit.
 - The branch was pushed.

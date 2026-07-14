@@ -8,11 +8,11 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 
 | Field | Value |
 |---|---|
-| V9 Activation | APPROVED — WP0 IN PROGRESS |
-| V9 Implementation | NOT STARTED |
-| develop/v9 | CREATED |
-| WP0 | IN PROGRESS |
-| WP1 | NOT AUTHORIZED |
+| V9 Activation | COMPLETE |
+| V9 Implementation | ACTIVATED — WP1 NOT STARTED |
+| develop/v9 | CREATED AND PUSHED |
+| WP0 | COMPLETE |
+| WP1 | AUTHORIZED — NOT STARTED |
 
 ## Ledger entries
 
@@ -22,7 +22,8 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | IL-002 | WP0 | Freeze V8 reuse boundaries | COMPLETE | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | Architecture boundary section |
 | IL-003 | WP0 | Freeze validation order and ABI gate | COMPLETE | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | Validation baseline section |
 | IL-004 | WP0 | Confirm security and data sovereignty mapping | COMPLETE | [`docs/v9/v9-activation-decision-review.md`](./v9-activation-decision-review.md) | Security review and activation decision review |
-| IL-005 | WP0 | Authorize WP1 scope intake after closeout | PENDING | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | WP1 authorization condition |
+| IL-005 | WP0 | Authorize WP1 scope intake after closeout | COMPLETE | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | WP1 authorization condition |
+| IL-006 | WP0 | Close WP0 activation and publish closeout evidence | COMPLETE | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | Branch push and activation state update |
 
 ## Guardrails
 

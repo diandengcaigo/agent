@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | Status | APPROVED |
-| V9 Activation | APPROVED — WP0 IN PROGRESS |
+| V9 Activation | COMPLETE |
 | Scope | FROZEN |
 | Release Target | NOT COMMITTED |
-| Implementation Authorization | NONE |
+| Implementation Authorization | WP1 SCOPE INTAKE AUTHORIZED |
 
 ## Baseline
 
@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP0 Activation In Progress` |
+| V9 Current Phase | `WP1 Scope Intake Authorized` |
 
 ## Working positioning
 
@@ -51,7 +51,8 @@
 - `maintenance/v7.0.x` and V8 post-GA lanes only accept security, P0/P1, and data-integrity fixes.
 - No V9 feature backports are allowed into V8 maintenance.
 - V9 planning may reuse shipped V8 surfaces, but it may not duplicate their runtimes.
-- `develop/v9` has been created from the approved baseline commit and remains under WP0 governance until closeout.
+- `develop/v9` has been created from the approved baseline commit and pushed to `origin`.
+- WP0 is closed; WP1 scope intake is authorized, but WP1 implementation is not.
 
 ## Formal review boundary
 

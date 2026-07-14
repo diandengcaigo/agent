@@ -7,17 +7,18 @@
 | WP | WP0 — Activation and Architecture Freeze |
 | Activation Decision | APPROVED |
 | WP0 Authorization | APPROVED |
-| WP0 State | AUTHORIZED — BRANCH CREATED |
-| V9 Activation | APPROVED — WP0 IN PROGRESS |
-| V9 Implementation | NOT STARTED |
-| develop/v9 | CREATED |
+| WP0 State | COMPLETE |
+| V9 Activation | COMPLETE |
+| V9 Implementation | ACTIVATED — WP1 NOT STARTED |
+| develop/v9 | CREATED AND PUSHED |
 | Source Branch | `develop/v8` |
 | Activation Baseline | `106dc71b68c3c8b28abe328f6cf25de46794f97b` |
 | Scope Freeze | APPROVED |
 | Implementation Before WP0 | NONE |
 | Functional OpenSpec Before WP0 | NONE |
-| Workspace State | GOVERNANCE DOC CHANGES ON `develop/v9` |
-| Remote State | `origin` available |
+| Workspace State | CLEAN |
+| Remote State | `origin/develop/v9` tracking |
+| WP1 Scope Intake | AUTHORIZED |
 
 ## Activation evidence
 
@@ -127,14 +128,14 @@ Status: OPEN — CONTROLLED
 ### Branch evidence
 
 - `develop/v9` has been created from the approved baseline commit.
-- `develop/v9` remains unpushed until the branch push step completes.
+- `develop/v9` has been pushed to `origin`.
+- The branch now tracks `origin/develop/v9`.
 
 ## WP0 exit criteria
 
 WP0 can close only when all of the following are true:
 
-- `develop/v9` has been created from the approved baseline commit.
-- `develop/v9` has been pushed to `origin`.
+- `develop/v9` has been created from the approved baseline commit and pushed to `origin`.
 - The workspace is clean on the V9 branch.
 - The implementation ledger has been established.
 - The validation ledger has been established.
@@ -147,7 +148,7 @@ WP0 can close only when all of the following are true:
 
 ## WP1 authorization condition
 
-WP1 scope intake may begin only after WP0 closeout confirms:
+WP1 scope intake is authorized after WP0 closeout confirms:
 
 - Activation decision recorded.
 - Branch created from the approved baseline.

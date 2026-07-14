@@ -4,20 +4,21 @@
 
 | Field | Value |
 |---|---|
-| V9 Status | ACTIVATION APPROVED — WP0 IN PROGRESS |
+| V9 Status | V9 ACTIVATION COMPLETE |
 | RFC Formal Review | PASS |
 | Scope Freeze Review | APPROVED |
 | Activation Decision Review | APPROVED |
 | V9 Scope | FROZEN |
 | V9 RFC | FORMALLY REVIEWED |
 | V9 Master Plan | APPROVED |
-| V9 Activation | APPROVED — WP0 IN PROGRESS |
+| V9 Activation | COMPLETE |
 | V9 OpenSpec Intake | COMPLETE |
-| V9 Implementation | NOT STARTED |
+| WP1 Scope Intake | AUTHORIZED |
+| V9 Implementation | ACTIVATED — WP1 NOT STARTED |
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
-| Workspace | REVIEW ARTIFACTS MODIFIED |
-| Current Phase | WP0 Activation In Progress |
+| Workspace | CLEAN |
+| Current Phase | WP1 Scope Intake Authorized |
 
 ## Activation baseline
 
@@ -40,9 +41,10 @@
 
 | Field | Value |
 |---|---|
-| V9 Branch | CREATED |
-| V9 Implementation | NOT STARTED |
+| V9 Branch | CREATED AND PUSHED |
+| V9 Implementation | ACTIVATED — WP1 NOT STARTED |
 | V9 OpenSpec Intake | COMPLETE |
+| WP1 Scope Intake | AUTHORIZED |
 | V9 Scope Freeze | FROZEN |
 
 ## V9 planning notes
@@ -51,13 +53,13 @@
 - V9 RFC is formally reviewed.
 - RFC formal review closeout is complete.
 - Scope freeze review is approved.
-- The V9 scope is frozen and awaiting activation decision review.
-- Activation decision review is approved.
-- The V9 activation is approved, but WP0 has not started.
+- The V9 scope is frozen and the activation decision review is approved.
+- The V9 activation is complete and WP0 is closed.
 - V9 OpenSpec classification is complete at intake level only.
-- `develop/v9` has been created from the approved baseline commit and is awaiting the branch push and WP0 closeout steps.
-- The working V9 direction is now centered on a federated agent business network rather than a broad autonomous platform umbrella.
+- `develop/v9` has been created from the approved baseline commit and pushed to `origin`.
+- The working V9 direction is centered on a federated agent business network rather than a broad autonomous platform umbrella.
 - The activation record follows the RFC-aligned master plan, but it does not authorize V9 implementation.
+- WP1 scope intake is now authorized and remains separate from WP1 implementation.
 
 ## Notes
 
