@@ -171,6 +171,40 @@ functionality is allowed to advance beyond activation.
 | Diff Check | PASS | `git diff --check` |
 | Workspace | CLEAN | final commit boundary |
 
+## WP12 deterministic RC gate validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| Validated Candidate Commit | PASS | `1a8cbd6d` |
+| Deterministic ABI Gate | PASS | `pnpm gate:v8:rc` |
+| Node ABI Prepare | PASS | `pnpm sqlite:ensure:node` |
+| Typecheck | PASS | `pnpm typecheck` |
+| Lint | PASS | `pnpm lint` |
+| Unit / Integration | PASS | `pnpm exec vitest run --maxWorkers=1` |
+| Electron ABI Prepare | PASS | `pnpm electron:rebuild` |
+| Build | PASS | `pnpm build` |
+| V8 Playwright | PASS | per-spec invocations for commercialization, federation partner onboarding, federation runtime, and industry packs |
+| Production Audit | PASS | `pnpm audit --prod --registry=https://registry.npmjs.org/` |
+| Diff Check | PASS | `git diff --check` |
+| Workspace | CLEAN | `git status --short` |
+
+## WP12 release hardening validation
+
+| Check | Result | Evidence |
+|---|---|---|
+| Validated Commit | PASS | `11958460` |
+| Full Local Release Gate | PASS | `pnpm sqlite:ensure:node`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm electron:rebuild`, `pnpm build`, `pnpm exec playwright test --config=playwright.v8.config.ts --reporter=line`, `pnpm audit --prod --registry=https://registry.npmjs.org/`, `git diff --check`, `git status --short` |
+| Test Totals | PASS | `161 passed / 6 skipped / 802 total` |
+| V8 Playwright Totals | PASS | `22 passed` |
+| Upgrade / Rollback Rehearsal | PASS | `.tmp/wp12-rehearsal.ts` against `.agenthub-data/agenthub.1783791041436.backup.db` |
+| Customer Smoke | PASS | `e2e/v8-release-smoke.spec.ts` |
+| Package Verification | PASS | `pnpm electron:build` |
+| Archive Checksum | PASS | `release/AgentHub Setup 4.0.0.exe` SHA256 `8A61CE14ECAB6958D4DA6F12B1E6A866068364A89D14615D2CEA9034F0FC598C` |
+| Archive Metadata | PASS | `release/latest.yml` SHA256 `21973B1344DDF087B3E8229E9A0339BBC49A21FC9A9639C994F09717543DA50E` |
+| Customer Smoke Totals | PASS | `18 passed` |
+| Upgrade / Rollback Data Integrity | PASS | seeded rows preserved after bootstrap upgrade; rollback restored the pre-upgrade snapshot |
+| Smoke Route Coverage | PASS | `/v8`, `/v8/capabilities`, `/v8/docs`, `/v8/poc`, `/v8/poc/sprint-0`, `/v8/poc/sprint-1`, `/v8/portfolio`, `/v8/improvements`, `/v8/memory`, `/v8/digital-twin`, `/v8/simulation`, `/v8/compliance`, `/v8/workspace`, `/v8/skills`, `/v8/industry-packs`, `/v8/commercialization`, `/v8/self-improvement`, `/v8/federation` |
+
 ## Gate order
 
 1. Baseline validation

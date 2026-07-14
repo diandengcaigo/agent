@@ -31,7 +31,7 @@ implementation status separate from release evidence.
 | `add-industry-packs` | WP9 | V8 needs versioned, installable industry capability packs with clear installation and rollback boundaries. | A trusted built-in pack can be validated, installed, activated, and removed without introducing a marketplace. | Manifest validation, compatibility, install, activate, deactivate, uninstall, and lineage checks pass. | Project templates, skills, policy packs, approval profiles, compliance, audit, RBAC. | High | Keep the existing templates, pack sources, and runtime surfaces; hide the pack route behind a default-off gate. | `openspec/changes/add-industry-packs/` | Packs / platform | COMPLETE |
 | `add-commercialization` | WP10 | V8 needs commercialization evidence for settlement, costs, and budgets to be queryable from runtime. | Existing billing and settlement surfaces can be composed into one controlled commercial operations lane without a new billing engine. | Commercialization route, mutation checks, evidence capture, and org-scoped query coverage pass. | Settlement, billing costs, budgets, workspace, portfolio, compliance, support evidence. | Medium | Keep the existing billing and settlement APIs and hide the commercialization surface. | `openspec/changes/add-commercialization/` | Finance / platform | PASS |
 | `add-federation-partner-onboarding` | WP11 | V8 needs a controlled federation lane that can onboard partners with explicit trust and runtime boundary checks. | A single partner onboarding flow can prove trust evidence, org isolation, and revocation without a marketplace or new identity runtime. | Canonical federation route, partner trust review, onboarding, revocation, evidence lineage, and org isolation checks pass. | Compliance, workspace, industry packs, commercialization, identity / RBAC, runtime boundary checks. | High | Keep the existing trust, evidence, and identity surfaces; hide the federation route behind a default-off gate. | `openspec/changes/add-federation-partner-onboarding/` | Federation / platform | COMPLETE |
-| `add-v8-rc-ga-hardening` | WP12 | V8 needs a deterministic RC / GA hardening lane for release notes, archive sealing, support evidence, and immutable tag governance. | A fixed release gate can produce reproducible upgrade, rollback, smoke, archive, and sign-off evidence without inventing a new release runtime. | ABI sequencing, regression, upgrade / rollback, customer smoke, archive sealing, and tag governance checks pass. | Release record, customer-ready pack, signed archive, ABI guard scripts, compliance, workspace, federation, commercialization. | High | Keep the existing release docs and validation surfaces; disable the hardening lane and preserve the current release record. | `openspec/changes/add-v8-rc-ga-hardening/` | Release / platform | ACTIVATED |
+| `add-v8-rc-ga-hardening` | WP12 | V8 needs a deterministic RC / GA hardening lane for release notes, archive sealing, support evidence, and immutable tag governance. | A fixed release gate can produce reproducible upgrade, rollback, smoke, archive, and sign-off evidence without inventing a new release runtime. | ABI sequencing, regression, upgrade / rollback, customer smoke, archive sealing, and tag governance checks pass. | Release record, customer-ready pack, signed archive, ABI guard scripts, compliance, workspace, federation, commercialization. | High | Keep the existing release docs and validation surfaces; disable the hardening lane and preserve the current release record. | `openspec/changes/add-v8-rc-ga-hardening/` | Release / platform | IN PROGRESS |
 | `ui-refresh-react-bits` | WP7 | The working surface needs a visual and interaction refresh. | The refreshed UI can improve usability without changing the shell contract. | Browser smoke, visual QA, and accessibility checks pass. | Frontend shell, shared components, design tokens. | Low | Keep the existing shell and remove the refreshed styling layer. | `openspec/changes/ui-refresh-react-bits/` | Frontend / design | ACTIVATED |
 
 ## Status rules
@@ -111,13 +111,25 @@ implementation status separate from release evidence.
 - WP11 Validation: PASS
 - WP11 Implementation: COMPLETE
 - WP12 OpenSpec: `add-v8-rc-ga-hardening`
-- WP12 Status: ACTIVATED
+- WP12 Status: IN PROGRESS
 - WP12 Target: RC / GA
 - WP12 Route: release closeout docs and gating
 - WP12 Branch: `feature/v8-wp12-release-hardening`
 - WP12 Objective: Deterministic RC / GA hardening, archive sealing, and immutable tag governance.
 - WP12 Scope Intake: COMPLETE
+- WP12 Scope: FROZEN
+- WP12 New Features: FORBIDDEN
 - WP12 Implementation: NOT STARTED
+- WP12 Deterministic ABI Gate: PASS
+- WP12 Current Phase: RC Observation & GA Readiness
+- WP12 Gate Entrypoint: `pnpm gate:v8:rc`
+- WP12 Full Local Release Gate: PASS
+- WP12 Upgrade / Rollback Rehearsal: PASS
+- WP12 Customer Smoke: PASS
+- WP12 RC Observation: PASS
+- WP12 GA Readiness Review: APPROVED
+- WP12 GA Sign-off: READY TO SEAL
+- WP12 Smoke Route Coverage: `/v8`, `/v8/capabilities`, `/v8/docs`, `/v8/poc`, `/v8/poc/sprint-0`, `/v8/poc/sprint-1`, `/v8/portfolio`, `/v8/improvements`, `/v8/memory`, `/v8/digital-twin`, `/v8/simulation`, `/v8/compliance`, `/v8/workspace`, `/v8/skills`, `/v8/industry-packs`, `/v8/commercialization`, `/v8/self-improvement`, `/v8/federation`
 - V7 Backport: FORBIDDEN
 
 ## Related docs

@@ -28,6 +28,7 @@
     "db:push": "corepack pnpm sqlite:ensure:electron && node scripts/run-electron-node.mjs node_modules/drizzle-kit/bin.cjs push --force",
     "db:studio": "corepack pnpm sqlite:ensure:electron && node scripts/run-electron-node.mjs node_modules/drizzle-kit/bin.cjs studio",
     "db:seed": "corepack pnpm sqlite:ensure:electron && node scripts/run-electron-node.mjs node_modules/tsx/dist/cli.mjs src/db/seed.ts",
+    "gate:v8:rc": "node scripts/run-v8-rc-gate.mjs",
     "electron:tsc": "tsc -p electron/tsconfig.json",
     "electron:tsc:watch": "tsc -w -p electron/tsconfig.json --preserveWatchOutput",
     "electron:rebuild": "node scripts/rebuild-electron-sqlite.mjs",

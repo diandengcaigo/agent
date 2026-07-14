@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Release | V8.0 |
-| Status | signed |
+| Status | FINAL |
 | Control surface | `/v8` |
 | Docs hub | `/v8/docs` |
 
@@ -16,7 +16,7 @@
 | draft | Record exists but cannot be signed yet. | evidence-ready |
 | evidence-ready | Sprint, customer, and partner evidence are linked. | signoff-pending |
 | signoff-pending | Final approvers review the bundle. | signed |
-| signed | Release record is sealed and GA can be announced. | archived |
+| final | Release record is sealed and ready for the immutable GA tag. | archived |
 | archived | Post-GA reference copy only. | none |
 
 ## Final sign-off
@@ -73,7 +73,7 @@
 
 ## Sign-off
 
-This record is signed and sealed. Keep the archived copy only for post-GA reference.
+This record is final and sealed. Keep the archived copy only for post-GA reference.
 
 ## Related docs
 
