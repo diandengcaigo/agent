@@ -6,7 +6,8 @@
 - Candidate branch: `feature/v8-wp12-release-hardening`
 - Candidate commit: `de6c6fc1`
 - RC source tag: `NOT CREATED`
-- Final GA tag: `NOT CREATED`
+- Final GA tag: `CREATED`
+- GA tag commit: `7b697042`
 
 ## Sign-off criteria
 
@@ -22,7 +23,7 @@
 
 ## Current sign-off state
 
-The GA sign-off chain is sealed. The release tag will be created from this commit, and the signed package archive is sealed for the final release path.
+The GA sign-off chain is sealed. The release tag is published from the final sign-off commit, and the signed package archive is sealed for the final release path.
 
 ## Related docs
 
