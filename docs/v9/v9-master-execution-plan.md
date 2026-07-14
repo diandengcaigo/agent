@@ -25,14 +25,14 @@
 
 | Field | Value | Status |
 |---|---|---|
-| V9 Name | Autonomous Enterprise Agent Platform | PROVISIONAL |
-| V9 Objective | Turn the stabilized V8 capability set into a platform that packages enterprise work, evidence, and partner workflows end to end. | PROVISIONAL |
-| Primary Users | Platform operators, customer admins, support owners, and partner admins. | PROVISIONAL |
-| Primary Business Loop | Intent -> plan -> execute -> evidence -> package -> observe -> stabilize. | INFERRED |
-| Architecture Delta from V8 | V9 adds a platform layer above the shipped V8 surfaces for packaging, ecosystem growth, and customer-feedback-driven stabilization. | INFERRED |
-| Required Customer Scenarios | Post-GA stabilization, ecosystem packaging, partner onboarding, compliance evidence, and commercialization reporting. | PROVISIONAL |
-| Non-goals | New V8 features, duplicate runtimes, ungoverned marketplace behavior, direct code execution, or V8 backports. | CONFIRMED |
-| Success Metrics | Customer evidence completeness, release stability, scenario adoption, and lower maintenance friction. | PROVISIONAL |
+| V9 Name | Federated Agent Business Network | PROVISIONAL |
+| V9 Objective | Connect the shipped V8 capability platform into a measurable, reusable, and billable inter-organization agent network. | PROVISIONAL |
+| Primary Users | Platform operators, partner admins, customer admins, finance / ops owners, and support owners. | PROVISIONAL |
+| Primary Business Loop | Partner onboarding -> trust boundary -> publish capabilities -> discovery -> install or invoke -> federated execution -> evidence verification -> cost attribution -> budget control -> settlement -> reputation / renewal. | CONFIRMED |
+| Architecture Delta from V8 | V9 adds a cross-organization network and commercial settlement layer above the shipped V8 surfaces. | PROVISIONAL |
+| Required Customer Scenarios | Partner onboarding, capability publishing, trusted federation execution, usage metering, budget control, settlement, and renewal / revocation. | CONFIRMED |
+| Non-goals | New V8 features, duplicate runtimes, ungoverned marketplace behavior, direct code execution, native payment gateway / invoice / tax engines, or V8 backports. | CONFIRMED |
+| Success Metrics | Customer evidence completeness, trusted partner adoption, billed usage coverage, settlement accuracy, and lower maintenance friction. | PROVISIONAL |
 | Release Philosophy | Evidence-gated, immutable-tagged, maintenance-first, and customer-feedback-driven. | CONFIRMED |
 
 ## V8 / V9 boundary
@@ -46,18 +46,33 @@
 
 | Candidate package | Source evidence | Disposition | Notes |
 |---|---|---|---|
-| Ecosystem packaging and partner growth | `add-industry-packs`, `add-skill-evolution`, `add-commercialization`, `add-federation-partner-onboarding` | V9 Candidate | These items point to a higher-order platform loop around packaging, publishing, commercial ops, and federation. |
-| Customer stabilization and feedback loop | `add-enterprise-digital-twin`, `add-continuous-compliance` | Future Backlog | These remain valid product work, but the current evidence only supports them as follow-up growth or analysis, not a frozen V9 commitment. |
+| Trusted federation runtime | `add-federation-partner-onboarding` | V9 Candidate | Partner lifecycle, trust evidence, runtime boundaries, and revocation. |
+| Reusable capability supply chain | `add-skill-evolution`, `add-industry-packs` | V9 Candidate | Skills and packs become the network's reusable capability layer. |
+| Agent commerce and settlement | `add-commercialization` | V9 Candidate | Metering, budgeting, cost attribution, and settlement. |
+| Customer stabilization and feedback loop | `add-enterprise-digital-twin`, `add-continuous-compliance` | Future Backlog | Valid product work, but not frozen as a V9 commitment. |
 | Runtime and release hardening carry-over | `add-task-contract-artifact-handoff`, `add-dispatch-harness-loop`, `add-deterministic-deploy-command`, `stabilize-sqlite-abi-scripts`, `fix-orchestrator-dependency-scheduling`, `enhance-ppt-design-dsl`, `ui-refresh-react-bits`, `add-organizational-memory-fabric` | V8 Maintenance | These stay on the post-GA maintenance lane and are not treated as V9 scope. |
+
+## Work packages
+
+| Work package | Scope | Exit condition |
+|---|---|---|
+| WP0 | V9 activation and architecture freeze | Positioning confirmed, gate review passed, and branch policy frozen. |
+| WP1 | Federated partner and capability directory | Trusted partner / capability directory is live. |
+| WP2 | Skill and industry pack supply chain | Capability publishing, validation, install, and provenance are live. |
+| WP3 | Cross-organization execution and evidence exchange | Federated task execution and evidence exchange are measurable. |
+| WP4 | Usage metering, budget, and cost attribution | Usage and cost are attributable per org, partner, and capability. |
+| WP5 | Partner settlement and reputation | Settlement records and partner reputation / renewal flows are governed. |
+| WP6 | Customer validation and network operations | Customer scenarios and network ops evidence are confirmed. |
+| WP7 | RC / GA hardening | Release, archive, and immutable tag governance are sealed. |
 
 ## OpenSpec mapping
 
 | Change ID | Classification | V9 relation |
 |---|---|---|
-| `add-industry-packs` | V9 Candidate | Packaging and ecosystem growth |
-| `add-skill-evolution` | V9 Candidate | Skill publishing and usage intelligence |
-| `add-commercialization` | V9 Candidate | Commercial ops and reporting |
-| `add-federation-partner-onboarding` | V9 Candidate | Partner ecosystem and trust boundary growth |
+| `add-industry-packs` | V9 Candidate - Reusable Capability Supply Chain | Pack composition, validation, install, and usage |
+| `add-skill-evolution` | V9 Candidate - Reusable Capability Supply Chain | Skill publishing, versioning, and usage intelligence |
+| `add-commercialization` | V9 Candidate - Agent Commerce & Settlement | Metering, cost attribution, budgets, and settlement |
+| `add-federation-partner-onboarding` | V9 Candidate - Trusted Federation Runtime | Partner lifecycle, trust evidence, and runtime boundaries |
 | `add-enterprise-digital-twin` | Future Backlog | Scenario expansion follow-up |
 | `add-continuous-compliance` | Future Backlog | Trend / risk follow-up |
 | `add-task-contract-artifact-handoff` | V8 Maintenance | Runtime support |
@@ -74,7 +89,7 @@
 1. V8 maintenance boundary remains locked.
 2. Baseline validation remains at least as strong as the V8 GA gate.
 3. Existing shipped V8 surfaces remain the source of truth for reuse.
-4. No duplicate runtime may be introduced for packaging, packaging trust, or support evidence.
+4. No duplicate runtime may be introduced for federation, capability packaging, or settlement.
 5. Any new V9 candidate must preserve org isolation, auditability, and rollback paths.
 
 ## Customer validation gates
@@ -89,9 +104,13 @@
 
 ```text
 develop/v9
-├─ feature/v9-wp1-<candidate>
-├─ feature/v9-wp2-<candidate>
-├─ feature/v9-wp3-<candidate>
+├─ feature/v9-wp1-federated-partner-directory
+├─ feature/v9-wp2-capability-supply-chain
+├─ feature/v9-wp3-cross-org-execution
+├─ feature/v9-wp4-metering-attribution
+├─ feature/v9-wp5-settlement-reputation
+├─ feature/v9-wp6-network-operations
+├─ feature/v9-wp7-rc-ga-hardening
 └─ release/v9.0.0-{alpha.1|alpha.2|beta.1|beta.2|rc.1}
 ```
 
@@ -116,6 +135,7 @@ develop/v9
 - Carry-over V8 maintenance work bleeding into V9 scope.
 - Candidate overload without a single V9 positioning statement.
 - ABI or release-gate drift being mistaken for feature work.
+- Federation trust or settlement scope expanding into a new runtime.
 
 ### Exit criteria
 
@@ -135,4 +155,3 @@ develop/v9
 - [`docs/v9/v9-pre-rfc.md`](./v9-pre-rfc.md)
 - [`docs/v9/v9-openspec-classification-ledger.md`](./v9-openspec-classification-ledger.md)
 - [`docs/v9/v9-risk-register.md`](./v9-risk-register.md)
-

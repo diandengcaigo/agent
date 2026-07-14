@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | V9 Status | NOT ACTIVATED |
-| V9 Scope | READY FOR REVIEW |
+| V9 Scope | READY FOR STRATEGIC REVIEW |
 | V9 Master Plan | DRAFT |
 | V9 OpenSpec Intake | COMPLETE |
 | V9 Implementation | NOT STARTED |
@@ -44,7 +44,8 @@
 - V9 master plan is drafted but not approved.
 - V9 OpenSpec classification is complete at intake level only.
 - `develop/v9` remains uncreated until activation gates pass.
-- The V9 scope is ready for review, not frozen.
+- The V9 scope is ready for strategic review, not frozen.
+- The working V9 direction is now centered on a federated agent business network rather than a broad autonomous platform umbrella.
 
 ## Notes
 
