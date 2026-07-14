@@ -46,6 +46,19 @@ capability types.
 - **WHEN** a request attempts to classify a capability as another type
 - **THEN** the request is rejected or hidden by the directory projection layer.
 
+### Requirement: Existing authority sources remain the source of truth
+
+The system SHALL project partner and capability directory records from the
+existing AgentHub authority sources rather than duplicating them into a second
+source of truth.
+
+#### Scenario: Directory projection reuses current records
+
+- **WHEN** a directory view is rendered
+- **THEN** the partner, capability, trust, lifecycle, and lineage data come
+  from the existing AgentHub sources of record
+- **AND** the view does not create a parallel authoritative registry.
+
 ### Requirement: Search and filter remain org-safe
 
 The system SHALL support search and filter behavior for the directory while
@@ -98,4 +111,3 @@ installation path in WP1.
   surface
 - **THEN** the action is rejected or hidden
 - **AND** no execution runtime is created.
-

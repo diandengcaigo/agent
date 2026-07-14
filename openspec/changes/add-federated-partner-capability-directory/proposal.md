@@ -20,6 +20,28 @@ This scope is read-first and org-scoped. It may support controlled draft edits
 to directory metadata, but it must not perform install, invoke, publish, or
 remote execution actions.
 
+## Reuse policy
+
+WP1 follows this reuse priority:
+
+1. Reuse existing AgentHub V7 / V8 capabilities first.
+2. Reuse repository-installed npm dependencies and components second.
+3. Introduce mature, actively maintained, license-compatible open source only
+   when the existing repository surface is insufficient.
+4. Write only the minimal business adapter and glue code needed for the
+   directory projection.
+
+This means:
+
+- partner identity and trust state reuse V8 Federation / Partner Onboarding;
+- skill directory reuse V8 Skill Evolution Registry;
+- industry pack directory reuse V8 Industry Pack Registry;
+- organization isolation reuses organization / RBAC / RLS;
+- audit and lineage reuse the existing audit / evidence model;
+- feature flags reuse the existing flag infrastructure;
+- table, validation, search, and authorization gaps are filled only after a
+  reuse assessment.
+
 ## Target state
 
 - Partners and capabilities are discoverable from one directory surface.
@@ -38,6 +60,16 @@ remote execution actions.
 - existing audit lineage and feature flag surfaces;
 - existing API auth and error conventions;
 - supporting reuse from WP1 foundation evidence and V8-shipped surfaces.
+
+## Reuse candidates under evaluation
+
+- `TanStack Table` if the current table components cannot satisfy sorting,
+  filtering, and grouping needs.
+- `Zod` if existing schema helpers cannot provide shared runtime validation and
+  type inference.
+- SQLite FTS5 if the existing SQLite baseline cannot provide directory search.
+- `OpenFGA` only if RBAC / RLS cannot express the required visibility
+  relationships.
 
 ## POC core loop
 
@@ -60,3 +92,12 @@ remote execution actions.
 - new task, approval, or artifact runtimes;
 - public marketplace or arbitrary third-party plugin market.
 
+## Rejected alternatives
+
+- a second Partner source of truth;
+- a second Skill registry;
+- a second Industry Pack registry;
+- a new Data Grid implementation;
+- a standalone search cluster;
+- a bespoke schema validator for every endpoint;
+- a new authorization plane before existing RBAC / RLS is proven insufficient.
