@@ -2,25 +2,25 @@
 
 ## First POC
 
-- [ ] Bind WP2 to the V9 scope intake record and classification ledger.
-- [ ] Inventory V8 Skill Evolution, Industry Pack, Federation, Trust, Audit,
+- [x] Bind WP2 to the V9 scope intake record and classification ledger.
+- [x] Inventory V8 Skill Evolution, Industry Pack, Federation, Trust, Audit,
   and Feature Flag reuse sources.
 - [ ] Evaluate GitHub / npm candidates for table, validation, search, and
   authorization gaps.
 - [ ] Record reuse rationale, license, maintenance risk, and ABI / Electron
   compatibility for every added dependency.
-- [ ] Confirm the canonical `/v9/supply-chain` route and supply-chain API
+- [x] Confirm the canonical `/v9/supply-chain` route and supply-chain API
   contract.
-- [ ] Freeze partner, source, version, provenance, and eligibility projection
+- [x] Freeze partner, source, version, provenance, and eligibility projection
   fields.
-- [ ] Document controlled lifecycle and eligibility boundaries only.
-- [ ] Document feature flag default-off behavior for the supply-chain surface.
-- [ ] Add targeted unit and API coverage for the supply-chain projection.
+- [x] Document controlled lifecycle and eligibility boundaries only.
+- [x] Document feature flag default-off behavior for the supply-chain surface.
+- [x] Add targeted unit and API coverage for the supply-chain projection.
 - [ ] Add Playwright coverage for the supply-chain main path.
-- [ ] Confirm no install, invoke, remote execution, or new runtime is
+- [x] Confirm no install, invoke, remote execution, or new runtime is
   introduced.
-- [ ] Confirm the UI stays within the existing AgentHub design system.
-- [ ] Confirm the API uses existing auth, error, and audit conventions.
+- [x] Confirm the UI stays within the existing AgentHub design system.
+- [x] Confirm the API uses existing auth, error, and audit conventions.
 
 ## Beta follow-up
 
