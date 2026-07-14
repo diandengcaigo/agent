@@ -71,7 +71,8 @@ async function main() {
 function runStage(stage) {
   const started = performance.now()
   console.log(`\n>>> ${stage.name} START`)
-  const result = spawnSync(stage.command, stage.args, {
+  const [command, args] = resolveCommand(stage.command, stage.args)
+  const result = spawnSync(command, args, {
     encoding: 'utf8',
     env: process.env,
     shell: false,
@@ -105,4 +106,11 @@ function runStage(stage) {
 
 function formatDuration(ms) {
   return `${(ms / 1000).toFixed(2)}s`
+}
+
+function resolveCommand(command, args) {
+  if (command !== 'pnpm') {
+    return [command, args]
+  }
+  return ['corepack', ['pnpm', ...args]]
 }
