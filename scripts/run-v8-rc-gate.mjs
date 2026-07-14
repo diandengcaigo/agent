@@ -75,7 +75,7 @@ function runStage(stage) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     env: process.env,
-    shell: false,
+    shell: process.platform === 'win32' && (command === 'pnpm' || command === 'corepack'),
     stdio: stage.captureOutput ? 'pipe' : 'inherit',
   })
   const elapsed = formatDuration(performance.now() - started)
