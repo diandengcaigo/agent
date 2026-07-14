@@ -5,13 +5,14 @@
 | Field | Value |
 |---|---|
 | V9 Status | NOT ACTIVATED |
-| V9 Scope | NOT FROZEN |
-| V9 Master Plan | PENDING |
-| V9 OpenSpec Intake | NOT STARTED |
+| V9 Scope | READY FOR REVIEW |
+| V9 Master Plan | DRAFT |
+| V9 OpenSpec Intake | COMPLETE |
 | V9 Implementation | NOT STARTED |
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
+| Current Phase | Planning & OpenSpec Intake |
 
 ## Activation baseline
 
@@ -35,11 +36,17 @@
 |---|---|
 | V9 Branch | NOT CREATED |
 | V9 Implementation | NOT STARTED |
-| V9 OpenSpec Intake | NOT STARTED |
+| V9 OpenSpec Intake | COMPLETE |
 | V9 Scope Freeze | NOT FROZEN |
+
+## V9 planning notes
+
+- V9 master plan is drafted but not approved.
+- V9 OpenSpec classification is complete at intake level only.
+- `develop/v9` remains uncreated until activation gates pass.
+- The V9 scope is ready for review, not frozen.
 
 ## Notes
 
 - This record only establishes the V9 entry boundary after V8 GA.
 - No V9 capability claims are made here until the V9 master plan is established.
-
