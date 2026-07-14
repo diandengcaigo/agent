@@ -44,6 +44,11 @@ export default defineConfig({
       AGENTHUB_DATA_DIR: E2E_DATA_DIR,
       AGENTHUB_V8_FEATURES: [
         process.env.AGENTHUB_V8_FEATURES,
+        'federationEnabled=true',
+        'federationPartnerOnboarding=true',
+        'federationBoundaryEnforcement=true',
+        'federationCredentialIssuance=true',
+        'federationEvidencePackage=true',
         'complianceEnabled=true',
         'complianceReplay=true',
         'complianceEvidencePackage=true',
@@ -63,6 +68,8 @@ export default defineConfig({
         .join(','),
       AGENTHUB_COMPLIANCE_WORKSPACE_CLEAN: 'true',
       AGENTHUB_COMPLIANCE_DIFF_CHECK_PASS: 'true',
+      AGENTHUB_V9_GATE_OVERRIDES: 'true',
+      AGENTHUB_V9_FEATURES: '',
       AUTH_SECRET: 'agenthub-e2e-auth-secret',
       NEXTAUTH_SECRET: 'agenthub-e2e-auth-secret',
       // The deterministic suite exercises dense local UI polling. Provider smoke

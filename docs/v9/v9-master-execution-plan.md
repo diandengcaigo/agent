@@ -13,7 +13,7 @@
 | V9 Activation | COMPLETE |
 | Scope | FROZEN |
 | Release Target | NOT COMMITTED |
-| Implementation Authorization | WP1 SCOPE INTAKE COMPLETE |
+| Implementation Authorization | WP1 IMPLEMENTATION READY |
 
 ## Baseline
 
@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP1 OpenSpec Created` |
+| V9 Current Phase | `WP1 Implementation Ready` |
 
 ## Working positioning
 
@@ -64,7 +64,7 @@ This document is a review draft only. The entries below describe the intended V9
 
 | RFC requirement | Work package | OpenSpec source | Status |
 |---|---|---|---|
-| Partner trust | WP1 | `add-federation-partner-onboarding` | mapped |
+| Partner trust | WP1 | `add-federated-partner-capability-directory` | mapped |
 | Capability supply chain | WP2 | `add-skill-evolution`, `add-industry-packs` | mapped |
 | Cross-org execution | WP3 | delta from federation onboarding + execution evidence | TBD |
 | Metering and cost | WP4 | `add-commercialization` | mapped |

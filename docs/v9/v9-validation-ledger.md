@@ -10,7 +10,7 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 |---|---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP1 NOT STARTED |
+| V9 Implementation | ACTIVATED — WP1 IN PROGRESS |
 | develop/v9 | CREATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 
@@ -39,6 +39,15 @@ pnpm sqlite:ensure:node
 ## ABI control
 
 The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open until WP7 release hardening confirms the final runtime package.
+
+## WP1 validation addendum
+
+| Entry ID | Validation Item | Status | Required Evidence | Owner Document |
+|---|---|---|---|---|
+| VL-006 | Targeted typecheck and Vitest coverage for the directory slice | PASS | `pnpm typecheck`, `pnpm vitest run src/app/v9/directory/page.test.ts src/app/api/v9/directory/route.test.ts` | [`docs/v9/v9-implementation-ledger.md`](./v9-implementation-ledger.md) |
+| VL-007 | Production build includes the V9 directory route | PASS | `pnpm build` | [`docs/v9/v9-implementation-ledger.md`](./v9-implementation-ledger.md) |
+| VL-008 | Playwright main path, org isolation, lifecycle states, and dual-gate matrix pass | PASS | `pnpm playwright test e2e/v9-federated-directory.spec.ts --project=chromium` | [`docs/v9/v9-implementation-ledger.md`](./v9-implementation-ledger.md) |
+| VL-009 | Suspended, revoked, and deprecated projection behavior remains org-scoped and read-only | PASS | `pnpm playwright test e2e/v9-federated-directory.spec.ts --project=chromium` | [`docs/v9/v9-wp1-closeout.md`](./v9-wp1-closeout.md) |
 
 ## Closure rule
 

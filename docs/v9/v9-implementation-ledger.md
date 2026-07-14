@@ -9,10 +9,10 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP1 NOT STARTED |
+| V9 Implementation | ACTIVATED — WP1 IN PROGRESS |
 | develop/v9 | CREATED AND PUSHED |
 | WP0 | COMPLETE |
-| WP1 | SCOPE INTAKE COMPLETE — NOT STARTED |
+| WP1 | IN PROGRESS |
 
 ## Ledger entries
 
@@ -25,6 +25,12 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | IL-005 | WP0 | Authorize WP1 scope intake after closeout | COMPLETE | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | WP1 authorization condition |
 | IL-006 | WP0 | Close WP0 activation and publish closeout evidence | COMPLETE | [`docs/v9/v9-wp0-activation-record.md`](./v9-wp0-activation-record.md) | Branch push and activation state update |
 | IL-007 | WP1 | Complete scope intake and create WP1 OpenSpec | COMPLETE | [`docs/v9/v9-wp1-scope-intake-record.md`](./v9-wp1-scope-intake-record.md) | Scope intake record and OpenSpec assets |
+| IL-008 | WP1 | Validate OpenSpec consistency and reuse-first policy | COMPLETE | [`docs/v9/v9-wp1-openspec-validation.md`](./v9-wp1-openspec-validation.md) | OpenSpec validation record |
+| IL-009 | WP1 | Approve implementation readiness before feature branching | COMPLETE | [`docs/v9/v9-wp1-implementation-readiness-review.md`](./v9-wp1-implementation-readiness-review.md) | Implementation readiness review |
+| IL-010 | WP1 | Create `feature/v9-wp1-federated-directory` from approved `develop/v9` baseline | COMPLETE | [`docs/v9/v9-wp1-scope-intake-record.md`](./v9-wp1-scope-intake-record.md) | Feature branch creation record |
+| IL-011 | WP1 | Deliver first directory projection slice with dual gate, org-scoped projection, and unit/API coverage | COMPLETE | [`src/app/v9/directory/page.tsx`](../src/app/v9/directory/page.tsx) | First slice implementation and tests |
+| IL-012 | WP1 | Add Playwright main-path coverage for the gated directory, org isolation, and controlled API denial | COMPLETE | [`e2e/v9-federated-directory.spec.ts`](../e2e/v9-federated-directory.spec.ts) | Playwright gate matrix, projection, and isolation coverage |
+| IL-013 | WP1 | Harden lifecycle projection states and warning surfaces for suspended, revoked, and deprecated directory records | COMPLETE | [`src/server/v9/directory/directory-service.ts`](../src/server/v9/directory/directory-service.ts) | Lifecycle projection logic and e2e coverage |
 
 ## Guardrails
 
