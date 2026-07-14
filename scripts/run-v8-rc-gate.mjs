@@ -1,8 +1,14 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
+import { rmSync } from 'node:fs'
+import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 const stages = [
+  {
+    name: 'Transient cleanup',
+    kind: 'cleanup',
+  },
   {
     name: 'Node ABI prepare',
     command: 'pnpm',
@@ -88,9 +94,23 @@ main().catch((error) => {
 
 async function main() {
   for (const stage of stages) {
-    runStage(stage)
+    if (stage.kind === 'cleanup') {
+      runCleanupStage(stage.name)
+    } else {
+      runStage(stage)
+    }
   }
   console.log('\nRC gate complete.')
+}
+
+function runCleanupStage(name) {
+  const started = performance.now()
+  console.log(`\n>>> ${name} START`)
+  for (const target of [path.resolve('.next/dev'), path.resolve('test-results'), path.resolve('playwright-report')]) {
+    rmSync(target, { recursive: true, force: true })
+  }
+  const elapsed = formatDuration(performance.now() - started)
+  console.log(`<<< ${name} PASS in ${elapsed}`)
 }
 
 function runStage(stage) {
