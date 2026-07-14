@@ -11,7 +11,7 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
 | V9 Implementation | ACTIVATED — WP2 COMPLETE |
-| develop/v9 | CREATED AND PUSHED |
+| develop/v9 | UPDATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 | WP2 First Slice | PASS |
 | WP2 First POC | PASS |

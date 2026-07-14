@@ -111,7 +111,7 @@ WP2 First POC: PASS
 WP2 Beta Follow-up: PASS
 WP2 Validation: PASS
 WP2 Closeout: COMPLETE
-WP2 Merge: PENDING
+WP2 Merge: COMPLETE
 ```
 
 ## Remaining merge step

@@ -10,7 +10,7 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 |---|---|
 | V9 Activation | COMPLETE |
 | V9 Implementation | ACTIVATED — WP2 COMPLETE |
-| develop/v9 | CREATED AND PUSHED |
+| develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
 | WP2 First Slice | PASS |
@@ -18,7 +18,7 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | WP2 Beta Follow-up | PASS |
 | WP2 Validation | PASS |
 | WP2 Closeout | COMPLETE |
-| WP2 Merge | PENDING |
+| WP2 Merge | COMPLETE |
 
 ## Ledger entries
 
