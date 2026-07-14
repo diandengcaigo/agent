@@ -36,6 +36,7 @@
 | `enhance-ppt-design-dsl` | WP7 | ACTIVATED | `openspec/changes/enhance-ppt-design-dsl/` |
 | `ui-refresh-react-bits` | WP7 | ACTIVATED | `openspec/changes/ui-refresh-react-bits/` |
 | `add-federation-partner-onboarding` | WP11 | COMPLETE | `openspec/changes/add-federation-partner-onboarding/` |
+| `add-v8-rc-ga-hardening` | WP12 | PROVISIONAL | `openspec/changes/add-v8-rc-ga-hardening/` |
 
 ## Baseline gates
 
@@ -119,6 +120,19 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - WP11 First POC: PASS
 - WP11 Feature Commit: `cc3e1598`
 - WP11 Route: `/v8/federation`
+
+## WP12 scope intake note
+
+- `add-v8-rc-ga-hardening` is the primary WP12 OpenSpec change.
+- Recommended branch: `feature/v8-wp12-release-hardening`.
+- Target stage: `RC / GA`.
+- Source: inferred from the V8 execution sequence and the sealed closeout path, so this remains provisional until RC planning is frozen.
+- Status: `PROVISIONAL`.
+- POC core loop: freeze the RC candidate, run the deterministic release gate, seal upgrade / rollback / smoke evidence, build the signed package archive, and create the immutable GA tag.
+- Preferred reuse: `docs/v8/v8-ga-closeout-plan.md`, `docs/v8/v8-release-record.md`, `docs/v8/v8-signed-package-archive.md`, ABI guard scripts, and existing V8 validation suites.
+- Dependencies: release record, customer-ready pack, signed archive, ABI gate order, compliance evidence, workspace, federation, commercialization.
+- Explicitly out of scope: new V8 features, continued POC expansion, large architecture rewrites, destructive DB migrations, new industry or commercialization models, and V7 backport.
+- V7 backport: `FORBIDDEN`.
 
 ## Related docs
 
