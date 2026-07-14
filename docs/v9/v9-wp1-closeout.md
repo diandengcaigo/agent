@@ -5,13 +5,14 @@
 | Field | Value |
 |---|---|
 | Work Package | WP1 - Federated Partner and Capability Directory |
-| Closeout State | READY FOR MERGE |
+| Closeout State | COMPLETE |
 | First POC | PASS |
-| Beta Follow-up | PASS |
+| Beta Follow-up | DEFERRED BEYOND WP1 |
 | Validation | PASS |
 | Open Critical Findings | 0 |
 | Open Activation Blockers | 0 |
-| Workspace | CLEAN AFTER MERGE |
+| Merge Commit | `267878b61110a6773ec198de09699c4d6261de24` |
+| Workspace | CLEAN |
 
 ## Delivered scope
 
@@ -21,6 +22,7 @@
 - Read-only source lineage and trust context.
 - Lifecycle warnings for suspended, revoked, deprecated, and revoked capability projections.
 - Targeted Vitest, typecheck, build, and Playwright coverage.
+- Merge commit `267878b61110a6773ec198de09699c4d6261de24` on `develop/v9`.
 
 ## Explicit exclusions
 
@@ -82,5 +84,5 @@ None. WP1 stayed within existing repository capabilities and components.
 | Target validations | PASS |
 | OpenSpec tasks | PASS for WP1 POC scope |
 | Closeout record | COMPLETE |
-| Merge to develop/v9 | PENDING |
+| Merge to develop/v9 | COMPLETE |
 

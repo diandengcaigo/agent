@@ -10,7 +10,7 @@ Tracks the validation baseline that WP0 freezes before any V9 implementation wor
 |---|---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP1 IN PROGRESS |
+| V9 Implementation | ACTIVATED — WP1 COMPLETE |
 | develop/v9 | CREATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 
@@ -48,6 +48,7 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-007 | Production build includes the V9 directory route | PASS | `pnpm build` | [`docs/v9/v9-implementation-ledger.md`](./v9-implementation-ledger.md) |
 | VL-008 | Playwright main path, org isolation, lifecycle states, and dual-gate matrix pass | PASS | `pnpm playwright test e2e/v9-federated-directory.spec.ts --project=chromium` | [`docs/v9/v9-implementation-ledger.md`](./v9-implementation-ledger.md) |
 | VL-009 | Suspended, revoked, and deprecated projection behavior remains org-scoped and read-only | PASS | `pnpm playwright test e2e/v9-federated-directory.spec.ts --project=chromium` | [`docs/v9/v9-wp1-closeout.md`](./v9-wp1-closeout.md) |
+| VL-010 | WP1 closeout is merged into `develop/v9` and the governance records are normalized | PASS | Merge commit `267878b61110a6773ec198de09699c4d6261de24` and closeout record | [`docs/v9/v9-wp1-closeout.md`](./v9-wp1-closeout.md) |
 
 ## Closure rule
 
@@ -58,3 +59,4 @@ The validation ledger closes WP0 once:
 - The workspace is clean.
 - The validation baseline is frozen.
 - The activation record is updated to show WP0 complete.
+- The WP1 closeout record is complete and merged into `develop/v9`.

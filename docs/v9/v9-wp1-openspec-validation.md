@@ -10,7 +10,7 @@
 | Validation State | PASS |
 | Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
-| Implementation | IN PROGRESS |
+| Implementation | COMPLETE |
 | Feature Branch | feature/v9-wp1-federated-directory |
 
 ## Review items
@@ -35,7 +35,8 @@
   runtime or remote execution path.
 - The first slice now uses a dual feature-flag gate so V8 federation does not
   automatically expose the V9 directory.
-- The validation gate is satisfied for implementation planning.
+- The validation gate was satisfied for implementation planning, implementation
+  completed, and the feature branch merged back into `develop/v9`.
 
 ## Decision
 

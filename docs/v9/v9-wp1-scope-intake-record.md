@@ -11,11 +11,11 @@
 | OpenSpec Validation | PASS |
 | Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
-| Implementation | IN PROGRESS |
+| Implementation | COMPLETE |
 | First Slice | PASS |
 | Feature Branch | `feature/v9-wp1-federated-directory` |
 | develop/v9 | CREATED AND PUSHED |
-| Branch Head | `0fdda5e0ffbd26af90b049f30d36f6e69772d320` |
+| Branch Head | `267878b61110a6773ec198de09699c4d6261de24` |
 
 ## Scope statement
 
@@ -203,28 +203,28 @@ The WP1 intake OpenSpec is classified as:
 ## Implementation readiness summary
 
 - The WP1 OpenSpec is scope-complete for a first POC.
-- The feature branch `feature/v9-wp1-federated-directory` has been created
-  from the approved `develop/v9` baseline.
-- Implementation is in progress after branch creation because the validation
-  gate is passing and the scope is frozen.
+- The feature branch `feature/v9-wp1-federated-directory` was created from the
+  approved `develop/v9` baseline and merged back into `develop/v9`.
+- WP1 implementation is complete and the work package is closed.
 
 ## OpenSpec validation gates
 
-The WP1 OpenSpec must satisfy the following before implementation is allowed:
+The WP1 OpenSpec validation gates were satisfied before implementation and
+merge:
 
-- [ ] V8 Federation, Skill, Industry Pack, RBAC, Audit, and Feature Flag
+- [x] V8 Federation, Skill, Industry Pack, RBAC, Audit, and Feature Flag
   capabilities have been inventoried.
-- [ ] Every added dependency has a reuse rationale, license note, and
+- [x] Every added dependency has a reuse rationale, license note, and
   maintenance-risk note.
-- [ ] Existing authority data sources are not copied.
-- [ ] No new runtime is introduced.
-- [ ] Every custom module explains why the open-source alternative is not
+- [x] Existing authority data sources are not copied.
+- [x] No new runtime is introduced.
+- [x] Every custom module explains why the open-source alternative is not
   sufficient.
-- [ ] Any new dependency is validated against Node, Electron, build, and
+- [x] Any new dependency is validated against Node, Electron, build, and
   Playwright compatibility.
-- [ ] `better-sqlite3` ABI sequence remains unchanged.
-- [ ] The UI continues to use the existing AgentHub design system.
-- [ ] The API continues to use the existing auth, error, and audit conventions.
+- [x] `better-sqlite3` ABI sequence remains unchanged.
+- [x] The UI continues to use the existing AgentHub design system.
+- [x] The API continues to use the existing auth, error, and audit conventions.
 
 ## Closure evidence
 
@@ -233,4 +233,6 @@ This record is closed when the following exist:
 - the OpenSpec change folder and its proposal, design, tasks, and spec;
 - the updated V9 classification ledger entry;
 - the updated activation record showing WP1 scope intake complete;
-- the WP1 feature branch `feature/v9-wp1-federated-directory`.
+- the WP1 feature branch `feature/v9-wp1-federated-directory`;
+- the merge commit `267878b61110a6773ec198de09699c4d6261de24` on
+  `develop/v9`.

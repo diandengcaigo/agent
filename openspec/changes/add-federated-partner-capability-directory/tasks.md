@@ -20,12 +20,15 @@
 - [x] Confirm the UI stays within the existing AgentHub design system.
 - [x] Confirm the API uses existing auth, error, and audit conventions.
 
-## Beta follow-up
+## Deferred beyond WP1
 
-- [ ] Lifecycle mutation workflows.
-- [ ] Capability publish approval workflow.
-- [ ] Install and invoke execution flows.
-- [ ] Cross-organization routing.
-- [ ] Settlement, reputation, or metering integration.
-- [ ] OpenFGA or other authorization overlay only if RBAC / RLS prove
+The following items are explicitly out of scope for the WP1 closeout and are
+reserved for later work packages:
+
+- Lifecycle mutation workflows.
+- Capability publish approval workflow.
+- Install and invoke execution flows.
+- Cross-organization routing.
+- Settlement, reputation, or metering integration.
+- OpenFGA or other authorization overlay only if RBAC / RLS prove
   insufficient.

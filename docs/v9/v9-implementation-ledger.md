@@ -9,10 +9,10 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP1 IN PROGRESS |
+| V9 Implementation | ACTIVATED — WP1 COMPLETE |
 | develop/v9 | CREATED AND PUSHED |
 | WP0 | COMPLETE |
-| WP1 | IN PROGRESS |
+| WP1 | COMPLETE |
 
 ## Ledger entries
 
@@ -31,6 +31,7 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | IL-011 | WP1 | Deliver first directory projection slice with dual gate, org-scoped projection, and unit/API coverage | COMPLETE | [`src/app/v9/directory/page.tsx`](../src/app/v9/directory/page.tsx) | First slice implementation and tests |
 | IL-012 | WP1 | Add Playwright main-path coverage for the gated directory, org isolation, and controlled API denial | COMPLETE | [`e2e/v9-federated-directory.spec.ts`](../e2e/v9-federated-directory.spec.ts) | Playwright gate matrix, projection, and isolation coverage |
 | IL-013 | WP1 | Harden lifecycle projection states and warning surfaces for suspended, revoked, and deprecated directory records | COMPLETE | [`src/server/v9/directory/directory-service.ts`](../src/server/v9/directory/directory-service.ts) | Lifecycle projection logic and e2e coverage |
+| IL-014 | WP1 | Merge the feature branch into `develop/v9` and close the WP1 work package | COMPLETE | [`docs/v9/v9-wp1-closeout.md`](./v9-wp1-closeout.md) | Merge commit `267878b61110a6773ec198de09699c4d6261de24` and closeout record |
 
 ## Guardrails
 
