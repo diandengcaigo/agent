@@ -11,7 +11,7 @@
 - Primary Users: Platform operators, partner admins, customer admins, finance / ops owners, and support owners. [PROVISIONAL]
 - Primary Business Loop: Partner onboarding -> trust boundary -> publish capabilities -> discovery -> install or invoke -> federated execution -> evidence verification -> cost attribution -> budget control -> settlement -> reputation / renewal. [CONFIRMED]
 - Major Capability Themes: Trusted federation runtime, reusable capability supply chain, and agent commerce / settlement. [CONFIRMED]
-- Recommended Branch Model: `develop/v9` plus `feature/v9-wp*` and `release/v9.0.0-*` [PROVISIONAL]
+- Branch Model: No branch creation before activation gates pass. [CONFIRMED]
 - Activation Gates: V9 Positioning confirmed, V9 Master Plan approved, scope frozen, initial OpenSpec classification complete, architecture review pass, V8 maintenance boundary locked, baseline validation pass, initial customer scenarios confirmed, and release target governance defined. [CONFIRMED]
 - Candidate OpenSpecs: `docs/v9/v9-openspec-classification-ledger.md` [CONFIRMED]
 - Dependencies on V8: V8 GA tag, V8 post-GA maintenance, release evidence, support evidence, and the shipped V8 runtime surfaces. [CONFIRMED]

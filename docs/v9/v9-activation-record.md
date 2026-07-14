@@ -4,16 +4,20 @@
 
 | Field | Value |
 |---|---|
-| V9 Status | NOT ACTIVATED |
-| V9 Scope | READY FOR FORMAL REVIEW |
-| V9 RFC | PROPOSED |
-| V9 Master Plan | DRAFT |
+| V9 Status | ACTIVATION APPROVED — WP0 IN PROGRESS |
+| RFC Formal Review | PASS |
+| Scope Freeze Review | APPROVED |
+| Activation Decision Review | APPROVED |
+| V9 Scope | FROZEN |
+| V9 RFC | FORMALLY REVIEWED |
+| V9 Master Plan | APPROVED |
+| V9 Activation | APPROVED — WP0 IN PROGRESS |
 | V9 OpenSpec Intake | COMPLETE |
 | V9 Implementation | NOT STARTED |
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
-| Workspace | CLEAN |
-| Current Phase | Planning & OpenSpec Intake |
+| Workspace | REVIEW ARTIFACTS MODIFIED |
+| Current Phase | WP0 Activation In Progress |
 
 ## Activation baseline
 
@@ -23,6 +27,7 @@
 | V8 GA Commit | `7b69704251ee298380db2f3a1cf909adb45df97f` |
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
+| V9 Activation Decision Source Commit | `106dc71b68c3c8b28abe328f6cf25de46794f97b` |
 
 ## V8 maintenance boundary
 
@@ -35,22 +40,26 @@
 
 | Field | Value |
 |---|---|
-| V9 Branch | NOT CREATED |
+| V9 Branch | CREATED |
 | V9 Implementation | NOT STARTED |
 | V9 OpenSpec Intake | COMPLETE |
-| V9 Scope Freeze | NOT FROZEN |
+| V9 Scope Freeze | FROZEN |
 
 ## V9 planning notes
 
-- V9 master plan is drafted but not approved.
-- V9 RFC is proposed and under strategic review.
+- V9 master plan is approved.
+- V9 RFC is formally reviewed.
+- RFC formal review closeout is complete.
+- Scope freeze review is approved.
+- The V9 scope is frozen and awaiting activation decision review.
+- Activation decision review is approved.
+- The V9 activation is approved, but WP0 has not started.
 - V9 OpenSpec classification is complete at intake level only.
-- `develop/v9` remains uncreated until activation gates pass.
-- The V9 scope is ready for formal review, not frozen.
+- `develop/v9` has been created from the approved baseline commit and is awaiting the branch push and WP0 closeout steps.
 - The working V9 direction is now centered on a federated agent business network rather than a broad autonomous platform umbrella.
 - The activation record follows the RFC-aligned master plan, but it does not authorize V9 implementation.
 
 ## Notes
 
 - This record only establishes the V9 entry boundary after V8 GA.
-- No V9 capability claims are made here until the V9 master plan is established.
+- This record tracks governance state only and does not authorize WP0 execution.

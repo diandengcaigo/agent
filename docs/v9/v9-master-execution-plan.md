@@ -3,15 +3,15 @@
 ## Strategy source
 
 - Authoritative strategy source: [`docs/v9/v9-rfc.md`](./v9-rfc.md)
-- This plan is the RFC-aligned delivery draft for V9, not a scope-free strategy note.
+- This plan is the RFC-aligned approved draft for V9; implementation remains blocked until scope freeze and activation approval.
 
 ## Status
 
 | Field | Value |
 |---|---|
-| Status | DRAFT |
-| V9 Activation | NOT APPROVED |
-| Scope | READY FOR FORMAL REVIEW |
+| Status | APPROVED |
+| V9 Activation | APPROVED — WP0 IN PROGRESS |
+| Scope | FROZEN |
 | Release Target | NOT COMMITTED |
 | Implementation Authorization | NONE |
 
@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `Planning & OpenSpec Intake` |
+| V9 Current Phase | `WP0 Activation In Progress` |
 
 ## Working positioning
 
@@ -33,19 +33,30 @@
 | V9 Name | Federated Agent Business Network | PROVISIONAL |
 | V9 Objective | Connect the shipped V8 capability platform into a measurable, reusable, and billable inter-organization agent network. | PROVISIONAL |
 | Primary Users | Platform operators, partner admins, customer admins, finance / ops owners, and support owners. | PROVISIONAL |
-| Primary Business Loop | Partner onboarding -> trust & runtime boundary -> capability publication -> discovery / install / invoke -> federated execution -> evidence verification -> cost attribution -> budget control -> settlement -> reputation / renewal. | CONFIRMED |
+| Primary Business Loop | Partner onboarding -> trust & runtime boundary -> publish -> discovery -> install / invoke -> federated execution -> evidence verification -> cost attribution -> budget control -> settlement draft -> reputation / renewal. | CONFIRMED |
 | Architecture Delta from V8 | V9 adds a cross-organization network and commercial settlement layer above the shipped V8 surfaces. | PROVISIONAL |
 | Required Customer Scenarios | Partner onboarding, capability publishing, trusted federation execution, usage metering, budget control, settlement, and renewal / revocation. | CONFIRMED |
 | Non-goals | New V8 features, duplicate runtimes, ungoverned marketplace behavior, direct code execution, native payment gateway / invoice / tax engines, or V8 backports. | CONFIRMED |
 | Success Metrics | Customer evidence completeness, trusted partner adoption, billed usage coverage, settlement accuracy, and lower maintenance friction. | PROVISIONAL |
 | Release Philosophy | Evidence-gated, immutable-tagged, maintenance-first, and customer-feedback-driven. | CONFIRMED |
 
+## Customer scenario coverage
+
+- The RFC defines the reference customer and partner scenarios, including the full evidence chain, exception paths, and commercial boundary.
+- The master plan uses those scenarios as review inputs only.
+- No scenario here authorizes implementation, branch creation, or activation.
+
 ## V8 / V9 boundary
 
 - `maintenance/v7.0.x` and V8 post-GA lanes only accept security, P0/P1, and data-integrity fixes.
 - No V9 feature backports are allowed into V8 maintenance.
 - V9 planning may reuse shipped V8 surfaces, but it may not duplicate their runtimes.
-- `develop/v9` is forbidden until the activation gates are satisfied.
+- `develop/v9` has been created from the approved baseline commit and remains under WP0 governance until closeout.
+
+## Formal review boundary
+
+This document is a review draft only. The entries below describe the intended V9 scope boundaries for review; they do not authorize implementation.
+- Data sovereignty, credential isolation, and evidence retention rules are defined in the RFC security baseline.
 
 ## RFC trace matrix
 
@@ -73,7 +84,7 @@
 
 | Work package | Objective | Entry criteria | Exit criteria | OpenSpec mapping | Dependencies | Security boundary | Customer evidence | Out of scope |
 |---|---|---|---|---|---|---|---|---|
-| WP0 | Freeze the V9 architecture, branch policy, and delivery boundary. | RFC approved, V8 maintenance locked, baseline validation PASS. | Architecture and branch model frozen; activation gates defined. | `add-v8-rc-ga-hardening`-style release gate / activation docs if needed for governance only. | V8 GA record, RFC, activation record. | No V9 feature work, no `develop/v9`. | Signed activation record, architecture review evidence. | Any feature implementation. |
+| WP0 | Record the V9 architecture, boundary, and scope freeze conditions for formal review. | RFC under formal review, V8 maintenance locked, baseline validation PASS. | Architecture and review boundary are documented; activation remains blocked. | `add-v8-rc-ga-hardening`-style governance docs only, if needed for review traceability. | V8 GA record, RFC, activation record. | No V9 feature work, no `develop/v9`. | Signed review record and architecture evidence. | Any feature implementation or branch creation. |
 | WP1 | Federated partner and capability directory. | V9 activation approved; trust boundary model confirmed. | Partners and capabilities can be discovered, verified, and queried. | `add-federation-partner-onboarding`. | Identity, RBAC, audit log, compliance rules. | Cross-org access must be denied by default. | Partner onboarding and directory query evidence. | Marketplace, autonomous execution. |
 | WP2 | Skill and industry pack supply chain. | WP1 directory foundation ready; packaging rules confirmed. | Skills and packs can be versioned, published, installed, upgraded, and traced. | `add-skill-evolution`, `add-industry-packs`. | WP1, V8 skill / pack surfaces, compliance gates. | No arbitrary code installation. | Versioned pack install / upgrade / uninstall evidence. | Duplicate runtimes, external marketplace. |
 | WP3 | Cross-organization execution and evidence exchange. | WP1 and WP2 foundations ready; trust and supply chain mapped. | Federated tasks can run within boundary rules and exchange evidence. | New delta required from federation runtime and evidence exchange. | WP1, WP2, evidence chain, dispatch / replay hardening. | No unapproved autonomous cross-org execution. | At least one constrained federated execution with evidence. | New task runtime, unrestricted routing. |
@@ -104,6 +115,179 @@
 | `archive/2026-07-12-enhance-artifact-deployment` | archived duplicate | Historical deployment enhancement was superseded | Historical only | NO | Rejected / Duplicate | The archived change is superseded by live deployment behavior. |
 | `archive/2026-07-12-enhance-real-deployment-publishing` | archived duplicate | Historical publishing enhancement was superseded | Historical only | NO | Rejected / Duplicate | The archived change is a prior experiment, not a V9 candidate. |
 
+## Planning approval controls
+
+### WP dependency order and allowed parallelism
+
+- Core sequence:
+  - WP0 Activation and Architecture Freeze
+  - WP1 Partner and Capability Directory
+  - WP2 Capability Supply Chain
+  - WP3 Federated Execution and Evidence Exchange
+  - WP4 Usage Metering, Budget and Cost Attribution
+  - WP5 Settlement and Reputation
+  - WP6 Customer Validation and Network Operations
+  - WP7 RC / GA Hardening
+- Allowed parallel design work:
+  - WP1 directory model may be designed alongside WP2 supply-chain schema.
+  - WP3 evidence contract may be designed alongside WP4 metering contract.
+- Forbidden shortcuts:
+  - WP3 may not bypass the trust and supply-chain foundations.
+  - WP5 may not bypass WP4 metering.
+  - WP6 may not bypass the validated evidence chain.
+
+### WP0 special boundary
+
+- WP0 may be defined in this document, but it cannot be executed until Activation Approval exists.
+- WP0 is the future activation and architecture freeze package, not a current action item.
+- WP0 exit criteria for the eventual activation run must include:
+  - Activation decision approved
+  - Scope freeze recorded
+  - `develop/v9` created
+  - Architecture Decision Records approved
+  - V8 reuse boundaries frozen
+  - Security and sovereignty controls mapped
+  - WP1 OpenSpec creation authorized
+  - Validation baseline confirmed
+
+### OpenSpec creation timing
+
+- RFC stage: no functional OpenSpec creation.
+- Master Plan Approval: approve mapping and creation conditions only.
+- Scope Freeze: lock the expected OpenSpec list.
+- WP0 Activation: authorize the first work-package OpenSpec.
+- Each WP may create only its own OpenSpec when authorized.
+- The plan must not pre-create all WP1–WP7 OpenSpecs at once.
+
+### V8 reuse boundary
+
+- V9 must not rebuild:
+  - Task Runtime
+  - Approval Center
+  - Artifact Runtime
+  - Skill Runtime
+  - Industry Pack Runtime
+  - Federation base capabilities
+  - Cost base ledger
+  - Audit / Evidence base infrastructure
+- V9 may add:
+  - Cross-org directory
+  - Cross-org trust contract
+  - Capability publish and discovery
+  - Restricted remote invocation
+  - Evidence exchange
+  - Inter-org usage attribution
+  - Settlement draft
+  - Partner reputation
+  - Network operations
+
+### Security gate inheritance
+
+- The security baseline from RFC review is a hard exit condition for every WP, not only WP7.
+- WP1: organization isolation, directory visibility, partner identity boundaries.
+- WP2: supply-chain source, version, signature, and revocation.
+- WP3: authorization, data sovereignty, evidence integrity.
+- WP4: metering anti-tamper, budget isolation, sensitive-data minimization.
+- WP5: dispute handling, freeze behavior, reputation traceability.
+- WP6: customer validation with data and permission controls.
+- WP7: full-chain regression and release evidence.
+
+### Customer evidence gates
+
+- Every WP pass must be supported by more than a code test.
+- Evidence types should include:
+  - UI surface
+  - API validation
+  - Permission validation
+  - Organization isolation
+  - Automated tests
+  - E2E path
+  - Audit lineage
+  - Customer-facing evidence
+  - Rollback / failure evidence
+  - Documentation
+- Evidence strength should increase by stage:
+  - First POC
+  - Internal Alpha
+  - Partner Beta
+  - Customer Validation
+  - RC
+  - GA
+
+### Resources and responsibility
+
+- Program Owner
+- Architecture Owner
+- Security Owner
+- Data Sovereignty Reviewer
+- Runtime Owner
+- Product Owner
+- Customer Validation Owner
+- Release Owner
+
+### RC / GA path
+
+```text
+First POC
+→ Internal Alpha
+→ Partner Beta
+→ Customer Validation
+→ RC Readiness
+→ RC
+→ Observation
+→ GA Readiness
+→ GA Sign-off
+→ Immutable Tag
+→ Post-tag Release Record
+```
+
+- The `better-sqlite3` Node / Electron ABI gate remains part of the release baseline.
+- ABI risk is a release-baseline concern, not a WP7-only cleanup task.
+
+## Scope freeze
+
+### Frozen in scope
+
+1. Federated Partner and Capability Directory
+2. Skill and Industry Pack Supply Chain
+3. Cross-organization Execution Orchestration
+4. Evidence Exchange and Verification
+5. Cross-organization Usage Metering
+6. Budget and Cost Attribution
+7. Settlement Draft
+8. Partner Reputation and Renewal
+9. Customer Validation
+10. Network Operations
+11. RC / GA Hardening
+
+### Frozen out of scope
+
+- New Task Runtime
+- New Approval Center
+- New Artifact Runtime
+- New Skill Runtime
+- New Industry Pack Runtime
+- New general Federation Runtime
+- Open Marketplace
+- Arbitrary third-party code installation
+- Real payment gateway
+- Automatic fund transfer
+- Tax system
+- Invoice system
+- Unapproved autonomous cross-organization execution
+- Digital Twin large-scale expansion
+- Continuous Compliance large-scale expansion
+- V8 / V9 feature backports into V7
+
+### Freeze baseline
+
+- RFC review closeout
+- Master plan approval review
+- OpenSpec classification ledger
+- Security / data sovereignty review
+- Customer / partner scenario review
+- Scope freeze review
+
 ## Architecture gates
 
 1. V8 maintenance boundary remains locked.
@@ -122,32 +306,15 @@
 5. V9 activation remains blocked until the customer scenarios are confirmed.
 6. WP1-WP7 exit criteria must match the RFC acceptance targets.
 
-## Branch model
+## Review sequence
 
-```text
-develop/v9
-├─ feature/v9-wp1-federated-partner-directory
-├─ feature/v9-wp2-capability-supply-chain
-├─ feature/v9-wp3-cross-org-execution
-├─ feature/v9-wp4-metering-attribution
-├─ feature/v9-wp5-settlement-reputation
-├─ feature/v9-wp6-network-operations
-├─ feature/v9-wp7-rc-ga-hardening
-└─ release/v9.0.0-{alpha.1|alpha.2|beta.1|beta.2|rc.1}
-```
-
-## Release sequence
-
-1. Confirm V9 positioning.
-2. Approve the V9 master plan.
-3. Freeze V9 scope.
-4. Classify initial OpenSpecs.
-5. Pass the architecture review.
-6. Create `develop/v9`.
-7. Execute Alpha.
-8. Execute Beta.
-9. Execute RC.
-10. Seal GA.
+1. Confirm strategic and scope consistency.
+2. Complete Security / Data Sovereignty Review.
+3. Confirm customer / partner scenarios.
+4. Approve the V9 master plan.
+5. Freeze V9 scope.
+6. Review activation decision readiness.
+7. Reconfirm activation conditions and veto conditions before any implementation authorization is considered.
 
 ## Risks and exit criteria
 
@@ -178,3 +345,7 @@ develop/v9
 - [`docs/v9/v9-pre-rfc.md`](./v9-pre-rfc.md)
 - [`docs/v9/v9-openspec-classification-ledger.md`](./v9-openspec-classification-ledger.md)
 - [`docs/v9/v9-risk-register.md`](./v9-risk-register.md)
+- [`docs/v9/v9-formal-review-closeout.md`](./v9-formal-review-closeout.md)
+- [`docs/v9/v9-master-plan-approval-review.md`](./v9-master-plan-approval-review.md)
+- [`docs/v9/v9-scope-freeze-review.md`](./v9-scope-freeze-review.md)
+- [`docs/v9/v9-activation-decision-review.md`](./v9-activation-decision-review.md)
