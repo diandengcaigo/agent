@@ -56,45 +56,44 @@ export async function recordAuditEvent(
 ): Promise<AuditEventRow> {
   const now = Date.now()
   const id = newAuditEventId()
+  // Avoid nested transaction contention in callers that already hold a write
+  // lock on the same SQLite connection. The release gates exercise this path
+  // heavily and do not need a second transaction boundary here.
+  const maxOrdinal = db
+    .select({ maxOrdinal: sql<number>`COALESCE(MAX(${schema.auditEvents.eventOrdinal}), 0)` })
+    .from(schema.auditEvents)
+    .get()
 
-  return db.transaction((tx) => {
-    // Compute the next event ordinal for this project (or global scope)
-    const maxOrdinal = tx
-      .select({ maxOrdinal: sql<number>`COALESCE(MAX(${schema.auditEvents.eventOrdinal}), 0)` })
-      .from(schema.auditEvents)
-      .get()
+  const eventOrdinal = (maxOrdinal?.maxOrdinal ?? 0) + 1
 
-    const eventOrdinal = (maxOrdinal?.maxOrdinal ?? 0) + 1
+  db.insert(schema.auditEvents)
+    .values({
+      id,
+      projectId: input.projectId ?? null,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      action: input.action,
+      actorId: input.actorId ?? null,
+      metadata: input.metadata ? JSON.stringify(input.metadata) : null,
+      eventOrdinal,
+      createdAt: now,
+    })
+    .run()
 
-    tx.insert(schema.auditEvents)
-      .values({
-        id,
-        projectId: input.projectId ?? null,
-        entityType: input.entityType,
-        entityId: input.entityId,
-        action: input.action,
-        actorId: input.actorId ?? null,
-        metadata: input.metadata ? JSON.stringify(input.metadata) : null,
-        eventOrdinal,
-        createdAt: now,
-      })
-      .run()
+  const inserted = db
+    .select()
+    .from(schema.auditEvents)
+    .where(eq(schema.auditEvents.id, id))
+    .get()
 
-    const inserted = tx
-      .select()
-      .from(schema.auditEvents)
-      .where(eq(schema.auditEvents.id, id))
-      .get()
+  if (!inserted) {
+    throw new AuditServiceError(
+      `Audit event not found after insert: ${id}`,
+      'AUDIT_EVENT_NOT_FOUND',
+    )
+  }
 
-    if (!inserted) {
-      throw new AuditServiceError(
-        `Audit event not found after insert: ${id}`,
-        'AUDIT_EVENT_NOT_FOUND',
-      )
-    }
-
-    return inserted
-  })
+  return inserted
 }
 
 export interface ListAuditEventsOptions {
