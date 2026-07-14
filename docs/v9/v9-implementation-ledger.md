@@ -9,10 +9,16 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP1 COMPLETE |
+| V9 Implementation | ACTIVATED — WP2 COMPLETE |
 | develop/v9 | CREATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
+| WP2 First Slice | PASS |
+| WP2 First POC | PASS |
+| WP2 Beta Follow-up | PASS |
+| WP2 Validation | PASS |
+| WP2 Closeout | COMPLETE |
+| WP2 Merge | PENDING |
 
 ## Ledger entries
 
@@ -32,6 +38,11 @@ Tracks implementation-bound governance actions for V9. This ledger is active onl
 | IL-012 | WP1 | Add Playwright main-path coverage for the gated directory, org isolation, and controlled API denial | COMPLETE | [`e2e/v9-federated-directory.spec.ts`](../e2e/v9-federated-directory.spec.ts) | Playwright gate matrix, projection, and isolation coverage |
 | IL-013 | WP1 | Harden lifecycle projection states and warning surfaces for suspended, revoked, and deprecated directory records | COMPLETE | [`src/server/v9/directory/directory-service.ts`](../src/server/v9/directory/directory-service.ts) | Lifecycle projection logic and e2e coverage |
 | IL-014 | WP1 | Merge the feature branch into `develop/v9` and close the WP1 work package | COMPLETE | [`docs/v9/v9-wp1-closeout.md`](./v9-wp1-closeout.md) | Merge commit `267878b61110a6773ec198de09699c4d6261de24` and closeout record |
+| IL-015 | WP2 | Add the federated capability supply-chain first slice with dual gate, read-only projection service, API, and page skeleton | COMPLETE | [`src/app/v9/supply-chain/page.tsx`](../src/app/v9/supply-chain/page.tsx) | First slice implementation and targeted tests |
+| IL-016 | WP2 | Add targeted supply-chain Vitest coverage and server build validation for the first slice | COMPLETE | [`src/server/v9/supply-chain/supply-chain-service.test.ts`](../src/server/v9/supply-chain/supply-chain-service.test.ts) | `pnpm vitest run src/server/v9/supply-chain/supply-chain-service.test.ts src/app/v9/supply-chain/page.test.ts src/app/api/v9/supply-chain/route.test.ts`, `pnpm build:server` |
+| IL-017 | WP2 | Extend the supply-chain projection with submissions, provenance, lifecycle, and eligibility tabs plus API routes | COMPLETE | [`src/app/v9/supply-chain/page.tsx`](../src/app/v9/supply-chain/page.tsx) | Projection and route expansion |
+| IL-018 | WP2 | Add Playwright coverage for the dual gate, org isolation, and lifecycle states | COMPLETE | [`e2e/v9-capability-supply-chain.spec.ts`](../e2e/v9-capability-supply-chain.spec.ts) | `pnpm playwright test e2e/v9-capability-supply-chain.spec.ts --project=chromium` |
+| IL-019 | WP2 | Record WP2 closeout and reuse audit | COMPLETE | [`docs/v9/v9-wp2-closeout.md`](./v9-wp2-closeout.md) | Closeout record and dependency audit |
 
 ## Guardrails
 
