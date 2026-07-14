@@ -37,9 +37,31 @@ const stages = [
     args: ['build'],
   },
   {
-    name: 'V8 Playwright',
+    name: 'V8 Playwright: commercialization',
     command: 'pnpm',
-    args: ['exec', 'playwright', 'test', '--config=playwright.v8.config.ts', '--reporter=line'],
+    args: ['exec', 'playwright', 'test', 'e2e/v8-commercialization.spec.ts', '--config=playwright.v8.config.ts', '--reporter=line'],
+  },
+  {
+    name: 'V8 Playwright: federation partner onboarding',
+    command: 'pnpm',
+    args: [
+      'exec',
+      'playwright',
+      'test',
+      'e2e/v8-federation-partner-onboarding.spec.ts',
+      '--config=playwright.v8.config.ts',
+      '--reporter=line',
+    ],
+  },
+  {
+    name: 'V8 Playwright: federation runtime',
+    command: 'pnpm',
+    args: ['exec', 'playwright', 'test', 'e2e/v8-federation-runtime.spec.ts', '--config=playwright.v8.config.ts', '--reporter=line'],
+  },
+  {
+    name: 'V8 Playwright: industry packs',
+    command: 'pnpm',
+    args: ['exec', 'playwright', 'test', 'e2e/v8-industry-packs.spec.ts', '--config=playwright.v8.config.ts', '--reporter=line'],
   },
   {
     name: 'Production audit',
