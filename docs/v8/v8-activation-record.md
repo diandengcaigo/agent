@@ -128,6 +128,8 @@ V8 activation is approved. The working baseline is ready for implementation on `
 - Target stage: `RC / GA`.
 - Source: inferred from the V8 execution sequence and the sealed closeout path, so this remains provisional until RC planning is frozen.
 - Status: `PROVISIONAL`.
+- WP1–WP11 Scope: `FROZEN`
+- New Features: `FORBIDDEN`
 - POC core loop: freeze the RC candidate, run the deterministic release gate, seal upgrade / rollback / smoke evidence, build the signed package archive, and create the immutable GA tag.
 - Preferred reuse: `docs/v8/v8-ga-closeout-plan.md`, `docs/v8/v8-release-record.md`, `docs/v8/v8-signed-package-archive.md`, ABI guard scripts, and existing V8 validation suites.
 - Dependencies: release record, customer-ready pack, signed archive, ABI gate order, compliance evidence, workspace, federation, commercialization.

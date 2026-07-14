@@ -1,18 +1,20 @@
 # Tasks: RC / GA hardening
 
-## First POC
+## Release gate hardening
 
 - [ ] Bind WP12 to the V8 implementation ledger.
 - [ ] Confirm the RC / GA hardening route, release record, and archive docs as the canonical closeout surfaces.
+- [ ] Freeze WP1–WP11 scope.
 - [ ] Freeze scope to deterministic release gates, evidence sealing, and tag governance only.
 - [ ] Document the ABI gate order and release validation sequence.
 - [ ] Document the release record, archive, and tag lineage model.
 - [ ] Document upgrade, rollback, smoke, and security evidence boundaries.
 - [ ] Add or update focused release-gate coverage if gaps remain.
+- [ ] Add `pnpm gate:v8:rc` as the deterministic release-gate entrypoint.
+- [ ] Confirm new features are forbidden during RC / GA hardening.
 
 ## RC hardening
 
-- [ ] Freeze V8 RC scope.
 - [ ] Run the full deterministic gate sequence.
 - [ ] Seal upgrade and rollback rehearsal evidence.
 - [ ] Seal customer-equivalent smoke evidence.
