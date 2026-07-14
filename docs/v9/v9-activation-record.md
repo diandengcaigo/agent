@@ -6,6 +6,7 @@
 |---|---|
 | V9 Status | NOT ACTIVATED |
 | V9 Scope | READY FOR STRATEGIC REVIEW |
+| V9 RFC | PROPOSED |
 | V9 Master Plan | DRAFT |
 | V9 OpenSpec Intake | COMPLETE |
 | V9 Implementation | NOT STARTED |
@@ -42,6 +43,7 @@
 ## V9 planning notes
 
 - V9 master plan is drafted but not approved.
+- V9 RFC is proposed and under strategic review.
 - V9 OpenSpec classification is complete at intake level only.
 - `develop/v9` remains uncreated until activation gates pass.
 - The V9 scope is ready for strategic review, not frozen.

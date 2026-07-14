@@ -1,5 +1,7 @@
 # AgentHub V9 Pre-RFC
 
+> Strategic input record. The formal RFC lives in [`docs/v9/v9-rfc.md`](./v9-rfc.md).
+
 ## Status
 
 - V9 Name: Federated Agent Business Network [PROVISIONAL]
