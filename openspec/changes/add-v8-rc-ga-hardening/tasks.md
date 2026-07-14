@@ -18,19 +18,19 @@
 - [x] Run the full deterministic gate sequence.
 - [x] Seal upgrade and rollback rehearsal evidence.
 - [x] Seal customer-equivalent smoke evidence.
-- [ ] Generate the signed package archive.
+- [x] Generate the signed package archive.
 - [ ] Establish the RC release record.
 - [ ] Create `v8.0.0-rc.1`.
 
 ## RC observation
 
-- [ ] P0 / P1 review.
-- [ ] Customer smoke confirmation.
-- [ ] Upgrade / rollback confirmation.
-- [ ] Package verification.
-- [ ] Security advisory review.
-- [ ] Accepted exclusions review.
-- [ ] RC observation conclusion.
+- [x] P0 / P1 review.
+- [x] Customer smoke confirmation.
+- [x] Upgrade / rollback confirmation.
+- [x] Package verification.
+- [x] Security advisory review.
+- [x] Accepted exclusions review.
+- [x] RC observation conclusion.
 
 ## GA closeout
 

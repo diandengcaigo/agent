@@ -121,11 +121,14 @@ implementation status separate from release evidence.
 - WP12 New Features: FORBIDDEN
 - WP12 Implementation: NOT STARTED
 - WP12 Deterministic ABI Gate: PASS
-- WP12 Current Phase: Release Gate Hardening
+- WP12 Current Phase: RC Observation & GA Readiness
 - WP12 Gate Entrypoint: `pnpm gate:v8:rc`
 - WP12 Full Local Release Gate: PASS
 - WP12 Upgrade / Rollback Rehearsal: PASS
 - WP12 Customer Smoke: PASS
+- WP12 RC Observation: PASS
+- WP12 GA Readiness Review: APPROVED
+- WP12 GA Sign-off: READY TO SEAL
 - WP12 Smoke Route Coverage: `/v8`, `/v8/capabilities`, `/v8/docs`, `/v8/poc`, `/v8/poc/sprint-0`, `/v8/poc/sprint-1`, `/v8/portfolio`, `/v8/improvements`, `/v8/memory`, `/v8/digital-twin`, `/v8/simulation`, `/v8/compliance`, `/v8/workspace`, `/v8/skills`, `/v8/industry-packs`, `/v8/commercialization`, `/v8/self-improvement`, `/v8/federation`
 - V7 Backport: FORBIDDEN
 
