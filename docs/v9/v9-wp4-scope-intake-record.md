@@ -11,11 +11,11 @@
 | OpenSpec Validation | PASS |
 | Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
-| Implementation | NOT STARTED |
-| First Slice | NOT STARTED |
-| Feature Branch | NOT CREATED |
+| Implementation | IN PROGRESS |
+| First Slice | PASS |
+| Feature Branch | feature/v9-wp4-usage-metering-cost-attribution |
 | develop/v10 | NOT CREATED |
-| Branch Head | NOT APPLICABLE |
+| Branch Head | working tree |
 
 ## Scope statement
 
@@ -196,7 +196,7 @@ The WP4 intake OpenSpec would be classified as:
 - The WP4 OpenSpec is scope-complete for a first POC.
 - The WP4 OpenSpec validation is PASS and implementation readiness is
   APPROVED.
-- The feature branch has not been created yet.
+- The feature branch `feature/v9-wp4-usage-metering-cost-attribution` has been created.
 
 ## Closure evidence
 
@@ -206,4 +206,4 @@ This record is closed when the following exist:
 - the WP4 OpenSpec proposal, design, tasks, and spec;
 - the WP4 validation record;
 - the WP4 implementation readiness review;
-- the WP4 feature branch, once implementation authorization is granted.
+- the WP4 feature branch `feature/v9-wp4-usage-metering-cost-attribution`.

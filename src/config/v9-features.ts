@@ -5,7 +5,11 @@
  * 显式开启，避免 V8 门禁打开后自动暴露尚未完成的 V9 页面。
  */
 
-export type V9FeatureFlag = 'federatedDirectoryEnabled' | 'capabilitySupplyChainEnabled' | 'federatedExecutionEnabled'
+export type V9FeatureFlag =
+  | 'federatedDirectoryEnabled'
+  | 'capabilitySupplyChainEnabled'
+  | 'federatedExecutionEnabled'
+  | 'costBoundaryEnabled'
 
 export type V9FeatureFlags = Record<V9FeatureFlag, boolean>
 
@@ -13,6 +17,7 @@ const V9_DEFAULTS: V9FeatureFlags = {
   federatedDirectoryEnabled: false,
   capabilitySupplyChainEnabled: false,
   federatedExecutionEnabled: false,
+  costBoundaryEnabled: false,
 }
 
 export function buildV9FeatureFlags(overrides?: Partial<V9FeatureFlags>): V9FeatureFlags {

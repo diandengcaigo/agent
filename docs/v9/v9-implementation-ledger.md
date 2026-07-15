@@ -11,7 +11,7 @@ work packages.
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP3 COMPLETE |
+| V9 Implementation | ACTIVATED — WP4 VALIDATION PASS |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -32,6 +32,17 @@ work packages.
 | WP3 Validation | PASS |
 | WP3 Closeout | COMPLETE |
 | WP3 Merge | COMPLETE |
+| WP4 Scope Intake | COMPLETE |
+| WP4 OpenSpec | CREATED |
+| WP4 OpenSpec Validation | PASS |
+| WP4 Implementation Readiness | APPROVED |
+| WP4 Implementation | IN PROGRESS |
+| WP4 First Slice | PASS |
+| WP4 First POC | PASS |
+| WP4 Beta Follow-up | PASS |
+| WP4 Validation | PASS |
+| WP4 Closeout | READY TO START |
+| WP4 Merge | NOT STARTED |
 
 ## Ledger entries
 
@@ -65,6 +76,7 @@ work packages.
 | IL-026 | WP3 | Verify the WP3 federated execution slice with typecheck, production build, and Playwright main path coverage | COMPLETE | [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm playwright test e2e/v9-federated-execution.spec.ts --project=chromium` |
 | IL-027 | WP3 | Deliver the federated execution first POC with approved invocation, rejection, binding, cancellation, artifact return, evidence verification, and organization isolation | COMPLETE | [`src/server/v9/federated-execution/federated-execution-command-service.ts`](../src/server/v9/federated-execution/federated-execution-command-service.ts), [`src/app/api/v9/executions/route.ts`](../src/app/api/v9/executions/route.ts), [`src/app/api/v9/executions/[id]/cancel/route.ts`](../src/app/api/v9/executions/[id]/cancel/route.ts), [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | Approved invocation write path, cancel path, and main-path evidence |
 | IL-028 | WP3 | Extend the federated execution follow-up with recovery / replay projection, replay and anomaly evidence, revocation and timeout rejection coverage, and org-scoped recovery validation | COMPLETE | [`src/server/v9/federated-execution/federated-execution-service.ts`](../src/server/v9/federated-execution/federated-execution-service.ts), [`src/app/v9/executions/page.tsx`](../src/app/v9/executions/page.tsx), [`src/app/api/v9/executions/[id]/recovery/route.ts`](../src/app/api/v9/executions/[id]/recovery/route.ts), [`src/app/api/v9/executions/route.test.ts`](../src/app/api/v9/executions/route.test.ts), [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | Recovery tab, recovery API, rejection tests, and Playwright checkpoint coverage |
+| IL-029 | WP4 | Validate the usage metering, budget control, cost attribution, and dispute-ready lineage boundary with deterministic binding, isolation, and failure-state coverage | PASS | [`docs/v9/v9-wp4-validation.md`](./v9-wp4-validation.md), [`src/server/v9/cost/cost-boundary-service.test.ts`](../src/server/v9/cost/cost-boundary-service.test.ts), [`src/app/api/v9/cost/route.test.ts`](../src/app/api/v9/cost/route.test.ts), [`src/app/v9/cost/page.test.ts`](../src/app/v9/cost/page.test.ts), [`e2e/v9-cost-boundary-poc.spec.ts`](../e2e/v9-cost-boundary-poc.spec.ts) | Final validation evidence and controlled non-goal exclusions |
 
 ## Guardrails
 

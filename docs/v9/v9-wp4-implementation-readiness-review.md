@@ -11,8 +11,8 @@
 | OpenSpec Validation | PASS |
 | Scope Intake | COMPLETE |
 | Target Stage | FIRST POC |
-| Implementation | NOT STARTED |
-| Feature Branch | NOT CREATED |
+| Implementation | IN PROGRESS |
+| Feature Branch | `feature/v9-wp4-usage-metering-cost-attribution` |
 
 ## Review criteria
 
@@ -38,4 +38,3 @@
 ## Decision
 
 WP4 Implementation Readiness: APPROVED
-

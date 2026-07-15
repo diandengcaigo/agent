@@ -8,8 +8,8 @@ test.describe('V9 federated directory POC', () => {
     await expectLocked(page, '/v9/directory?v8Federation=true&v9FederatedDirectory=false')
     await expectLocked(page, '/v9/directory?v8Federation=false&v9FederatedDirectory=true')
 
-    const partner = await seedFederationPartner(page, 'org-v9-dir-a', 'Partner Directory Org A')
-    const skill = await seedSkill(page, 'V9 Directory Skill')
+    await seedFederationPartner(page, 'org-v9-dir-a', 'Partner Directory Org A')
+    await seedSkill(page, 'V9 Directory Skill')
     await seedIndustryPackInstallation(page, 'org-v9-dir-a')
 
     await page.goto('/v9/directory?v8Federation=true&v9FederatedDirectory=true&orgId=org-v9-dir-a&role=admin')
