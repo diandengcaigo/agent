@@ -17,6 +17,21 @@ let unavailableValidationRecordId = 'validation:partner-unavailable'
 let suspendedValidationRecordId = 'validation:partner-suspended'
 let disputedValidationRecordId = 'validation:partner-disputed'
 let missingLineageValidationRecordId = 'validation:partner-missing-lineage'
+let expiredValidationRecordId = 'validation:partner-expired'
+let downgradeValidationRecordId = 'validation:partner-downgrade'
+let regressionValidationRecordId = 'validation:partner-regression'
+let conflictValidationRecordId = 'validation:partner-conflict'
+let readyPartnerId = 'partner-ready'
+let revokedPartnerId = 'partner-revoked'
+let stalePartnerId = 'partner-stale'
+let unavailablePartnerId = 'partner-unavailable'
+let suspendedPartnerId = 'partner-suspended'
+let disputedPartnerId = 'partner-disputed'
+let missingLineagePartnerId = 'partner-missing-lineage'
+let expiredPartnerId = 'partner-expired'
+let downgradePartnerId = 'partner-downgrade'
+let regressionPartnerId = 'partner-regression'
+let conflictPartnerId = 'partner-conflict'
 
 test.describe('V9 customer validation first slice', () => {
   test.beforeAll(async () => {
@@ -24,7 +39,7 @@ test.describe('V9 customer validation first slice', () => {
     await seedProject(PROJECT_ID, CONVERSATION_ID, 'WP6 Validation Project')
     const trustDomainId = await seedTrustDomain()
 
-    const readyPartnerId = await seedPartner({
+    readyPartnerId = await seedPartner({
       name: 'Partner Validation Ready',
       trustDomainId,
       projectId: PROJECT_ID,
@@ -65,7 +80,7 @@ test.describe('V9 customer validation first slice', () => {
       { 'x-org-id': ORGANIZATION_ID, 'x-org-role': 'admin' },
     )
 
-    const revokedPartnerId = await seedPartner({
+    revokedPartnerId = await seedPartner({
       name: 'Partner Validation Revoked',
       trustDomainId,
       projectId: PROJECT_ID,
@@ -98,7 +113,7 @@ test.describe('V9 customer validation first slice', () => {
       { 'x-org-id': ORGANIZATION_ID, 'x-org-role': 'admin' },
     )
 
-    const stalePartnerId = await seedPartner({
+    stalePartnerId = await seedPartner({
       name: 'Partner Validation Stale',
       trustDomainId,
       projectId: PROJECT_ID,
@@ -123,7 +138,7 @@ test.describe('V9 customer validation first slice', () => {
     })
     await markSettlementStale('settlement_wp6_stale')
 
-    const unavailablePartnerId = await seedPartner({
+    unavailablePartnerId = await seedPartner({
       name: 'Partner Validation Unavailable',
       trustDomainId,
       projectId: PROJECT_ID,
@@ -140,7 +155,7 @@ test.describe('V9 customer validation first slice', () => {
       },
     })
 
-    const suspendedPartnerId = await seedPartner({
+    suspendedPartnerId = await seedPartner({
       name: 'Partner Validation Suspended',
       trustDomainId,
       projectId: PROJECT_ID,
@@ -173,7 +188,7 @@ test.describe('V9 customer validation first slice', () => {
       { 'x-org-id': ORGANIZATION_ID, 'x-org-role': 'admin' },
     )
 
-    const disputedPartnerId = await seedPartner({
+    disputedPartnerId = await seedPartner({
       name: 'Partner Validation Disputed',
       trustDomainId,
       projectId: PROJECT_ID,
@@ -198,7 +213,7 @@ test.describe('V9 customer validation first slice', () => {
     })
     await markSettlementDisputed('settlement_wp6_disputed')
 
-    const missingLineagePartnerId = await seedPartner({
+    missingLineagePartnerId = await seedPartner({
       name: 'Partner Validation Missing Lineage',
       trustDomainId,
       projectId: PROJECT_ID,
@@ -223,6 +238,105 @@ test.describe('V9 customer validation first slice', () => {
     })
     await markSettlementMissingLineage('settlement_wp6_missing_lineage')
 
+    expiredPartnerId = await seedPartner({
+      name: 'Partner Validation Expired',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_expired',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Expired',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:expired',
+        usageUnits: 5,
+        amountMicros: 240000,
+        disputedAt: null,
+      },
+    })
+    await markPartnerValidationExpired(expiredPartnerId)
+
+    downgradePartnerId = await seedPartner({
+      name: 'Partner Validation Downgrade',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_downgrade',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Downgrade',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:downgrade',
+        usageUnits: 4,
+        amountMicros: 180000,
+        disputedAt: null,
+      },
+    })
+    await downgradePartnerValidation(downgradePartnerId)
+
+    regressionPartnerId = await seedPartner({
+      name: 'Partner Validation Regression',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_regression',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Regression',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:regression',
+        usageUnits: 6,
+        amountMicros: 260000,
+        disputedAt: null,
+      },
+    })
+    await regressPartnerCapability(regressionPartnerId)
+
+    conflictPartnerId = await seedPartner({
+      name: 'Partner Validation Conflict',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_conflict',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Conflict',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:conflict',
+        usageUnits: 0,
+        amountMicros: 280000,
+        disputedAt: null,
+      },
+    })
+
     readyValidationRecordId = `validation:${readyPartnerId}`
     revokedValidationRecordId = `validation:${revokedPartnerId}`
     staleValidationRecordId = `validation:${stalePartnerId}`
@@ -230,6 +344,10 @@ test.describe('V9 customer validation first slice', () => {
     suspendedValidationRecordId = `validation:${suspendedPartnerId}`
     disputedValidationRecordId = `validation:${disputedPartnerId}`
     missingLineageValidationRecordId = `validation:${missingLineagePartnerId}`
+    expiredValidationRecordId = `validation:${expiredPartnerId}`
+    downgradeValidationRecordId = `validation:${downgradePartnerId}`
+    regressionValidationRecordId = `validation:${regressionPartnerId}`
+    conflictValidationRecordId = `validation:${conflictPartnerId}`
   })
 
   test('shows the validation projection and network operations summary', async ({ page }) => {
@@ -252,18 +370,23 @@ test.describe('V9 customer validation first slice', () => {
     await expect(page.getByText('Exception: suspended_partner', { exact: false }).first()).toBeVisible()
     await expect(page.getByText('Exception: disputed_usage', { exact: false }).first()).toBeVisible()
     await expect(page.getByText('Exception: missing_lineage', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Validation history and trend', { exact: false }).first()).toBeVisible()
 
-    for (const [validationRecordId, exceptionState] of [
-      [readyValidationRecordId, 'none'],
-      [revokedValidationRecordId, 'revoked_partner'],
-      [staleValidationRecordId, 'stale_evidence'],
-      [unavailableValidationRecordId, 'capability_unavailable'],
-      [suspendedValidationRecordId, 'suspended_partner'],
-      [disputedValidationRecordId, 'disputed_usage'],
-      [missingLineageValidationRecordId, 'missing_lineage'],
+    for (const [validationRecordId, partnerId, exceptionState] of [
+      [readyValidationRecordId, readyPartnerId, 'none'],
+      [revokedValidationRecordId, revokedPartnerId, 'revoked_partner'],
+      [staleValidationRecordId, stalePartnerId, 'stale_evidence'],
+      [unavailableValidationRecordId, unavailablePartnerId, 'capability_unavailable'],
+      [suspendedValidationRecordId, suspendedPartnerId, 'suspended_partner'],
+      [disputedValidationRecordId, disputedPartnerId, 'disputed_usage'],
+      [missingLineageValidationRecordId, missingLineagePartnerId, 'missing_lineage'],
+      [expiredValidationRecordId, expiredPartnerId, 'validation_expired'],
+      [downgradeValidationRecordId, downgradePartnerId, 'partner_downgrade'],
+      [regressionValidationRecordId, regressionPartnerId, 'capability_regression'],
+      [conflictValidationRecordId, conflictPartnerId, 'evidence_conflict'],
     ] as const) {
       await page.goto(
-        `/v9/validation/${encodeURIComponent(validationRecordId)}?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_ID}&v8Commercialization=true&v8Federation=true&v9CustomerValidation=true`,
+        `/v9/validation/${encodeURIComponent(validationRecordId)}?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_ID}&partnerId=${encodeURIComponent(partnerId)}&v8Commercialization=true&v8Federation=true&v9CustomerValidation=true`,
       )
       await expect(page.getByRole('heading', { name: /Customer Validation and Network Operations/i })).toBeVisible()
       await expect(page.getByText('Validation lifecycle and exception state', { exact: false })).toBeVisible()
@@ -288,6 +411,17 @@ test.describe('V9 customer validation first slice', () => {
     const body = (await apiResponse.json()) as { summary: { validationRecordCount: number; readyValidationCount: number } }
     expect(body.summary.validationRecordCount).toBeGreaterThanOrEqual(1)
     expect(body.summary.readyValidationCount).toBeGreaterThanOrEqual(0)
+
+    const missingDetailResponse = await page.request.get(
+      `/api/v9/validation/missing?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_ID}&v8Commercialization=true&v8Federation=true&v9CustomerValidation=true`,
+      {
+        headers: {
+          'x-org-id': ORGANIZATION_ID,
+          'x-org-role': 'admin',
+        },
+      },
+    )
+    expect(missingDetailResponse.status()).toBe(404)
   })
 })
 
@@ -522,6 +656,57 @@ async function markSettlementMissingLineage(settlementId: string) {
       updatedAt: Date.now(),
     })
     .where(eq(schema.settlementRecords.id, settlementId))
+    .run()
+}
+
+async function markPartnerValidationExpired(partnerId: string) {
+  const { db, schema } = await loadDbModule()
+  const now = Date.now()
+  await db
+    .update(schema.federationPartners)
+    .set({
+      updatedAt: now,
+    })
+    .where(eq(schema.federationPartners.id, partnerId))
+    .run()
+  await db
+    .update(schema.federationCredentials)
+    .set({
+      status: 'expired',
+      expiresAt: now - 60 * 60 * 1000,
+      updatedAt: now,
+    })
+    .where(eq(schema.federationCredentials.partnerId, partnerId))
+    .run()
+}
+
+async function downgradePartnerValidation(partnerId: string) {
+  const { db, schema } = await loadDbModule()
+  const now = Date.now()
+  await db
+    .update(schema.federationPartners)
+    .set({
+      trustLevel: 'T1',
+      trustDecision: 'WARN',
+      trustDecisionReason: 'Partner validation downgrade after evidence drift',
+      updatedAt: now,
+    })
+    .where(eq(schema.federationPartners.id, partnerId))
+    .run()
+}
+
+async function regressPartnerCapability(partnerId: string) {
+  const { db, schema } = await loadDbModule()
+  const now = Date.now()
+  await db
+    .update(schema.federationPartners)
+    .set({
+      trustLevel: 'T2',
+      trustDecision: 'WARN',
+      trustDecisionReason: 'Deprecated capability regression requires recertification',
+      updatedAt: now,
+    })
+    .where(eq(schema.federationPartners.id, partnerId))
     .run()
 }
 

@@ -186,6 +186,12 @@ export default async function V9ValidationPage({
   const detailBaseHref = snapshot.selectedValidationRecord
     ? `/v9/validation/${encodeURIComponent(snapshot.selectedValidationRecord.id)}?orgId=${encodeURIComponent(organizationIdResolved)}&role=${encodeURIComponent(roleResolved)}&projectId=${encodeURIComponent(snapshot.selectedProject?.project.id ?? '')}`
     : `/v9/validation?orgId=${encodeURIComponent(organizationIdResolved)}&role=${encodeURIComponent(roleResolved)}`
+  const validationHistory = [...snapshot.validationRecords].sort((left, right) => right.updatedAt - left.updatedAt).slice(0, 5)
+  const validationTrend = {
+    ready: snapshot.validationRecords.filter((record) => record.validationState === 'ready').length,
+    review_required: snapshot.validationRecords.filter((record) => record.validationState === 'review_required').length,
+    blocked: snapshot.validationRecords.filter((record) => record.validationState === 'blocked').length,
+  }
 
   return (
     <V8Shell>
@@ -427,6 +433,46 @@ export default async function V9ValidationPage({
           <MetricTile label="Ready" value={String(snapshot.summary.readyValidationCount)} hint="pass-ready records" />
           <MetricTile label="Review required" value={String(snapshot.summary.reviewRequiredValidationCount)} hint="needs operator review" />
           <MetricTile label="Blocked" value={String(snapshot.summary.blockedValidationCount)} hint="hard blockers" />
+        </div>
+      </V8SectionPanel>
+
+      <V8SectionPanel
+        kicker="Trend"
+        title="Validation history and trend"
+        summary="The beta follow-up keeps the recent validation trajectory visible so operators can spot downgrades, expiry, and evidence conflicts without leaving the read-only lane."
+      >
+        <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
+          <DetailCard
+            title="Trend summary"
+            badge="recent"
+            rows={[
+              ['Recent ready', String(validationTrend.ready)],
+              ['Recent review required', String(validationTrend.review_required)],
+              ['Recent blocked', String(validationTrend.blocked)],
+              ['Latest record', snapshot.validationRecords[0]?.partnerName ?? 'none'],
+              ['Latest exception', snapshot.validationRecords[0]?.exceptionState ?? 'none'],
+            ]}
+          />
+          <div className="grid gap-3">
+            {validationHistory.length > 0 ? (
+              validationHistory.map((record) => (
+                <div key={record.id} className="rounded-[1.25rem] border border-white/10 bg-black/10 p-4 text-sm text-slate-300">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="font-medium text-slate-100">{record.partnerName}</div>
+                    <div className="text-xs uppercase tracking-[0.2em] text-slate-400">{formatDate(record.updatedAt)}</div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Badge variant="outline" className="border-white/15 text-slate-200">{record.validationState}</Badge>
+                    <Badge variant="outline" className="border-white/15 text-slate-200">{record.exceptionState}</Badge>
+                    <Badge variant="outline" className="border-white/15 text-slate-200">{record.capabilityAdoptionSignal}</Badge>
+                  </div>
+                  <div className="mt-2 leading-6 text-slate-400">{record.summary}</div>
+                </div>
+              ))
+            ) : (
+              <EmptyState title="No validation history" message="No projected validation history is available for the current filter set." />
+            )}
+          </div>
         </div>
       </V8SectionPanel>
 

@@ -13,6 +13,10 @@ export type CustomerValidationExceptionState =
   | 'capability_unavailable'
   | 'disputed_usage'
   | 'suspended_partner'
+  | 'validation_expired'
+  | 'partner_downgrade'
+  | 'capability_regression'
+  | 'evidence_conflict'
   | 'missing_lineage'
 
 export interface CustomerValidationScope {
@@ -169,7 +173,7 @@ export async function getCustomerValidationSnapshot(
     getFederatedExecutionSnapshot({ organizationId: scope.organizationId, role: scope.role }, { query }),
   ])
 
-  const selectedPartnerViews = await loadPartnerViews(scope, partners.partners, input.partnerId?.trim(), 12)
+  const selectedPartnerViews = await loadPartnerViews(scope, partners.partners, input.partnerId?.trim(), 24)
   const projectExecutions = executionSnapshot.executions.filter((entry) => entry.projectId === selectedProject.project.id)
   const projectEvidence = executionSnapshot.evidence.filter((entry) => entry.projectId === selectedProject.project.id)
   const validationRecords = buildValidationRecords({
@@ -422,12 +426,14 @@ function buildReasons(
   if (partner.status === 'REVOKED') reasons.push('Partner is revoked')
   if (partner.status === 'SUSPENDED') reasons.push('Partner is suspended')
   if (partner.credentialStatus === 'revoked') reasons.push('Partner credential is revoked')
-  if (partner.credentialStatus === 'expired') reasons.push('Partner approval has expired')
-  if (partner.trustDecisionReason?.toLowerCase().includes('deprecated')) reasons.push('Capability is deprecated')
-  if (partner.trustDecision === 'WARN') reasons.push('Capability adoption requires review')
+  if (partner.credentialStatus === 'expired' || (partner.credentialExpiresAt != null && partner.credentialExpiresAt <= Date.now())) {
+    reasons.push('Validation approval has expired')
+  }
+  if (partner.trustDecisionReason?.toLowerCase().includes('deprecated')) reasons.push('Capability regression requires review')
+  if (partner.trustDecision === 'WARN') reasons.push('Partner validation has been downgraded')
   if (settlement?.status === 'disputed') reasons.push('Disputed usage requires review')
   if (settlement?.evidenceRef === null) reasons.push('Missing cost lineage from WP4 attribution records')
-  if (settlement && settlement.amountMicros > 0 && settlement.usageUnits === 0) reasons.push('Cost evidence mismatch')
+  if (settlement && settlement.amountMicros > 0 && settlement.usageUnits === 0) reasons.push('Evidence conflict between usage and settlement')
   if (settlement?.updatedAt && Date.now() - settlement.updatedAt > 7 * 24 * 60 * 60 * 1000) reasons.push('Stale attribution')
   return reasons
 }
@@ -510,10 +516,14 @@ function deriveValidationExceptionState(
   executionEvidenceCount: number,
 ): CustomerValidationExceptionState {
   if (partner.status === 'REVOKED' || partner.credentialStatus === 'revoked') return 'revoked_partner'
-  if (partner.status === 'SUSPENDED' || partner.credentialStatus === 'expired') return 'suspended_partner'
+  if (partner.status === 'SUSPENDED') return 'suspended_partner'
+  if (partner.credentialStatus === 'expired' || (partner.credentialExpiresAt != null && partner.credentialExpiresAt <= Date.now())) return 'validation_expired'
   if (partner.evidenceCount === 0 || partner.trustDecision === 'FAIL') return 'capability_unavailable'
+  if (partner.trustDecisionReason?.toLowerCase().includes('deprecated')) return 'capability_regression'
+  if (partner.trustDecision === 'WARN') return 'partner_downgrade'
   if (settlement?.status === 'disputed') return 'disputed_usage'
   if (settlement?.updatedAt && Date.now() - settlement.updatedAt > 7 * 24 * 60 * 60 * 1000) return 'stale_evidence'
+  if (settlement && settlement.amountMicros > 0 && settlement.usageUnits === 0) return 'evidence_conflict'
   if (settlement === null || settlement.evidenceRef === null || executionEvidenceCount === 0) return 'missing_lineage'
   if (validationState === 'blocked' || reasons.length > 0) return 'rejected_validation'
   return 'none'
@@ -525,7 +535,7 @@ function deriveRenewalSignal(
   settlement: Awaited<ReturnType<typeof getCommercializationView>>['settlements'][number] | null,
 ): CustomerValidationRecord['renewalSignal'] {
   if (validationState === 'blocked' || partner.status === 'REVOKED' || partner.credentialStatus === 'revoked') return 'block'
-  if (partner.status === 'SUSPENDED' || partner.credentialStatus === 'expired' || !settlement) return 'monitor'
+  if (partner.status === 'SUSPENDED' || partner.credentialStatus === 'expired' || (partner.credentialExpiresAt != null && partner.credentialExpiresAt <= Date.now()) || !settlement) return 'monitor'
   return 'renew'
 }
 
@@ -534,13 +544,28 @@ function deriveNetworkOperationsStatus(
   partner: FederationPartnerView,
   settlement: Awaited<ReturnType<typeof getCommercializationView>>['settlements'][number] | null,
 ): CustomerValidationRecord['networkOperationsStatus'] {
-  if (validationState === 'blocked' || partner.status === 'REVOKED') return 'blocked'
-  if (validationState === 'review_required' || partner.status === 'SUSPENDED' || !settlement) return 'watch'
+  if (
+    validationState === 'blocked' ||
+    partner.status === 'REVOKED' ||
+    partner.credentialStatus === 'expired' ||
+    (partner.credentialExpiresAt != null && partner.credentialExpiresAt <= Date.now()) ||
+    settlement === null
+  ) {
+    return 'blocked'
+  }
+  if (validationState === 'review_required' || partner.status === 'SUSPENDED' || partner.trustDecision === 'WARN') return 'watch'
   return 'healthy'
 }
 
 function isHardBlocker(reason: string): boolean {
-  return reason.includes('revoked') || reason.includes('suspended') || reason.includes('Missing settlement draft lineage') || reason.includes('Missing execution evidence')
+  return (
+    reason.includes('revoked') ||
+    reason.includes('suspended') ||
+    reason.includes('Validation approval has expired') ||
+    reason.includes('Evidence conflict between usage and settlement') ||
+    reason.includes('Missing settlement draft lineage') ||
+    reason.includes('Missing execution evidence')
+  )
 }
 
 function buildEmptySnapshot(

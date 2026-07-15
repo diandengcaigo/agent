@@ -36,14 +36,14 @@
 
 ## Network operations follow-up
 
-- [ ] Project network operations summaries from partner trust and lifecycle
+- [x] Project network operations summaries from partner trust and lifecycle
   state.
-- [ ] Surface customer validation feedback alongside the network operations
+- [x] Surface customer validation feedback alongside the network operations
   review lane.
-- [ ] Exercise revoked partner, capability deprecation, cost mismatch, stale
+- [x] Exercise revoked partner, capability deprecation, cost mismatch, stale
   attribution, and expired approval cases.
-- [ ] Add UI and API error-state coverage for the follow-up flow.
-- [ ] Add Playwright coverage for the follow-up flow.
+- [x] Add UI and API error-state coverage for the follow-up flow.
+- [x] Add Playwright coverage for the follow-up flow.
 
 ## Final validation evidence
 

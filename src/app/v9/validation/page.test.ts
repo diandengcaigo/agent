@@ -285,6 +285,7 @@ describe('/v9/validation page', () => {
     expect(html).toContain('Capability adoption')
     expect(html).toContain('Evidence review')
     expect(html).toContain('Network operations')
+    expect(html).toContain('Validation history and trend')
     expect(html).toContain('Project One')
     expect(service.getCustomerValidationSnapshot).toHaveBeenCalled()
   })
