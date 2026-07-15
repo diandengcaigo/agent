@@ -60,13 +60,19 @@ The first POC should reuse, not rebuild:
 
 ### UI and API
 
-- UI route: `/v9/federated-execution`
-- Optional scoped route: `/v9/federated-execution?requestId=<id>`
+- UI route: `/v9/executions`
+- Compatibility alias: `/v9/federated-execution`
+- Optional scoped route: `/v9/executions?requestId=<id>`
 - API routes:
-  - `GET /api/v9/federated-execution`
-  - `GET /api/v9/federated-execution/:id`
-  - `GET /api/v9/federated-execution/:id/evidence`
-  - `GET /api/v9/federated-execution/:id/recovery`
+  - `GET /api/v9/executions`
+  - `GET /api/v9/executions/:id`
+  - `GET /api/v9/executions/:id/evidence`
+  - `GET /api/v9/executions/:id/recovery`
+  - Compatibility alias:
+    - `GET /api/v9/federated-execution`
+    - `GET /api/v9/federated-execution/:id`
+    - `GET /api/v9/federated-execution/:id/evidence`
+    - `GET /api/v9/federated-execution/:id/recovery`
 
 ### Failure handling
 

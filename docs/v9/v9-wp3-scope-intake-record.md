@@ -11,11 +11,13 @@
 | OpenSpec Validation | PASS |
 | Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
-| Implementation | NOT STARTED |
-| First Slice | NOT STARTED |
-| Feature Branch | NOT CREATED |
+| Implementation | IN PROGRESS |
+| First Slice | PASS |
+| Feature Branch | `feature/v9-wp3-execution-evidence` |
 | develop/v9 | CREATED AND PUSHED |
-| Branch Head | `4f3cbcb8` |
+| Branch Head | `cdd4dfbb` |
+| Scope Intake Baseline Snapshot | `4f3cbcb8` |
+| Baseline Label | Scope Intake Baseline / Pre-governance Snapshot |
 
 ## Scope statement
 

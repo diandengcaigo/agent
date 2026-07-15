@@ -4,12 +4,12 @@
 
 ### Requirement: Federated execution surface
 
-The system SHALL expose a federated execution surface at
-`/v9/federated-execution`.
+The system SHALL expose a federated execution surface at `/v9/executions`,
+with `/v9/federated-execution` retained as a compatibility alias.
 
 #### Scenario: Organization-scoped execution view
 
-- **WHEN** a user opens `/v9/federated-execution`
+- **WHEN** a user opens `/v9/executions`
 - **THEN** the surface loads the active organization context
 - **AND** it does not mix unrelated organizations into the same result set.
 
