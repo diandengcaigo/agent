@@ -120,6 +120,9 @@ describe('/v9/settlement page', () => {
         lifecycleFeedbackCount: 1,
         partnerCount: 1,
         totalSettlementAmountMicros: 250000,
+        eligibleSettlementCount: 1,
+        reviewRequiredSettlementCount: 0,
+        blockedSettlementCount: 0,
       },
       settlementDrafts: [
         {
@@ -129,13 +132,17 @@ describe('/v9/settlement page', () => {
           partnerId: 'partner-1',
           partnerName: 'Partner One',
           settlementStatus: 'ready',
+          eligibilityStatus: 'eligible',
+          eligibilityReasons: [],
           amountMicros: 250000,
           currency: 'USD',
           usageUnits: 3,
           evidenceRef: 'settlement:one',
           lineageRef: 'lineage:one',
+          costLineageRef: 'cost-lineage:cost-1',
+          traceChain: ['settlement:settlement-1', 'cost:cost-1', 'partner:partner-1'],
           updatedAt: 20,
-          summary: 'Partner One · ready · $0.250000 · 3 usage units',
+          summary: 'Partner One · ready · eligible · $0.250000 · 3 usage units',
         },
       ],
       reputationSignals: [
@@ -207,6 +214,7 @@ describe('/v9/settlement page', () => {
     expect(html).toContain('Renewal')
     expect(html).toContain('Lifecycle feedback')
     expect(html).toContain('Partner One')
+    expect(html).toContain('Evidence-backed settlement rationale')
     expect(service.getPartnerSettlementSnapshot).toHaveBeenCalled()
   })
 })

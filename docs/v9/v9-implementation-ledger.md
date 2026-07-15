@@ -50,7 +50,8 @@ work packages.
 | WP5 Implementation Readiness | APPROVED |
 | WP5 Implementation | IN PROGRESS |
 | WP5 First Slice | PASS |
-| WP5 First POC | NOT YET PASS |
+| WP5 First POC | PASS |
+| WP5 Beta Follow-up | NOT STARTED |
 
 ## Ledger entries
 
@@ -87,6 +88,7 @@ work packages.
 | IL-029 | WP4 | Validate the usage metering, budget control, cost attribution, and dispute-ready lineage boundary with deterministic binding, isolation, and failure-state coverage | PASS | [`docs/v9/v9-wp4-validation.md`](./v9-wp4-validation.md), [`src/server/v9/cost/cost-boundary-service.test.ts`](../src/server/v9/cost/cost-boundary-service.test.ts), [`src/app/api/v9/cost/route.test.ts`](../src/app/api/v9/cost/route.test.ts), [`src/app/v9/cost/page.test.ts`](../src/app/v9/cost/page.test.ts), [`e2e/v9-cost-boundary-poc.spec.ts`](../e2e/v9-cost-boundary-poc.spec.ts) | Final validation evidence and controlled non-goal exclusions |
 | IL-030 | WP4 | Merge the WP4 feature branch into `develop/v9`, complete closeout, and normalize the governance records | COMPLETE | [`docs/v9/v9-wp4-closeout.md`](./v9-wp4-closeout.md) | Merge commit `8af45911ded665bdc658a56ee0d6fc6d83a920fd`, post-merge verification, and remote sync |
 | IL-031 | WP5 | Deliver the partner settlement, reputation, renewal, and lifecycle feedback first slice with the read-only `/v9/settlement` projection and canonical API surface | COMPLETE | [`docs/v9/v9-wp5-first-slice-review.md`](./v9-wp5-first-slice-review.md), [`src/app/v9/settlement/page.tsx`](../src/app/v9/settlement/page.tsx), [`src/app/api/v9/settlement/route.ts`](../src/app/api/v9/settlement/route.ts), [`src/server/v9/partner-settlement/partner-settlement-service.ts`](../src/server/v9/partner-settlement/partner-settlement-service.ts) | Feature flag gate, read-only projection, and V8 reuse boundary |
+| IL-032 | WP5 | Deliver the evidence-backed settlement first POC with lineage binding, eligibility states, org isolation, failure-state coverage, and Playwright verification | COMPLETE | [`docs/v9/v9-wp5-first-poc-review.md`](./v9-wp5-first-poc-review.md), [`src/server/v9/partner-settlement/partner-settlement-service.ts`](../src/server/v9/partner-settlement/partner-settlement-service.ts), [`src/app/v9/settlement/page.tsx`](../src/app/v9/settlement/page.tsx), [`e2e/v9-partner-settlement.spec.ts`](../e2e/v9-partner-settlement.spec.ts) | Evidence-backed settlement rationale, controlled blockers, and POC coverage |
 
 ## Guardrails
 

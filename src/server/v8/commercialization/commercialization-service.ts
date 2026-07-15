@@ -76,6 +76,8 @@ export interface CommercializationView {
     amountMicros: number
     evidenceRef: string | null
     invoiceNumber: string | null
+    disputedAt: number | null
+    settledAt: number | null
     updatedAt: number
   }>
   costs: {
@@ -209,6 +211,8 @@ export async function listCommercialSettlements(scope: Partial<Commercialization
     amountMicros: row.amountMicros,
     evidenceRef: row.evidenceRef ?? null,
     invoiceNumber: row.invoiceNumber ?? null,
+    disputedAt: row.disputedAt ?? null,
+    settledAt: row.settledAt ?? null,
     updatedAt: row.updatedAt,
   }))
 }

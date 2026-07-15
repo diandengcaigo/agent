@@ -139,6 +139,7 @@ export default async function V9SettlementPage({
           { label: 'Settlement drafts', value: String(snapshot.summary.settlementDraftCount), hint: 'projected records' },
           { label: 'Reputation signals', value: String(snapshot.summary.reputationSignalCount), hint: 'partner signals' },
           { label: 'Renewal signals', value: String(snapshot.summary.renewalSignalCount), hint: 'lifecycle signals' },
+          { label: 'Eligible drafts', value: String(snapshot.summary.eligibleSettlementCount), hint: 'settlement-ready' },
         ]}
         sideTitle="Scope"
         sideItems={[
@@ -304,10 +305,14 @@ export default async function V9SettlementPage({
               ['Project', snapshot.selectedSettlementDraft.projectName],
               ['Partner', snapshot.selectedSettlementDraft.partnerName],
               ['Status', snapshot.selectedSettlementDraft.settlementStatus],
+              ['Eligibility', snapshot.selectedSettlementDraft.eligibilityStatus],
               ['Amount', formatMicros(snapshot.selectedSettlementDraft.amountMicros)],
               ['Usage units', `${snapshot.selectedSettlementDraft.usageUnits}`],
               ['Evidence ref', snapshot.selectedSettlementDraft.evidenceRef],
               ['Lineage ref', snapshot.selectedSettlementDraft.lineageRef],
+              ['Cost lineage ref', snapshot.selectedSettlementDraft.costLineageRef],
+              ['Trace chain', snapshot.selectedSettlementDraft.traceChain.join(' | ')],
+              ['Eligibility reasons', snapshot.selectedSettlementDraft.eligibilityReasons.length > 0 ? snapshot.selectedSettlementDraft.eligibilityReasons.join('; ') : 'none'],
               ['Updated', formatDate(snapshot.selectedSettlementDraft.updatedAt)],
             ] : [['Status', 'No settlement draft selected']]}
           />
@@ -341,6 +346,45 @@ export default async function V9SettlementPage({
           />
         </div>
       </V8SectionPanel>
+
+      <V8SectionPanel
+        kicker="POC"
+        title="Evidence-backed settlement rationale"
+        summary="This first POC keeps the commercial close-loop explainable by surfacing the lineage chain, eligibility reasons, and blocking states that gate review."
+      >
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card className="border-white/10 bg-white/5 text-slate-50">
+            <CardHeader className="space-y-2">
+              <CardTitle className="text-base">Trace chain</CardTitle>
+              <CardDescription className="text-slate-300">The selected draft is bound to commercialization, cost attribution, partner identity, and evidence records.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm text-slate-300">
+              {snapshot.selectedSettlementDraft ? (
+                snapshot.selectedSettlementDraft.traceChain.map((item) => <div key={item}>{item}</div>)
+              ) : (
+                <div>No trace chain selected</div>
+              )}
+            </CardContent>
+          </Card>
+          <Card className="border-white/10 bg-white/5 text-slate-50">
+            <CardHeader className="space-y-2">
+              <CardTitle className="text-base">Review blockers</CardTitle>
+              <CardDescription className="text-slate-300">Missing cost lineage, disputed usage, suspended partners, and revoked capability states stay visible as review reasons.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm text-slate-300">
+              {snapshot.selectedSettlementDraft ? (
+                snapshot.selectedSettlementDraft.eligibilityReasons.length > 0 ? (
+                  snapshot.selectedSettlementDraft.eligibilityReasons.map((reason) => <div key={reason}>{reason}</div>)
+                ) : (
+                  <div>No blockers recorded for the selected draft</div>
+                )
+              ) : (
+                <div>No settlement draft selected</div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </V8SectionPanel>
     </V8Shell>
   )
 }
@@ -354,10 +398,14 @@ function SettlementDraftCard({
     projectName: string
     partnerName: string
     settlementStatus: string
+    eligibilityStatus: string
+    eligibilityReasons: string[]
     amountMicros: number
     usageUnits: number
     evidenceRef: string
     lineageRef: string
+    costLineageRef: string
+    traceChain: string[]
     updatedAt: number
     summary: string
   }

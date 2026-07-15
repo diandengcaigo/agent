@@ -24,6 +24,15 @@
 - [x] Confirm the UI stays within the existing AgentHub design system.
 - [x] Confirm the API uses existing auth, error, and audit conventions.
 
+## First POC evidence
+
+- [x] Bind settlement drafts to WP4 cost attribution lineage.
+- [x] Expose evidence-backed settlement rationale and trace chain details.
+- [x] Project reputation and renewal signals without introducing a runtime.
+- [x] Distinguish eligible, review_required, and blocked settlement states.
+- [x] Exercise missing lineage, disputed usage, suspended partner, and capability-gap cases.
+- [x] Add Playwright coverage for the evidence-backed settlement POC flow.
+
 ## Deferred beyond WP5
 
 The following items are explicitly out of scope for the WP5 closeout and are

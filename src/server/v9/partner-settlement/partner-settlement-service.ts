@@ -27,11 +27,15 @@ export interface PartnerSettlementDraft {
   partnerId: string | null
   partnerName: string
   settlementStatus: 'draft' | 'review_required' | 'ready' | 'blocked'
+  eligibilityStatus: 'eligible' | 'review_required' | 'blocked'
+  eligibilityReasons: string[]
   amountMicros: number
   currency: string
   usageUnits: number
   evidenceRef: string
   lineageRef: string
+  costLineageRef: string
+  traceChain: string[]
   updatedAt: number
   summary: string
 }
@@ -89,6 +93,9 @@ export interface PartnerSettlementSnapshot {
     lifecycleFeedbackCount: number
     partnerCount: number
     totalSettlementAmountMicros: number
+    eligibleSettlementCount: number
+    reviewRequiredSettlementCount: number
+    blockedSettlementCount: number
   }
   settlementDrafts: PartnerSettlementDraft[]
   reputationSignals: PartnerReputationSignal[]
@@ -153,6 +160,9 @@ export async function getPartnerSettlementSnapshot(
       lifecycleFeedbackCount: lifecycleFeedback.length,
       partnerCount: selectedPartnerViews.length,
       totalSettlementAmountMicros: settlementDrafts.reduce((sum, item) => sum + item.amountMicros, 0),
+      eligibleSettlementCount: settlementDrafts.filter((item) => item.eligibilityStatus === 'eligible').length,
+      reviewRequiredSettlementCount: settlementDrafts.filter((item) => item.eligibilityStatus === 'review_required').length,
+      blockedSettlementCount: settlementDrafts.filter((item) => item.eligibilityStatus === 'blocked').length,
     },
     settlementDrafts,
     reputationSignals,
@@ -197,8 +207,8 @@ function buildSettlementDrafts(
   const costsBySettlement = commercialization.costs.costs
   const lineagesBySettlement = commercialization.lineage
 
-  return settlements.map((settlement, index) => {
-    const matchingCosts = costsBySettlement.slice(index, index + 2)
+  return settlements.map((settlement) => {
+    const matchingCosts = costsBySettlement
     const matchingLineage =
       lineagesBySettlement.find((entry) => entry.kind === 'settlement' && entry.id === settlement.id) ??
       lineagesBySettlement.find((entry) => entry.kind === 'audit') ??
@@ -206,6 +216,20 @@ function buildSettlementDrafts(
       null
     const status = deriveSettlementStatus(settlement.status)
     const matchedPartner = partnerViews.find((partner) => partner.name.toLowerCase() === settlement.partnerName.toLowerCase()) ?? null
+    const eligibility = deriveSettlementEligibility({
+      settlement,
+      status,
+      partner: matchedPartner,
+      matchingCosts,
+      matchingLineage,
+    })
+    const costLineageRef = matchingCosts.length > 0 ? `cost-lineage:${matchingCosts.map((item) => item.id).join('|')}` : `cost-lineage:${settlement.id}:missing`
+    const traceChain = buildTraceChain({
+      settlement,
+      matchingCosts,
+      matchingLineage,
+      partner: matchedPartner,
+    })
     return {
       id: `settlement-draft:${settlement.id}`,
       projectId: selectedProject.project.id,
@@ -213,13 +237,17 @@ function buildSettlementDrafts(
       partnerId: matchedPartner?.id ?? null,
       partnerName: settlement.partnerName,
       settlementStatus: status,
+      eligibilityStatus: eligibility.status,
+      eligibilityReasons: eligibility.reasons,
       amountMicros: settlement.amountMicros + matchingCosts.reduce((sum, item) => sum + item.costMicros, 0),
       currency: settlement.currency,
       usageUnits: settlement.usageUnits,
       evidenceRef: settlement.evidenceRef ?? matchingLineage?.detail ?? `settlement:${settlement.id}`,
       lineageRef: matchingLineage ? matchingLineage.id : `lineage:${settlement.id}`,
+      costLineageRef,
+      traceChain,
       updatedAt: settlement.updatedAt,
-      summary: `${settlement.partnerName} · ${status} · ${formatMicros(settlement.amountMicros)} · ${settlement.usageUnits} usage units`,
+      summary: `${settlement.partnerName} · ${status} · ${eligibility.status} · ${formatMicros(settlement.amountMicros)} · ${settlement.usageUnits} usage units`,
     }
   })
 }
@@ -291,6 +319,50 @@ function buildRenewalSignals(
       summary: `${partner.name} · ${signal} · ${partner.credentialStatus ?? 'no credential'} · ${draftCount} settlement drafts`,
     }
   })
+}
+
+function deriveSettlementEligibility(input: {
+  settlement: { status: string; disputedAt: number | null; evidenceRef: string | null }
+  status: PartnerSettlementDraft['settlementStatus']
+  partner: NonNullable<Awaited<ReturnType<typeof getFederationPartnerView>>> | null
+  matchingCosts: Array<{ id: string; costMicros: number; projectId: string; provider: string; model: string; currency: string; timestamp: number }>
+  matchingLineage: { id: string; kind: string; label: string; detail: string; createdAt: number } | null
+}): { status: PartnerSettlementDraft['eligibilityStatus']; reasons: string[] } {
+  const reasons: string[] = []
+  if (!input.matchingCosts.length) reasons.push('Missing cost lineage from WP4 attribution records')
+  if (!input.settlement.evidenceRef) reasons.push('Missing settlement evidence reference')
+  if (!input.matchingLineage) reasons.push('Missing commercial lineage reference')
+  if (input.settlement.disputedAt || input.status === 'review_required') reasons.push('Disputed usage requires review')
+  if (!input.partner) reasons.push('Missing partner identity binding')
+  if (input.partner?.status === 'SUSPENDED') reasons.push('Partner is suspended')
+  if (input.partner?.status === 'REVOKED') reasons.push('Partner is revoked')
+  if (input.partner?.credentialStatus === 'revoked' || input.partner?.credentialStatus === 'expired') {
+    reasons.push('Partner credential is revoked or expired')
+  }
+  if (input.partner?.trustReview.controlResults.runtimeCapability !== 'PASS') {
+    reasons.push('Runtime capability evidence is not approved')
+  }
+
+  const status: PartnerSettlementDraft['eligibilityStatus'] =
+    reasons.length === 0 ? 'eligible' : reasons.some((reason) => reason.includes('revoked') || reason.includes('suspended')) ? 'blocked' : 'review_required'
+  return { status, reasons }
+}
+
+function buildTraceChain(input: {
+  settlement: { id: string; evidenceRef: string | null; status: string; disputedAt: number | null }
+  matchingCosts: Array<{ id: string; costMicros: number; projectId: string; provider: string; model: string; currency: string; timestamp: number }>
+  matchingLineage: { id: string; kind: string; label: string; detail: string; createdAt: number } | null
+  partner: NonNullable<Awaited<ReturnType<typeof getFederationPartnerView>>> | null
+}): string[] {
+  const chain = [
+    `settlement:${input.settlement.id}`,
+    ...(input.settlement.evidenceRef ? [`evidence:${input.settlement.evidenceRef}`] : []),
+    ...(input.matchingLineage ? [`lineage:${input.matchingLineage.id}`] : []),
+    ...input.matchingCosts.map((item) => `cost:${item.id}`),
+    ...(input.partner ? [`partner:${input.partner.id}`, `trust:${input.partner.trustReview.decision}`] : []),
+  ]
+  if (input.settlement.disputedAt) chain.push(`dispute:${input.settlement.disputedAt}`)
+  return chain
 }
 
 function buildLifecycleFeedback(input: {
@@ -390,6 +462,9 @@ function buildEmptySnapshot(
       lifecycleFeedbackCount: 0,
       partnerCount: partners.length,
       totalSettlementAmountMicros: 0,
+      eligibleSettlementCount: 0,
+      reviewRequiredSettlementCount: 0,
+      blockedSettlementCount: 0,
     },
     settlementDrafts: [],
     reputationSignals: [],
