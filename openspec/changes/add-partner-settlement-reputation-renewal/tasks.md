@@ -2,27 +2,27 @@
 
 ## Scope intake and classification
 
-- [ ] Bind WP5 to the V9 scope intake record and classification ledger.
-- [ ] Inventory WP4 usage metering, WP4 cost attribution, V8 Commercialization,
+- [x] Bind WP5 to the V9 scope intake record and classification ledger.
+- [x] Inventory WP4 usage metering, WP4 cost attribution, V8 Commercialization,
   audit / evidence, organization identity, RBAC, RLS, and partner / federation
   identity references.
 - [ ] Evaluate GitHub / npm candidates only if the existing repository
   surfaces cannot express the review lane with a small adapter.
-- [ ] Record reuse rationale, license, maintenance risk, and ABI / Electron
+- [x] Record reuse rationale, license, maintenance risk, and ABI / Electron
   compatibility for any added dependency.
-- [ ] Confirm the canonical settlement surface and review contract, with
+- [x] Confirm the canonical settlement surface and review contract, with
   reputation / renewal and lifecycle feedback retained as projections.
-- [ ] Freeze settlement draft, reputation / renewal, lifecycle feedback, and
+- [x] Freeze settlement draft, reputation / renewal, lifecycle feedback, and
   commercial lineage contract fields.
-- [ ] Document controlled review actions, dispute evidence, and commercial
+- [x] Document controlled review actions, dispute evidence, and commercial
   lineage boundaries.
-- [ ] Freeze data sovereignty and evidence reference rules.
-- [ ] Add targeted unit and API coverage for the settlement projection.
-- [ ] Add Playwright coverage for the settlement review main path.
-- [ ] Confirm no new runtime, payment, bank, invoice, tax, or clearing path is
+- [x] Freeze data sovereignty and evidence reference rules.
+- [x] Add targeted unit and API coverage for the settlement projection.
+- [x] Add Playwright coverage for the settlement review main path.
+- [x] Confirm no new runtime, payment, bank, invoice, tax, or clearing path is
   introduced.
-- [ ] Confirm the UI stays within the existing AgentHub design system.
-- [ ] Confirm the API uses existing auth, error, and audit conventions.
+- [x] Confirm the UI stays within the existing AgentHub design system.
+- [x] Confirm the API uses existing auth, error, and audit conventions.
 
 ## Deferred beyond WP5
 
@@ -39,4 +39,3 @@ reserved for later work packages:
 - New settlement runtime.
 - New reputation runtime.
 - New payment system.
-

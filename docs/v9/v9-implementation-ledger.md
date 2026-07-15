@@ -48,7 +48,9 @@ work packages.
 | WP5 OpenSpec | CREATED |
 | WP5 OpenSpec Validation | PASS |
 | WP5 Implementation Readiness | APPROVED |
-| WP5 Implementation | NOT STARTED |
+| WP5 Implementation | IN PROGRESS |
+| WP5 First Slice | PASS |
+| WP5 First POC | NOT YET PASS |
 
 ## Ledger entries
 
@@ -84,6 +86,7 @@ work packages.
 | IL-028 | WP3 | Extend the federated execution follow-up with recovery / replay projection, replay and anomaly evidence, revocation and timeout rejection coverage, and org-scoped recovery validation | COMPLETE | [`src/server/v9/federated-execution/federated-execution-service.ts`](../src/server/v9/federated-execution/federated-execution-service.ts), [`src/app/v9/executions/page.tsx`](../src/app/v9/executions/page.tsx), [`src/app/api/v9/executions/[id]/recovery/route.ts`](../src/app/api/v9/executions/[id]/recovery/route.ts), [`src/app/api/v9/executions/route.test.ts`](../src/app/api/v9/executions/route.test.ts), [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | Recovery tab, recovery API, rejection tests, and Playwright checkpoint coverage |
 | IL-029 | WP4 | Validate the usage metering, budget control, cost attribution, and dispute-ready lineage boundary with deterministic binding, isolation, and failure-state coverage | PASS | [`docs/v9/v9-wp4-validation.md`](./v9-wp4-validation.md), [`src/server/v9/cost/cost-boundary-service.test.ts`](../src/server/v9/cost/cost-boundary-service.test.ts), [`src/app/api/v9/cost/route.test.ts`](../src/app/api/v9/cost/route.test.ts), [`src/app/v9/cost/page.test.ts`](../src/app/v9/cost/page.test.ts), [`e2e/v9-cost-boundary-poc.spec.ts`](../e2e/v9-cost-boundary-poc.spec.ts) | Final validation evidence and controlled non-goal exclusions |
 | IL-030 | WP4 | Merge the WP4 feature branch into `develop/v9`, complete closeout, and normalize the governance records | COMPLETE | [`docs/v9/v9-wp4-closeout.md`](./v9-wp4-closeout.md) | Merge commit `8af45911ded665bdc658a56ee0d6fc6d83a920fd`, post-merge verification, and remote sync |
+| IL-031 | WP5 | Deliver the partner settlement, reputation, renewal, and lifecycle feedback first slice with the read-only `/v9/settlement` projection and canonical API surface | COMPLETE | [`docs/v9/v9-wp5-first-slice-review.md`](./v9-wp5-first-slice-review.md), [`src/app/v9/settlement/page.tsx`](../src/app/v9/settlement/page.tsx), [`src/app/api/v9/settlement/route.ts`](../src/app/api/v9/settlement/route.ts), [`src/server/v9/partner-settlement/partner-settlement-service.ts`](../src/server/v9/partner-settlement/partner-settlement-service.ts) | Feature flag gate, read-only projection, and V8 reuse boundary |
 
 ## Guardrails
 
