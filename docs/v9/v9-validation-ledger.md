@@ -35,7 +35,7 @@ used to gate implementation planning and execution.
 | WP4 Validation | PASS |
 | WP4 Closeout | COMPLETE |
 | WP4 Merge | COMPLETE |
-| WP5 Scope Intake | IN PROGRESS |
+| WP5 Scope Intake | COMPLETE |
 | WP5 Scope Freeze | COMPLETE |
 | WP5 OpenSpec | CREATED |
 | WP5 OpenSpec Validation | PASS |

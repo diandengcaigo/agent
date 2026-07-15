@@ -9,7 +9,7 @@
 | OpenSpec Change | `add-partner-settlement-reputation-renewal` |
 | Review State | APPROVED |
 | OpenSpec Validation | PASS |
-| Scope Intake | IN PROGRESS |
+| Scope Intake | COMPLETE |
 | Target Stage | FIRST POC |
 | Implementation | NOT STARTED |
 | Feature Branch | NOT CREATED |
@@ -38,4 +38,3 @@
 ## Decision
 
 WP5 Implementation Readiness: APPROVED
-

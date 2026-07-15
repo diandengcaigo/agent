@@ -7,12 +7,12 @@
 | Work Package | WP5 — Partner Settlement, Reputation, Renewal, and Lifecycle Feedback |
 | Audit Scope | Reuse analysis for settlement drafts, reputation / renewal, lifecycle feedback, and commercial lineage |
 | Audit Result | PASS |
-| Scope Intake | IN PROGRESS |
-| OpenSpec Change | NOT CREATED |
-| OpenSpec Validation | NOT STARTED |
-| Implementation Readiness | NOT STARTED |
+| Scope Intake | COMPLETE |
+| OpenSpec Change | CREATED |
+| OpenSpec Validation | PASS |
+| Implementation Readiness | APPROVED |
 | Feature Branch | NOT CREATED |
-| Branch Head | `e62fa54b` |
+| Branch Head | `5de17529` |
 
 ## Reuse mandate
 
@@ -80,5 +80,5 @@ freeze the WP5 boundary without inventing a new runtime.
 
 ## Next gate
 
-The next permitted step is `WP5 Scope / Out of Scope Freeze`.
-
+The next permitted step is the WP5 activation gate record, followed by feature
+branch creation only after explicit authorization.

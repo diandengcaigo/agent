@@ -7,8 +7,9 @@
 | Review ID | WP5-OSV-001 |
 | Work Package | WP5 — Partner Settlement, Reputation, Renewal, and Lifecycle Feedback |
 | OpenSpec Change | `add-partner-settlement-reputation-renewal` |
+| Scope Intake | COMPLETE |
 | Validation State | PASS |
-| Implementation Readiness | NOT STARTED |
+| Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
 | Implementation | NOT STARTED |
 | Feature Branch | NOT CREATED |
@@ -41,4 +42,3 @@
 ## Decision
 
 WP5 OpenSpec Validation: PASS
-

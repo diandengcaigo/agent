@@ -7,13 +7,13 @@
 | Work Package | WP5 — Partner Settlement, Reputation, Renewal, and Lifecycle Feedback |
 | Scope Freeze | COMPLETE |
 | Reuse Audit | PASS |
-| OpenSpec Change | NOT CREATED |
-| OpenSpec Validation | NOT STARTED |
-| Implementation Readiness | NOT STARTED |
+| OpenSpec Change | CREATED |
+| OpenSpec Validation | PASS |
+| Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
 | Implementation | NOT STARTED |
 | Feature Branch | NOT CREATED |
-| Branch Head | `e62fa54b` |
+| Branch Head | `5de17529` |
 
 ## Frozen in scope
 
@@ -58,5 +58,5 @@ The WP5 scope is frozen for OpenSpec creation.
 
 ## Next gate
 
-OpenSpec creation is now permitted, but only within the frozen boundary above.
-
+The WP5 activation gate record is now the final governance step before feature
+branch creation.

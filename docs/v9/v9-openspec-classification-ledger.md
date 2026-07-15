@@ -85,8 +85,23 @@ future backlog, or historical duplicate groups before any V9 branch is created.
   no-new-runtime, and reuse-first.
 - Settlement, reputation, and payment behavior remain outside WP4.
 - WP4 final validation, closeout, and merge are complete.
-- WP5 scope intake is in progress, the WP5 OpenSpec is created, and readiness
-  is approved.
+
+## WP5 intake classification
+
+| Change ID | Current State | Source capability | V9 delta required | Reuse boundary | New OpenSpec required | Proposed V9 work package | V8 Backport | Customer evidence | Decision | Decision basis |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `add-partner-settlement-reputation-renewal` | CREATED; scope intake complete | Partner settlement, reputation, renewal, and lifecycle feedback | Settlement drafts, reputation / renewal signals, partner lifecycle feedback, and evidence-backed settlement lineage; no payment, bank rails, invoice, tax, or clearing runtime | Reuse WP5 usage metering, WP5 cost attribution, V8 Commercialization, Audit / Evidence, Organization / RBAC / RLS, and Federation Partner Identity | YES | WP5 | LOCKED | yes | V9 Candidate | First WP5 intake OpenSpec for the governed commercial close-loop and partner lifecycle review surface. |
+
+## WP5 notes
+
+- The WP5 intake OpenSpec is scope-complete and does not authorize
+  implementation by itself.
+- The settlement, reputation, and renewal boundary must remain reuse-first,
+  org-scoped, and no-new-runtime.
+- Real payment, bank rails, invoices, tax, and automatic clearing remain
+  outside WP5.
+- The WP5 activation gate record now separates governance completion from
+  feature branch creation.
 
 ## WP1 notes
 

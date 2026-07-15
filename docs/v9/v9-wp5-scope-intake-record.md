@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | WP | WP5 — Partner Settlement, Reputation, Renewal, and Lifecycle Feedback |
-| Scope Intake | IN PROGRESS |
+| Scope Intake | COMPLETE |
 | OpenSpec Change | `add-partner-settlement-reputation-renewal` |
 | OpenSpec Status | CREATED |
 | OpenSpec Validation | PASS |
@@ -14,7 +14,7 @@
 | Implementation | NOT STARTED |
 | Feature Branch | NOT CREATED |
 | develop/v9 | UPDATED AND PUSHED |
-| Branch Head | `e62fa54b` |
+| Branch Head | `5de17529` |
 | Scope Intake Baseline Snapshot | `e62fa54b` |
 
 ## Scope statement
@@ -199,13 +199,13 @@ The WP5 intake OpenSpec would be classified as:
 
 ## Implementation readiness summary
 
-- The WP5 scope intake is in progress.
+- The WP5 scope intake is complete.
 - The WP5 OpenSpec is created and validated.
 - Implementation readiness is approved.
 - No feature branch has been created.
 - WP5 scope freeze is complete.
-- The next permitted gate is feature branch creation, but only after explicit
-  authorization.
+- The next permitted gate is the WP5 activation gate record, followed by
+  feature branch creation only after explicit authorization.
 
 ## Closure evidence
 
@@ -216,4 +216,5 @@ This record is closed when the following exist:
 - the WP5 OpenSpec proposal, design, tasks, and spec;
 - the WP5 validation record;
 - the WP5 implementation readiness review;
+- the WP5 activation gate record;
 - the WP5 feature branch, once implementation authorization is granted.
