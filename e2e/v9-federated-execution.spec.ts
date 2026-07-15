@@ -19,25 +19,50 @@ test.describe('V9 federated execution POC', () => {
     resetV9FeatureFlags()
   })
 
-  test('covers the gate matrix and main execution path', async ({ page }) => {
+test('covers the gate matrix and main execution path', async ({ page }) => {
     await expectLocked(page, '/v9/executions?v8Federation=false&v9FederatedExecution=false')
     await expectLocked(page, '/v9/executions?v8Federation=true&v9FederatedExecution=false')
     await expectLocked(page, '/v9/executions?v8Federation=false&v9FederatedExecution=true')
 
     const seed = await seedFederatedExecutionFixture()
 
-    const snapshotResponse = await page.request.get(
-      `/api/v9/executions?orgId=${seed.organizationId}&role=admin&v8Federation=true&v9FederatedExecution=true`,
-      {
-        headers: {
-          'x-org-id': seed.organizationId,
-          'x-org-role': 'admin',
-        },
-      },
-    )
-    expect(snapshotResponse.ok(), await snapshotResponse.text()).toBeTruthy()
-    const snapshotBody = (await snapshotResponse.json()) as { summary: { executions: number } }
-    expect(snapshotBody.summary.executions).toBeGreaterThan(0)
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(
+          `/api/v9/executions?orgId=${seed.organizationId}&role=admin&v8Federation=true&v9FederatedExecution=true&executionId=${encodeURIComponent(seed.executionId)}`,
+          {
+            headers: {
+              'x-org-id': seed.organizationId,
+              'x-org-role': 'admin',
+            },
+          },
+        )
+        expect(response.ok(), await response.text()).toBeTruthy()
+        const body = (await response.json()) as {
+          summary: { executions: number; artifacts: number; evidence: number }
+        }
+        return body.summary
+      })
+      .toMatchObject({ executions: 1, artifacts: 1 })
+
+    await expect
+      .poll(async () => {
+        const response = await page.request.get(
+          `/api/v9/executions?orgId=${seed.organizationId}&role=admin&v8Federation=true&v9FederatedExecution=true&executionId=${encodeURIComponent(seed.executionId)}`,
+          {
+            headers: {
+              'x-org-id': seed.organizationId,
+              'x-org-role': 'admin',
+            },
+          },
+        )
+        expect(response.ok(), await response.text()).toBeTruthy()
+        const body = (await response.json()) as {
+          summary: { executions: number; artifacts: number; evidence: number }
+        }
+        return body.summary.evidence
+      })
+      .toBeGreaterThanOrEqual(1)
 
     await page.goto(`/v9/executions?v8Federation=true&v9FederatedExecution=true&orgId=${seed.organizationId}&role=admin&executionId=${encodeURIComponent(seed.executionId)}`)
 
@@ -48,15 +73,17 @@ test.describe('V9 federated execution POC', () => {
     await expect(page.getByRole('tab', { name: 'Evidence' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Lineage' })).toBeVisible()
     await expect(page.getByText('Run analysis', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Artifacts: 1', { exact: false }).first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Approvals' }).click()
     await expect(page.getByText('Approved execution request', { exact: false }).first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Artifacts' }).click()
-    await expect(page.getByText('No artifacts matched', { exact: false })).toBeVisible()
+    await expect(page.getByText('Artifacts: 1', { exact: false }).first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Evidence' }).click()
-    await expect(page.getByText('No evidence matched', { exact: false })).toBeVisible()
+    await expect(page.getByText('artifact_provenance', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Signature status: attested', { exact: false }).first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Lineage' }).click()
     await expect(page.getByText('Partner sources', { exact: false })).toBeVisible()
@@ -82,29 +109,62 @@ async function expectLocked(page: Page, path: string) {
 
 async function seedFederatedExecutionFixture() {
   const organizationId = `org-wp3-${Date.now()}`
-  const projectId = `project-${Date.now()}`
-  const taskId = `task-${Date.now()}`
-  const approvalId = `approval-${Date.now()}`
-  const project = await createProject(organizationId)
-  const task = await createProjectTask(organizationId, project.id)
+  const { agentId } = await getMockAgent()
+  const conversation = await createConversation(organizationId, agentId)
+  const project = await createProject(organizationId, conversation.id)
+  const task = await createProjectTask(organizationId, project.id, agentId)
   const approval = await createProjectApproval(organizationId, project.id, task.id)
+  await approveProjectApproval(organizationId, approval.id)
+  const invocation = await createApprovedInvocation(organizationId, project.id, task.id, approval.id)
 
   return {
     organizationId,
     projectId: project.id,
     taskId: task.id,
     approvalId: approval.id,
-    executionId: `task:${task.id}`,
+    executionId: invocation.executionId,
   }
 }
 
-async function createProject(organizationId: string) {
+async function getMockAgent() {
+  const response = await fetchJson('/api/agents', {
+    method: 'GET',
+    headers: { 'x-org-id': 'local-user', 'x-org-role': 'admin' },
+  })
+  if (!response.ok) {
+    throw new Error(`Agent list failed (${response.status}): ${await response.text()}`)
+  }
+  const body = (await response.json()) as { agents: Array<{ id: string; name: string }> }
+  const agent = body.agents.find((item) => item.name === 'E2E Mock') ?? body.agents[0]
+  if (!agent) throw new Error('No agent available for WP3 invocation test')
+  return { agentId: agent.id, name: agent.name }
+}
+
+async function createConversation(organizationId: string, agentId: string) {
+  const response = await fetchJson('/api/conversations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-org-id': organizationId, 'x-org-role': 'owner' },
+    body: {
+      title: 'WP3 Federated Execution Conversation',
+      mode: 'single',
+      agentIds: [agentId],
+    },
+  })
+  if (!response.ok) {
+    throw new Error(`Conversation seed failed (${response.status}): ${await response.text()}`)
+  }
+  const body = (await response.json()) as { conversation: { id: string } }
+  return body.conversation
+}
+
+async function createProject(organizationId: string, primaryConversationId: string) {
   const response = await fetchJson('/api/projects', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-org-id': organizationId, 'x-org-role': 'owner' },
     body: {
       name: 'Federated Project',
       goal: 'Exercise WP3 first slice',
+      primaryConversationId,
       autonomyLevel: 1,
     },
   })
@@ -115,7 +175,7 @@ async function createProject(organizationId: string) {
   return body.project
 }
 
-async function createProjectTask(organizationId: string, projectId: string) {
+async function createProjectTask(organizationId: string, projectId: string, assigneeAgentId: string) {
   const response = await fetchJson(`/api/projects/${encodeURIComponent(projectId)}/tasks`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-org-id': organizationId, 'x-org-role': 'owner' },
@@ -123,6 +183,7 @@ async function createProjectTask(organizationId: string, projectId: string) {
       title: 'Run analysis',
       description: 'Analyze',
       kind: 'implementation',
+      assigneeAgentId,
     },
   })
   if (!response.ok) {
@@ -140,10 +201,20 @@ async function createProjectApproval(organizationId: string, projectId: string, 
       taskId,
       riskLevel: 'medium',
       request: {
+        callerOrganizationId: organizationId,
         providerOrganizationId: 'org-provider',
         providerPartnerLabel: 'Partner One',
+        approvedCapabilityId: 'cap-wp3-mock',
+        approvedCapabilityVersion: '1.0.0',
+        policyDecision: 'allow',
+        inputClassification: 'internal',
+        credentialBoundary: 'short-lived',
+        evidenceRequirements: ['artifact-ref', 'execution-receipt'],
         summary: 'Approved execution request',
         revocationStatus: 'active',
+        partnerStatus: 'active',
+        capabilityStatus: 'approved',
+        agentScriptHint: 'e2e_mock_artifact_complete',
       },
     },
   })
@@ -154,9 +225,54 @@ async function createProjectApproval(organizationId: string, projectId: string, 
   return body.approval
 }
 
+async function approveProjectApproval(organizationId: string, approvalId: string) {
+  const response = await fetchJson(`/api/project-approvals/${encodeURIComponent(approvalId)}/resolve`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-org-id': organizationId, 'x-org-role': 'owner' },
+    body: {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'user',
+    },
+  })
+  if (!response.ok) {
+    throw new Error(`Approval resolve failed (${response.status}): ${await response.text()}`)
+  }
+  return response
+}
+
+async function createApprovedInvocation(organizationId: string, projectId: string, taskId: string, approvalId: string) {
+  const response = await fetchJson('/api/v9/executions?v8Federation=true&v9FederatedExecution=true', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-org-id': organizationId, 'x-org-role': 'admin' },
+    body: {
+      projectId,
+      taskId,
+      approvalId,
+      callerOrganizationId: organizationId,
+      providerOrganizationId: 'org-provider',
+      approvedCapabilityId: 'cap-wp3-mock',
+      approvedCapabilityVersion: '1.0.0',
+      policyDecision: 'allow',
+      inputClassification: 'internal',
+      credentialBoundary: 'short-lived',
+      evidenceRequirements: ['artifact-ref', 'execution-receipt'],
+      requestSummary: 'Approved execution request',
+      resolvedBy: 'user',
+      actorId: 'user',
+      agentScriptHint: 'e2e_mock_artifact_complete',
+    },
+  })
+  if (!response.ok) {
+    throw new Error(`Invocation failed (${response.status}): ${await response.text()}`)
+  }
+  const body = (await response.json()) as { execution: { executionId: string } }
+  return body.execution
+}
+
 async function fetchJson(
   url: string,
-  init: { method: string; headers: Record<string, string>; body: Record<string, unknown> },
+  init: { method: string; headers: Record<string, string>; body?: Record<string, unknown> },
 ) {
   const headers = {
     ...init.headers,
@@ -166,6 +282,6 @@ async function fetchJson(
   return fetch(new URL(url, 'http://127.0.0.1:3000'), {
     method: init.method,
     headers,
-    body: JSON.stringify(init.body),
+    ...(init.body ? { body: JSON.stringify(init.body) } : {}),
   })
 }

@@ -1,1 +1,1 @@
-export { GET } from '../executions/route'
+export { GET, POST } from '../executions/route'

@@ -5,6 +5,7 @@ import { resetV9FeatureFlags } from '@/config/v9-features'
 
 const service = vi.hoisted(() => ({
   getFederatedExecutionSnapshot: vi.fn(),
+  createFederatedExecutionInvocation: vi.fn(),
 }))
 
 vi.mock('@/server/v9/federated-execution', async (importOriginal) => {
@@ -15,7 +16,15 @@ vi.mock('@/server/v9/federated-execution', async (importOriginal) => {
   }
 })
 
-import { GET } from './route'
+vi.mock('@/server/v9/federated-execution/federated-execution-command-service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/server/v9/federated-execution/federated-execution-command-service')>()
+  return {
+    ...actual,
+    createFederatedExecutionInvocation: service.createFederatedExecutionInvocation,
+  }
+})
+
+import { GET, POST } from './route'
 
 describe('/api/v9/executions route', () => {
   afterEach(() => {
@@ -89,5 +98,54 @@ describe('/api/v9/executions route', () => {
     expect(body.summary.executions).toBe(1)
     expect(body.query).toBe('dispatch')
     expect(service.getFederatedExecutionSnapshot).toHaveBeenCalled()
+  })
+
+  it('creates an approved invocation when both gates are enabled', async () => {
+    process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
+    process.env.AGENTHUB_V9_FEATURES = 'federatedExecutionEnabled=true'
+    resetV8FeatureFlags()
+    resetV9FeatureFlags()
+
+    service.createFederatedExecutionInvocation.mockResolvedValue({
+      executionId: 'dispatch:dtask_1',
+      dispatchTaskRowId: 'dtask_1',
+      parentRunId: 'run_1',
+      conversationId: 'conv_1',
+      projectId: 'project_1',
+      taskId: 'task_1',
+      approvalId: 'approval_1',
+      approvalStatus: 'EXECUTED',
+      taskStatus: 'READY',
+      createdAt: 123,
+    })
+
+    const response = await POST(
+      new Request('http://localhost/api/v9/executions?orgId=org-enabled', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-org-id': 'org-enabled',
+          'x-org-role': 'admin',
+        },
+        body: JSON.stringify({
+          projectId: 'project_1',
+          taskId: 'task_1',
+          approvalId: 'approval_1',
+          callerOrganizationId: 'org-enabled',
+          providerOrganizationId: 'org-provider',
+          approvedCapabilityId: 'cap_1',
+          approvedCapabilityVersion: '1.0.0',
+          policyDecision: 'allow',
+          inputClassification: 'internal',
+          credentialBoundary: 'short-lived',
+          evidenceRequirements: ['artifact-ref'],
+          resolvedBy: 'user',
+          actorId: 'user',
+        }),
+      }),
+    )
+
+    expect(response.status).toBe(201)
+    expect(service.createFederatedExecutionInvocation).toHaveBeenCalled()
   })
 })

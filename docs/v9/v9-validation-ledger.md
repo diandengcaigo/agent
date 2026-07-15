@@ -21,7 +21,7 @@ used to gate implementation planning and execution.
 | WP2 Merge | COMPLETE |
 | WP3 OpenSpec Validation | PASS |
 | WP3 First Slice | PASS |
-| WP3 First POC | NOT YET PASS |
+| WP3 First POC | PASS |
 
 ## Validation entries
 
@@ -68,6 +68,7 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-018 | WP3 targeted service, page, and API Vitest coverage passes for the federated execution first slice | PASS | `corepack pnpm vitest run src/server/v9/federated-execution/federated-execution-service.test.ts src/app/v9/executions/page.test.ts src/app/api/v9/executions/route.test.ts src/app/api/v9/executions/detail-routes.test.ts` | [`docs/v9/v9-implementation-ledger.md`](./v9-implementation-ledger.md) |
 | VL-019 | WP3 typecheck and production build pass after the federated execution first slice | PASS | `corepack pnpm typecheck`, `corepack pnpm build` | [`docs/v9/v9-implementation-ledger.md`](./v9/v9-implementation-ledger.md) |
 | VL-020 | WP3 Playwright main-path validation passes for the federated execution first slice | PASS | `corepack pnpm playwright test e2e/v9-federated-execution.spec.ts --project=chromium` | [`docs/v9/v9-implementation-ledger.md`](./v9/v9-implementation-ledger.md) |
+| VL-021 | WP3 first POC invocation, cancel, binding, artifact, evidence, and organization isolation checks pass | PASS | `corepack pnpm vitest run src/app/api/v9/executions/route.test.ts src/app/api/v9/executions/cancel-route.test.ts`, `corepack pnpm playwright test e2e/v9-federated-execution.spec.ts --project=chromium` | [`docs/v9/v9-implementation-ledger.md`](./v9/v9-implementation-ledger.md) |
 
 ## Closure rule
 

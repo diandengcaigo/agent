@@ -27,7 +27,7 @@ work packages.
 | WP3 Implementation Readiness | APPROVED |
 | WP3 Implementation | IN PROGRESS |
 | WP3 First Slice | PASS |
-| WP3 First POC | NOT YET PASS |
+| WP3 First POC | PASS |
 
 ## Ledger entries
 
@@ -59,6 +59,7 @@ work packages.
 | IL-024 | WP3 | Implement the federated execution first slice with the `/v9/executions` projection, read-only API surface, and alias compatibility | COMPLETE | [`src/app/v9/executions/page.tsx`](../src/app/v9/executions/page.tsx), [`src/app/api/v9/executions/route.ts`](../src/app/api/v9/executions/route.ts) | First slice implementation and compatibility alias |
 | IL-025 | WP3 | Add targeted WP3 service, page, and API unit coverage for the federated execution projection | COMPLETE | [`src/server/v9/federated-execution/federated-execution-service.test.ts`](../src/server/v9/federated-execution/federated-execution-service.test.ts), [`src/app/v9/executions/page.test.ts`](../src/app/v9/executions/page.test.ts) | `corepack pnpm vitest run src/server/v9/federated-execution/federated-execution-service.test.ts src/app/v9/executions/page.test.ts src/app/api/v9/executions/route.test.ts src/app/api/v9/executions/detail-routes.test.ts` |
 | IL-026 | WP3 | Verify the WP3 federated execution slice with typecheck, production build, and Playwright main path coverage | COMPLETE | [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm playwright test e2e/v9-federated-execution.spec.ts --project=chromium` |
+| IL-027 | WP3 | Deliver the federated execution first POC with approved invocation, rejection, binding, cancellation, artifact return, evidence verification, and organization isolation | COMPLETE | [`src/server/v9/federated-execution/federated-execution-command-service.ts`](../src/server/v9/federated-execution/federated-execution-command-service.ts), [`src/app/api/v9/executions/route.ts`](../src/app/api/v9/executions/route.ts), [`src/app/api/v9/executions/[id]/cancel/route.ts`](../src/app/api/v9/executions/[id]/cancel/route.ts), [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | Approved invocation write path, cancel path, and main-path evidence |
 
 ## Guardrails
 
