@@ -52,6 +52,13 @@
 - [x] Confirm all exception states remain deterministic.
 - [x] Confirm no real settlement execution was introduced.
 
+## Closeout evidence
+
+- [x] Merge the feature branch into `develop/v9`.
+- [x] Run post-merge verification on `develop/v9`.
+- [x] Normalize the WP5 governance records.
+- [x] Authorize WP6 scope intake only.
+
 ## Deferred beyond WP5
 
 The following items are explicitly out of scope for the WP5 closeout and are

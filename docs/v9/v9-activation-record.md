@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP5 First Slice In Progress |
+| Current Phase | WP6 Scope Intake Authorized |
 
 ## Activation baseline
 
@@ -68,12 +68,13 @@
 - WP3 scope intake, OpenSpec validation, and implementation readiness are
   complete, but WP3 implementation is not started yet.
 - WP4 validation, closeout, and merge are complete.
+- WP5 validation, closeout, and merge are complete.
 - WP5 scope intake is complete, WP5 OpenSpec is created and validated, and
   readiness is approved.
-- The WP5 activation gate record now separates governance completion from
-  feature branch creation.
-- The WP5 feature branch is created and the first implementation slice is in
-  progress.
+- The WP5 feature branch completed the first slice, first POC, and beta
+  follow-up on the authorized branch.
+- WP6 scope intake is now authorized, but no WP6 OpenSpec or implementation
+  work has started yet.
 
 ## Notes
 

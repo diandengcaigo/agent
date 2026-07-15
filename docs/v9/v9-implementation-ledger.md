@@ -11,7 +11,7 @@ work packages.
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP5 READINESS APPROVED |
+| V9 Implementation | ACTIVATED — WP5 CLOSEOUT COMPLETE |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -48,13 +48,16 @@ work packages.
 | WP5 OpenSpec | CREATED |
 | WP5 OpenSpec Validation | PASS |
 | WP5 Implementation Readiness | APPROVED |
-| WP5 Implementation | IN PROGRESS |
+| WP5 Implementation | COMPLETE |
 | WP5 First Slice | PASS |
 | WP5 First POC | PASS |
 | WP5 Beta Follow-up | PASS |
 | WP5 Validation | PASS |
-| WP5 Closeout | READY TO START |
-| WP5 Merge | NOT STARTED |
+| WP5 Closeout | COMPLETE |
+| WP5 Merge | COMPLETE |
+| WP6 Scope Intake | AUTHORIZED |
+| WP6 OpenSpec | NOT CREATED |
+| WP6 Implementation | NOT STARTED |
 
 ## Ledger entries
 
@@ -94,6 +97,7 @@ work packages.
 | IL-032 | WP5 | Deliver the evidence-backed settlement first POC with lineage binding, eligibility states, org isolation, failure-state coverage, and Playwright verification | COMPLETE | [`docs/v9/v9-wp5-first-poc-review.md`](./v9-wp5-first-poc-review.md), [`src/server/v9/partner-settlement/partner-settlement-service.ts`](../src/server/v9/partner-settlement/partner-settlement-service.ts), [`src/app/v9/settlement/page.tsx`](../src/app/v9/settlement/page.tsx), [`e2e/v9-partner-settlement.spec.ts`](../e2e/v9-partner-settlement.spec.ts) | Evidence-backed settlement rationale, controlled blockers, and POC coverage |
 | IL-033 | WP5 | Deliver the beta follow-up with reputation / renewal projection, lifecycle feedback, explicit exception states, and full UI / API / Playwright coverage | COMPLETE | [`docs/v9/v9-wp5-beta-follow-up-review.md`](./v9-wp5-beta-follow-up-review.md), [`src/server/v9/partner-settlement/partner-settlement-service.ts`](../src/server/v9/partner-settlement/partner-settlement-service.ts), [`src/app/v9/settlement/page.tsx`](../src/app/v9/settlement/page.tsx), [`e2e/v9-partner-settlement.spec.ts`](../e2e/v9-partner-settlement.spec.ts) | Reputation, renewal, lifecycle feedback, and controlled exception coverage |
 | IL-034 | WP5 | Complete final validation for the settlement draft lineage, reputation / renewal projection, lifecycle feedback, isolation, RBAC, and deterministic exception states | COMPLETE | [`docs/v9/v9-wp5-validation.md`](./v9-wp5-validation.md), [`src/server/v9/partner-settlement/partner-settlement-service.ts`](../src/server/v9/partner-settlement/partner-settlement-service.ts), [`src/app/v9/settlement/page.tsx`](../src/app/v9/settlement/page.tsx), [`e2e/v9-partner-settlement.spec.ts`](../e2e/v9-partner-settlement.spec.ts) | Final validation evidence and controlled non-goal exclusions |
+| IL-035 | WP5 | Merge the feature branch into `develop/v9`, complete closeout, normalize the governance records, and authorize WP6 scope intake | COMPLETE | [`docs/v9/v9-wp5-closeout.md`](./v9-wp5-closeout.md) | Merge commit `221f8397d05c96a2e8f46a4aeeccab8d9c425e08`, post-merge verification, and scope intake authorization |
 
 ## Guardrails
 
