@@ -5,12 +5,12 @@
 | Field | Value |
 |---|---|
 | WP | WP4 — Usage Metering, Budget Control, Cost Attribution, and Dispute-ready Lineage |
-| Scope Intake | AUTHORIZED |
-| OpenSpec Change | NOT CREATED |
-| OpenSpec Status | NOT CREATED |
-| OpenSpec Validation | NOT STARTED |
-| Implementation Readiness | NOT STARTED |
-| Target Stage | NOT STARTED |
+| Scope Intake | COMPLETE |
+| OpenSpec Change | `add-federated-usage-metering-cost-attribution` |
+| OpenSpec Status | CREATED |
+| OpenSpec Validation | PASS |
+| Implementation Readiness | APPROVED |
+| Target Stage | FIRST POC |
 | Implementation | NOT STARTED |
 | First Slice | NOT STARTED |
 | Feature Branch | NOT CREATED |
@@ -181,20 +181,22 @@ The WP4 intake OpenSpec would be classified as:
 
 ## Validation summary
 
+- Proposal, design, tasks, and spec are aligned on the same WP4 scope.
+- In-scope and out-of-scope boundaries do not drift toward settlement,
+  reputation, payment, or new runtime creation.
 - Existing V8 authority sources are identified and mapped as the source of
   truth.
 - Reuse-first policy is documented in the scope record and the OpenSpec
   artifacts.
 - Dependency candidates, license review, and compatibility checks are recorded
   before implementation.
-- The WP4 OpenSpec is intentionally not created yet.
 
 ## Implementation readiness summary
 
-- The WP4 scope intake is authorized.
-- The WP4 OpenSpec is not created.
-- Implementation remains blocked until the intake boundary is converted into a
-  formal OpenSpec and validated.
+- The WP4 OpenSpec is scope-complete for a first POC.
+- The WP4 OpenSpec validation is PASS and implementation readiness is
+  APPROVED.
+- The feature branch has not been created yet.
 
 ## Closure evidence
 
@@ -205,4 +207,3 @@ This record is closed when the following exist:
 - the WP4 validation record;
 - the WP4 implementation readiness review;
 - the WP4 feature branch, once implementation authorization is granted.
-

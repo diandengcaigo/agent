@@ -72,6 +72,19 @@ future backlog, or historical duplicate groups before any V9 branch is created.
 - Recovery and replay must remain bounded by the approved policy and evidence
   envelope.
 
+## WP4 intake classification
+
+| Change ID | Current State | Source capability | V9 delta required | Reuse boundary | New OpenSpec required | Proposed V9 work package | V8 Backport | Customer evidence | Decision | Decision basis |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `add-federated-usage-metering-cost-attribution` | COMPLETE; scope intake complete | Federated usage metering, budget control, cost attribution, and dispute-ready lineage | Org-scoped usage projection, budget check projection, cost attribution projection, and dispute-ready lineage; no settlement, reputation, or payment path | Reuse V8 Commercialization, V8 Cost ledger, existing budget capability, audit / evidence, org identity, RBAC, RLS, WP3 execution records, and feature flags | YES | WP4 | LOCKED | yes | V9 Candidate | First WP4 intake OpenSpec for the usage, budget, and cost boundary projection. |
+
+## WP4 notes
+
+- The WP4 intake OpenSpec is scope-only and does not authorize implementation.
+- The cost boundary projection must remain read-first, org-scoped,
+  no-new-runtime, and reuse-first.
+- Settlement, reputation, and payment behavior remain outside WP4.
+
 ## WP1 notes
 
 - The WP1 intake OpenSpec is scope-only and does not authorize implementation.
