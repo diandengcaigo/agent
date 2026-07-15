@@ -52,6 +52,13 @@ const packMocks = vi.hoisted(() => ({
 
 vi.mock('@/server/v8/industry-packs', () => packMocks)
 
+const recoveryMocks = vi.hoisted(() => ({
+  getProjectRecoverySnapshot: vi.fn(),
+  listProjectRecoveryHistory: vi.fn(),
+}))
+
+vi.mock('@/server/project-recovery-service', () => recoveryMocks)
+
 import { getFederatedApprovalRecord, getFederatedArtifactRecord, getFederatedEvidenceRecord, getFederatedExecutionRecord, getFederatedExecutionSnapshot } from './federated-execution-service'
 
 describe('federated execution service', () => {
@@ -84,6 +91,63 @@ describe('federated execution service', () => {
     })
 
     packMocks.listIndustryPackCatalogView.mockResolvedValue({ catalog: [], installations: [] })
+    recoveryMocks.getProjectRecoverySnapshot.mockResolvedValue({
+      generatedAt: 17,
+      taskCounts: {
+        DRAFT: 0,
+        READY: 0,
+        WAITING_DEPENDENCY: 0,
+        BLOCKED: 0,
+        RUNNING: 1,
+        REVIEW_REQUIRED: 0,
+        COMPLETED: 0,
+        FAILED: 0,
+        CANCELLED: 0,
+      },
+      approvalCounts: {
+        REQUESTED: 0,
+        APPROVED: 1,
+        REJECTED: 0,
+        EXECUTED: 0,
+        EXPIRED: 0,
+        CANCELLED: 0,
+      },
+      outboxCounts: {
+        pending: 0,
+        dispatched: 0,
+        failed: 0,
+      },
+      expiredLeaseTaskIds: ['task-1'],
+      failedTaskIds: ['task-2'],
+      pendingApprovalIds: ['approval-1'],
+      latestEventOrdinal: 7,
+    })
+    recoveryMocks.listProjectRecoveryHistory.mockResolvedValue({
+      checkpoints: [
+        {
+          id: 'checkpoint-1',
+          projectId: 'project-1',
+          label: 'Recovery checkpoint',
+          summary: 'Before replay',
+          snapshot: {},
+          createdBy: 'user-1',
+          createdAt: 21,
+        },
+      ],
+      decisions: [
+        {
+          id: 'decision-1',
+          projectId: 'project-1',
+          checkpointId: 'checkpoint-1',
+          action: 'requeue_failed_tasks',
+          status: 'applied',
+          actorId: 'user-1',
+          reason: 'Retry after timeout',
+          payload: {},
+          createdAt: 22,
+        },
+      ],
+    })
     dbMocks.projectsFindMany.mockResolvedValue([
       {
         id: 'project-1',
@@ -223,6 +287,12 @@ describe('federated execution service', () => {
     expect(snapshot.selectedEvidence?.id).toBe('event:event-1')
     expect(snapshot.executions[0]?.providerOrganizationId).toBe('org-provider')
     expect(snapshot.executions[0]?.providerPartnerLabel).toBe('Partner One')
+    expect(snapshot.recovery?.checkpointCount).toBe(1)
+    expect(snapshot.recovery?.decisionCount).toBe(1)
+    expect(snapshot.recovery?.replayReference).toBe('decision:decision-1')
+    expect(snapshot.recovery?.snapshot.pendingApprovalIds).toEqual(['approval-1'])
+    expect(snapshot.artifacts[0]?.returnStatus).toBe('accepted')
+    expect(snapshot.artifacts[0]?.acceptedAt).toBe(18)
   })
 
   it('returns detail records by id', async () => {

@@ -164,9 +164,71 @@ describe('/v9/executions page', () => {
           sourceReference: 'corr-1',
           summary: 'Execution started',
           signatureStatus: 'not_applicable',
+          replayReference: 'dispatch:dispatch-1',
+          anomalyStatus: 'ok',
           createdAt: 19,
         },
       ],
+      recovery: {
+        id: 'recovery:project-1',
+        projectId: 'project-1',
+        projectName: 'Federated Project',
+        executionId: 'dispatch:dispatch-1',
+        generatedAt: 20,
+        snapshot: {
+          generatedAt: 20,
+          taskCounts: {
+            DRAFT: 0,
+            READY: 0,
+            WAITING_DEPENDENCY: 0,
+            BLOCKED: 0,
+            RUNNING: 1,
+            REVIEW_REQUIRED: 0,
+            COMPLETED: 0,
+            FAILED: 0,
+            CANCELLED: 0,
+          },
+          approvalCounts: {
+            REQUESTED: 0,
+            APPROVED: 1,
+            REJECTED: 0,
+            EXECUTED: 0,
+            EXPIRED: 0,
+            CANCELLED: 0,
+          },
+          outboxCounts: {
+            pending: 0,
+            dispatched: 0,
+            failed: 0,
+          },
+          expiredLeaseTaskIds: ['task-1'],
+          failedTaskIds: [],
+          pendingApprovalIds: ['approval-1'],
+          latestEventOrdinal: 7,
+        },
+        checkpointCount: 1,
+        decisionCount: 1,
+        checkpoints: [
+          {
+            id: 'checkpoint-1',
+            label: 'Recovery checkpoint',
+            summary: 'Before replay',
+            createdBy: 'user-1',
+            createdAt: 21,
+          },
+        ],
+        decisions: [
+          {
+            id: 'decision-1',
+            action: 'requeue_failed_tasks',
+            status: 'applied',
+            actorId: 'user-1',
+            reason: 'Retry after timeout',
+            createdAt: 22,
+          },
+        ],
+        replayReference: 'decision:decision-1',
+      },
       selectedExecution: null,
       selectedApproval: null,
       selectedArtifact: null,
@@ -195,6 +257,7 @@ describe('/v9/executions page', () => {
     expect(html).toContain('Artifacts')
     expect(html).toContain('Evidence')
     expect(html).toContain('Lineage')
+    expect(html).toContain('Recovery')
     expect(html).toContain('Run analysis')
     expect(service.getFederatedExecutionSnapshot).toHaveBeenCalled()
   })

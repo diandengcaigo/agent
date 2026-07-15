@@ -11,7 +11,7 @@ work packages.
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP3 READY |
+| V9 Implementation | ACTIVATED — WP3 IN PROGRESS |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -28,6 +28,7 @@ work packages.
 | WP3 Implementation | IN PROGRESS |
 | WP3 First Slice | PASS |
 | WP3 First POC | PASS |
+| WP3 Beta Follow-up | PASS |
 
 ## Ledger entries
 
@@ -60,6 +61,7 @@ work packages.
 | IL-025 | WP3 | Add targeted WP3 service, page, and API unit coverage for the federated execution projection | COMPLETE | [`src/server/v9/federated-execution/federated-execution-service.test.ts`](../src/server/v9/federated-execution/federated-execution-service.test.ts), [`src/app/v9/executions/page.test.ts`](../src/app/v9/executions/page.test.ts) | `corepack pnpm vitest run src/server/v9/federated-execution/federated-execution-service.test.ts src/app/v9/executions/page.test.ts src/app/api/v9/executions/route.test.ts src/app/api/v9/executions/detail-routes.test.ts` |
 | IL-026 | WP3 | Verify the WP3 federated execution slice with typecheck, production build, and Playwright main path coverage | COMPLETE | [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm playwright test e2e/v9-federated-execution.spec.ts --project=chromium` |
 | IL-027 | WP3 | Deliver the federated execution first POC with approved invocation, rejection, binding, cancellation, artifact return, evidence verification, and organization isolation | COMPLETE | [`src/server/v9/federated-execution/federated-execution-command-service.ts`](../src/server/v9/federated-execution/federated-execution-command-service.ts), [`src/app/api/v9/executions/route.ts`](../src/app/api/v9/executions/route.ts), [`src/app/api/v9/executions/[id]/cancel/route.ts`](../src/app/api/v9/executions/[id]/cancel/route.ts), [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | Approved invocation write path, cancel path, and main-path evidence |
+| IL-028 | WP3 | Extend the federated execution follow-up with recovery / replay projection, replay and anomaly evidence, revocation and timeout rejection coverage, and org-scoped recovery validation | COMPLETE | [`src/server/v9/federated-execution/federated-execution-service.ts`](../src/server/v9/federated-execution/federated-execution-service.ts), [`src/app/v9/executions/page.tsx`](../src/app/v9/executions/page.tsx), [`src/app/api/v9/executions/[id]/recovery/route.ts`](../src/app/api/v9/executions/[id]/recovery/route.ts), [`src/app/api/v9/executions/route.test.ts`](../src/app/api/v9/executions/route.test.ts), [`e2e/v9-federated-execution.spec.ts`](../e2e/v9-federated-execution.spec.ts) | Recovery tab, recovery API, rejection tests, and Playwright checkpoint coverage |
 
 ## Guardrails
 

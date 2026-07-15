@@ -23,6 +23,17 @@
 - [ ] Confirm the UI stays within the existing AgentHub design system.
 - [ ] Confirm the API uses existing auth, error, and audit conventions.
 
+## Beta Follow-up
+
+- [x] Add recovery and replay projection support to the execution surface.
+- [x] Expose credential boundary, input classification, execution window, partner status, capability status, and replay reference in the execution detail view.
+- [x] Expose replay reference and anomaly status in the evidence detail view.
+- [x] Add recovery checkpoint and decision projection data to the WP3 execution snapshot.
+- [x] Add a federated execution recovery API route and compatibility alias.
+- [x] Validate revoked, suspended, and expired execution rejection behavior through the invocation route.
+- [x] Add organization-scoped recovery coverage to the Playwright main path.
+- [x] Re-run targeted Vitest, typecheck, production build, and Playwright validation.
+
 ## Deferred beyond WP3
 
 The following items are explicitly out of scope for the WP3 closeout and are

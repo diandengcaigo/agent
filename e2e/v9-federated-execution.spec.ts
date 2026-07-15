@@ -25,6 +25,7 @@ test('covers the gate matrix and main execution path', async ({ page }) => {
     await expectLocked(page, '/v9/executions?v8Federation=false&v9FederatedExecution=true')
 
     const seed = await seedFederatedExecutionFixture()
+    await createProjectRecoveryCheckpoint(seed.organizationId, seed.projectId)
 
     await expect
       .poll(async () => {
@@ -72,6 +73,7 @@ test('covers the gate matrix and main execution path', async ({ page }) => {
     await expect(page.getByRole('tab', { name: 'Artifacts' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Evidence' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Lineage' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Recovery' })).toBeVisible()
     await expect(page.getByText('Run analysis', { exact: false }).first()).toBeVisible()
     await expect(page.getByText('Artifacts: 1', { exact: false }).first()).toBeVisible()
 
@@ -80,6 +82,8 @@ test('covers the gate matrix and main execution path', async ({ page }) => {
 
     await page.getByRole('tab', { name: 'Artifacts' }).click()
     await expect(page.getByText('Artifacts: 1', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Return status: accepted', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Accepted:', { exact: false }).first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Evidence' }).click()
     await expect(page.getByText('artifact_provenance', { exact: false }).first()).toBeVisible()
@@ -87,6 +91,11 @@ test('covers the gate matrix and main execution path', async ({ page }) => {
 
     await page.getByRole('tab', { name: 'Lineage' }).click()
     await expect(page.getByText('Partner sources', { exact: false })).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Recovery' }).click()
+    await expect(page.getByText('Recovery checkpoints', { exact: false })).toBeVisible()
+    await expect(page.getByText('Checkpoint count: 1', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Recovery decisions', { exact: false })).toBeVisible()
 
     const executionApi = await page.request.get(
       `/api/v9/executions/${encodeURIComponent(seed.executionId)}?orgId=${seed.organizationId}&role=admin&v8Federation=true&v9FederatedExecution=true`,
@@ -98,6 +107,20 @@ test('covers the gate matrix and main execution path', async ({ page }) => {
       },
     )
     expect(executionApi.ok(), await executionApi.text()).toBeTruthy()
+
+    const recoveryApi = await page.request.get(
+      `/api/v9/executions/${encodeURIComponent(seed.executionId)}/recovery?orgId=${seed.organizationId}&role=admin&v8Federation=true&v9FederatedExecution=true`,
+      {
+        headers: {
+          'x-org-id': seed.organizationId,
+          'x-org-role': 'admin',
+        },
+      },
+    )
+    expect(recoveryApi.ok(), await recoveryApi.text()).toBeTruthy()
+    const recoveryBody = (await recoveryApi.json()) as { recovery: { checkpointCount: number; decisionCount: number } }
+    expect(recoveryBody.recovery.checkpointCount).toBe(1)
+    expect(recoveryBody.recovery.decisionCount).toBeGreaterThanOrEqual(1)
   })
 })
 
@@ -268,6 +291,23 @@ async function createApprovedInvocation(organizationId: string, projectId: strin
   }
   const body = (await response.json()) as { execution: { executionId: string } }
   return body.execution
+}
+
+async function createProjectRecoveryCheckpoint(organizationId: string, projectId: string) {
+  const response = await fetchJson(`/api/projects/${encodeURIComponent(projectId)}/recovery`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-org-id': organizationId, 'x-org-role': 'owner' },
+    body: {
+      action: 'checkpoint',
+      label: 'WP3 Beta checkpoint',
+      summary: 'Checkpoint for federated execution recovery coverage',
+      createdBy: 'user',
+    },
+  })
+  if (!response.ok) {
+    throw new Error(`Recovery checkpoint failed (${response.status}): ${await response.text()}`)
+  }
+  return response
 }
 
 async function fetchJson(

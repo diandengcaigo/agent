@@ -17,6 +17,7 @@ import {
   type FederatedEvidenceEntry,
   type FederatedExecutionEntry,
   type FederatedExecutionRole,
+  type FederatedRecoveryEntry,
 } from '@/server/v9/federated-execution'
 
 import { V8HeroPanel, V8SectionPanel, V8Shell } from '../../v8/v8-ui'
@@ -229,6 +230,9 @@ export default async function V9ExecutionsPage({
             <TabsTrigger value="lineage" className="rounded-full px-4 py-2 text-sm">
               Lineage
             </TabsTrigger>
+            <TabsTrigger value="recovery" className="rounded-full px-4 py-2 text-sm">
+              Recovery
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="executions" className="mt-0">
@@ -321,6 +325,16 @@ export default async function V9ExecutionsPage({
                 summary="Task events, provenance records, and audit lineage sources."
                 items={snapshot.references.evidenceSources}
               />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="recovery" className="mt-0">
+            <div className="grid gap-4">
+              {snapshot.recovery ? (
+                <RecoveryCard recovery={snapshot.recovery} />
+              ) : (
+                <EmptyState title="No recovery selected" message="Select an execution with a recovery context to review checkpoint and replay evidence." />
+              )}
             </div>
           </TabsContent>
         </Tabs>
@@ -482,6 +496,8 @@ function ArtifactCard({
         <div>Provenance: {artifact.provenanceStatus}</div>
         <div>Source reference: {artifact.sourceReference}</div>
         <div>Source kind: {artifact.sourceKind}</div>
+        <div>Return status: {artifact.returnStatus ?? 'pending'}</div>
+        <div>Accepted: {formatTime(artifact.acceptedAt)}</div>
         <div>Created by: {artifact.createdByAgentId}</div>
         <div>Created: {formatTime(artifact.createdAt)}</div>
         <div className="flex flex-wrap gap-2 pt-2">
@@ -574,11 +590,11 @@ function DetailPanel({
 function ExecutionDetail({ execution }: { execution: FederatedExecutionEntry }) {
   return (
     <div className="grid gap-4">
-      <Card className="border-white/10 bg-white/5 text-slate-50">
-        <CardHeader>
-          <CardTitle className="text-base">{execution.taskTitle}</CardTitle>
-          <CardDescription className="text-slate-300">
-            {execution.projectName} · {execution.kind}
+          <Card className="border-white/10 bg-white/5 text-slate-50">
+            <CardHeader>
+              <CardTitle className="text-base">{execution.taskTitle}</CardTitle>
+              <CardDescription className="text-slate-300">
+                {execution.projectName} · {execution.kind}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2 text-sm text-slate-300">
@@ -587,6 +603,12 @@ function ExecutionDetail({ execution }: { execution: FederatedExecutionEntry }) 
           <div>Provider org: {execution.providerOrganizationId}</div>
           <div>Provider partner: {execution.providerPartnerLabel}</div>
           <div>Revocation status: {execution.revocationStatus}</div>
+          <div>Credential boundary: {execution.credentialBoundary ?? 'none'}</div>
+          <div>Input classification: {execution.inputClassification ?? 'none'}</div>
+          <div>Execution window: {execution.executionTimeWindow ?? 'none'}</div>
+          <div>Partner status: {execution.partnerStatus ?? 'none'}</div>
+          <div>Capability status: {execution.capabilityStatus ?? 'none'}</div>
+          <div>Replay reference: {execution.replayReference ?? 'none'}</div>
           <div>Artifacts: {execution.artifactCount}</div>
           <div>Evidence: {execution.evidenceCount}</div>
           <div>Created: {formatTime(execution.createdAt)}</div>
@@ -616,11 +638,83 @@ function EvidenceDetail({ evidence }: { evidence: FederatedEvidenceEntry }) {
           <div>Artifact id: {evidence.artifactId ?? 'none'}</div>
           <div>Task id: {evidence.taskId ?? 'none'}</div>
           <div>Run id: {evidence.runId ?? 'none'}</div>
+          <div>Replay reference: {evidence.replayReference ?? 'none'}</div>
+          <div>Anomaly status: {evidence.anomalyStatus ?? 'ok'}</div>
           <div>Actor type: {evidence.actorType ?? 'none'}</div>
           <div>Actor id: {evidence.actorId ?? 'none'}</div>
           <div>Created: {formatTime(evidence.createdAt)}</div>
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function RecoveryCard({ recovery }: { recovery: FederatedRecoveryEntry }) {
+  return (
+    <div className="grid gap-4">
+      <Card className="border-white/10 bg-white/5 text-slate-50">
+        <CardHeader>
+          <CardTitle className="text-base">{recovery.projectName}</CardTitle>
+          <CardDescription className="text-slate-300">
+            Execution {recovery.executionId} · recovery record {recovery.id}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-2 text-sm text-slate-300">
+          <div>Generated: {formatTime(recovery.generatedAt)}</div>
+          <div>Checkpoint count: {recovery.checkpointCount}</div>
+          <div>Decision count: {recovery.decisionCount}</div>
+          <div>Replay reference: {recovery.replayReference ?? 'none'}</div>
+          <div>Expired lease task ids: {formatInlineList(recovery.snapshot.expiredLeaseTaskIds)}</div>
+          <div>Failed task ids: {formatInlineList(recovery.snapshot.failedTaskIds)}</div>
+          <div>Pending approval ids: {formatInlineList(recovery.snapshot.pendingApprovalIds)}</div>
+          <div>Latest event ordinal: {recovery.snapshot.latestEventOrdinal ?? 'none'}</div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="border-white/10 bg-white/5 text-slate-50">
+          <CardHeader>
+            <CardTitle className="text-base">Recovery checkpoints</CardTitle>
+            <CardDescription className="text-slate-300">Bounded checkpoints that can be used to replay or resume the execution boundary.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 text-sm text-slate-300">
+            {recovery.checkpoints.length > 0 ? (
+              recovery.checkpoints.map((checkpoint) => (
+                <div key={checkpoint.id} className="rounded-2xl border border-white/10 bg-black/20 p-3">
+                  <div className="font-medium text-white">{checkpoint.label}</div>
+                  <div className="mt-1">Summary: {checkpoint.summary ?? 'none'}</div>
+                  <div>Created by: {checkpoint.createdBy}</div>
+                  <div>Created: {formatTime(checkpoint.createdAt)}</div>
+                </div>
+              ))
+            ) : (
+              <EmptyState title="No checkpoints" message="This execution has no recorded recovery checkpoints." />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-white/10 bg-white/5 text-slate-50">
+          <CardHeader>
+            <CardTitle className="text-base">Recovery decisions</CardTitle>
+            <CardDescription className="text-slate-300">Recovery actions that kept replay and retry inside the approved policy boundary.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 text-sm text-slate-300">
+            {recovery.decisions.length > 0 ? (
+              recovery.decisions.map((decision) => (
+                <div key={decision.id} className="rounded-2xl border border-white/10 bg-black/20 p-3">
+                  <div className="font-medium text-white">{decision.action}</div>
+                  <div className="mt-1">Status: {decision.status}</div>
+                  <div>Actor: {decision.actorId}</div>
+                  <div>Reason: {decision.reason ?? 'none'}</div>
+                  <div>Created: {formatTime(decision.createdAt)}</div>
+                </div>
+              ))
+            ) : (
+              <EmptyState title="No decisions" message="This execution has no recorded recovery decisions." />
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }
@@ -673,4 +767,9 @@ function formatTime(value: number | null | undefined): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(value))
+}
+
+function formatInlineList(items: string[]): string {
+  if (items.length === 0) return 'none'
+  return items.join(', ')
 }

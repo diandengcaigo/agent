@@ -4,6 +4,7 @@ import { db, schema } from '@/db/client'
 import type { ArtifactRow, ArtifactProvenanceRow, DispatchTaskRow, ProjectApprovalRow, ProjectRow, ProjectTaskRow, TaskEventRow } from '@/db/schema'
 import type { FederationPartnerSummary, FederationRole } from '@/server/v8/federation'
 import { listFederationPartners } from '@/server/v8/federation'
+import { getProjectRecoverySnapshot, listProjectRecoveryHistory, type ProjectRecoverySnapshot } from '@/server/project-recovery-service'
 
 export type FederatedExecutionRole = FederationRole
 
@@ -60,6 +61,12 @@ export interface FederatedExecutionEntry {
   providerOrganizationId: string
   providerPartnerLabel: string
   revocationStatus: string
+  credentialBoundary?: string | null
+  inputClassification?: string | null
+  executionTimeWindow?: string | null
+  partnerStatus?: string | null
+  capabilityStatus?: string | null
+  replayReference?: string | null
   artifactCount: number
   evidenceCount: number
   createdAt: number
@@ -96,6 +103,8 @@ export interface FederatedArtifactEntry {
   provenanceStatus: string
   sourceReference: string
   sourceKind: string
+  returnStatus?: string | null
+  acceptedAt?: number | null
   createdByAgentId: string
   createdAt: number
 }
@@ -115,6 +124,8 @@ export interface FederatedEvidenceEntry {
   sourceReference: string
   summary: string
   signatureStatus: string
+  replayReference?: string | null
+  anomalyStatus?: string | null
   createdAt: number
 }
 
@@ -131,12 +142,40 @@ export interface FederatedExecutionSnapshot {
   selectedApproval: FederatedApprovalEntry | null
   selectedArtifact: FederatedArtifactEntry | null
   selectedEvidence: FederatedEvidenceEntry | null
+  recovery: FederatedRecoveryEntry | null
   references: {
     partnerSources: string[]
     runtimeSources: string[]
     artifactSources: string[]
     evidenceSources: string[]
   }
+}
+
+export interface FederatedRecoveryEntry {
+  id: string
+  projectId: string
+  projectName: string
+  executionId: string
+  generatedAt: number
+  snapshot: ProjectRecoverySnapshot
+  checkpointCount: number
+  decisionCount: number
+  checkpoints: Array<{
+    id: string
+    label: string
+    summary: string | null
+    createdBy: string
+    createdAt: number
+  }>
+  decisions: Array<{
+    id: string
+    action: string
+    status: string
+    actorId: string
+    reason: string | null
+    createdAt: number
+  }>
+  replayReference: string | null
 }
 
 export async function getFederatedExecutionSnapshot(
@@ -273,6 +312,14 @@ export async function getFederatedExecutionSnapshot(
   const selectedEvidence = input.evidenceId?.trim()
     ? filteredEvidence.find((item) => item.id === input.evidenceId?.trim()) ?? null
     : null
+  const recovery = selectedExecution
+    ? await buildRecoveryEntry({
+        projectId: selectedExecution.projectId,
+        projectName: selectedExecution.projectName,
+        executionId: selectedExecution.id,
+        generatedAt: projectionGeneratedAt,
+      })
+    : null
 
   return {
     scope,
@@ -295,6 +342,7 @@ export async function getFederatedExecutionSnapshot(
     selectedApproval,
     selectedArtifact,
     selectedEvidence,
+    recovery,
     references: {
       partnerSources: [
         'src/server/v8/federation/federation-service.ts',
@@ -356,6 +404,20 @@ export async function getFederatedEvidenceRecord(
   return snapshot.selectedEvidence
 }
 
+export async function getFederatedRecoveryRecord(
+  scope: FederatedExecutionScope,
+  id: string,
+): Promise<FederatedRecoveryEntry | null> {
+  const execution = await getFederatedExecutionRecord(scope, id)
+  if (!execution) return null
+  return buildRecoveryEntry({
+    projectId: execution.projectId,
+    projectName: execution.projectName,
+    executionId: execution.id,
+    generatedAt: Date.now(),
+  })
+}
+
 function buildExecutionEntries(input: {
   projects: ProjectRow[]
   projectById: Map<string, ProjectRow>
@@ -377,6 +439,7 @@ function buildExecutionEntries(input: {
     if (!project) continue
     const dispatch = project.primaryConversationId ? dispatchByConversationTask.get(`${project.primaryConversationId}:${task.id}`) ?? null : null
     const approval = input.approvalByProjectTask.get(`${project.id}:${task.id}`) ?? null
+    const request = approval?.request ?? {}
     const artifacts = project.primaryConversationId ? input.artifactsByConversationId.get(project.primaryConversationId) ?? [] : []
     const evidenceCount = countEvidenceForTask(task.id, dispatch?.id ?? null, artifacts, input.provenanceByArtifactId, input.eventsByTaskId)
     entries.push({
@@ -395,6 +458,12 @@ function buildExecutionEntries(input: {
       providerOrganizationId: summarizeProviderOrganizationId(approval?.request ?? null, project.ownerId),
       providerPartnerLabel: summarizeProviderPartnerLabel(approval?.request ?? null, project.ownerId),
       revocationStatus: summarizeRevocationStatus(approval?.request ?? null),
+      credentialBoundary: readStringField(request, ['credentialBoundary']) ?? null,
+      inputClassification: readStringField(request, ['inputClassification']) ?? null,
+      executionTimeWindow: summarizeExecutionWindow(request),
+      partnerStatus: readStringField(request, ['partnerStatus', 'providerStatus']) ?? null,
+      capabilityStatus: readStringField(request, ['capabilityStatus']) ?? null,
+      replayReference: dispatch ? `dispatch:${dispatch.id}` : null,
       artifactCount: artifacts.length,
       evidenceCount,
       createdAt: dispatch?.createdAt ?? task.createdAt,
@@ -425,6 +494,12 @@ function buildExecutionEntries(input: {
       providerOrganizationId: project.ownerId,
       providerPartnerLabel: 'UNDECLARED',
       revocationStatus: 'UNKNOWN',
+      credentialBoundary: null,
+      inputClassification: null,
+      executionTimeWindow: null,
+      partnerStatus: null,
+      capabilityStatus: null,
+      replayReference: `dispatch:${dispatch.id}`,
       artifactCount: artifacts.length,
       evidenceCount: countDispatchEvidence(dispatch.id, input.eventsByTaskId, input.provenanceByArtifactId, artifacts),
       createdAt: dispatch.createdAt,
@@ -464,6 +539,8 @@ function buildEvidenceEntries(input: {
       sourceReference: event.correlationId,
       summary: summarizeEventPayload(event.payload),
       signatureStatus: 'not_applicable',
+      replayReference: event.causationId ?? event.correlationId ?? null,
+      anomalyStatus: event.payload && typeof event.payload === 'object' && !Array.isArray(event.payload) && 'anomaly' in event.payload ? 'flagged' : 'ok',
       createdAt: event.createdAt,
     })
   }
@@ -487,6 +564,8 @@ function buildEvidenceEntries(input: {
       sourceReference: `artifact:${provenance.artifactId}`,
       summary: summarizeProvenanceReceipt(provenance.receipt, artifact?.artifactId ?? provenance.artifactId),
       signatureStatus: provenance.receipt ? 'attested' : 'missing',
+      replayReference: provenance.runId ? `run:${provenance.runId}` : provenance.taskId ? `task:${provenance.taskId}` : null,
+      anomalyStatus: provenance.receipt ? 'ok' : 'flagged',
       createdAt: provenance.createdAt,
     })
   }
@@ -555,6 +634,8 @@ function mapArtifactEntry(
     provenanceStatus: provenance ? 'linked' : 'unlinked',
     sourceReference: provenance ? `provenance:${provenance.id}` : `artifact:${artifact.id}`,
     sourceKind: provenance?.sourceKind ?? 'unknown',
+    returnStatus: provenance ? 'accepted' : 'pending',
+    acceptedAt: provenance?.createdAt ?? null,
     createdByAgentId: artifact.createdByAgentId,
     createdAt: artifact.createdAt,
   }
@@ -629,6 +710,15 @@ function summarizeRevocationStatus(request: Record<string, unknown> | null): str
   return readStringField(request, ['revocationStatus', 'revoked', 'status']) ?? 'UNKNOWN'
 }
 
+function summarizeExecutionWindow(request: Record<string, unknown>): string | null {
+  const value = request.executionTimeWindow
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const startsAt = (value as Record<string, unknown>).startsAt
+  const endsAt = (value as Record<string, unknown>).endsAt
+  if (typeof startsAt !== 'number' || typeof endsAt !== 'number') return null
+  return `${startsAt}-${endsAt}`
+}
+
 function deriveTaskStatusFromDispatchState(state: DispatchTaskRow['currentState']): ProjectTaskRow['status'] {
   switch (state) {
     case 'running':
@@ -694,4 +784,46 @@ function groupBy<T>(rows: T[], getKey: (row: T) => string): Map<string, T[]> {
     result.set(key, list)
   }
   return result
+}
+
+async function buildRecoveryEntry(input: {
+  projectId: string
+  projectName: string
+  executionId: string
+  generatedAt: number
+}): Promise<FederatedRecoveryEntry | null> {
+  const [snapshot, history] = await Promise.all([
+    getProjectRecoverySnapshot(input.projectId),
+    listProjectRecoveryHistory(input.projectId),
+  ])
+
+  const checkpoint = history.checkpoints[0] ?? null
+  const replayDecision = history.decisions.find((decision) => decision.action === 'requeue_failed_tasks' || decision.action === 'release_expired_leases') ?? history.decisions[0] ?? null
+
+  return {
+    id: `recovery:${input.projectId}`,
+    projectId: input.projectId,
+    projectName: input.projectName,
+    executionId: input.executionId,
+    generatedAt: input.generatedAt,
+    snapshot,
+    checkpointCount: history.checkpoints.length,
+    decisionCount: history.decisions.length,
+    checkpoints: history.checkpoints.map((item) => ({
+      id: item.id,
+      label: item.label,
+      summary: item.summary ?? null,
+      createdBy: item.createdBy,
+      createdAt: item.createdAt,
+    })),
+    decisions: history.decisions.map((item) => ({
+      id: item.id,
+      action: item.action,
+      status: item.status,
+      actorId: item.actorId,
+      reason: item.reason ?? null,
+      createdAt: item.createdAt,
+    })),
+    replayReference: replayDecision ? `decision:${replayDecision.id}` : checkpoint ? `checkpoint:${checkpoint.id}` : null,
+  }
 }

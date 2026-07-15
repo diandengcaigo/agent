@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { resetV8FeatureFlags } from '@/config/v8-features'
 import { resetV9FeatureFlags } from '@/config/v9-features'
+import { FederatedExecutionInvocationError } from '@/server/v9/federated-execution/federated-execution-command-service'
 
 const service = vi.hoisted(() => ({
   getFederatedExecutionSnapshot: vi.fn(),
@@ -147,5 +148,85 @@ describe('/api/v9/executions route', () => {
 
     expect(response.status).toBe(201)
     expect(service.createFederatedExecutionInvocation).toHaveBeenCalled()
+  })
+
+  it('returns 409 when the invocation is outside the approved window', async () => {
+    process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
+    process.env.AGENTHUB_V9_FEATURES = 'federatedExecutionEnabled=true'
+    resetV8FeatureFlags()
+    resetV9FeatureFlags()
+
+    service.createFederatedExecutionInvocation.mockRejectedValueOnce(
+      new FederatedExecutionInvocationError('Execution window has expired', 'WINDOW_EXPIRED'),
+    )
+
+    const response = await POST(
+      new Request('http://localhost/api/v9/executions?orgId=org-enabled', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-org-id': 'org-enabled',
+          'x-org-role': 'admin',
+        },
+        body: JSON.stringify({
+          projectId: 'project_1',
+          taskId: 'task_1',
+          approvalId: 'approval_1',
+          callerOrganizationId: 'org-enabled',
+          providerOrganizationId: 'org-provider',
+          approvedCapabilityId: 'cap_1',
+          approvedCapabilityVersion: '1.0.0',
+          policyDecision: 'allow',
+          inputClassification: 'internal',
+          credentialBoundary: 'short-lived',
+          evidenceRequirements: ['artifact-ref'],
+          resolvedBy: 'user',
+          actorId: 'user',
+        }),
+      }),
+    )
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: 'WINDOW_EXPIRED' })
+  })
+
+  it('returns 409 when partner or capability is suspended', async () => {
+    process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
+    process.env.AGENTHUB_V9_FEATURES = 'federatedExecutionEnabled=true'
+    resetV8FeatureFlags()
+    resetV9FeatureFlags()
+
+    service.createFederatedExecutionInvocation.mockRejectedValueOnce(
+      new FederatedExecutionInvocationError('Partner is suspended or revoked', 'REVOKED_OR_SUSPENDED'),
+    )
+
+    const response = await POST(
+      new Request('http://localhost/api/v9/executions?orgId=org-enabled', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-org-id': 'org-enabled',
+          'x-org-role': 'admin',
+        },
+        body: JSON.stringify({
+          projectId: 'project_1',
+          taskId: 'task_1',
+          approvalId: 'approval_1',
+          callerOrganizationId: 'org-enabled',
+          providerOrganizationId: 'org-provider',
+          approvedCapabilityId: 'cap_1',
+          approvedCapabilityVersion: '1.0.0',
+          policyDecision: 'allow',
+          inputClassification: 'internal',
+          credentialBoundary: 'short-lived',
+          evidenceRequirements: ['artifact-ref'],
+          resolvedBy: 'user',
+          actorId: 'user',
+        }),
+      }),
+    )
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: 'REVOKED_OR_SUSPENDED' })
   })
 })
