@@ -10,6 +10,7 @@ export type V9FeatureFlag =
   | 'capabilitySupplyChainEnabled'
   | 'federatedExecutionEnabled'
   | 'costBoundaryEnabled'
+  | 'partnerSettlementEnabled'
 
 export type V9FeatureFlags = Record<V9FeatureFlag, boolean>
 
@@ -18,6 +19,7 @@ const V9_DEFAULTS: V9FeatureFlags = {
   capabilitySupplyChainEnabled: false,
   federatedExecutionEnabled: false,
   costBoundaryEnabled: false,
+  partnerSettlementEnabled: false,
 }
 
 export function buildV9FeatureFlags(overrides?: Partial<V9FeatureFlags>): V9FeatureFlags {

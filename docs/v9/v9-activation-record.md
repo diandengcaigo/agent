@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP5 Scope Intake Complete / Activation Gate Ready |
+| Current Phase | WP5 First Slice In Progress |
 
 ## Activation baseline
 
@@ -72,6 +72,8 @@
   readiness is approved.
 - The WP5 activation gate record now separates governance completion from
   feature branch creation.
+- The WP5 feature branch is created and the first implementation slice is in
+  progress.
 
 ## Notes
 
