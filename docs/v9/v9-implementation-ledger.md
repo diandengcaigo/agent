@@ -11,7 +11,7 @@ work packages.
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP4 CLOSEOUT COMPLETE |
+| V9 Implementation | ACTIVATED — WP5 READINESS APPROVED |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -43,8 +43,11 @@ work packages.
 | WP4 Validation | PASS |
 | WP4 Closeout | COMPLETE |
 | WP4 Merge | COMPLETE |
-| WP5 Scope Intake | AUTHORIZED |
-| WP5 OpenSpec | NOT CREATED |
+| WP5 Scope Intake | IN PROGRESS |
+| WP5 Scope Freeze | COMPLETE |
+| WP5 OpenSpec | CREATED |
+| WP5 OpenSpec Validation | PASS |
+| WP5 Implementation Readiness | APPROVED |
 | WP5 Implementation | NOT STARTED |
 
 ## Ledger entries

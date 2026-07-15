@@ -6,10 +6,10 @@
 |---|---|
 | WP | WP5 — Partner Settlement, Reputation, Renewal, and Lifecycle Feedback |
 | Scope Intake | IN PROGRESS |
-| OpenSpec Change | NOT CREATED |
-| OpenSpec Status | NOT CREATED |
-| OpenSpec Validation | NOT STARTED |
-| Implementation Readiness | NOT STARTED |
+| OpenSpec Change | `add-partner-settlement-reputation-renewal` |
+| OpenSpec Status | CREATED |
+| OpenSpec Validation | PASS |
+| Implementation Readiness | APPROVED |
 | Target Stage | FIRST POC |
 | Implementation | NOT STARTED |
 | Feature Branch | NOT CREATED |
@@ -194,13 +194,18 @@ The WP5 intake OpenSpec would be classified as:
 - Reuse-first policy is documented in the scope record.
 - Dependency candidates, license review, and compatibility checks are
   recorded before OpenSpec creation.
+- Reuse audit is complete and the WP5 scope freeze has been recorded in a
+  separate governance document.
 
 ## Implementation readiness summary
 
 - The WP5 scope intake is in progress.
-- The WP5 OpenSpec is not created yet.
-- Implementation readiness is not started.
+- The WP5 OpenSpec is created and validated.
+- Implementation readiness is approved.
 - No feature branch has been created.
+- WP5 scope freeze is complete.
+- The next permitted gate is feature branch creation, but only after explicit
+  authorization.
 
 ## Closure evidence
 
@@ -212,4 +217,3 @@ This record is closed when the following exist:
 - the WP5 validation record;
 - the WP5 implementation readiness review;
 - the WP5 feature branch, once implementation authorization is granted.
-

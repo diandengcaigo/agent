@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP5 Scope Intake Authorized` |
+| V9 Current Phase | `WP5 OpenSpec Created / Readiness Approved` |
 
 ## Working positioning
 
@@ -57,7 +57,8 @@
 - WP3 scope intake, OpenSpec validation, and implementation readiness are
   complete, but WP3 implementation is not started.
 - WP4 validation, closeout, and merge are complete.
-- WP5 scope intake is authorized, but the WP5 OpenSpec has not been created.
+- WP5 scope intake is in progress, the WP5 OpenSpec is created, and readiness
+  is approved.
 - The WP1 OpenSpec was scope-only during implementation and is now a closed first-POC record.
 
 ## Formal review boundary
