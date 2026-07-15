@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP6 Scope Intake Authorized |
+| Current Phase | WP6 First Slice PASS |
 
 ## Activation baseline
 
@@ -73,8 +73,9 @@
   readiness is approved.
 - The WP5 feature branch completed the first slice, first POC, and beta
   follow-up on the authorized branch.
-- WP6 scope intake is now authorized, but no WP6 OpenSpec or implementation
-  work has started yet.
+- WP6 scope intake and scope freeze are complete, WP6 OpenSpec validation
+  passes, implementation readiness is approved, the feature branch has been
+  created, and WP6 first slice implementation is now in progress.
 
 ## Notes
 

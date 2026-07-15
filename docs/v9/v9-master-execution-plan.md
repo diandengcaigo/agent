@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP6 Scope Intake Authorized` |
+| V9 Current Phase | `WP6 First Slice PASS` |
 
 ## Working positioning
 
@@ -63,8 +63,9 @@
   slice is complete, the first POC has passed, and the beta follow-up,
   validation, closeout, and merge are now complete on the feature branch and
   merged into `develop/v9`.
-- WP6 scope intake is authorized, but WP6 OpenSpec creation and implementation
-  remain blocked until intake begins.
+- WP6 scope intake, scope freeze, and OpenSpec validation are complete, and
+  implementation readiness is approved while the first implementation slice is
+  in progress on the authorized feature branch.
 - The WP1 OpenSpec was scope-only during implementation and is now a closed first-POC record.
 
 ## Formal review boundary

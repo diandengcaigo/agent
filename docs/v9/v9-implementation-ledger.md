@@ -11,7 +11,7 @@ work packages.
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP5 CLOSEOUT COMPLETE |
+| V9 Implementation | ACTIVATED — WP6 FIRST SLICE PASS |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -55,9 +55,15 @@ work packages.
 | WP5 Validation | PASS |
 | WP5 Closeout | COMPLETE |
 | WP5 Merge | COMPLETE |
-| WP6 Scope Intake | AUTHORIZED |
-| WP6 OpenSpec | NOT CREATED |
-| WP6 Implementation | NOT STARTED |
+| WP6 Scope Intake | COMPLETE |
+| WP6 Scope Freeze | COMPLETE |
+| WP6 OpenSpec | CREATED |
+| WP6 OpenSpec Validation | PASS |
+| WP6 Implementation Readiness | APPROVED |
+| WP6 Implementation | IN PROGRESS |
+| WP6 First Slice | PASS |
+| WP6 First POC | NOT YET PASS |
+| WP6 Feature Branch | CREATED |
 
 ## Ledger entries
 
@@ -98,6 +104,9 @@ work packages.
 | IL-033 | WP5 | Deliver the beta follow-up with reputation / renewal projection, lifecycle feedback, explicit exception states, and full UI / API / Playwright coverage | COMPLETE | [`docs/v9/v9-wp5-beta-follow-up-review.md`](./v9-wp5-beta-follow-up-review.md), [`src/server/v9/partner-settlement/partner-settlement-service.ts`](../src/server/v9/partner-settlement/partner-settlement-service.ts), [`src/app/v9/settlement/page.tsx`](../src/app/v9/settlement/page.tsx), [`e2e/v9-partner-settlement.spec.ts`](../e2e/v9-partner-settlement.spec.ts) | Reputation, renewal, lifecycle feedback, and controlled exception coverage |
 | IL-034 | WP5 | Complete final validation for the settlement draft lineage, reputation / renewal projection, lifecycle feedback, isolation, RBAC, and deterministic exception states | COMPLETE | [`docs/v9/v9-wp5-validation.md`](./v9-wp5-validation.md), [`src/server/v9/partner-settlement/partner-settlement-service.ts`](../src/server/v9/partner-settlement/partner-settlement-service.ts), [`src/app/v9/settlement/page.tsx`](../src/app/v9/settlement/page.tsx), [`e2e/v9-partner-settlement.spec.ts`](../e2e/v9-partner-settlement.spec.ts) | Final validation evidence and controlled non-goal exclusions |
 | IL-035 | WP5 | Merge the feature branch into `develop/v9`, complete closeout, normalize the governance records, and authorize WP6 scope intake | COMPLETE | [`docs/v9/v9-wp5-closeout.md`](./v9-wp5-closeout.md) | Merge commit `221f8397d05c96a2e8f46a4aeeccab8d9c425e08`, post-merge verification, and scope intake authorization |
+| IL-036 | WP6 | Complete scope intake, reuse audit, and scope freeze for customer validation and network operations | COMPLETE | [`docs/v9/v9-wp6-scope-intake-record.md`](./v9-wp6-scope-intake-record.md), [`docs/v9/v9-wp6-reuse-audit.md`](./v9-wp6-reuse-audit.md), [`docs/v9/v9-wp6-scope-freeze.md`](./v9-wp6-scope-freeze.md) | Scope intake, reuse audit, and frozen boundary records |
+| IL-037 | WP6 | Create the customer validation and network operations OpenSpec change | COMPLETE | [`openspec/changes/add-customer-validation-network-operations/proposal.md`](../openspec/changes/add-customer-validation-network-operations/proposal.md), [`openspec/changes/add-customer-validation-network-operations/design.md`](../openspec/changes/add-customer-validation-network-operations/design.md), [`openspec/changes/add-customer-validation-network-operations/tasks.md`](../openspec/changes/add-customer-validation-network-operations/tasks.md), [`openspec/changes/add-customer-validation-network-operations/specs/customer-validation-network-operations/spec.md`](../openspec/changes/add-customer-validation-network-operations/specs/customer-validation-network-operations/spec.md) | OpenSpec proposal, design, tasks, and spec |
+| IL-038 | WP6 | Validate the customer validation and network operations OpenSpec and approve implementation readiness | COMPLETE | [`docs/v9/v9-wp6-openspec-validation.md`](./v9-wp6-openspec-validation.md), [`docs/v9/v9-wp6-implementation-readiness-review.md`](./v9-wp6-implementation-readiness-review.md) | OpenSpec validation and readiness review |
 
 ## Guardrails
 
