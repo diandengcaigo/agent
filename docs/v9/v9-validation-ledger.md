@@ -43,7 +43,7 @@ used to gate implementation planning and execution.
 | WP5 Implementation | IN PROGRESS |
 | WP5 First Slice | PASS |
 | WP5 First POC | PASS |
-| WP5 Beta Follow-up | NOT STARTED |
+| WP5 Beta Follow-up | PASS |
 ## Validation entries
 
 | Entry ID | Validation Item | Status | Required Evidence | Owner Document |
@@ -97,6 +97,7 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-026 | WP4 post-merge verification passes on `develop/v9` after closeout and merge completion | PASS | `corepack pnpm typecheck`, `corepack pnpm lint`, `corepack pnpm vitest run src/server/v9/cost/cost-boundary-service.test.ts src/app/api/v9/cost/route.test.ts src/app/v9/cost/page.test.ts`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-cost-boundary-poc.spec.ts --project=chromium`, `git diff --check`, `git status` | [`docs/v9/v9-wp4-closeout.md`](./v9-wp4-closeout.md) |
 | VL-027 | WP5 first slice covers the read-only settlement projection, org-scoped reputation and renewal signals, evidence-backed lifecycle feedback, and the default-off feature gate | PASS | `corepack pnpm vitest run src/app/v9/settlement/page.test.ts src/app/api/v9/settlement/route.test.ts`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-partner-settlement.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp5-first-slice-review.md`](./v9-wp5-first-slice-review.md) |
 | VL-028 | WP5 first POC covers lineage binding, eligibility states, org isolation, missing-lineage rejection, disputed usage, suspended partner rejection, capability-gap rejection, and Playwright evidence-backed settlement flow | PASS | `corepack pnpm vitest run src/app/v9/settlement/page.test.ts src/app/api/v9/settlement/route.test.ts`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-partner-settlement.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp5-first-poc-review.md`](./v9-wp5-first-poc-review.md) |
+| VL-029 | WP5 beta follow-up covers reputation and renewal projections, lifecycle feedback, revoked partner rejection, capability deprecation, cost evidence mismatch, stale attribution, expired approval, and UI / API / Playwright evidence | PASS | `corepack pnpm vitest run src/app/v9/settlement/page.test.ts src/app/api/v9/settlement/route.test.ts`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-partner-settlement.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp5-beta-follow-up-review.md`](./v9-wp5-beta-follow-up-review.md) |
 
 ## Closure rule
 

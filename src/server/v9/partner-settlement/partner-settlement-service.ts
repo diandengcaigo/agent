@@ -96,6 +96,11 @@ export interface PartnerSettlementSnapshot {
     eligibleSettlementCount: number
     reviewRequiredSettlementCount: number
     blockedSettlementCount: number
+    revokedSettlementCount: number
+    deprecatedCapabilitySettlementCount: number
+    costEvidenceMismatchCount: number
+    staleAttributionSettlementCount: number
+    expiredApprovalCount: number
   }
   settlementDrafts: PartnerSettlementDraft[]
   reputationSignals: PartnerReputationSignal[]
@@ -163,6 +168,11 @@ export async function getPartnerSettlementSnapshot(
       eligibleSettlementCount: settlementDrafts.filter((item) => item.eligibilityStatus === 'eligible').length,
       reviewRequiredSettlementCount: settlementDrafts.filter((item) => item.eligibilityStatus === 'review_required').length,
       blockedSettlementCount: settlementDrafts.filter((item) => item.eligibilityStatus === 'blocked').length,
+      revokedSettlementCount: countReason(settlementDrafts, 'Partner is revoked'),
+      deprecatedCapabilitySettlementCount: countReason(settlementDrafts, 'Capability is deprecated'),
+      costEvidenceMismatchCount: countReason(settlementDrafts, 'Cost evidence mismatch'),
+      staleAttributionSettlementCount: countReason(settlementDrafts, 'Stale attribution'),
+      expiredApprovalCount: countReason(settlementDrafts, 'Partner approval has expired'),
     },
     settlementDrafts,
     reputationSignals,
@@ -205,6 +215,8 @@ function buildSettlementDrafts(
 ): PartnerSettlementDraft[] {
   const settlements = commercialization.settlements
   const costsBySettlement = commercialization.costs.costs
+  const totalCostMicros = commercialization.costs.summary.totalCostMicros
+  const latestCostTimestamp = costsBySettlement.reduce((max, item) => Math.max(max, item.timestamp), 0)
   const lineagesBySettlement = commercialization.lineage
 
   return settlements.map((settlement) => {
@@ -222,6 +234,8 @@ function buildSettlementDrafts(
       partner: matchedPartner,
       matchingCosts,
       matchingLineage,
+      projectCostMicros: totalCostMicros,
+      latestCostTimestamp,
     })
     const costLineageRef = matchingCosts.length > 0 ? `cost-lineage:${matchingCosts.map((item) => item.id).join('|')}` : `cost-lineage:${settlement.id}:missing`
     const traceChain = buildTraceChain({
@@ -322,11 +336,13 @@ function buildRenewalSignals(
 }
 
 function deriveSettlementEligibility(input: {
-  settlement: { status: string; disputedAt: number | null; evidenceRef: string | null }
+  settlement: { status: string; disputedAt: number | null; evidenceRef: string | null; amountMicros: number; updatedAt: number }
   status: PartnerSettlementDraft['settlementStatus']
   partner: NonNullable<Awaited<ReturnType<typeof getFederationPartnerView>>> | null
   matchingCosts: Array<{ id: string; costMicros: number; projectId: string; provider: string; model: string; currency: string; timestamp: number }>
   matchingLineage: { id: string; kind: string; label: string; detail: string; createdAt: number } | null
+  projectCostMicros: number
+  latestCostTimestamp: number
 }): { status: PartnerSettlementDraft['eligibilityStatus']; reasons: string[] } {
   const reasons: string[] = []
   if (!input.matchingCosts.length) reasons.push('Missing cost lineage from WP4 attribution records')
@@ -336,16 +352,35 @@ function deriveSettlementEligibility(input: {
   if (!input.partner) reasons.push('Missing partner identity binding')
   if (input.partner?.status === 'SUSPENDED') reasons.push('Partner is suspended')
   if (input.partner?.status === 'REVOKED') reasons.push('Partner is revoked')
-  if (input.partner?.credentialStatus === 'revoked' || input.partner?.credentialStatus === 'expired') {
-    reasons.push('Partner credential is revoked or expired')
-  }
-  if (input.partner?.trustReview.controlResults.runtimeCapability !== 'PASS') {
+  if (input.partner?.trustDecisionReason?.toLowerCase().includes('deprecated')) {
+    reasons.push('Capability is deprecated')
+  } else if (input.partner?.trustReview.controlResults.runtimeCapability !== 'PASS') {
     reasons.push('Runtime capability evidence is not approved')
+  }
+  if (input.partner?.credentialStatus === 'revoked') {
+    reasons.push('Partner credential is revoked')
+  }
+  if (input.partner?.credentialStatus === 'expired' || (input.partner?.credentialExpiresAt != null && input.partner.credentialExpiresAt <= Date.now())) {
+    reasons.push('Partner approval has expired')
+  }
+  if (input.partner?.trustReview.reviewedAt && Date.now() - input.partner.trustReview.reviewedAt > 7 * 24 * 60 * 60 * 1000) {
+    reasons.push('Stale approval review')
+  }
+  const absoluteAmountDeltaMicros = Math.abs(input.settlement.amountMicros - input.projectCostMicros)
+  if (input.projectCostMicros > 0 && absoluteAmountDeltaMicros > Math.max(150_000, input.projectCostMicros * 0.35)) {
+    reasons.push('Cost evidence mismatch')
+  }
+  if (input.latestCostTimestamp > 0 && input.settlement.disputedAt === null && input.latestCostTimestamp - input.settlement.updatedAt > 6 * 60 * 60 * 1000) {
+    reasons.push('Stale attribution')
   }
 
   const status: PartnerSettlementDraft['eligibilityStatus'] =
     reasons.length === 0 ? 'eligible' : reasons.some((reason) => reason.includes('revoked') || reason.includes('suspended')) ? 'blocked' : 'review_required'
   return { status, reasons }
+}
+
+function countReason(settlementDrafts: PartnerSettlementDraft[], reason: string): number {
+  return settlementDrafts.filter((draft) => draft.eligibilityReasons.includes(reason)).length
 }
 
 function buildTraceChain(input: {
@@ -465,6 +500,11 @@ function buildEmptySnapshot(
       eligibleSettlementCount: 0,
       reviewRequiredSettlementCount: 0,
       blockedSettlementCount: 0,
+      revokedSettlementCount: 0,
+      deprecatedCapabilitySettlementCount: 0,
+      costEvidenceMismatchCount: 0,
+      staleAttributionSettlementCount: 0,
+      expiredApprovalCount: 0,
     },
     settlementDrafts: [],
     reputationSignals: [],

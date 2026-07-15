@@ -123,6 +123,11 @@ describe('/v9/settlement page', () => {
         eligibleSettlementCount: 1,
         reviewRequiredSettlementCount: 0,
         blockedSettlementCount: 0,
+        revokedSettlementCount: 0,
+        deprecatedCapabilitySettlementCount: 0,
+        costEvidenceMismatchCount: 0,
+        staleAttributionSettlementCount: 0,
+        expiredApprovalCount: 0,
       },
       settlementDrafts: [
         {
@@ -215,6 +220,7 @@ describe('/v9/settlement page', () => {
     expect(html).toContain('Lifecycle feedback')
     expect(html).toContain('Partner One')
     expect(html).toContain('Evidence-backed settlement rationale')
+    expect(html).toContain('Reputation and renewal exception states')
     expect(service.getPartnerSettlementSnapshot).toHaveBeenCalled()
   })
 })

@@ -18,12 +18,22 @@ const disputedPartnerName = 'Partner Disputed'
 const suspendedPartnerName = 'Partner Suspended'
 const capabilityPartnerName = 'Partner Capability Gap'
 const gapPartnerName = 'Partner Missing Cost Lineage'
+const revokedPartnerName = 'Partner Revoked'
+const deprecatedPartnerName = 'Partner Deprecated'
+const mismatchPartnerName = 'Partner Cost Mismatch'
+const stalePartnerName = 'Partner Stale Attribution'
+const expiredPartnerName = 'Partner Expired Approval'
 
 let eligiblePartnerId = ''
 let disputedPartnerId = ''
 let suspendedPartnerId = ''
 let capabilityPartnerId = ''
 let gapPartnerId = ''
+let revokedPartnerId = ''
+let deprecatedPartnerId = ''
+let mismatchPartnerId = ''
+let stalePartnerId = ''
+let expiredPartnerId = ''
 
 test.describe('V9 partner settlement first POC', () => {
   test.beforeAll(async () => {
@@ -145,6 +155,130 @@ test.describe('V9 partner settlement first POC', () => {
         disputedAt: null,
       },
     })
+
+    revokedPartnerId = await seedPartner({
+      name: revokedPartnerName,
+      trustDomainId,
+      projectId: PROJECT_WITH_COSTS,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp5_revoked',
+        projectId: PROJECT_WITH_COSTS,
+        partnerName: revokedPartnerName,
+        status: 'draft',
+        evidenceRef: 'settlement:e2e:revoked',
+        usageUnits: 5,
+        amountMicros: 260000,
+        disputedAt: null,
+      },
+    })
+    await revokePartner(revokedPartnerId)
+
+    deprecatedPartnerId = await seedPartner({
+      name: deprecatedPartnerName,
+      trustDomainId,
+      projectId: PROJECT_WITH_COSTS,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp5_deprecated',
+        projectId: PROJECT_WITH_COSTS,
+        partnerName: deprecatedPartnerName,
+        status: 'draft',
+        evidenceRef: 'settlement:e2e:deprecated',
+        usageUnits: 4,
+        amountMicros: 280000,
+        disputedAt: null,
+      },
+    })
+    await markPartnerDeprecated(deprecatedPartnerId)
+
+    mismatchPartnerId = await seedPartner({
+      name: mismatchPartnerName,
+      trustDomainId,
+      projectId: PROJECT_WITH_COSTS,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp5_mismatch',
+        projectId: PROJECT_WITH_COSTS,
+        partnerName: mismatchPartnerName,
+        status: 'draft',
+        evidenceRef: 'settlement:e2e:cost-mismatch',
+        usageUnits: 8,
+        amountMicros: 900000,
+        disputedAt: null,
+      },
+    })
+
+    stalePartnerId = await seedPartner({
+      name: stalePartnerName,
+      trustDomainId,
+      projectId: PROJECT_WITH_COSTS,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp5_stale',
+        projectId: PROJECT_WITH_COSTS,
+        partnerName: stalePartnerName,
+        status: 'draft',
+        evidenceRef: 'settlement:e2e:stale-attribution',
+        usageUnits: 6,
+        amountMicros: 340000,
+        disputedAt: null,
+      },
+    })
+    await makeSettlementStale('settlement_wp5_stale')
+
+    expiredPartnerId = await seedPartner({
+      name: expiredPartnerName,
+      trustDomainId,
+      projectId: PROJECT_WITH_COSTS,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp5_expired',
+        projectId: PROJECT_WITH_COSTS,
+        partnerName: expiredPartnerName,
+        status: 'draft',
+        evidenceRef: 'settlement:e2e:expired-approval',
+        usageUnits: 7,
+        amountMicros: 310000,
+        disputedAt: null,
+      },
+    })
+    await expirePartnerCredential(expiredPartnerId)
   })
 
   test('shows evidence-backed settlement traces and explicit blockers', async ({ page }) => {
@@ -200,6 +334,11 @@ test.describe('V9 partner settlement first POC', () => {
         eligibleSettlementCount: number
         reviewRequiredSettlementCount: number
         blockedSettlementCount: number
+        revokedSettlementCount: number
+        deprecatedCapabilitySettlementCount: number
+        costEvidenceMismatchCount: number
+        staleAttributionSettlementCount: number
+        expiredApprovalCount: number
       }
       settlementDrafts: Array<{ partnerName: string; settlementStatus: string; eligibilityStatus: string }>
       reputationSignals: Array<{ signal: string }>
@@ -212,10 +351,41 @@ test.describe('V9 partner settlement first POC', () => {
     expect(body.summary.eligibleSettlementCount).toBeGreaterThanOrEqual(1)
     expect(body.summary.reviewRequiredSettlementCount).toBeGreaterThanOrEqual(1)
     expect(body.summary.blockedSettlementCount).toBeGreaterThanOrEqual(1)
+    expect(body.summary.revokedSettlementCount).toBeGreaterThanOrEqual(1)
+    expect(body.summary.deprecatedCapabilitySettlementCount).toBeGreaterThanOrEqual(1)
+    expect(body.summary.costEvidenceMismatchCount).toBeGreaterThanOrEqual(1)
+    expect(body.summary.staleAttributionSettlementCount).toBeGreaterThanOrEqual(1)
+    expect(body.summary.expiredApprovalCount).toBeGreaterThanOrEqual(1)
     expect(body.settlementDrafts.some((draft) => draft.partnerName === eligiblePartnerName && draft.eligibilityStatus === 'eligible')).toBe(true)
     expect(body.settlementDrafts.some((draft) => draft.partnerName === disputedPartnerName && draft.eligibilityStatus !== 'eligible')).toBe(true)
     expect(body.reputationSignals.some((signal) => signal.signal === 'positive' || signal.signal === 'watch' || signal.signal === 'negative')).toBe(true)
     expect(body.renewalSignals.some((signal) => signal.signal === 'renew' || signal.signal === 'monitor' || signal.signal === 'block')).toBe(true)
+
+    await page.goto(
+      `/v9/settlement?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_WITH_COSTS}&partnerId=${encodeURIComponent(revokedPartnerId)}&settlementDraftId=settlement_wp5_revoked&reputationSignalId=reputation:${revokedPartnerId}&renewalSignalId=renewal:${revokedPartnerId}&v8Commercialization=true&v8Federation=true&v9PartnerSettlement=true`,
+    )
+    await expect(page.getByText('Partner is revoked', { exact: true })).toBeVisible()
+    await expect(page.getByText('Partner credential is revoked', { exact: true })).toBeVisible()
+
+    await page.goto(
+      `/v9/settlement?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_WITH_COSTS}&partnerId=${encodeURIComponent(deprecatedPartnerId)}&settlementDraftId=settlement_wp5_deprecated&v8Commercialization=true&v8Federation=true&v9PartnerSettlement=true`,
+    )
+    await expect(page.getByText('Capability is deprecated', { exact: true })).toBeVisible()
+
+    await page.goto(
+      `/v9/settlement?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_WITH_COSTS}&partnerId=${encodeURIComponent(mismatchPartnerId)}&settlementDraftId=settlement_wp5_mismatch&v8Commercialization=true&v8Federation=true&v9PartnerSettlement=true`,
+    )
+    await expect(page.getByText('Cost evidence mismatch', { exact: true })).toBeVisible()
+
+    await page.goto(
+      `/v9/settlement?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_WITH_COSTS}&partnerId=${encodeURIComponent(stalePartnerId)}&settlementDraftId=settlement_wp5_stale&v8Commercialization=true&v8Federation=true&v9PartnerSettlement=true`,
+    )
+    await expect(page.getByText('Stale attribution', { exact: true })).toBeVisible()
+
+    await page.goto(
+      `/v9/settlement?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_WITH_COSTS}&partnerId=${encodeURIComponent(expiredPartnerId)}&settlementDraftId=settlement_wp5_expired&v8Commercialization=true&v8Federation=true&v9PartnerSettlement=true`,
+    )
+    await expect(page.getByText('Partner approval has expired', { exact: true })).toBeVisible()
   })
 })
 
@@ -318,6 +488,8 @@ async function seedPartner(input: {
     amountMicros: number
     disputedAt: number | null
   }
+  credentialExpiresAt?: number
+  trustDecisionReason?: string
 }) {
   const { db, schema } = await loadDbModule()
   const response = await fetch(`${BASE}/api/v8/federation/partners`, {
@@ -383,7 +555,7 @@ async function seedPartner(input: {
       role: 'admin',
       credentialType: 'restricted',
       scopeHash: `${partnerId}-scope`,
-      expiresAt: Date.now() + 86_400_000,
+      expiresAt: input.credentialExpiresAt ?? Date.now() + 86_400_000,
     },
     'POST',
     { 'x-org-id': ORGANIZATION_ID, 'x-org-role': 'admin' },
@@ -417,6 +589,13 @@ async function seedPartner(input: {
     updatedAt: Date.now() - 500,
   }).run()
 
+  if (input.trustDecisionReason) {
+    await db.update(schema.federationPartners).set({
+      trustDecisionReason: input.trustDecisionReason,
+      updatedAt: Date.now(),
+    }).where(eq(schema.federationPartners.id, partnerId)).run()
+  }
+
   return partnerId
 }
 
@@ -432,6 +611,48 @@ async function suspendPartner(partnerId: string) {
     status: 'suspended',
     updatedAt: now,
   }).where(eq(schema.federationCredentials.partnerId, partnerId)).run()
+}
+
+async function revokePartner(partnerId: string) {
+  const { db, schema } = await loadDbModule()
+  const now = Date.now()
+  await db.update(schema.federationPartners).set({
+    status: 'REVOKED',
+    revokedAt: now,
+    updatedAt: now,
+  }).where(eq(schema.federationPartners.id, partnerId)).run()
+  await db.update(schema.federationCredentials).set({
+    status: 'revoked',
+    revokedAt: now,
+    updatedAt: now,
+  }).where(eq(schema.federationCredentials.partnerId, partnerId)).run()
+}
+
+async function markPartnerDeprecated(partnerId: string) {
+  const { db, schema } = await loadDbModule()
+  await db.update(schema.federationPartners).set({
+    trustDecisionReason: 'Capability version deprecated',
+    trustDecision: 'WARN',
+    updatedAt: Date.now(),
+  }).where(eq(schema.federationPartners.id, partnerId)).run()
+}
+
+async function expirePartnerCredential(partnerId: string) {
+  const { db, schema } = await loadDbModule()
+  const now = Date.now()
+  await db.update(schema.federationCredentials).set({
+    status: 'expired',
+    expiresAt: now - 1000,
+    updatedAt: now,
+  }).where(eq(schema.federationCredentials.partnerId, partnerId)).run()
+}
+
+async function makeSettlementStale(settlementId: string) {
+  const { db, schema } = await loadDbModule()
+  const now = Date.now()
+  await db.update(schema.settlementRecords).set({
+    updatedAt: now - 5 * 24 * 60 * 60 * 1000,
+  }).where(eq(schema.settlementRecords.id, settlementId)).run()
 }
 
 async function resolveAgentId() {

@@ -140,6 +140,7 @@ export default async function V9SettlementPage({
           { label: 'Reputation signals', value: String(snapshot.summary.reputationSignalCount), hint: 'partner signals' },
           { label: 'Renewal signals', value: String(snapshot.summary.renewalSignalCount), hint: 'lifecycle signals' },
           { label: 'Eligible drafts', value: String(snapshot.summary.eligibleSettlementCount), hint: 'settlement-ready' },
+          { label: 'Blocked drafts', value: String(snapshot.summary.blockedSettlementCount), hint: 'review boundary' },
         ]}
         sideTitle="Scope"
         sideItems={[
@@ -385,6 +386,20 @@ export default async function V9SettlementPage({
           </Card>
         </div>
       </V8SectionPanel>
+
+      <V8SectionPanel
+        kicker="Beta"
+        title="Reputation and renewal exception states"
+        summary="The beta follow-up keeps eligibility, reputation, and renewal linked while surfacing the explicit exception states that suppress a clean commercial pass."
+      >
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+          <MetricTile label="Revoked" value={String(snapshot.summary.revokedSettlementCount)} hint="partner revoked" />
+          <MetricTile label="Deprecated" value={String(snapshot.summary.deprecatedCapabilitySettlementCount)} hint="capability review" />
+          <MetricTile label="Mismatch" value={String(snapshot.summary.costEvidenceMismatchCount)} hint="cost evidence" />
+          <MetricTile label="Stale" value={String(snapshot.summary.staleAttributionSettlementCount)} hint="attribution age" />
+          <MetricTile label="Expired" value={String(snapshot.summary.expiredApprovalCount)} hint="approval window" />
+        </div>
+      </V8SectionPanel>
     </V8Shell>
   )
 }
@@ -576,6 +591,18 @@ function DetailCard({
             <span className="text-slate-400">{label}:</span> {value}
           </div>
         ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+function MetricTile({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <Card className="border-white/10 bg-white/5 text-slate-50">
+      <CardContent className="space-y-2 p-5">
+        <div className="text-[11px] uppercase tracking-[0.24em] text-slate-400">{label}</div>
+        <div className="text-2xl font-semibold text-white">{value}</div>
+        <div className="text-sm text-slate-300">{hint}</div>
       </CardContent>
     </Card>
   )

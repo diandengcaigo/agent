@@ -33,6 +33,15 @@
 - [x] Exercise missing lineage, disputed usage, suspended partner, and capability-gap cases.
 - [x] Add Playwright coverage for the evidence-backed settlement POC flow.
 
+## Beta follow-up evidence
+
+- [x] Project reputation signals from partner trust and lifecycle state.
+- [x] Project renewal signals from credential and lifecycle state.
+- [x] Surface partner lifecycle feedback alongside the settlement review lane.
+- [x] Exercise revoked partner, capability deprecation, cost mismatch, stale attribution, and expired approval cases.
+- [x] Add UI and API error-state coverage for the beta follow-up flow.
+- [x] Add Playwright coverage for the beta follow-up flow.
+
 ## Deferred beyond WP5
 
 The following items are explicitly out of scope for the WP5 closeout and are
