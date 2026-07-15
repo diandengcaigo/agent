@@ -11,7 +11,7 @@ work packages.
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP3 IN PROGRESS |
+| V9 Implementation | ACTIVATED — WP3 COMPLETE |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -29,6 +29,9 @@ work packages.
 | WP3 First Slice | PASS |
 | WP3 First POC | PASS |
 | WP3 Beta Follow-up | PASS |
+| WP3 Validation | PASS |
+| WP3 Closeout | COMPLETE |
+| WP3 Merge | COMPLETE |
 
 ## Ledger entries
 

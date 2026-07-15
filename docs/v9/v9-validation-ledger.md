@@ -11,7 +11,7 @@ used to gate implementation planning and execution.
 |---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP3 IN PROGRESS |
+| V9 Implementation | ACTIVATED — WP3 COMPLETE |
 | develop/v9 | UPDATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 | WP2 First Slice | PASS |
@@ -24,6 +24,8 @@ used to gate implementation planning and execution.
 | WP3 First POC | PASS |
 | WP3 Beta Follow-up | PASS |
 | WP3 Validation | PASS |
+| WP3 Closeout | COMPLETE |
+| WP3 Merge | COMPLETE |
 
 ## Validation entries
 

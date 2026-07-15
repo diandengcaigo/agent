@@ -13,8 +13,8 @@
 | First POC | PASS |
 | Beta Follow-up | PASS |
 | Validation | PASS |
-| Closeout State | NOT YET DONE |
-| Merge State | NOT YET DONE |
+| Closeout State | COMPLETE |
+| Merge State | COMPLETE |
 | WP4 | NOT AUTHORIZED |
 
 ## Delivered scope
@@ -92,8 +92,11 @@ enough for the beta follow-up and closeout evidence.
 
 ## Closeout decision
 
-WP3 is ready to close once the merge into `develop/v9` is recorded and the
-post-merge validation baseline is confirmed.
+WP3 is closed after the merge into `develop/v9` and the post-merge validation
+baseline were confirmed.
+
+Merge commit: `f34b2680`
+Post-merge HEAD: `f34b2680`
 
 ## Merge readiness
 
@@ -101,13 +104,16 @@ post-merge validation baseline is confirmed.
 |---|---|
 | Feature branch validation | PASS |
 | Recovery follow-up validation | PASS |
-| Workspace | CLEAN before merge |
+| Workspace | CLEAN |
 | Merge target | `develop/v9` |
-| Merge commit | pending |
-| Post-merge HEAD | pending |
+| Merge commit | `f34b2680` |
+| Post-merge HEAD | `f34b2680` |
 
 ## Evidence
 
+- Feature commit `d42eae15`
+- Closeout commit `eeac2558`
+- Merge commit `f34b2680`
 - [WP3 scope intake](/E:/bitdance-agenthub/docs/v9/v9-wp3-scope-intake-record.md)
 - [WP3 OpenSpec validation](/E:/bitdance-agenthub/docs/v9/v9-wp3-openspec-validation.md)
 - [WP3 implementation readiness](/E:/bitdance-agenthub/docs/v9/v9-wp3-implementation-readiness-review.md)
