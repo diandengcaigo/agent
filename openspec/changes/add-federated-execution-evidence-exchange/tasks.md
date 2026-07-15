@@ -9,7 +9,8 @@
   display, and authorization gaps.
 - [ ] Record reuse rationale, license, maintenance risk, and ABI / Electron
   compatibility for any added dependency.
-- [ ] Confirm the canonical `/v9/federated-execution` route and API contract.
+- [ ] Confirm the canonical `/v9/executions` route and API contract, with
+  `/v9/federated-execution` retained as a compatibility alias.
 - [ ] Freeze execution request, evidence envelope, artifact return, and
   recovery boundary fields.
 - [ ] Document controlled approval, dispatch, recovery, and revocation
