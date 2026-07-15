@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { resetV8FeatureFlags } from '@/config/v8-features'
 import { resetV9FeatureFlags } from '@/config/v9-features'
+import type { CostBoundarySnapshot } from '@/server/v9/cost'
 
 const costMocks = vi.hoisted(() => ({
   getCostBoundarySnapshot: vi.fn(),
@@ -84,7 +85,7 @@ describe('/api/v9/cost route', () => {
     resetV8FeatureFlags()
     resetV9FeatureFlags()
 
-    costMocks.getCostBoundarySnapshot.mockResolvedValue({
+    const snapshot = {
       scope: { organizationId: 'org-enabled', role: 'admin' },
       query: 'usage',
       projects: [],
@@ -119,7 +120,9 @@ describe('/api/v9/cost route', () => {
         evidenceSources: [],
         lineageSources: [],
       },
-    } as any)
+    } as unknown as CostBoundarySnapshot
+
+    costMocks.getCostBoundarySnapshot.mockResolvedValue(snapshot)
 
     const response = await GET(
       new Request('http://localhost/api/v9/cost?orgId=org-enabled&q=usage', {
@@ -158,7 +161,7 @@ describe('/api/v9/cost route', () => {
     resetV8FeatureFlags()
     resetV9FeatureFlags()
 
-    costMocks.getCostBoundarySnapshot.mockResolvedValue({
+    const detailSnapshot = {
       scope: { organizationId: 'org-enabled', role: 'admin' },
       query: '',
       projects: [],
@@ -214,7 +217,9 @@ describe('/api/v9/cost route', () => {
         evidenceSources: [],
         lineageSources: [],
       },
-    } as any)
+    } as unknown as CostBoundarySnapshot
+
+    costMocks.getCostBoundarySnapshot.mockResolvedValue(detailSnapshot)
 
     const response = await getUsageDetail(
       new Request('http://localhost/api/v9/cost/usage/usage:execution-1?orgId=org-enabled', {

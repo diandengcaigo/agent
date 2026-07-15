@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 
 import { resetV8FeatureFlags } from '@/config/v8-features'
 import { resetV9FeatureFlags } from '@/config/v9-features'
+import type { CostBoundarySnapshot } from '@/server/v9/cost'
 
 const serviceMocks = vi.hoisted(() => ({
   getCostBoundarySnapshot: vi.fn(),
@@ -93,7 +94,7 @@ describe('/v9/cost page', () => {
     resetV8FeatureFlags()
     resetV9FeatureFlags()
 
-    serviceMocks.getCostBoundarySnapshot.mockResolvedValue({
+    const snapshot = {
       scope: { organizationId: 'org-wp4', role: 'admin' },
       query: 'usage',
       projects: [
@@ -243,7 +244,9 @@ describe('/v9/cost page', () => {
         evidenceSources: [],
         lineageSources: [],
       },
-    } as any)
+    } as unknown as CostBoundarySnapshot
+
+    serviceMocks.getCostBoundarySnapshot.mockResolvedValue(snapshot)
 
     const element = await V9CostPage({ searchParams: Promise.resolve({ q: 'usage', projectId: 'project-1' }) })
     const html = renderToStaticMarkup(element)

@@ -243,7 +243,6 @@ export async function getFederatedExecutionSnapshot(
   )
   const taskById = new Map(taskRows.map((task) => [task.id, task]))
   const approvalByProjectTask = new Map(approvalRows.map((approval) => [`${approval.projectId}:${approval.taskId ?? ''}`, approval]))
-  const approvalById = new Map(approvalRows.map((approval) => [approval.id, approval]))
   const provenanceByArtifactId = new Map(provenanceRows.map((row) => [row.artifactId, row]))
   const eventsByTaskId = groupBy(eventRows, (row) => row.taskId)
   const artifactsByConversationId = groupBy(artifactRows, (artifact) => artifact.conversationId)

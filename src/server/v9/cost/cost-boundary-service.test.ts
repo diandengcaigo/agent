@@ -4,7 +4,7 @@ import { buildCostBoundarySnapshot } from './cost-boundary-service'
 
 describe('cost boundary service', () => {
   it('projects usage, budget, attribution, and lineage records from existing sources', () => {
-    const snapshot = buildCostBoundarySnapshot({
+    const snapshot = buildCostBoundarySnapshot(({
       scope: { organizationId: 'org-1', role: 'admin' },
       query: '',
       projects: [
@@ -253,7 +253,7 @@ describe('cost boundary service', () => {
         attributionId: 'attribution:cost-1',
         lineageId: 'lineage:usage:execution-1',
       },
-    } as any)
+    } as unknown as Parameters<typeof buildCostBoundarySnapshot>[0]))
 
     expect(snapshot.selectedProject?.project.id).toBe('project-1')
     expect(snapshot.usageEvents).toHaveLength(1)
@@ -279,7 +279,7 @@ describe('cost boundary service', () => {
   })
 
   it('marks measurement and dispute states for incomplete bindings', () => {
-    const snapshot = buildCostBoundarySnapshot({
+    const snapshot = buildCostBoundarySnapshot(({
       scope: { organizationId: 'org-1', role: 'admin' },
       query: '',
       projects: [
@@ -474,7 +474,7 @@ describe('cost boundary service', () => {
         attributionId: 'attribution:cost-1',
         lineageId: 'lineage:usage:execution-1',
       },
-    } as any)
+    } as unknown as Parameters<typeof buildCostBoundarySnapshot>[0]))
 
     expect(snapshot.usageEvents[0]?.measurementStatus).toBe('review_required')
     expect(snapshot.usageEvents[0]?.measurementIssues.length).toBeGreaterThan(0)
