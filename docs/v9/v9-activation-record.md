@@ -15,11 +15,11 @@
 | V9 OpenSpec Intake | COMPLETE |
 | WP1 Scope Intake | COMPLETE |
 | WP1 OpenSpec | CLOSED |
-| V9 Implementation | ACTIVATED — WP4 VALIDATION PASS |
+| V9 Implementation | ACTIVATED — WP4 CLOSEOUT COMPLETE |
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP4 Validation Complete / Closeout Ready |
+| Current Phase | WP5 Scope Intake Authorized |
 
 ## Activation baseline
 
@@ -67,7 +67,8 @@
   closeout, and merge are complete.
 - WP3 scope intake, OpenSpec validation, and implementation readiness are
   complete, but WP3 implementation is not started yet.
-- WP4 validation is complete and closeout is ready to start.
+- WP4 validation, closeout, and merge are complete.
+- WP5 scope intake is authorized, but WP5 OpenSpec has not been created.
 
 ## Notes
 

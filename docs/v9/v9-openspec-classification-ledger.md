@@ -84,7 +84,8 @@ future backlog, or historical duplicate groups before any V9 branch is created.
 - The cost boundary projection must remain read-first, org-scoped,
   no-new-runtime, and reuse-first.
 - Settlement, reputation, and payment behavior remain outside WP4.
-- WP4 final validation is complete and closeout is ready to start.
+- WP4 final validation, closeout, and merge are complete.
+- WP5 scope intake is authorized, but the WP5 OpenSpec has not been created.
 
 ## WP1 notes
 

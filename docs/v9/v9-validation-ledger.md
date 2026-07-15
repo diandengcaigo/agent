@@ -11,7 +11,7 @@ used to gate implementation planning and execution.
 |---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP4 VALIDATION PASS |
+| V9 Implementation | ACTIVATED — WP4 CLOSEOUT COMPLETE |
 | develop/v9 | UPDATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 | WP2 First Slice | PASS |
@@ -33,8 +33,11 @@ used to gate implementation planning and execution.
 | WP4 First POC | PASS |
 | WP4 Beta Follow-up | PASS |
 | WP4 Validation | PASS |
-| WP4 Closeout | READY TO START |
-| WP4 Merge | NOT STARTED |
+| WP4 Closeout | COMPLETE |
+| WP4 Merge | COMPLETE |
+| WP5 Scope Intake | AUTHORIZED |
+| WP5 OpenSpec | NOT CREATED |
+| WP5 Implementation | NOT STARTED |
 | WP4 Scope Intake | COMPLETE |
 | WP4 OpenSpec Validation | PASS |
 | WP4 Implementation Readiness | APPROVED |
@@ -95,6 +98,7 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-023 | WP3 beta follow-up typecheck and production build pass after the recovery / replay expansion | PASS | `corepack pnpm typecheck`, `corepack pnpm build` | [`docs/v9/v9-wp3-beta-follow-up-review.md`](./v9-wp3-beta-follow-up-review.md) |
 | VL-024 | WP3 beta follow-up Playwright main-path validation passes with recovery checkpoint coverage | PASS | `corepack pnpm playwright test e2e/v9-federated-execution.spec.ts --project=chromium` | [`docs/v9/v9-wp3-beta-follow-up-review.md`](./v9/v9-wp3-beta-follow-up-review.md) |
 | VL-025 | WP4 final validation covers deterministic execution-to-usage binding, attribution, budgets, lineage, isolation, RBAC, duplicate gates, and failure states | PASS | `corepack pnpm sqlite:ensure:node`, `corepack pnpm typecheck`, `corepack pnpm lint`, `corepack pnpm vitest run src/server/v9/cost/cost-boundary-service.test.ts src/app/api/v9/cost/route.test.ts src/app/v9/cost/page.test.ts`, `corepack pnpm electron:rebuild`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-cost-boundary-poc.spec.ts --project=chromium`, `git diff --check`, `git status` | [`docs/v9/v9-wp4-validation.md`](./v9-wp4-validation.md) |
+| VL-026 | WP4 post-merge verification passes on `develop/v9` after closeout and merge completion | PASS | `corepack pnpm typecheck`, `corepack pnpm lint`, `corepack pnpm vitest run src/server/v9/cost/cost-boundary-service.test.ts src/app/api/v9/cost/route.test.ts src/app/v9/cost/page.test.ts`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-cost-boundary-poc.spec.ts --project=chromium`, `git diff --check`, `git status` | [`docs/v9/v9-wp4-closeout.md`](./v9-wp4-closeout.md) |
 
 ## Closure rule
 
