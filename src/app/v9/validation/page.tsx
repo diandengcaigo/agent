@@ -183,6 +183,9 @@ export default async function V9ValidationPage({
   } catch {
     return renderValidationFailurePage({ organizationId: organizationIdResolved, role: roleResolved })
   }
+  const detailBaseHref = snapshot.selectedValidationRecord
+    ? `/v9/validation/${encodeURIComponent(snapshot.selectedValidationRecord.id)}?orgId=${encodeURIComponent(organizationIdResolved)}&role=${encodeURIComponent(roleResolved)}&projectId=${encodeURIComponent(snapshot.selectedProject?.project.id ?? '')}`
+    : `/v9/validation?orgId=${encodeURIComponent(organizationIdResolved)}&role=${encodeURIComponent(roleResolved)}`
 
   return (
     <V8Shell>
@@ -193,8 +196,8 @@ export default async function V9ValidationPage({
         summary="A read-first org-scoped projection of validation records, partner feedback, capability adoption signals, execution evidence review, cost / usage feedback, renewal signals, and network operations summaries. It reuses V8 federation, V8 commercialization, WP3 execution evidence, WP4 cost attribution, and WP5 settlement / reputation / renewal sources without creating a new runtime or marketplace path."
         primaryHref="/docs/v9/v9-wp6-scope-intake-record"
         primaryLabel="Open scope intake"
-        secondaryHref="/v9/settlement"
-        secondaryLabel="Open settlement source"
+        secondaryHref={detailBaseHref}
+        secondaryLabel="Open detail path"
         metrics={[
           { label: 'Validation records', value: String(snapshot.summary.validationRecordCount), hint: 'projected records' },
           { label: 'Ready', value: String(snapshot.summary.readyValidationCount), hint: 'validation-ready' },
@@ -294,6 +297,7 @@ export default async function V9ValidationPage({
                   <ValidationRecordCard
                     key={record.id}
                     record={record}
+                    detailHref={`/v9/validation/${encodeURIComponent(record.id)}?orgId=${encodeURIComponent(organizationIdResolved)}&role=${encodeURIComponent(roleResolved)}&projectId=${encodeURIComponent(snapshot.selectedProject?.project.id ?? '')}`}
                     selected={snapshot.selectedValidationRecord?.id === record.id}
                   />
                 ))
@@ -382,6 +386,7 @@ export default async function V9ValidationPage({
               ['Project', snapshot.selectedValidationRecord.projectName],
               ['Partner', snapshot.selectedValidationRecord.partnerName],
               ['Validation state', snapshot.selectedValidationRecord.validationState],
+              ['Exception state', snapshot.selectedValidationRecord.exceptionState],
               ['Adoption signal', snapshot.selectedValidationRecord.capabilityAdoptionSignal],
               ['Evidence review', snapshot.selectedValidationRecord.evidenceReviewStatus],
               ['Cost / usage', snapshot.selectedValidationRecord.costUsageStatus],
@@ -424,12 +429,44 @@ export default async function V9ValidationPage({
           <MetricTile label="Blocked" value={String(snapshot.summary.blockedValidationCount)} hint="hard blockers" />
         </div>
       </V8SectionPanel>
+
+      <V8SectionPanel
+        kicker="Lifecycle"
+        title="Validation lifecycle and exception state"
+        summary="The POC keeps the customer validation lifecycle explicit so the selected record can be reopened as a stable detail path."
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <DetailCard
+            title="Lifecycle detail"
+            badge={snapshot.selectedValidationRecord?.exceptionState ?? 'none'}
+            rows={snapshot.selectedValidationRecord ? [
+              ['Detail path', detailBaseHref],
+              ['Lifecycle', snapshot.selectedValidationRecord.validationState],
+              ['Exception', snapshot.selectedValidationRecord.exceptionState],
+              ['Partner feedback', snapshot.selectedValidationRecord.partnerFeedbackStatus],
+              ['Evidence review', snapshot.selectedValidationRecord.evidenceReviewStatus],
+              ['Network ops', snapshot.selectedValidationRecord.networkOperationsStatus],
+            ] : [['Status', 'No validation record selected']]}
+          />
+          <DetailCard
+            title="Cross-org visibility"
+            badge="org-scoped"
+            rows={[
+              ['Organization', organizationIdResolved],
+              ['Role', roleResolved],
+              ['Detail gate', 'header and query values must match'],
+              ['Marketplace', 'off'],
+            ]}
+          />
+        </div>
+      </V8SectionPanel>
     </V8Shell>
   )
 }
 
 function ValidationRecordCard({
   record,
+  detailHref,
   selected,
 }: {
   record: {
@@ -437,6 +474,7 @@ function ValidationRecordCard({
     projectName: string
     partnerName: string
     validationState: string
+    exceptionState: string
     partnerFeedbackStatus: string
     capabilityAdoptionSignal: string
     evidenceReviewStatus: string
@@ -447,6 +485,7 @@ function ValidationRecordCard({
     summary: string
     updatedAt: number
   }
+  detailHref: string
   selected: boolean
 }) {
   return (
@@ -461,6 +500,7 @@ function ValidationRecordCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-2 text-sm text-slate-300">
+        <div>Exception: {record.exceptionState}</div>
         <div>Project: {record.projectName}</div>
         <div>Partner feedback: {record.partnerFeedbackStatus}</div>
         <div>Adoption: {record.capabilityAdoptionSignal}</div>
@@ -468,6 +508,14 @@ function ValidationRecordCard({
         <div>Cost / usage: {record.costUsageStatus}</div>
         <div>Renewal: {record.renewalSignal}</div>
         <div>Network ops: {record.networkOperationsStatus}</div>
+        <div className="pt-2">
+          <Link
+            href={detailHref}
+            className="inline-flex rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs font-medium text-white transition hover:bg-white/15"
+          >
+            Open detail path
+          </Link>
+        </div>
         <div>Reasons: {record.reasons.length > 0 ? record.reasons.join('; ') : 'none'}</div>
         <div>Updated: {formatDate(record.updatedAt)}</div>
       </CardContent>
@@ -557,6 +605,7 @@ function EvidenceReviewCard({
     id: string
     partnerName: string
     reviewStatus: string
+    exceptionState: string
     evidenceRef: string
     lineageRef: string
     executionEvidenceRef: string
@@ -580,6 +629,7 @@ function EvidenceReviewCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-2 text-sm text-slate-300">
+        <div>Exception: {review.exceptionState}</div>
         <div>Evidence ref: {review.evidenceRef}</div>
         <div>Lineage ref: {review.lineageRef}</div>
         <div>Execution evidence: {review.executionEvidenceRef}</div>

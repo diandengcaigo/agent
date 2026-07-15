@@ -30,9 +30,9 @@
 - [x] Project partner onboarding and capability adoption feedback without
   introducing a runtime.
 - [x] Distinguish review_required, blocked, and ready validation states.
-- [ ] Exercise missing lineage, disputed usage, suspended partner, and
+- [x] Exercise missing lineage, disputed usage, suspended partner, and
   capability-gap cases.
-- [ ] Add Playwright coverage for the evidence-backed validation flow.
+- [x] Add Playwright coverage for the evidence-backed validation flow.
 
 ## Network operations follow-up
 

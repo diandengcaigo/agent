@@ -5,6 +5,15 @@ import { getFederatedExecutionSnapshot, type FederatedExecutionSnapshot } from '
 import { listProjectWorkspaceItems, type ProjectWorkspaceListItem } from '@/server/project-workspace'
 
 export type CustomerValidationRole = 'viewer' | 'member' | 'admin' | 'owner'
+export type CustomerValidationExceptionState =
+  | 'none'
+  | 'rejected_validation'
+  | 'stale_evidence'
+  | 'revoked_partner'
+  | 'capability_unavailable'
+  | 'disputed_usage'
+  | 'suspended_partner'
+  | 'missing_lineage'
 
 export interface CustomerValidationScope {
   organizationId: string
@@ -30,6 +39,7 @@ export interface CustomerValidationRecord {
   partnerFeedbackStatus: string
   capabilityAdoptionSignal: 'adopted' | 'watch' | 'blocked'
   evidenceReviewStatus: 'traceable' | 'review_required' | 'blocked'
+  exceptionState: CustomerValidationExceptionState
   costUsageStatus: 'aligned' | 'review_required' | 'blocked'
   renewalSignal: 'renew' | 'monitor' | 'block'
   networkOperationsStatus: 'healthy' | 'watch' | 'blocked'
@@ -70,6 +80,7 @@ export interface CustomerEvidenceReview {
   partnerId: string | null
   partnerName: string
   reviewStatus: 'traceable' | 'review_required' | 'blocked'
+  exceptionState: CustomerValidationExceptionState
   evidenceRef: string
   lineageRef: string
   executionEvidenceRef: string
@@ -243,6 +254,7 @@ function buildValidationRecords(input: {
       : reasons.length > 0
         ? 'review_required'
         : 'ready'
+    const exceptionState = deriveValidationExceptionState(partner, settlement, validationState, reasons, partnerExecutionEvidenceCount)
     const capabilityAdoptionSignal = deriveAdoptionSignal(validationState, partner, partnerExecutionEvidenceCount, settlement)
     const evidenceReviewStatus = deriveEvidenceReviewStatus(validationState, settlement, partnerExecutionEvidenceCount)
     const costUsageStatus = deriveCostUsageStatus(validationState, settlement, input.commercialization.costs.summary.totalCostMicros)
@@ -265,6 +277,7 @@ function buildValidationRecords(input: {
       partnerFeedbackStatus: partner.status,
       capabilityAdoptionSignal,
       evidenceReviewStatus,
+      exceptionState,
       costUsageStatus,
       renewalSignal,
       networkOperationsStatus,
@@ -352,6 +365,7 @@ function buildEvidenceReviews(
         : record.validationState === 'review_required'
           ? 'review_required'
           : 'traceable',
+      exceptionState: record.exceptionState,
       evidenceRef: record.evidenceRef,
       lineageRef: record.lineageRef,
       executionEvidenceRef,
@@ -486,6 +500,23 @@ function deriveCostUsageStatus(
   if (!settlement || totalCostMicros === 0) return 'review_required'
   if (settlement.amountMicros === 0) return 'review_required'
   return 'aligned'
+}
+
+function deriveValidationExceptionState(
+  partner: FederationPartnerView,
+  settlement: Awaited<ReturnType<typeof getCommercializationView>>['settlements'][number] | null,
+  validationState: CustomerValidationRecord['validationState'],
+  reasons: string[],
+  executionEvidenceCount: number,
+): CustomerValidationExceptionState {
+  if (partner.status === 'REVOKED' || partner.credentialStatus === 'revoked') return 'revoked_partner'
+  if (partner.status === 'SUSPENDED' || partner.credentialStatus === 'expired') return 'suspended_partner'
+  if (partner.evidenceCount === 0 || partner.trustDecision === 'FAIL') return 'capability_unavailable'
+  if (settlement?.status === 'disputed') return 'disputed_usage'
+  if (settlement?.updatedAt && Date.now() - settlement.updatedAt > 7 * 24 * 60 * 60 * 1000) return 'stale_evidence'
+  if (settlement === null || settlement.evidenceRef === null || executionEvidenceCount === 0) return 'missing_lineage'
+  if (validationState === 'blocked' || reasons.length > 0) return 'rejected_validation'
+  return 'none'
 }
 
 function deriveRenewalSignal(

@@ -10,6 +10,13 @@ const ORGANIZATION_ID = 'org-wp6'
 const PROJECT_ID = 'proj_wp6_validation'
 const CONVERSATION_ID = 'conv_wp6_validation'
 const TRUST_DOMAIN_NAME = 'WP6 validation trust domain'
+let readyValidationRecordId = 'validation:partner-ready'
+let revokedValidationRecordId = 'validation:partner-revoked'
+let staleValidationRecordId = 'validation:partner-stale'
+let unavailableValidationRecordId = 'validation:partner-unavailable'
+let suspendedValidationRecordId = 'validation:partner-suspended'
+let disputedValidationRecordId = 'validation:partner-disputed'
+let missingLineageValidationRecordId = 'validation:partner-missing-lineage'
 
 test.describe('V9 customer validation first slice', () => {
   test.beforeAll(async () => {
@@ -17,7 +24,7 @@ test.describe('V9 customer validation first slice', () => {
     await seedProject(PROJECT_ID, CONVERSATION_ID, 'WP6 Validation Project')
     const trustDomainId = await seedTrustDomain()
 
-    const partnerId = await seedPartner({
+    const readyPartnerId = await seedPartner({
       name: 'Partner Validation Ready',
       trustDomainId,
       projectId: PROJECT_ID,
@@ -42,7 +49,7 @@ test.describe('V9 customer validation first slice', () => {
     })
 
     await postJson(
-      `/api/v8/federation/partners/${encodeURIComponent(partnerId)}/boundary`,
+      `/api/v8/federation/partners/${encodeURIComponent(readyPartnerId)}/boundary`,
       {
         organizationId: ORGANIZATION_ID,
         role: 'admin',
@@ -57,6 +64,172 @@ test.describe('V9 customer validation first slice', () => {
       'POST',
       { 'x-org-id': ORGANIZATION_ID, 'x-org-role': 'admin' },
     )
+
+    const revokedPartnerId = await seedPartner({
+      name: 'Partner Validation Revoked',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_revoked',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Revoked',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:revoked',
+        usageUnits: 8,
+        amountMicros: 380000,
+        disputedAt: null,
+      },
+    })
+    await postJson(
+      `/api/v8/federation/partners/${encodeURIComponent(revokedPartnerId)}/revoke`,
+      {
+        organizationId: ORGANIZATION_ID,
+        role: 'admin',
+      },
+      'POST',
+      { 'x-org-id': ORGANIZATION_ID, 'x-org-role': 'admin' },
+    )
+
+    const stalePartnerId = await seedPartner({
+      name: 'Partner Validation Stale',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_stale',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Stale',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:stale',
+        usageUnits: 6,
+        amountMicros: 310000,
+        disputedAt: null,
+      },
+    })
+    await markSettlementStale('settlement_wp6_stale')
+
+    const unavailablePartnerId = await seedPartner({
+      name: 'Partner Validation Unavailable',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [],
+      settlement: {
+        id: 'settlement_wp6_unavailable',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Unavailable',
+        status: 'draft',
+        evidenceRef: null,
+        usageUnits: 0,
+        amountMicros: 0,
+        disputedAt: null,
+      },
+    })
+
+    const suspendedPartnerId = await seedPartner({
+      name: 'Partner Validation Suspended',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_suspended',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Suspended',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:suspended',
+        usageUnits: 7,
+        amountMicros: 340000,
+        disputedAt: null,
+      },
+    })
+    await postJson(
+      `/api/v8/federation/partners/${encodeURIComponent(suspendedPartnerId)}/suspend`,
+      {
+        organizationId: ORGANIZATION_ID,
+        role: 'admin',
+      },
+      'POST',
+      { 'x-org-id': ORGANIZATION_ID, 'x-org-role': 'admin' },
+    )
+
+    const disputedPartnerId = await seedPartner({
+      name: 'Partner Validation Disputed',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_disputed',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Disputed',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:disputed',
+        usageUnits: 4,
+        amountMicros: 180000,
+        disputedAt: null,
+      },
+    })
+    await markSettlementDisputed('settlement_wp6_disputed')
+
+    const missingLineagePartnerId = await seedPartner({
+      name: 'Partner Validation Missing Lineage',
+      trustDomainId,
+      projectId: PROJECT_ID,
+      evidenceTypes: [
+        'IDENTITY',
+        'SECURITY_PROFILE',
+        'DATA_HANDLING',
+        'RUNTIME_CAPABILITY',
+        'CONTACT',
+        'INCIDENT_RESPONSE',
+      ],
+      settlement: {
+        id: 'settlement_wp6_missing_lineage',
+        projectId: PROJECT_ID,
+        partnerName: 'Partner Validation Missing Lineage',
+        status: 'draft',
+        evidenceRef: 'validation:e2e:missing-lineage',
+        usageUnits: 3,
+        amountMicros: 120000,
+        disputedAt: null,
+      },
+    })
+    await markSettlementMissingLineage('settlement_wp6_missing_lineage')
+
+    readyValidationRecordId = `validation:${readyPartnerId}`
+    revokedValidationRecordId = `validation:${revokedPartnerId}`
+    staleValidationRecordId = `validation:${stalePartnerId}`
+    unavailableValidationRecordId = `validation:${unavailablePartnerId}`
+    suspendedValidationRecordId = `validation:${suspendedPartnerId}`
+    disputedValidationRecordId = `validation:${disputedPartnerId}`
+    missingLineageValidationRecordId = `validation:${missingLineagePartnerId}`
   })
 
   test('shows the validation projection and network operations summary', async ({ page }) => {
@@ -73,6 +246,34 @@ test.describe('V9 customer validation first slice', () => {
     await expect(page.getByRole('tab', { name: 'Evidence review' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Network operations' })).toBeVisible()
     await expect(page.getByText('Project: WP6 Validation Project', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Exception: revoked_partner', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Exception: stale_evidence', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Exception: capability_unavailable', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Exception: suspended_partner', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Exception: disputed_usage', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Exception: missing_lineage', { exact: false }).first()).toBeVisible()
+
+    for (const [validationRecordId, exceptionState] of [
+      [readyValidationRecordId, 'none'],
+      [revokedValidationRecordId, 'revoked_partner'],
+      [staleValidationRecordId, 'stale_evidence'],
+      [unavailableValidationRecordId, 'capability_unavailable'],
+      [suspendedValidationRecordId, 'suspended_partner'],
+      [disputedValidationRecordId, 'disputed_usage'],
+      [missingLineageValidationRecordId, 'missing_lineage'],
+    ] as const) {
+      await page.goto(
+        `/v9/validation/${encodeURIComponent(validationRecordId)}?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_ID}&v8Commercialization=true&v8Federation=true&v9CustomerValidation=true`,
+      )
+      await expect(page.getByRole('heading', { name: /Customer Validation and Network Operations/i })).toBeVisible()
+      await expect(page.getByText('Validation lifecycle and exception state', { exact: false })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Open detail path' }).first()).toBeVisible()
+      if (exceptionState === 'none') {
+        await expect(page.getByText('Detail path', { exact: false }).first()).toBeVisible()
+      } else {
+        await expect(page.getByText(`Exception: ${exceptionState}`, { exact: false }).first()).toBeVisible()
+      }
+    }
 
     const apiResponse = await page.request.get(
       `/api/v9/validation?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_ID}&v8Commercialization=true&v8Federation=true&v9CustomerValidation=true`,
@@ -288,6 +489,40 @@ async function seedPartner(input: {
   }).run()
 
   return partnerId
+}
+
+async function markSettlementStale(settlementId: string) {
+  const { db, schema } = await loadDbModule()
+  await db
+    .update(schema.settlementRecords)
+    .set({ updatedAt: Date.now() - 9 * 24 * 60 * 60 * 1000 })
+    .where(eq(schema.settlementRecords.id, settlementId))
+    .run()
+}
+
+async function markSettlementDisputed(settlementId: string) {
+  const { db, schema } = await loadDbModule()
+  await db
+    .update(schema.settlementRecords)
+    .set({
+      status: 'disputed',
+      disputedAt: Date.now(),
+      updatedAt: Date.now(),
+    })
+    .where(eq(schema.settlementRecords.id, settlementId))
+    .run()
+}
+
+async function markSettlementMissingLineage(settlementId: string) {
+  const { db, schema } = await loadDbModule()
+  await db
+    .update(schema.settlementRecords)
+    .set({
+      evidenceRef: null,
+      updatedAt: Date.now(),
+    })
+    .where(eq(schema.settlementRecords.id, settlementId))
+    .run()
 }
 
 async function resolveAgentId() {

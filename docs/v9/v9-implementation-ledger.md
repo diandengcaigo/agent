@@ -11,7 +11,7 @@ work packages.
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP6 FIRST SLICE PASS |
+| V9 Implementation | ACTIVATED — WP6 FIRST POC PASS |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -62,7 +62,7 @@ work packages.
 | WP6 Implementation Readiness | APPROVED |
 | WP6 Implementation | IN PROGRESS |
 | WP6 First Slice | PASS |
-| WP6 First POC | NOT YET PASS |
+| WP6 First POC | PASS |
 | WP6 Feature Branch | CREATED |
 
 ## Ledger entries
@@ -107,6 +107,7 @@ work packages.
 | IL-036 | WP6 | Complete scope intake, reuse audit, and scope freeze for customer validation and network operations | COMPLETE | [`docs/v9/v9-wp6-scope-intake-record.md`](./v9-wp6-scope-intake-record.md), [`docs/v9/v9-wp6-reuse-audit.md`](./v9-wp6-reuse-audit.md), [`docs/v9/v9-wp6-scope-freeze.md`](./v9-wp6-scope-freeze.md) | Scope intake, reuse audit, and frozen boundary records |
 | IL-037 | WP6 | Create the customer validation and network operations OpenSpec change | COMPLETE | [`openspec/changes/add-customer-validation-network-operations/proposal.md`](../openspec/changes/add-customer-validation-network-operations/proposal.md), [`openspec/changes/add-customer-validation-network-operations/design.md`](../openspec/changes/add-customer-validation-network-operations/design.md), [`openspec/changes/add-customer-validation-network-operations/tasks.md`](../openspec/changes/add-customer-validation-network-operations/tasks.md), [`openspec/changes/add-customer-validation-network-operations/specs/customer-validation-network-operations/spec.md`](../openspec/changes/add-customer-validation-network-operations/specs/customer-validation-network-operations/spec.md) | OpenSpec proposal, design, tasks, and spec |
 | IL-038 | WP6 | Validate the customer validation and network operations OpenSpec and approve implementation readiness | COMPLETE | [`docs/v9/v9-wp6-openspec-validation.md`](./v9-wp6-openspec-validation.md), [`docs/v9/v9-wp6-implementation-readiness-review.md`](./v9-wp6-implementation-readiness-review.md) | OpenSpec validation and readiness review |
+| IL-039 | WP6 | Deliver the customer validation first POC with lifecycle detail paths, partner feedback, capability adoption, evidence review completeness, deterministic exception states, and Playwright coverage | COMPLETE | [`docs/v9/v9-wp6-first-poc-review.md`](./v9-wp6-first-poc-review.md), [`src/app/api/v9/validation/[id]/route.ts`](../src/app/api/v9/validation/[id]/route.ts), [`src/app/v9/validation/[id]/page.tsx`](../src/app/v9/validation/[id]/page.tsx), [`e2e/v9-customer-validation.spec.ts`](../e2e/v9-customer-validation.spec.ts) | Read-only detail paths, exception projections, and POC coverage |
 
 ## Guardrails
 
