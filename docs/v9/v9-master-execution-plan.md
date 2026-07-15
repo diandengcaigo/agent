@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP5 Beta Follow-up In Progress` |
+| V9 Current Phase | `WP5 Validation Complete` |
 
 ## Working positioning
 
@@ -60,8 +60,8 @@
 - WP5 scope intake is complete, the WP5 OpenSpec is created and validated, and
   readiness is approved.
 - The WP5 activation gate record has been exercised, the first implementation
-  slice is complete, the first POC has passed, and the beta follow-up is now in
-  progress on the feature branch.
+  slice is complete, the first POC has passed, and the beta follow-up and
+  final validation are now complete on the feature branch.
 - The WP1 OpenSpec was scope-only during implementation and is now a closed first-POC record.
 
 ## Formal review boundary

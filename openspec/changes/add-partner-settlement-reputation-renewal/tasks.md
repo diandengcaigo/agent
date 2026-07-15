@@ -42,6 +42,16 @@
 - [x] Add UI and API error-state coverage for the beta follow-up flow.
 - [x] Add Playwright coverage for the beta follow-up flow.
 
+## Final validation evidence
+
+- [x] Confirm settlement draft lineage binding remains intact.
+- [x] Confirm cost attribution trace preservation.
+- [x] Confirm reputation and renewal evidence remain traceable.
+- [x] Confirm partner lifecycle transitions remain consistent.
+- [x] Confirm RBAC and organization isolation remain complete.
+- [x] Confirm all exception states remain deterministic.
+- [x] Confirm no real settlement execution was introduced.
+
 ## Deferred beyond WP5
 
 The following items are explicitly out of scope for the WP5 closeout and are
