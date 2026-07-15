@@ -72,6 +72,21 @@ describe('/v9/cost page', () => {
     expect(serviceMocks.getCostBoundarySnapshot).not.toHaveBeenCalled()
   })
 
+  it('shows a failure page when the snapshot load fails', async () => {
+    process.env.AGENTHUB_V8_FEATURES = 'commercializationEnabled=true'
+    process.env.AGENTHUB_V9_FEATURES = 'costBoundaryEnabled=true'
+    resetV8FeatureFlags()
+    resetV9FeatureFlags()
+
+    serviceMocks.getCostBoundarySnapshot.mockRejectedValueOnce(new Error('boom'))
+
+    const element = await V9CostPage({ searchParams: Promise.resolve({ q: 'usage', projectId: 'project-1' }) })
+    const html = renderToStaticMarkup(element)
+
+    expect(html).toContain('Cost boundary projection failed')
+    expect(html).toContain('Projection could not be loaded')
+  })
+
   it('renders the cost boundary projection when both gates are enabled', async () => {
     process.env.AGENTHUB_V8_FEATURES = 'commercializationEnabled=true'
     process.env.AGENTHUB_V9_FEATURES = 'costBoundaryEnabled=true'

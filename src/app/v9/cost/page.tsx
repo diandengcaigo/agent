@@ -165,18 +165,23 @@ export default async function V9CostPage({
   const organizationId = scope.organizationId
   const role = scope.role
 
-  const snapshot = await getCostBoundarySnapshot(
-    { organizationId, role },
-    {
-      query,
-      projectId: params.projectId?.trim(),
-      executionId: params.executionId?.trim(),
-      usageEventId: params.usageEventId?.trim(),
-      budgetId: params.budgetId?.trim(),
-      attributionId: params.attributionId?.trim(),
-      lineageId: params.lineageId?.trim(),
-    },
-  )
+  let snapshot: Awaited<ReturnType<typeof getCostBoundarySnapshot>>
+  try {
+    snapshot = await getCostBoundarySnapshot(
+      { organizationId, role },
+      {
+        query,
+        projectId: params.projectId?.trim(),
+        executionId: params.executionId?.trim(),
+        usageEventId: params.usageEventId?.trim(),
+        budgetId: params.budgetId?.trim(),
+        attributionId: params.attributionId?.trim(),
+        lineageId: params.lineageId?.trim(),
+      },
+    )
+  } catch {
+    return renderCostBoundaryFailurePage({ organizationId, role })
+  }
 
   return (
     <V8Shell>
@@ -375,6 +380,8 @@ export default async function V9CostPage({
                     ['Budget limit', snapshot.selectedUsageEvent.budgetLimitMicros !== null ? formatMicros(snapshot.selectedUsageEvent.budgetLimitMicros) : 'none'],
                     ['Budget used', snapshot.selectedUsageEvent.budgetUsedMicros !== null ? formatMicros(snapshot.selectedUsageEvent.budgetUsedMicros) : 'none'],
                     ['Budget remaining', snapshot.selectedUsageEvent.budgetRemainingMicros !== null ? formatMicros(snapshot.selectedUsageEvent.budgetRemainingMicros) : 'none'],
+                    ['Measurement', snapshot.selectedUsageEvent.measurementStatus],
+                    ['Measurement issues', snapshot.selectedUsageEvent.measurementIssues.join('; ') || 'none'],
                     ['Quantity', `${snapshot.selectedUsageEvent.quantity} ${snapshot.selectedUsageEvent.unit}`],
                     ['Binding issues', snapshot.selectedUsageEvent.bindingIssues.join('; ') || 'none'],
                   ]
@@ -391,6 +398,8 @@ export default async function V9CostPage({
                     ['Decision', snapshot.selectedBudgetDecision.decision],
                     ['Check status', snapshot.selectedBudgetDecision.budgetCheckStatus],
                     ['Reason', snapshot.selectedBudgetDecision.rejectionReason ?? 'none'],
+                    ['Measurement', snapshot.selectedBudgetDecision.measurementStatus],
+                    ['Measurement issues', snapshot.selectedBudgetDecision.measurementIssues.join('; ') || 'none'],
                     ['Limit', snapshot.selectedBudgetDecision.limitDisplay],
                     ['Used', snapshot.selectedBudgetDecision.usedDisplay],
                     ['Remaining', formatMicros(snapshot.selectedBudgetDecision.budgetRemainingMicros)],
@@ -411,9 +420,13 @@ export default async function V9CostPage({
                     ['Rule', snapshot.selectedCostAttribution.attributionRule],
                     ['Calculation rule', snapshot.selectedCostAttribution.calculationRuleRef],
                     ['Calculation evidence', snapshot.selectedCostAttribution.calculationEvidenceRef],
+                    ['Measurement', snapshot.selectedCostAttribution.measurementStatus],
+                    ['Measurement issues', snapshot.selectedCostAttribution.measurementIssues.join('; ') || 'none'],
                     ['Chain refs', snapshot.selectedLineage.chainRefs.join(', ') || 'none'],
+                    ['Audit refs', snapshot.selectedLineage.auditRefs.join(', ') || 'none'],
                     ['Artifacts', snapshot.selectedLineage.artifactRefs.join(', ') || 'none'],
                     ['Evidence refs', snapshot.selectedLineage.evidenceRefs.join(', ') || 'none'],
+                    ['Dispute issues', snapshot.selectedLineage.disputeIssues.join('; ') || 'none'],
                     ['Dispute status', snapshot.selectedLineage.disputeStatus],
                   ]
                 : [['Status', 'No attribution or lineage selected']]
@@ -591,6 +604,7 @@ function LineageCard({
     chainRefs: string[]
     artifactRefs: string[]
     evidenceRefs: string[]
+    auditRefs: string[]
     disputeStatus: string
     summary: string
     createdAt: number
@@ -672,4 +686,53 @@ function formatMicros(micros: number): string {
 
 function formatDate(timestamp: number): string {
   return new Date(timestamp).toLocaleString()
+}
+
+function renderCostBoundaryFailurePage({
+  organizationId,
+  role,
+}: {
+  organizationId: string
+  role: string
+}) {
+  return (
+    <V8Shell>
+      <V8HeroPanel
+        kicker="WP4"
+        title="Cost boundary projection failed"
+        titleAccent="load error"
+        summary="The read-only cost boundary surface could not load a valid projection. The route remains read-only and no write path is introduced."
+        primaryHref="/docs/v9/v9-wp4-first-poc-review"
+        primaryLabel="Open first POC review"
+        secondaryHref="/v9/usage"
+        secondaryLabel="Open compatibility alias"
+        metrics={[
+          { label: 'Route', value: '/v9/cost', hint: 'projection surface' },
+          { label: 'Mode', value: 'error', hint: 'load failure' },
+          { label: 'Sources', value: '0', hint: 'snapshot unavailable' },
+        ]}
+        sideTitle="Scope"
+        sideItems={[
+          `Org: ${organizationId}`,
+          `Role: ${role}`,
+          'Snapshot loading failed before the projection could be rendered.',
+        ]}
+        sideStats={[
+          { label: 'Gate', value: 'read-only projection', hint: 'no settlement / payment' },
+          { label: 'Runtime', value: 'none', hint: 'failure is contained' },
+          { label: 'Settlement', value: 'off', hint: 'no commerce closeout' },
+        ]}
+      />
+
+      <V8SectionPanel kicker="Error" title="Projection could not be loaded" summary="Retry after repairing the upstream record or route input.">
+        <div className="rounded-[1.25rem] border border-rose-400/20 bg-rose-500/10 p-5 text-rose-50">
+          <div className="text-xs uppercase tracking-[0.22em] text-rose-100/80">Failure</div>
+          <div className="mt-2 text-lg font-semibold">Cost boundary projection failed</div>
+          <p className="mt-3 text-sm leading-6 text-rose-50/85">
+            The server rejected the projection request or encountered an unexpected loading error.
+          </p>
+        </div>
+      </V8SectionPanel>
+    </V8Shell>
+  )
 }

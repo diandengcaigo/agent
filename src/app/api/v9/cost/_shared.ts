@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { z } from 'zod'
+import { z, ZodError } from 'zod'
 
 import { getV8FeatureFlags } from '@/config/v8-features'
 import { getV9FeatureFlags } from '@/config/v9-features'
@@ -101,6 +101,16 @@ export function requireCostBoundaryEnabled(overrides?: CostBoundaryGateOverrides
     return NextResponse.json({ error: 'Cost boundary projection is disabled' }, { status: 404 })
   }
   return null
+}
+
+export function handleCostBoundaryRouteError(error: unknown) {
+  if (error instanceof ZodError) {
+    return NextResponse.json(
+      { error: 'Invalid cost boundary request', issues: error.issues },
+      { status: 400 },
+    )
+  }
+  return NextResponse.json({ error: 'Cost boundary projection failed' }, { status: 500 })
 }
 
 export type CostBoundaryRoleValue = z.infer<typeof CostBoundaryRole>

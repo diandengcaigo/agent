@@ -73,12 +73,16 @@ test.describe('V9 cost boundary first POC', () => {
         id: string
         bindingStatus: string
         budgetCheckStatus: string
+        measurementStatus: string
+        measurementIssues: string[]
         partnerId: string | null
       }
     }
     expect(usageBody.usageEvent.id).toBe(USAGE_EVENT_ID)
     expect(usageBody.usageEvent.bindingStatus).toBe('bound')
     expect(usageBody.usageEvent.budgetCheckStatus).toBe('accepted')
+    expect(usageBody.usageEvent.measurementStatus).toBe('consistent')
+    expect(usageBody.usageEvent.measurementIssues).toEqual([])
     expect(usageBody.usageEvent.partnerId).toBe(seededPartnerId)
 
     const budgetApi = await page.request.get(
@@ -117,11 +121,15 @@ test.describe('V9 cost boundary first POC', () => {
         id: string
         attributionStatus: string
         calculationEvidenceRef: string
+        measurementStatus: string
+        measurementIssues: string[]
       }
     }
     expect(attributionBody.attribution.id).toBe(ATTRIBUTION_ID)
     expect(attributionBody.attribution.attributionStatus).toBe('verified')
     expect(attributionBody.attribution.calculationEvidenceRef).toContain('cost:cost_001')
+    expect(attributionBody.attribution.measurementStatus).toBe('consistent')
+    expect(attributionBody.attribution.measurementIssues).toEqual([])
 
     const lineageApi = await page.request.get(
       `/api/v9/cost/lineage/${encodeURIComponent(LINEAGE_ID)}?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_ID}&v8Commercialization=true&v9CostBoundary=true&lineageId=${encodeURIComponent(LINEAGE_ID)}`,
@@ -137,10 +145,16 @@ test.describe('V9 cost boundary first POC', () => {
       lineage: {
         id: string
         chainRefs: string[]
+        auditRefs: string[]
+        disputeStatus: string
+        disputeIssues: string[]
       }
     }
     expect(lineageBody.lineage.id).toBe(LINEAGE_ID)
     expect(lineageBody.lineage.chainRefs).toContain(`usage:${USAGE_EVENT_ID}`)
+    expect(lineageBody.lineage.auditRefs.length).toBeGreaterThan(0)
+    expect(lineageBody.lineage.disputeStatus).toBe('traceable')
+    expect(lineageBody.lineage.disputeIssues).toEqual([])
   })
 
   test('rejects over-budget projections and conflicting org scopes', async ({ page }) => {
@@ -165,11 +179,15 @@ test.describe('V9 cost boundary first POC', () => {
         id: string
         budgetCheckStatus: string
         budgetCheckReason: string
+        measurementStatus: string
+        measurementIssues: string[]
       }
     }
     expect(usageBody.usageEvent.id).toBe(USAGE_EVENT_ID)
     expect(usageBody.usageEvent.budgetCheckStatus).toBe('rejected')
     expect(usageBody.usageEvent.budgetCheckReason).toContain('Budget limit exhausted')
+    expect(usageBody.usageEvent.measurementStatus).toBe('review_required')
+    expect(usageBody.usageEvent.measurementIssues.length).toBeGreaterThan(0)
 
     const budgetApi = await page.request.get(
       `/api/v9/cost/budgets?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_ID}&v8Commercialization=true&v9CostBoundary=true&budgetId=${encodeURIComponent(BUDGET_DECISION_ID)}`,
@@ -191,6 +209,25 @@ test.describe('V9 cost boundary first POC', () => {
     expect(budgetBody.selectedBudgetDecision?.id).toBe(BUDGET_DECISION_ID)
     expect(budgetBody.selectedBudgetDecision?.decision).toBe('blocked_by_policy')
     expect(budgetBody.selectedBudgetDecision?.budgetCheckStatus).toBe('rejected')
+
+    const lineageApi = await page.request.get(
+      `/api/v9/cost/lineage/${encodeURIComponent(LINEAGE_ID)}?orgId=${ORGANIZATION_ID}&role=admin&projectId=${PROJECT_ID}&v8Commercialization=true&v9CostBoundary=true&lineageId=${encodeURIComponent(LINEAGE_ID)}`,
+      {
+        headers: {
+          'x-org-id': ORGANIZATION_ID,
+          'x-org-role': 'admin',
+        },
+      },
+    )
+    expect(lineageApi.ok(), await lineageApi.text()).toBeTruthy()
+    const lineageBody = (await lineageApi.json()) as {
+      lineage: {
+        disputeStatus: string
+        disputeIssues: string[]
+      }
+    }
+    expect(lineageBody.lineage.disputeStatus).toBe('review_required')
+    expect(lineageBody.lineage.disputeIssues.length).toBeGreaterThan(0)
 
     const conflict = await page.request.get(
       `/api/v9/cost?orgId=org-wp4-other&role=admin&projectId=${PROJECT_ID}&v8Commercialization=true&v9CostBoundary=true`,

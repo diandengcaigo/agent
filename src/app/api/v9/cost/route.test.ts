@@ -134,6 +134,24 @@ describe('/api/v9/cost route', () => {
     expect(costMocks.getCostBoundarySnapshot).toHaveBeenCalled()
   })
 
+  it('returns 500 when the snapshot load fails', async () => {
+    process.env.AGENTHUB_V8_FEATURES = 'commercializationEnabled=true'
+    process.env.AGENTHUB_V9_FEATURES = 'costBoundaryEnabled=true'
+    resetV8FeatureFlags()
+    resetV9FeatureFlags()
+
+    costMocks.getCostBoundarySnapshot.mockRejectedValueOnce(new Error('boom'))
+
+    const response = await GET(
+      new Request('http://localhost/api/v9/cost?orgId=org-enabled&q=usage', {
+        headers: { 'x-org-id': 'org-enabled', 'x-org-role': 'admin' },
+      }),
+    )
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ error: 'Cost boundary projection failed' })
+  })
+
   it('returns a usage event detail when the detail route matches', async () => {
     process.env.AGENTHUB_V8_FEATURES = 'commercializationEnabled=true'
     process.env.AGENTHUB_V9_FEATURES = 'costBoundaryEnabled=true'

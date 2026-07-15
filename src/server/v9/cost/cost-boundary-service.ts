@@ -16,6 +16,8 @@ export type CostBoundaryRole = 'viewer' | 'member' | 'admin' | 'owner'
 export type CostBoundaryBindingStatus = 'bound' | 'review_required'
 export type CostBoundaryBudgetCheckStatus = 'accepted' | 'rejected' | 'review_required'
 export type CostBoundaryAttributionStatus = 'verified' | 'review_required'
+export type CostBoundaryMeasurementStatus = 'consistent' | 'review_required'
+export type CostBoundaryDisputeStatus = 'traceable' | 'review_required'
 
 export interface CostBoundaryScope {
   organizationId: string
@@ -54,6 +56,8 @@ export interface CostBoundaryUsageEvent {
   budgetLimitMicros: number | null
   budgetUsedMicros: number | null
   budgetRemainingMicros: number | null
+  measurementStatus: CostBoundaryMeasurementStatus
+  measurementIssues: string[]
   quantity: number
   unit: string
   budgetDecisionId: string | null
@@ -73,6 +77,8 @@ export interface CostBoundaryBudgetDecision {
   budgetRemainingMicros: number
   budgetCheckStatus: CostBoundaryBudgetCheckStatus
   rejectionReason: string | null
+  measurementStatus: CostBoundaryMeasurementStatus
+  measurementIssues: string[]
   limitDisplay: string
   usedDisplay: string
   usagePercent: number
@@ -102,6 +108,8 @@ export interface CostBoundaryAttribution {
   attributionRule: string
   calculationRuleRef: string
   calculationEvidenceRef: string
+  measurementStatus: CostBoundaryMeasurementStatus
+  measurementIssues: string[]
   budgetDecisionId: string | null
   evidenceRef: string | null
   createdAt: number
@@ -119,7 +127,9 @@ export interface CostBoundaryLineage {
   chainRefs: string[]
   artifactRefs: string[]
   evidenceRefs: string[]
-  disputeStatus: 'traceable'
+  auditRefs: string[]
+  disputeIssues: string[]
+  disputeStatus: CostBoundaryDisputeStatus
   createdAt: number
   summary: string
 }
@@ -272,6 +282,7 @@ export function buildCostBoundarySnapshot(input: {
     costAttributions,
     evidence: projectEvidence,
     artifacts: projectArtifacts,
+    commercialization: input.commercialization,
   })
 
   const selectedUsageEvent =
@@ -401,6 +412,10 @@ function buildUsageEvents(input: {
       capabilityVersion,
     })
     const budgetDecision = input.budgetDecision
+    const measurement = evaluateUsageMeasurement({
+      binding,
+      budgetDecision,
+    })
     return {
       id: `usage:${execution.id}`,
       executionId: execution.id,
@@ -429,6 +444,8 @@ function buildUsageEvents(input: {
       budgetLimitMicros: budgetDecision?.budgetLimitMicros ?? null,
       budgetUsedMicros: budgetDecision?.budgetUsedMicros ?? null,
       budgetRemainingMicros: budgetDecision?.budgetRemainingMicros ?? null,
+      measurementStatus: measurement.status,
+      measurementIssues: measurement.issues,
       quantity: Math.max(1, execution.artifactCount + execution.evidenceCount + 1),
       unit: 'execution_units',
       budgetDecisionId: budgetDecision ? budgetDecision.id : null,
@@ -460,6 +477,8 @@ function buildBudgetDecisions(input: {
           ? 'Budget limit exhausted'
           : 'Budget is disabled'
         : null
+    const measurementStatus: CostBoundaryMeasurementStatus = budgetCheckStatus === 'rejected' ? 'review_required' : 'consistent'
+    const measurementIssues = rejectionReason ? [rejectionReason] : []
 
     return {
       id: `budget-decision:${budget.id}`,
@@ -472,6 +491,8 @@ function buildBudgetDecisions(input: {
       budgetRemainingMicros,
       budgetCheckStatus,
       rejectionReason,
+      measurementStatus,
+      measurementIssues,
       limitDisplay: budget.limitDisplay,
       usedDisplay: budget.usedDisplay,
       usagePercent: budget.usagePercent,
@@ -495,6 +516,7 @@ function buildCostAttributions(input: {
     const usageEvent = input.usageEvents[index] ?? input.usageEvents[0] ?? null
     const partnerId = usageEvent?.partnerId ?? resolvePartnerId(input.partners, usageEvent?.providerOrganizationId ?? '', usageEvent?.providerPartnerLabel ?? '')
     const validation = evaluateAttributionValidation({ usageEvent, costMicros: cost.costMicros, costId: cost.id })
+    const measurementStatus: CostBoundaryMeasurementStatus = validation.status === 'verified' ? 'consistent' : 'review_required'
     return {
       id: `attribution:${cost.id}`,
       costId: cost.id,
@@ -515,6 +537,8 @@ function buildCostAttributions(input: {
       attributionRule: 'project-bound -> execution-bound -> partner-bound -> capability-bound',
       calculationRuleRef: `commercialization:${input.selectedProject.project.ownerId}:${input.selectedProject.project.id}:cost:${cost.id}`,
       calculationEvidenceRef: validation.evidenceRef,
+      measurementStatus,
+      measurementIssues: validation.issues,
       budgetDecisionId: usageEvent?.budgetDecisionId ?? null,
       evidenceRef: usageEvent?.evidenceRef ?? null,
       createdAt: cost.timestamp,
@@ -530,6 +554,7 @@ function buildLineage(input: {
   costAttributions: CostBoundaryAttribution[]
   evidence: FederatedEvidenceEntry[]
   artifacts: FederatedExecutionSnapshot['artifacts']
+  commercialization: CommercializationView
 }): CostBoundaryLineage[] {
   const evidenceByExecutionId = new Map<string, FederatedEvidenceEntry[]>()
   for (const item of input.evidence) {
@@ -551,11 +576,27 @@ function buildLineage(input: {
       .slice(0, 3)
       .map((artifact) => artifact.id)
     const evidenceRefs = evidenceEntries.slice(0, 4).map((entry) => entry.sourceReference)
+    const auditRefs = input.commercialization.lineage
+      .filter((entry) => entry.kind === 'audit')
+      .slice(0, 4)
+      .map((entry) => `audit:${entry.id}`)
+    if (auditRefs.length === 0 && usageEvent.budgetDecisionId) {
+      auditRefs.push(`budget:${usageEvent.budgetDecisionId}`)
+    }
+    if (auditRefs.length === 0 && costAttribution?.id) {
+      auditRefs.push(`cost:${costAttribution.id}`)
+    }
+    const disputeIssues = [
+      ...(usageEvent.measurementIssues.length > 0 ? usageEvent.measurementIssues.map((issue) => `usage: ${issue}`) : []),
+      ...(budgetDecision?.measurementIssues ?? []).map((issue) => `budget: ${issue}`),
+      ...(costAttribution?.measurementIssues ?? []).map((issue) => `attribution: ${issue}`),
+    ]
     const chainRefs = [
       `usage:${usageEvent.id}`,
       usageEvent.executionId ? `execution:${usageEvent.executionId}` : null,
       usageEvent.budgetDecisionId ?? null,
       costAttribution?.id ?? null,
+      ...auditRefs,
       ...artifactRefs.map((artifactId) => `artifact:${artifactId}`),
       ...evidenceRefs,
     ].filter((value): value is string => Boolean(value))
@@ -570,13 +611,15 @@ function buildLineage(input: {
       chainRefs,
       artifactRefs,
       evidenceRefs,
-      disputeStatus: 'traceable',
+      auditRefs,
+      disputeIssues,
+      disputeStatus: disputeIssues.length > 0 ? 'review_required' : 'traceable',
       createdAt: Math.max(
         usageEvent.createdAt,
         costAttribution?.createdAt ?? usageEvent.createdAt,
         budgetDecision?.createdAt ?? usageEvent.createdAt,
       ),
-      summary: `${usageEvent.executionId} · ${evidenceRefs.length} evidence refs · ${chainRefs.length} chain refs`,
+      summary: `${usageEvent.executionId} · ${evidenceRefs.length} evidence refs · ${chainRefs.length} chain refs · ${disputeIssues.length > 0 ? 'review required' : 'traceable'}`,
     }
   })
 }
@@ -759,5 +802,30 @@ function evaluateAttributionValidation(input: {
     evidenceRef: input.usageEvent
       ? `cost:${input.costId}|usage:${input.usageEvent.id}|amount:${input.costMicros}`
       : `cost:${input.costId}|amount:${input.costMicros}`,
+  }
+}
+
+function evaluateUsageMeasurement(input: {
+  binding: {
+    status: CostBoundaryBindingStatus
+    issues: string[]
+  }
+  budgetDecision: CostBoundaryBudgetDecision | null
+}): {
+  status: CostBoundaryMeasurementStatus
+  issues: string[]
+} {
+  const issues = [...input.binding.issues.map((issue) => `binding: ${issue}`)]
+  if (input.binding.status !== 'bound') {
+    issues.push('binding requires review')
+  }
+  if (!input.budgetDecision) {
+    issues.push('budget decision missing')
+  } else if (input.budgetDecision.budgetCheckStatus === 'rejected') {
+    issues.push(input.budgetDecision.rejectionReason ?? 'budget rejected')
+  }
+  return {
+    status: issues.length > 0 ? 'review_required' : 'consistent',
+    issues,
   }
 }
