@@ -94,11 +94,12 @@
   final validation passes, and closeout is complete while merge preparation
   is now complete.
 - WP7 merge is complete and the RC readiness review is approved.
-- RC release preparation is in progress, the release package has been built,
-  clean install / upgrade / rollback evidence has been captured, and the RC
-  release record is complete and waiting for immutable tag creation.
-- RC tag creation, Observation, and GA sign-off remain unauthorized until
-  explicitly authorized.
+- RC release preparation is complete, the release package has been built,
+  clean install / upgrade / rollback evidence has been captured, the RC
+  release record is ready for observation, and the immutable tag has been
+  published.
+- RC tag creation is complete, RC Observation has started, and GA sign-off
+  remains unauthorized until explicitly authorized.
 
 ## Notes
 

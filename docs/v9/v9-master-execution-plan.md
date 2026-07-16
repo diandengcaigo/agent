@@ -73,12 +73,12 @@
 - WP7 first POC and beta follow-up are complete, hardening validation passes,
   final validation passes, closeout is complete, and merge is complete.
 - RC readiness review is approved.
-- RC release preparation is in progress, the release package has been built
-  from the frozen RC source baseline, install / upgrade / rollback evidence
-  has been captured, and the RC release record is complete and waiting for
-  immutable tag creation.
-- RC tag creation, Observation, and GA sign-off remain unauthorized until
-  explicitly authorized.
+- RC release preparation is complete, the release package has been built from
+  the frozen RC source baseline, install / upgrade / rollback evidence has
+  been captured, the immutable tag has been published, and RC Observation has
+  started.
+- RC tag creation is complete, RC Observation has started, and GA sign-off
+  remains unauthorized until explicitly authorized.
 
 ## Formal review boundary
 

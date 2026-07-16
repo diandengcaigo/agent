@@ -75,14 +75,14 @@ used to gate implementation planning and execution.
 | WP7 Merge | COMPLETE |
 | WP7 Feature Branch | CREATED AND PUSHED |
 | RC Readiness Review | APPROVED |
-| RC Activation / RC Release Preparation | IN PROGRESS |
+| RC Activation / RC Release Preparation | COMPLETE |
 | RC Package / Installer | PASS |
 | RC Manifest / Checksums | PASS |
 | RC Install / Upgrade / Rollback | PASS |
-| RC Release Record | COMPLETE |
-| RC / GA Execution | NOT STARTED |
-| RC Tag | NONE |
-| Observation | NOT STARTED |
+| RC Release Record | OBSERVATION IN PROGRESS |
+| RC / GA Execution | RC OBSERVATION IN PROGRESS |
+| RC Tag | PRESENT |
+| Observation | IN PROGRESS |
 | GA Sign-off | NOT STARTED |
 | GA Tag | NONE |
 | develop/v9 | UPDATED AND PUSHED |

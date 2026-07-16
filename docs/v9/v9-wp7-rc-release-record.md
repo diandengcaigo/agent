@@ -5,14 +5,14 @@
 | Field | Value |
 |---|---|
 | Release line | V9 RC |
-| Release state | READY FOR TAGGING |
+| Release state | OBSERVATION IN PROGRESS |
 | Control surface | `develop/v9` |
 | Frozen source commit | `25d7cd36` |
 | RC tag target | `v9.0.0-rc.1` |
 | RC readiness review | APPROVED |
 | RC activation / release preparation | IN PROGRESS |
-| RC / GA execution | NOT STARTED |
-| Observation | NOT STARTED |
+| RC / GA execution | RC OBSERVATION IN PROGRESS |
+| Observation | IN PROGRESS |
 | GA sign-off | NOT STARTED |
 | GA tag | NONE |
 
@@ -38,9 +38,9 @@ Clean install, upgrade install, and rollback evidence were captured on disposabl
 paths. Clean install and upgrade install resolved to the same application binary
 hash as the frozen RC package. Rollback restored the prior baseline binary.
 
-The release record is intentionally still pre-tag. RC tag creation, peeled tag
-verification, and RC Observation remain blocked until the immutable annotated
-tag is created.
+The immutable annotated tag now exists and has been peeled. RC Observation is
+active and collecting evidence. GA sign-off remains blocked until observation
+completes.
 
 ## Verification summary
 
@@ -53,9 +53,9 @@ tag is created.
 | Upgrade smoke | pass | SHA256 evidence in manifest |
 | Rollback smoke | pass | SHA256 evidence in manifest |
 | Package evidence | pass | Build output and checksum ledger |
-| Release record | ready for tag | This document |
-| RC tag | none | Not created yet |
-| Observation | not started | Blocked until tag publication |
+| Release record | observation in progress | This document |
+| RC tag | present | `v9.0.0-rc.1` |
+| Observation | in progress | Tag is published and peeled |
 
 ## Package evidence
 
@@ -77,9 +77,8 @@ tag is created.
 
 ## Open items
 
-- Create the immutable annotated tag `v9.0.0-rc.1`.
-- Verify the peeled tag resolves to the frozen RC release commit.
-- Start RC Observation only after the tag is published.
+- Complete RC Observation evidence collection.
+- Keep GA sign-off blocked until observation criteria pass.
 
 ## Related docs
 
