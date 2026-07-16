@@ -12,6 +12,7 @@
 | F-02 Commercial budget/cost persistence | RESOLVED |
 | F-03 Policy shadow implementation | RESOLVED |
 | F-04 Plugin shadow API | RESOLVED |
+| F-05 Collaboration review shadow API | RESOLVED |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -98,6 +99,23 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Fix commit | TBD |
 | Validation evidence | `/api/plugins` removed; rollback guide now uses CLI-only discovery; no runtime callers remain. |
 
+## F-05
+
+| Field | Value |
+|---|---|
+| Finding ID | F-05 |
+| Severity | Low |
+| Category | Dead API / Review Contract Drift |
+| Affected components | `/api/collaboration/reviews`, `/api/collaboration/reviews/[reviewId]/comments`, collaboration review docs |
+| Observed behavior | The collaboration review routes stored all state in process-local `Map` objects and had no internal callers. |
+| Expected contract | Either a real review control plane exists or the dead route is removed when it is only a shadow API surface. |
+| Impact | Leaves a misleading review API that does not persist, does not integrate with the real reviewResult service, and can confuse operators about the active review contract. |
+| Remediation plan | Remove the dead collaboration review route tree and keep the durable review flow on `review-result-service` and its API. |
+| Acceptance criteria | No runtime `/api/collaboration/reviews` route remains; repo search finds no live callers; review flows continue through the durable review-result service. |
+| Status | RESOLVED |
+| Fix commit | TBD |
+| Validation evidence | `/api/collaboration/reviews` removed; no repo callers were found; existing `review-result-service` routes remain the active review surface. |
+
 ## Project-level assessment
 
 | Item | Status |
@@ -110,6 +128,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Commercial persistence | COMPLETE |
 | Policy convergence | COMPLETE |
 | Plugin API convergence | COMPLETE |
+| Collaboration review API convergence | COMPLETE |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -119,6 +138,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 2. F-02 commercial budget/cost persistence.
 3. F-03 policy shadow implementation.
 4. F-04 plugin shadow API.
+5. F-05 collaboration review shadow API.
 
 ## Submission boundary
 
