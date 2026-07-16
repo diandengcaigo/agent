@@ -35,7 +35,7 @@
     "electron:rebuild": "node scripts/rebuild-electron-sqlite.mjs",
     "electron:prebuild": "node scripts/electron-prebuild.mjs",
     "electron:dev": "node scripts/electron-dev-launch.mjs",
-    "electron:build": "pnpm build && pnpm electron:prebuild && pnpm electron:tsc && electron-builder",
+    "electron:build": "pnpm build && pnpm electron:prebuild && pnpm electron:tsc && electron-builder --publish never",
     "mobile:dev": "pnpm --filter @agenthub/mobile dev",
     "mobile:build": "pnpm --filter @agenthub/mobile build",
     "mobile:sync": "pnpm --filter @agenthub/mobile cap:sync",
