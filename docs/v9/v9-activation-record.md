@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP7 Merge READY |
+| Current Phase | RC Readiness Review |
 
 ## Activation baseline
 
@@ -92,7 +92,8 @@
   ABI sequencing, release smoke, production audit, and evidence capture.
 - WP7 first POC and beta follow-up are complete, hardening validation passes,
   final validation passes, and closeout is complete while merge preparation
-  is now the next permitted step.
+  is now complete.
+- WP7 merge is complete and the next permitted step is RC Readiness Review.
 
 ## Notes
 

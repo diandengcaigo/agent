@@ -11,7 +11,7 @@ used to gate implementation planning and execution.
 |---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP6 MERGE COMPLETE |
+| V9 Implementation | ACTIVATED — WP7 MERGE COMPLETE |
 | develop/v9 | UPDATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 | WP2 First Slice | PASS |
@@ -72,13 +72,16 @@ used to gate implementation planning and execution.
 | WP7 Hardening Validation | PASS |
 | WP7 Validation | PASS |
 | WP7 Closeout | COMPLETE |
-| WP7 Merge | READY |
+| WP7 Merge | COMPLETE |
 | WP7 Feature Branch | CREATED AND PUSHED |
 | RC / GA Execution | NOT STARTED |
 | RC Tag | NONE |
 | Observation | NOT STARTED |
 | GA Sign-off | NOT STARTED |
 | GA Tag | NONE |
+| develop/v9 | UPDATED AND PUSHED |
+| Workspace | CLEAN |
+| Remote | SYNCED |
 ## Validation entries
 
 | Entry ID | Validation Item | Status | Required Evidence | Owner Document |
@@ -145,6 +148,7 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-039 | WP7 hardening follow-up covers Playwright release smoke, production audit, evidence checklist, and failure recovery validation | PASS | `corepack pnpm exec playwright test e2e/v9-rc-ga-hardening.spec.ts --project=chromium`, `node scripts/run-v9-rc-ga-hardening.mjs --allow-dirty`, `node scripts/verify-v9-rc-ga-hardening-evidence.mjs`, `corepack pnpm vitest run src/server/v9/rc-ga-hardening-core.test.ts --maxWorkers=1` | [`docs/v9/v9-wp7-hardening-gate-evidence.md`](./v9-wp7-hardening-gate-evidence.md) |
 | VL-040 | WP7 final validation covers fail-fast gate coverage, failure recovery, release smoke, production audit, evidence checklist, workspace enforcement, and no tag side effects | PASS | `node scripts/run-v9-rc-ga-hardening.mjs`, `corepack pnpm vitest run src/server/v9/rc-ga-hardening-core.test.ts --maxWorkers=1`, `corepack pnpm exec playwright test e2e/v9-rc-ga-hardening.spec.ts --project=chromium --reporter=line`, `node scripts/verify-v9-rc-ga-hardening-evidence.mjs`, `corepack pnpm audit --prod --registry=https://registry.npmjs.org`, `git diff --check`, `git status` | [`docs/v9/v9-wp7-validation.md`](./v9-wp7-validation.md) |
 | VL-041 | WP7 closeout confirms validation pass, merge readiness, and RC / GA boundary retention | PASS | `docs/v9/v9-wp7-closeout.md` | [`docs/v9/v9-wp7-closeout.md`](./v9-wp7-closeout.md) |
+| VL-042 | WP7 post-merge verification passes on `develop/v9` after merge completion and branch sync | PASS | `node scripts/run-v9-rc-ga-hardening.mjs`, `git diff --check`, `git status` | [`docs/v9/v9-wp7-merge.md`](./v9-wp7-merge.md) |
 
 ## Closure rule
 

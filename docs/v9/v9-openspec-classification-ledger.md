@@ -121,7 +121,7 @@ future backlog, or historical duplicate groups before any V9 branch is created.
 
 | Change ID | Current State | Source capability | V9 delta required | Reuse boundary | New OpenSpec required | Proposed V9 work package | V8 Backport | Customer evidence | Decision | Decision basis |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `add-v9-rc-ga-hardening` | Scope intake complete; reuse audit complete; release gate freeze complete; OpenSpec created; OpenSpec validation pass; implementation readiness approved; feature branch created and pushed; implementation in progress; first slice pass; first POC pass; beta follow-up pass; hardening validation pass; validation pass; closeout complete; merge ready; RC / GA execution not started | RC / GA hardening | Deterministic release gate sequencing, ABI preparation order, release evidence sealing, and immutable tag governance | Reuse V8 release record, RC observation record, GA closeout plan, signed package archive, ABI guard scripts, and release validation commands | YES | WP7 | LOCKED | yes | V9 Candidate | First WP7 path for V9 release-control hardening and immutable release evidence. |
+| `add-v9-rc-ga-hardening` | Scope intake complete; reuse audit complete; release gate freeze complete; OpenSpec created; OpenSpec validation pass; implementation readiness approved; feature branch created and pushed; implementation in progress; first slice pass; first POC pass; beta follow-up pass; hardening validation pass; validation pass; closeout complete; merge complete; RC / GA execution not started | RC / GA hardening | Deterministic release gate sequencing, ABI preparation order, release evidence sealing, and immutable tag governance | Reuse V8 release record, RC observation record, GA closeout plan, signed package archive, ABI guard scripts, and release validation commands | YES | WP7 | LOCKED | yes | V9 Candidate | First WP7 path for V9 release-control hardening and immutable release evidence. |
 
 ## WP7 notes
 
@@ -133,7 +133,7 @@ future backlog, or historical duplicate groups before any V9 branch is created.
   feature delivery.
 - Implementation readiness is approved; feature branching is now authorized,
   hardening implementation is in progress, hardening validation passes,
-  validation passes, closeout is complete, merge is ready, and RC / GA
+  validation passes, closeout is complete, merge is complete, and RC / GA
   execution remains unauthorized until release-control promotion is authorized.
 
 ## WP1 notes
