@@ -6,7 +6,7 @@
 |---|---|
 | WP | WP7 — RC / GA Hardening |
 | Scope Intake | COMPLETE |
-| Reuse Audit | NOT STARTED |
+| Reuse Audit | COMPLETE |
 | RC / GA Release Gate Freeze | NOT STARTED |
 | OpenSpec Change | NOT CREATED |
 | OpenSpec Status | NOT CREATED |
@@ -155,6 +155,8 @@ The WP7 intake OpenSpec would be classified as:
 - Existing V8 release evidence surfaces and ABI guard scripts are identified as
   the source of truth.
 - Reuse-first policy is documented in the scope record.
+- The WP7 reuse audit is complete and the RC / GA freeze is now the next
+  permitted governance gate.
 
 ## Closure evidence
 

@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP7 Scope Intake COMPLETE |
+| Current Phase | WP7 Reuse Audit COMPLETE |
 
 ## Activation baseline
 
@@ -84,8 +84,8 @@
   remain deterministic, and closeout is now the next permitted step before
   merge coordination.
 - WP6 closeout has completed, the feature branch has been merged into
-  `develop/v9`, and WP7 scope intake is now complete with no OpenSpec yet
-  created.
+  `develop/v9`, and WP7 scope intake and reuse audit are now complete with no
+  OpenSpec yet created.
 
 ## Notes
 

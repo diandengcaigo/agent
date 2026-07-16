@@ -60,6 +60,7 @@ used to gate implementation planning and execution.
 | WP6 Closeout | COMPLETE |
 | WP6 Merge | COMPLETE |
 | WP7 Scope Intake | COMPLETE |
+| WP7 Reuse Audit | COMPLETE |
 | WP7 OpenSpec | NOT CREATED |
 | WP7 Implementation | NOT STARTED |
 | RC / GA Execution | NOT STARTED |
