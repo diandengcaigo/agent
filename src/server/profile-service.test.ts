@@ -9,6 +9,12 @@ import * as schema from '@/db/schema'
 let sqliteMem: Database.Database
 type TestGlobal = typeof globalThis & { __testDb?: BetterSQLite3Database<typeof schema> }
 
+function testDb(): BetterSQLite3Database<typeof schema> {
+  const db = (globalThis as TestGlobal).__testDb
+  if (!db) throw new Error('test db is not initialized')
+  return db
+}
+
 vi.mock('@/db/client', () => ({
   get db() {
     return (globalThis as TestGlobal).__testDb
@@ -17,6 +23,10 @@ vi.mock('@/db/client', () => ({
 }))
 
 import { activateProfile, createProfile, listProfiles } from './profile-service'
+
+function parseAuditMetadata(metadata: string | null): Record<string, unknown> {
+  return metadata ? JSON.parse(metadata) as Record<string, unknown> : {}
+}
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -63,6 +73,19 @@ describe('profile-service', () => {
       expect(profile.isActive).toBe(true)
       expect(profile.config).toEqual({ defaultModel: 'claude-sonnet-4-20250514', theme: 'dark' })
       expect(typeof profile.createdAt).toBe('number')
+
+      const auditRows = await testDb().query.auditEvents.findMany()
+      expect(auditRows).toHaveLength(1)
+      expect(auditRows[0].entityType).toBe('control_plane')
+      expect(auditRows[0].action).toBe('created')
+      expect(auditRows[0].entityId).toBe(profile.id)
+      expect(parseAuditMetadata(auditRows[0].metadata).resourceType).toBe('profile')
+      expect(parseAuditMetadata(auditRows[0].metadata).changeSummary).toEqual({
+        name: 'Development',
+        descriptionLength: 'Dev setup with Claude'.length,
+        isActive: true,
+        configKeys: ['defaultModel', 'theme'],
+      })
     })
 
     it('rejects duplicate profile names', async () => {
@@ -103,6 +126,13 @@ describe('profile-service', () => {
       expect(profiles.find((p) => p.id === p1.id)?.isActive).toBe(false)
       expect(profiles.find((p) => p.id === p2.id)?.isActive).toBe(true)
       expect(profiles.find((p) => p.id === p3.id)?.isActive).toBe(false)
+
+      const auditRows = await testDb().query.auditEvents.findMany()
+      const activationEvent = auditRows.find((row: (typeof auditRows)[number]) => row.action === 'updated' && row.entityId === p2.id)
+      expect(activationEvent).toBeTruthy()
+      expect(parseAuditMetadata(activationEvent!.metadata).changeSummary).toEqual({
+        isActive: { before: false, after: true },
+      })
     })
 
     it('keeps only the activated profile active', async () => {

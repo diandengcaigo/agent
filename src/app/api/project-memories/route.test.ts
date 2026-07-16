@@ -1,23 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NextRequest } from 'next/server'
 
-const dbMocks = vi.hoisted(() => ({
-  delete: vi.fn(),
-  returning: vi.fn(),
-  where: vi.fn(),
-}))
-
-vi.mock('@/db/client', () => ({
-  db: {
-    delete: dbMocks.delete,
-  },
-  schema: {
-    projectMemories: {},
-  },
+const service = vi.hoisted(() => ({
+  deleteMemory: vi.fn(),
+  upsertMemory: vi.fn(),
 }))
 
 vi.mock('@/server/project-memory-service', () => ({
-  upsertMemory: vi.fn(),
+  deleteMemory: service.deleteMemory,
+  upsertMemory: service.upsertMemory,
 }))
 
 import { DELETE } from './route'
@@ -31,8 +22,7 @@ describe('/api/project-memories', () => {
   })
 
   it('returns 404 when the memory is missing', async () => {
-    dbMocks.delete.mockReturnValue({ where: dbMocks.where })
-    dbMocks.where.mockReturnValue({ returning: async () => [] })
+    service.deleteMemory.mockRejectedValueOnce(new Error('Project memory not found: mem_missing'))
 
     const response = await DELETE(
       new Request('http://localhost/api/project-memories?id=mem_missing', { method: 'DELETE' }) as unknown as NextRequest,
@@ -43,8 +33,17 @@ describe('/api/project-memories', () => {
   })
 
   it('returns 200 when the memory is deleted', async () => {
-    dbMocks.delete.mockReturnValue({ where: dbMocks.where })
-    dbMocks.where.mockReturnValue({ returning: async () => [{ id: 'mem_1' }] })
+    service.deleteMemory.mockResolvedValueOnce({
+      id: 'mem_1',
+      projectId: 'project_1',
+      type: 'decision',
+      content: 'Keep the workspace isolated.',
+      source: 'user',
+      sourceSessionId: null,
+      relevanceScore: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    })
 
     const response = await DELETE(
       new Request('http://localhost/api/project-memories?id=mem_1', { method: 'DELETE' }) as unknown as NextRequest,

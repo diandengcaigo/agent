@@ -5,7 +5,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { db, schema } from '@/db/client'
+import { db } from '@/db/client'
+import { createNotificationChannel } from '@/server/notification-channel-service'
 
 const CreateBody = z.discriminatedUnion('type', [
   z.object({
@@ -68,16 +69,13 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid body', issues: parsed.error.issues }, { status: 400 })
     }
-    const id = `nc_${Math.random().toString(36).slice(2, 10)}`
-    await db.insert(schema.notificationChannels).values({
-      id,
+    const channel = await createNotificationChannel({
       name: parsed.data.name,
       type: parsed.data.type,
       config: parsed.data.config,
       enabled: parsed.data.enabled ?? true,
-      createdAt: Date.now(),
     })
-    return NextResponse.json({ id }, { status: 201 })
+    return NextResponse.json({ id: channel.id }, { status: 201 })
   } catch (err) {
     console.warn('[api/notification-channels] create failed', err)
     return NextResponse.json({ error: 'Failed to create channel' }, { status: 500 })

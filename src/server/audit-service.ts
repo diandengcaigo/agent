@@ -13,6 +13,7 @@ export type AuditEntityType =
   | 'approval'
   | 'tool_invocation'
   | 'review'
+  | 'control_plane'
   | 'partner'
 
 export type AuditAction =
@@ -35,6 +36,8 @@ export interface RecordAuditEventInput {
   metadata?: Record<string, unknown> | null
 }
 
+type AuditEventDatabase = Pick<typeof db, 'select' | 'insert'>
+
 // ─── Error ──────────────────────────────────────────────────
 
 export class AuditServiceError extends Error {
@@ -51,22 +54,23 @@ export class AuditServiceError extends Error {
 
 // ─── CRUD ──────────────────────────────────────────────────
 
-export async function recordAuditEvent(
+function insertAuditEvent(
+  database: AuditEventDatabase,
   input: RecordAuditEventInput,
-): Promise<AuditEventRow> {
+): AuditEventRow {
   const now = Date.now()
   const id = newAuditEventId()
   // Avoid nested transaction contention in callers that already hold a write
   // lock on the same SQLite connection. The release gates exercise this path
   // heavily and do not need a second transaction boundary here.
-  const maxOrdinal = db
+  const maxOrdinal = database
     .select({ maxOrdinal: sql<number>`COALESCE(MAX(${schema.auditEvents.eventOrdinal}), 0)` })
     .from(schema.auditEvents)
     .get()
 
   const eventOrdinal = (maxOrdinal?.maxOrdinal ?? 0) + 1
 
-  db.insert(schema.auditEvents)
+  database.insert(schema.auditEvents)
     .values({
       id,
       projectId: input.projectId ?? null,
@@ -80,7 +84,7 @@ export async function recordAuditEvent(
     })
     .run()
 
-  const inserted = db
+  const inserted = database
     .select()
     .from(schema.auditEvents)
     .where(eq(schema.auditEvents.id, id))
@@ -94,6 +98,19 @@ export async function recordAuditEvent(
   }
 
   return inserted
+}
+
+export function recordAuditEventOn(
+  database: AuditEventDatabase,
+  input: RecordAuditEventInput,
+): AuditEventRow {
+  return insertAuditEvent(database, input)
+}
+
+export async function recordAuditEvent(
+  input: RecordAuditEventInput,
+): Promise<AuditEventRow> {
+  return insertAuditEvent(db, input)
 }
 
 export interface ListAuditEventsOptions {

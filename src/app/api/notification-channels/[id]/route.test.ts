@@ -1,25 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const dbMocks = vi.hoisted(() => ({
-  findFirst: vi.fn(),
-  update: vi.fn(),
-  set: vi.fn(),
-  where: vi.fn(),
+const service = vi.hoisted(() => ({
+  updateNotificationChannel: vi.fn(),
+  NotificationChannelServiceError: class NotificationChannelServiceError extends Error {
+    constructor(
+      message: string,
+      public readonly code: 'NOTIFICATION_CHANNEL_NOT_FOUND',
+    ) {
+      super(message)
+      this.name = 'NotificationChannelServiceError'
+    }
+  },
 }))
 
-vi.mock('@/db/client', () => ({
-  db: {
-    query: {
-      notificationChannels: {
-        findFirst: dbMocks.findFirst,
-      },
-    },
-    update: dbMocks.update,
-  },
-  schema: {
-    notificationChannels: {},
-  },
-}))
+vi.mock('@/server/notification-channel-service', () => service)
 
 import { PATCH } from './route'
 
@@ -33,7 +27,12 @@ function jsonRequest(body: unknown) {
 
 describe('/api/notification-channels/:id', () => {
   it('returns 404 when the channel is missing', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce(undefined)
+    service.updateNotificationChannel.mockRejectedValueOnce(
+      new service.NotificationChannelServiceError(
+        'Notification channel not found: nc_missing',
+        'NOTIFICATION_CHANNEL_NOT_FOUND',
+      ),
+    )
 
     const response = await PATCH(jsonRequest({ name: 'Updated' }), {
       params: Promise.resolve({ id: 'nc_missing' }),
@@ -44,15 +43,12 @@ describe('/api/notification-channels/:id', () => {
   })
 
   it('updates an existing channel', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce({
+    service.updateNotificationChannel.mockResolvedValueOnce({
       id: 'nc_1',
-      name: 'Old',
-      enabled: true,
-      config: {},
+      name: 'Updated',
+      enabled: false,
+      config: { url: 'https://hooks.example.com' },
     })
-    dbMocks.update.mockReturnValue({ set: dbMocks.set })
-    dbMocks.set.mockReturnValue({ where: dbMocks.where })
-    dbMocks.where.mockResolvedValueOnce(undefined)
 
     const response = await PATCH(
       jsonRequest({ name: 'Updated', config: { url: 'https://hooks.example.com' }, enabled: false }),
@@ -60,8 +56,16 @@ describe('/api/notification-channels/:id', () => {
     )
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ ok: true })
-    expect(dbMocks.set).toHaveBeenCalledWith({
+    expect(await response.json()).toEqual({
+      ok: true,
+      channel: {
+        id: 'nc_1',
+        name: 'Updated',
+        enabled: false,
+        config: { url: 'https://hooks.example.com' },
+      },
+    })
+    expect(service.updateNotificationChannel).toHaveBeenCalledWith('nc_1', {
       name: 'Updated',
       config: { url: 'https://hooks.example.com' },
       enabled: false,

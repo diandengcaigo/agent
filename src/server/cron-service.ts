@@ -8,6 +8,11 @@ import { and, eq, lte } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { CronJobRow } from '@/db/schema'
+import { recordAuditEventOn } from '@/server/audit-service'
+import {
+  buildControlPlaneAuditMetadata,
+  summarizeChangedFields,
+} from '@/server/control-plane-audit'
 
 export class CronServiceError extends Error {
   constructor(
@@ -91,24 +96,53 @@ export async function createCronJob(args: CreateCronJobArgs): Promise<CronJobRow
     throw new CronServiceError(`Invalid schedule: ${args.schedule}`, 'CRON_INVALID_SCHEDULE')
   }
 
-  const row = {
-    id,
-    name: args.name,
-    schedule: args.schedule,
-    prompt: args.prompt,
-    skillIds: args.skillIds ?? [],
-    agentId: args.agentId,
-    conversationId: args.conversationId,
-    enabled: args.enabled ?? true,
-    lastRunAt: null,
-    lastRunStatus: null,
-    nextRunAt,
-    createdAt: now,
-    updatedAt: now,
-  }
+  return db.transaction((tx) => {
+    const row = {
+      id,
+      name: args.name,
+      schedule: args.schedule,
+      prompt: args.prompt,
+      skillIds: args.skillIds ?? [],
+      agentId: args.agentId,
+      conversationId: args.conversationId,
+      enabled: args.enabled ?? true,
+      lastRunAt: null,
+      lastRunStatus: null,
+      nextRunAt,
+      createdAt: now,
+      updatedAt: now,
+    }
 
-  await db.insert(schema.cronJobs).values(row)
-  return row as unknown as CronJobRow
+    tx.insert(schema.cronJobs).values(row).run()
+
+    const inserted = tx.select().from(schema.cronJobs).where(eq(schema.cronJobs.id, id)).get()
+    if (!inserted) {
+      throw new CronServiceError('Cron job insert succeeded but row missing', 'CRON_JOB_UPDATE_MISSING_ROW')
+    }
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: inserted.id,
+      action: 'created',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'cron-job',
+        resourceId: inserted.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: {
+          name: inserted.name,
+          schedule: inserted.schedule,
+          enabled: inserted.enabled,
+          skillIds: inserted.skillIds,
+          agentId: inserted.agentId,
+          conversationId: inserted.conversationId,
+        },
+      }),
+    })
+
+    return inserted as CronJobRow
+  })
 }
 
 export interface UpdateCronJobArgs {
@@ -125,52 +159,105 @@ export async function updateCronJob(
   id: string,
   patch: UpdateCronJobArgs,
 ): Promise<CronJobRow> {
-  const job = await db.query.cronJobs.findFirst({
-    where: eq(schema.cronJobs.id, id),
-  })
-  if (!job) throw new CronServiceError(`Cron job not found: ${id}`, 'CRON_JOB_NOT_FOUND')
-
   const now = Date.now()
-  const updates: Record<string, unknown> = { updatedAt: now }
+  return db.transaction((tx) => {
+    const job = tx.select().from(schema.cronJobs).where(eq(schema.cronJobs.id, id)).get()
+    if (!job) throw new CronServiceError(`Cron job not found: ${id}`, 'CRON_JOB_NOT_FOUND')
 
-  if (patch.name !== undefined) updates.name = patch.name
-  if (patch.schedule !== undefined) {
-    const next = parseSchedule(patch.schedule)
-    if (next <= 0) {
-      throw new CronServiceError(`Invalid schedule: ${patch.schedule}`, 'CRON_INVALID_SCHEDULE')
+    const updates: Record<string, unknown> = { updatedAt: now }
+
+    if (patch.name !== undefined) updates.name = patch.name
+    if (patch.schedule !== undefined) {
+      const next = parseSchedule(patch.schedule)
+      if (next <= 0) {
+        throw new CronServiceError(`Invalid schedule: ${patch.schedule}`, 'CRON_INVALID_SCHEDULE')
+      }
+      updates.schedule = patch.schedule
+      updates.nextRunAt = next
     }
-    updates.schedule = patch.schedule
-    updates.nextRunAt = next
-  }
-  if (patch.prompt !== undefined) updates.prompt = patch.prompt
-  if (patch.skillIds !== undefined) updates.skillIds = patch.skillIds
-  if (patch.agentId !== undefined) updates.agentId = patch.agentId
-  if (patch.conversationId !== undefined) updates.conversationId = patch.conversationId
-  if (patch.enabled !== undefined) updates.enabled = patch.enabled ? 1 : 0
+    if (patch.prompt !== undefined) updates.prompt = patch.prompt
+    if (patch.skillIds !== undefined) updates.skillIds = patch.skillIds
+    if (patch.agentId !== undefined) updates.agentId = patch.agentId
+    if (patch.conversationId !== undefined) updates.conversationId = patch.conversationId
+    if (patch.enabled !== undefined) updates.enabled = patch.enabled ? 1 : 0
 
-  await db.update(schema.cronJobs).set(updates).where(eq(schema.cronJobs.id, id))
+    tx.update(schema.cronJobs).set(updates).where(eq(schema.cronJobs.id, id)).run()
 
-  const updated = await db.query.cronJobs.findFirst({
-    where: eq(schema.cronJobs.id, id),
+    const updated = tx.select().from(schema.cronJobs).where(eq(schema.cronJobs.id, id)).get()
+    if (!updated) {
+      throw new CronServiceError(
+        'Update succeeded but row missing afterwards',
+        'CRON_JOB_UPDATE_MISSING_ROW',
+      )
+    }
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: updated.id,
+      action: 'updated',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'cron-job',
+        resourceId: updated.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: summarizeChangedFields(
+          {
+            name: job.name,
+            schedule: job.schedule,
+            prompt: job.prompt,
+            skillIds: job.skillIds,
+            agentId: job.agentId,
+            conversationId: job.conversationId,
+            enabled: job.enabled,
+          },
+          {
+            name: updated.name,
+            schedule: updated.schedule,
+            prompt: updated.prompt,
+            skillIds: updated.skillIds,
+            agentId: updated.agentId,
+            conversationId: updated.conversationId,
+            enabled: updated.enabled,
+          },
+          ['name', 'schedule', 'prompt', 'skillIds', 'agentId', 'conversationId', 'enabled'],
+        ),
+      }),
+    })
+
+    return updated
   })
-  if (!updated) {
-    throw new CronServiceError(
-      'Update succeeded but row missing afterwards',
-      'CRON_JOB_UPDATE_MISSING_ROW',
-    )
-  }
-  return updated
 }
 
 export async function deleteCronJob(id: string): Promise<void> {
-  const deleted = await db
-    .delete(schema.cronJobs)
-    .where(eq(schema.cronJobs.id, id))
-    .returning({ id: schema.cronJobs.id })
+  return db.transaction((tx) => {
+    const current = tx.select().from(schema.cronJobs).where(eq(schema.cronJobs.id, id)).get()
+    if (!current) {
+      throw new CronServiceError(`Cron job not found: ${id}`, 'CRON_JOB_NOT_FOUND')
+    }
 
-  if (deleted.length === 0) {
-    throw new CronServiceError(`Cron job not found: ${id}`, 'CRON_JOB_NOT_FOUND')
-  }
+    tx.delete(schema.cronJobs).where(eq(schema.cronJobs.id, id)).run()
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: current.id,
+      action: 'deleted',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'cron-job',
+        resourceId: current.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: {
+          name: current.name,
+          schedule: current.schedule,
+          enabled: current.enabled,
+          agentId: current.agentId,
+          conversationId: current.conversationId,
+        },
+      }),
+    })
+  })
 }
 
 // ─── Execution ─────────────────────────────────────────────────

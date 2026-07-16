@@ -9,6 +9,11 @@ import { and, desc, eq, like, or } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { ProjectMemoryRow } from '@/db/schema'
+import { recordAuditEventOn } from '@/server/audit-service'
+import {
+  buildControlPlaneAuditMetadata,
+  summarizeChangedFields,
+} from '@/server/control-plane-audit'
 
 const MAX_MEMORIES_PER_PROMPT = 5
 const MAX_MEMORY_TOKENS = 1500
@@ -101,39 +106,137 @@ export async function upsertMemory(
   },
 ): Promise<ProjectMemoryRow> {
   const now = Date.now()
+  return db.transaction((tx) => {
+    if (memory.id) {
+      const current = tx.select().from(schema.projectMemories).where(eq(schema.projectMemories.id, memory.id)).get()
+      if (!current) {
+        throw new Error(`Project memory not found: ${memory.id}`)
+      }
 
-  if (memory.id) {
-    await db
-      .update(schema.projectMemories)
-      .set({
-        type: memory.type,
-        content: memory.content,
-        source: memory.source,
-        updatedAt: now,
+      tx
+        .update(schema.projectMemories)
+        .set({
+          type: memory.type,
+          content: memory.content,
+          source: memory.source,
+          sourceSessionId: memory.sourceSessionId ?? current.sourceSessionId,
+          updatedAt: now,
+        })
+        .where(eq(schema.projectMemories.id, memory.id))
+        .run()
+
+      const updated = tx.select().from(schema.projectMemories).where(eq(schema.projectMemories.id, memory.id)).get()
+      if (!updated) {
+        throw new Error(`Project memory update succeeded but row missing: ${memory.id}`)
+      }
+
+      recordAuditEventOn(tx, {
+        entityType: 'control_plane',
+        entityId: updated.id,
+        action: 'updated',
+        actorId: null,
+        metadata: buildControlPlaneAuditMetadata({
+          resourceType: 'project-memory',
+          resourceId: updated.id,
+          actorType: 'user',
+          result: 'success',
+          changeSummary: summarizeChangedFields(
+            {
+              type: current.type,
+              source: current.source,
+              sourceSessionId: current.sourceSessionId,
+              contentLength: current.content.length,
+            },
+            {
+              type: updated.type,
+              source: updated.source,
+              sourceSessionId: updated.sourceSessionId,
+              contentLength: updated.content.length,
+            },
+            ['type', 'source', 'sourceSessionId', 'contentLength'],
+          ),
+        }),
       })
-      .where(eq(schema.projectMemories.id, memory.id))
 
-    return (await db.query.projectMemories.findFirst({
-      where: eq(schema.projectMemories.id, memory.id),
-    }))!
-  }
+      return updated
+    }
 
-  const id = `pm_${Math.random().toString(36).slice(2, 10)}`
-  await db.insert(schema.projectMemories).values({
-    id,
-    projectId: memory.projectId,
-    type: memory.type,
-    content: memory.content,
-    source: memory.source,
-    sourceSessionId: memory.sourceSessionId ?? null,
-    relevanceScore: 1,
-    createdAt: now,
-    updatedAt: now,
+    const id = `pm_${Math.random().toString(36).slice(2, 10)}`
+    tx.insert(schema.projectMemories).values({
+      id,
+      projectId: memory.projectId,
+      type: memory.type,
+      content: memory.content,
+      source: memory.source,
+      sourceSessionId: memory.sourceSessionId ?? null,
+      relevanceScore: 1,
+      createdAt: now,
+      updatedAt: now,
+    }).run()
+
+    const inserted = tx.select().from(schema.projectMemories).where(eq(schema.projectMemories.id, id)).get()
+    if (!inserted) {
+      throw new Error(`Project memory insert succeeded but row missing: ${id}`)
+    }
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: inserted.id,
+      action: 'created',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'project-memory',
+        resourceId: inserted.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: {
+          projectId: inserted.projectId,
+          type: inserted.type,
+          source: inserted.source,
+          sourceSessionId: inserted.sourceSessionId,
+          contentLength: inserted.content.length,
+        },
+      }),
+    })
+
+    return inserted
   })
+}
 
-  return (await db.query.projectMemories.findFirst({
-    where: eq(schema.projectMemories.id, id),
-  }))!
+/**
+ * Delete a project memory.
+ */
+export async function deleteMemory(id: string): Promise<ProjectMemoryRow> {
+  return db.transaction((tx) => {
+    const current = tx.select().from(schema.projectMemories).where(eq(schema.projectMemories.id, id)).get()
+    if (!current) {
+      throw new Error(`Project memory not found: ${id}`)
+    }
+
+    tx.delete(schema.projectMemories).where(eq(schema.projectMemories.id, id)).run()
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: current.id,
+      action: 'deleted',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'project-memory',
+        resourceId: current.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: {
+          projectId: current.projectId,
+          type: current.type,
+          source: current.source,
+          sourceSessionId: current.sourceSessionId,
+          contentLength: current.content.length,
+        },
+      }),
+    })
+
+    return current
+  })
 }
 
 // ─── helpers ──────────────────────────────────────────────

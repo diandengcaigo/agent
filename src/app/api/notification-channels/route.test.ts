@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const dbMocks = vi.hoisted(() => ({
   findMany: vi.fn(),
-  insert: vi.fn(),
-  values: vi.fn(),
+}))
+
+const service = vi.hoisted(() => ({
+  createNotificationChannel: vi.fn(),
 }))
 
 vi.mock('@/db/client', () => ({
@@ -13,12 +15,13 @@ vi.mock('@/db/client', () => ({
         findMany: dbMocks.findMany,
       },
     },
-    insert: dbMocks.insert,
   },
   schema: {
     notificationChannels: {},
   },
 }))
+
+vi.mock('@/server/notification-channel-service', () => service)
 
 import { GET, POST } from './route'
 
@@ -80,10 +83,6 @@ const createCases: Array<[string, ChannelCreateBody, ChannelCreateBody['config']
 describe('/api/notification-channels', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    vi.spyOn(Math, 'random').mockReturnValue(0.12345678)
-    vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
-    dbMocks.insert.mockReturnValue({ values: dbMocks.values })
-    dbMocks.values.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -139,22 +138,22 @@ describe('/api/notification-channels', () => {
     }))
 
     expect(response.status).toBe(400)
-    expect(dbMocks.insert).not.toHaveBeenCalled()
   })
 
   it.each(createCases)('creates a %s channel', async (_label, body, config) => {
+    service.createNotificationChannel.mockResolvedValueOnce({
+      id: 'nc_12345678',
+    })
+
     const response = await POST(jsonRequest(body))
 
     expect(response.status).toBe(201)
-    expect(dbMocks.insert).toHaveBeenCalledTimes(1)
-    expect(dbMocks.values).toHaveBeenCalledWith({
-      id: expect.stringMatching(/^nc_/),
+    expect(service.createNotificationChannel).toHaveBeenCalledWith({
       name: body.name,
       type: body.type,
       config,
       enabled: body.enabled ?? true,
-      createdAt: 1_700_000_000_000,
     })
-    await expect(response.json()).resolves.toEqual({ id: expect.stringMatching(/^nc_/) })
+    await expect(response.json()).resolves.toEqual({ id: 'nc_12345678' })
   })
 })

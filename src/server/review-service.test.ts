@@ -47,6 +47,10 @@ import {
   triggerAutoReview,
 } from './review-service'
 
+function parseAuditMetadata(metadata: string | null): Record<string, unknown> {
+  return metadata ? (JSON.parse(metadata) as Record<string, unknown>) : {}
+}
+
 function seedAgentAndConversation(overrides: { agentId?: string; convId?: string } = {}) {
   const now = Date.now()
   const agentId = overrides.agentId ?? 'ag_review_target'
@@ -124,6 +128,12 @@ describe('review-service', () => {
       expect(cycle.reviewerAgentId).toBeNull()
       expect(cycle.feedback).toBeNull()
       expect(typeof cycle.createdAt).toBe('number')
+
+      const auditRows = await testDb().query.auditEvents.findMany()
+      expect(auditRows).toHaveLength(1)
+      expect(auditRows[0].entityType).toBe('control_plane')
+      expect(auditRows[0].action).toBe('created')
+      expect(parseAuditMetadata(auditRows[0].metadata).resourceType).toBe('review-cycle')
     })
 
     it('creates a review_cycles row in the database', async () => {
@@ -194,6 +204,13 @@ describe('review-service', () => {
 
       const assigned = await assignReviewer(cycle.id, agentId)
       expect(assigned.reviewerAgentId).toBe(agentId)
+
+      const auditRows = await testDb().query.auditEvents.findMany()
+      const assignmentEvent = auditRows.find((row) => row.action === 'updated' && row.entityId === cycle.id)
+      expect(assignmentEvent).toBeTruthy()
+      expect(parseAuditMetadata(assignmentEvent!.metadata).changeSummary).toEqual({
+        reviewerAgentId: { before: null, after: agentId },
+      })
     })
 
     it('throws if review cycle does not exist', async () => {

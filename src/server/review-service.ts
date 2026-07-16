@@ -8,8 +8,13 @@ import { asc, desc, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { ReviewCycleRow } from '@/db/schema'
+import { recordAuditEventOn } from '@/server/audit-service'
 import { newReviewCycleId } from '@/server/ids'
 import { matchSkillsForAgent, renderSkillsForPrompt } from '@/server/skill-service'
+import {
+  buildControlPlaneAuditMetadata,
+  summarizeChangedFields,
+} from '@/server/control-plane-audit'
 
 export class ReviewServiceError extends Error {
   constructor(
@@ -63,47 +68,72 @@ export async function createReviewCycle(
   args: CreateReviewCycleArgs,
 ): Promise<ReviewCycleRow> {
   const now = Date.now()
-
-  // Verify conversation exists
-  const conv = await db.query.conversations.findFirst({
-    where: eq(schema.conversations.id, args.conversationId),
-  })
-  if (!conv) {
-    throw new ReviewServiceError(
-      `Conversation not found: ${args.conversationId}`,
-      'REVIEW_CONVERSATION_NOT_FOUND',
-    )
-  }
-
-  // Verify reviewee agent exists
-  const reviewee = await db.query.agents.findFirst({
-    where: eq(schema.agents.id, args.revieweeAgentId),
-  })
-  if (!reviewee) {
-    throw new ReviewServiceError(
-      `Agent not found: ${args.revieweeAgentId}`,
-      'REVIEW_AGENT_NOT_FOUND',
-    )
-  }
-
   const id = newReviewCycleId()
-  const row = {
-    id,
-    conversationId: args.conversationId,
-    reviewerAgentId: null,
-    revieweeAgentId: args.revieweeAgentId,
-    trigger: args.trigger ?? 'manual',
-    status: 'pending' as const,
-    reviewPrompt: args.reviewPrompt ?? null,
-    feedback: null,
-    strengths: null,
-    improvements: null,
-    createdAt: now,
-    completedAt: null,
-  }
+  return db.transaction((tx) => {
+    // Verify conversation exists
+    const conv = tx.select().from(schema.conversations).where(eq(schema.conversations.id, args.conversationId)).get()
+    if (!conv) {
+      throw new ReviewServiceError(
+        `Conversation not found: ${args.conversationId}`,
+        'REVIEW_CONVERSATION_NOT_FOUND',
+      )
+    }
 
-  await db.insert(schema.reviewCycles).values(row)
-  return row as unknown as ReviewCycleRow
+    // Verify reviewee agent exists
+    const reviewee = tx.select().from(schema.agents).where(eq(schema.agents.id, args.revieweeAgentId)).get()
+    if (!reviewee) {
+      throw new ReviewServiceError(
+        `Agent not found: ${args.revieweeAgentId}`,
+        'REVIEW_AGENT_NOT_FOUND',
+      )
+    }
+
+    const row = {
+      id,
+      conversationId: args.conversationId,
+      reviewerAgentId: null,
+      revieweeAgentId: args.revieweeAgentId,
+      trigger: args.trigger ?? 'manual',
+      status: 'pending' as const,
+      reviewPrompt: args.reviewPrompt ?? null,
+      feedback: null,
+      strengths: null,
+      improvements: null,
+      createdAt: now,
+      completedAt: null,
+    }
+
+    tx.insert(schema.reviewCycles).values(row).run()
+    const inserted = tx.select().from(schema.reviewCycles).where(eq(schema.reviewCycles.id, id)).get()
+    if (!inserted) {
+      throw new ReviewServiceError(
+        'Create succeeded but row missing',
+        'REVIEW_CYCLE_UPDATE_MISSING_ROW',
+      )
+    }
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: inserted.id,
+      action: 'created',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'review-cycle',
+        resourceId: inserted.id,
+        actorType: inserted.trigger === 'auto' ? 'system' : 'user',
+        result: 'success',
+        changeSummary: {
+          conversationId: inserted.conversationId,
+          revieweeAgentId: inserted.revieweeAgentId,
+          reviewerAgentId: inserted.reviewerAgentId,
+          trigger: inserted.trigger,
+          status: inserted.status,
+        },
+      }),
+    })
+
+    return inserted
+  })
 }
 
 // ─── Assign reviewer ──────────────────────────────────────────
@@ -112,103 +142,123 @@ export async function assignReviewer(
   cycleId: string,
   reviewerId?: string,
 ): Promise<ReviewCycleRow> {
-  const cycle = await db.query.reviewCycles.findFirst({
-    where: eq(schema.reviewCycles.id, cycleId),
-  })
-  if (!cycle) {
-    throw new ReviewServiceError(`Review cycle not found: ${cycleId}`, 'REVIEW_CYCLE_NOT_FOUND')
-  }
-
   const resolvedReviewerId = reviewerId ?? DEFAULT_REVIEWER_AGENT_ID
+  return db.transaction((tx) => {
+    const cycle = tx.select().from(schema.reviewCycles).where(eq(schema.reviewCycles.id, cycleId)).get()
+    if (!cycle) {
+      throw new ReviewServiceError(`Review cycle not found: ${cycleId}`, 'REVIEW_CYCLE_NOT_FOUND')
+    }
 
-  // Verify reviewer agent exists
-  const reviewer = await db.query.agents.findFirst({
-    where: eq(schema.agents.id, resolvedReviewerId),
+    // Verify reviewer agent exists
+    const reviewer = tx.select().from(schema.agents).where(eq(schema.agents.id, resolvedReviewerId)).get()
+    if (!reviewer) {
+      throw new ReviewServiceError(
+        `Reviewer agent not found: ${resolvedReviewerId}`,
+        'REVIEW_REVIEWER_AGENT_NOT_FOUND',
+      )
+    }
+
+    tx
+      .update(schema.reviewCycles)
+      .set({ reviewerAgentId: resolvedReviewerId })
+      .where(eq(schema.reviewCycles.id, cycleId))
+      .run()
+
+    const updated = tx.select().from(schema.reviewCycles).where(eq(schema.reviewCycles.id, cycleId)).get()
+    if (!updated) {
+      throw new ReviewServiceError(
+        'Assign succeeded but row missing',
+        'REVIEW_CYCLE_UPDATE_MISSING_ROW',
+      )
+    }
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: updated.id,
+      action: 'updated',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'review-cycle',
+        resourceId: updated.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: summarizeChangedFields(
+          { reviewerAgentId: cycle.reviewerAgentId },
+          { reviewerAgentId: updated.reviewerAgentId },
+          ['reviewerAgentId'],
+        ),
+      }),
+    })
+
+    return updated
   })
-  if (!reviewer) {
-    throw new ReviewServiceError(
-      `Reviewer agent not found: ${resolvedReviewerId}`,
-      'REVIEW_REVIEWER_AGENT_NOT_FOUND',
-    )
-  }
-
-  await db
-    .update(schema.reviewCycles)
-    .set({ reviewerAgentId: resolvedReviewerId })
-    .where(eq(schema.reviewCycles.id, cycleId))
-
-  const updated = await db.query.reviewCycles.findFirst({
-    where: eq(schema.reviewCycles.id, cycleId),
-  })
-  if (!updated) {
-    throw new ReviewServiceError(
-      'Assign succeeded but row missing',
-      'REVIEW_CYCLE_UPDATE_MISSING_ROW',
-    )
-  }
-  return updated
 }
 
 // ─── Execute review ───────────────────────────────────────────
 
 export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
-  const cycle = await db.query.reviewCycles.findFirst({
-    where: eq(schema.reviewCycles.id, cycleId),
-  })
-  if (!cycle) {
-    throw new ReviewServiceError(`Review cycle not found: ${cycleId}`, 'REVIEW_CYCLE_NOT_FOUND')
-  }
+  const { cycle, reviewPrompt, reviewerAgentId } = db.transaction((tx) => {
+    const current = tx.select().from(schema.reviewCycles).where(eq(schema.reviewCycles.id, cycleId)).get()
+    if (!current) {
+      throw new ReviewServiceError(`Review cycle not found: ${cycleId}`, 'REVIEW_CYCLE_NOT_FOUND')
+    }
 
-  if (cycle.status !== 'pending') {
-    throw new ReviewServiceError(
-      `Review cycle is not pending (status: ${cycle.status})`,
-      'REVIEW_CYCLE_NOT_PENDING',
-    )
-  }
+    if (current.status !== 'pending') {
+      throw new ReviewServiceError(
+        `Review cycle is not pending (status: ${current.status})`,
+        'REVIEW_CYCLE_NOT_PENDING',
+      )
+    }
 
-  // Auto-assign reviewer if not set
-  if (!cycle.reviewerAgentId) {
-    cycle.reviewerAgentId = DEFAULT_REVIEWER_AGENT_ID
-    await db
+    let resolvedCycle = current
+    if (!resolvedCycle.reviewerAgentId) {
+      tx
+        .update(schema.reviewCycles)
+        .set({ reviewerAgentId: DEFAULT_REVIEWER_AGENT_ID })
+        .where(eq(schema.reviewCycles.id, cycleId))
+        .run()
+      resolvedCycle = {
+        ...resolvedCycle,
+        reviewerAgentId: DEFAULT_REVIEWER_AGENT_ID,
+      }
+    }
+
+    const resolvedReviewerId = resolvedCycle.reviewerAgentId ?? DEFAULT_REVIEWER_AGENT_ID
+
+    // Verify reviewer exists
+    const reviewer = tx.select().from(schema.agents).where(eq(schema.agents.id, resolvedReviewerId)).get()
+    if (!reviewer) {
+      throw new ReviewServiceError(
+        `Reviewer agent not found: ${resolvedReviewerId}`,
+        'REVIEW_REVIEWER_AGENT_NOT_FOUND',
+      )
+    }
+
+    tx
       .update(schema.reviewCycles)
-      .set({ reviewerAgentId: DEFAULT_REVIEWER_AGENT_ID })
+      .set({ status: 'in_progress' })
       .where(eq(schema.reviewCycles.id, cycleId))
-  }
+      .run()
 
-  const reviewerAgentId = cycle.reviewerAgentId ?? DEFAULT_REVIEWER_AGENT_ID
+    // Build review prompt — use override if set, otherwise build default
+    const reviewee = tx.select().from(schema.agents).where(eq(schema.agents.id, resolvedCycle.revieweeAgentId)).get()
 
-  // Verify reviewer exists
-  const reviewer = await db.query.agents.findFirst({
-    where: eq(schema.agents.id, reviewerAgentId),
+    const revieweeName = reviewee?.name ?? resolvedCycle.revieweeAgentId
+    const reviewPrompt =
+      resolvedCycle.reviewPrompt ??
+      `Review the recent work done by agent "${revieweeName}" in this conversation. Evaluate code quality, correctness, and completeness. Provide structured feedback with strengths and areas for improvement.`
+
+    return {
+      cycle: resolvedCycle,
+      reviewerAgentId: resolvedReviewerId,
+      reviewPrompt,
+    }
   })
-  if (!reviewer) {
-    throw new ReviewServiceError(
-      `Reviewer agent not found: ${reviewerAgentId}`,
-      'REVIEW_REVIEWER_AGENT_NOT_FOUND',
-    )
-  }
-
-  // Mark as in_progress
-  await db
-    .update(schema.reviewCycles)
-    .set({ status: 'in_progress' })
-    .where(eq(schema.reviewCycles.id, cycleId))
-
-  // Build review prompt — use override if set, otherwise build default
-  const reviewee = await db.query.agents.findFirst({
-    where: eq(schema.agents.id, cycle.revieweeAgentId),
-  })
-
-  const revieweeName = reviewee?.name ?? cycle.revieweeAgentId
-  const reviewPrompt =
-    cycle.reviewPrompt ??
-    `Review the recent work done by agent "${revieweeName}" in this conversation. Evaluate code quality, correctness, and completeness. Provide structured feedback with strengths and areas for improvement.`
 
   // Resolve skills for reviewer agent
   const matchedSkills = await matchSkillsForAgent(reviewerAgentId, reviewPrompt)
   const skillsBlock = matchedSkills.length > 0 ? renderSkillsForPrompt(matchedSkills) : ''
-
-  const finalPrompt = skillsBlock
+  const composedPrompt = skillsBlock
     ? `${skillsBlock}\n\n${reviewPrompt}`
     : reviewPrompt
 
@@ -220,7 +270,7 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
     id: messageId,
     conversationId: cycle.conversationId,
     role: 'user',
-    parts: [{ type: 'text', content: finalPrompt }],
+    parts: [{ type: 'text', content: composedPrompt }],
     status: 'complete',
     mentionedAgentIds: [reviewerAgentId],
     parentMessageId: null,
@@ -239,7 +289,36 @@ export async function executeReview(cycleId: string): Promise<ReviewCycleRow> {
     agentId: reviewerAgentId,
     conversationId: cycle.conversationId,
     triggerMessageId: messageId,
-    overridePrompt: finalPrompt,
+    overridePrompt: composedPrompt,
+  })
+
+  db.transaction((tx) => {
+    const updated = tx.select().from(schema.reviewCycles).where(eq(schema.reviewCycles.id, cycleId)).get()
+    if (!updated) {
+      throw new ReviewServiceError(
+        'Execute succeeded but row missing',
+        'REVIEW_CYCLE_UPDATE_MISSING_ROW',
+      )
+    }
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: updated.id,
+      action: 'executed',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'review-cycle',
+        resourceId: updated.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: {
+          status: 'in_progress',
+          reviewerAgentId,
+          messageId,
+          conversationId: updated.conversationId,
+        },
+      }),
+    })
   })
 
   // Track run completion async — update cycle on success/failure
@@ -404,36 +483,54 @@ export async function resolveReview(
   cycleId: string,
   resolution: 'approved' | 'rejected',
 ): Promise<ReviewCycleRow> {
-  const cycle = await db.query.reviewCycles.findFirst({
-    where: eq(schema.reviewCycles.id, cycleId),
+  return db.transaction((tx) => {
+    const cycle = tx.select().from(schema.reviewCycles).where(eq(schema.reviewCycles.id, cycleId)).get()
+    if (!cycle) {
+      throw new ReviewServiceError(`Review cycle not found: ${cycleId}`, 'REVIEW_CYCLE_NOT_FOUND')
+    }
+
+    if (cycle.status !== 'completed') {
+      throw new ReviewServiceError(
+        `Review cycle must be completed to resolve (status: ${cycle.status})`,
+        'REVIEW_CYCLE_RESOLVE_INVALID_STATUS',
+      )
+    }
+
+    // If it was completed and now rejected, change to rejected
+    if (resolution === 'rejected') {
+      tx
+        .update(schema.reviewCycles)
+        .set({ status: 'rejected', completedAt: Date.now() })
+        .where(eq(schema.reviewCycles.id, cycleId))
+        .run()
+    }
+
+    const updated = tx.select().from(schema.reviewCycles).where(eq(schema.reviewCycles.id, cycleId)).get()
+    if (!updated) {
+      throw new ReviewServiceError(
+        'Resolve succeeded but row missing',
+        'REVIEW_CYCLE_UPDATE_MISSING_ROW',
+      )
+    }
+
+    recordAuditEventOn(tx, {
+      entityType: 'control_plane',
+      entityId: updated.id,
+      action: 'updated',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'review-cycle',
+        resourceId: updated.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: summarizeChangedFields(
+          { status: cycle.status },
+          { status: updated.status },
+          ['status'],
+        ),
+      }),
+    })
+
+    return updated
   })
-  if (!cycle) {
-    throw new ReviewServiceError(`Review cycle not found: ${cycleId}`, 'REVIEW_CYCLE_NOT_FOUND')
-  }
-
-  if (cycle.status !== 'completed') {
-    throw new ReviewServiceError(
-      `Review cycle must be completed to resolve (status: ${cycle.status})`,
-      'REVIEW_CYCLE_RESOLVE_INVALID_STATUS',
-    )
-  }
-
-  // If it was completed and now rejected, change to rejected
-  if (resolution === 'rejected') {
-    await db
-      .update(schema.reviewCycles)
-      .set({ status: 'rejected', completedAt: Date.now() })
-      .where(eq(schema.reviewCycles.id, cycleId))
-  }
-
-  const updated = await db.query.reviewCycles.findFirst({
-    where: eq(schema.reviewCycles.id, cycleId),
-  })
-  if (!updated) {
-    throw new ReviewServiceError(
-      'Resolve succeeded but row missing',
-      'REVIEW_CYCLE_UPDATE_MISSING_ROW',
-    )
-  }
-  return updated
 }
