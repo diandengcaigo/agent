@@ -73,8 +73,9 @@ work packages.
 | WP7 OpenSpec | CREATED |
 | WP7 OpenSpec Validation | PASS |
 | WP7 Implementation Readiness | APPROVED |
-| WP7 Implementation | NOT STARTED |
-| WP7 Feature Branch | NOT CREATED |
+| WP7 Implementation | IN PROGRESS |
+| WP7 First Slice | PASS |
+| WP7 Feature Branch | CREATED AND PUSHED |
 | RC / GA Execution | NOT STARTED |
 
 ## Ledger entries
@@ -128,6 +129,7 @@ work packages.
 | IL-045 | WP7 | Create the V9 RC / GA hardening OpenSpec change, proposal, design, tasks, and spec | COMPLETE | [`openspec/changes/add-v9-rc-ga-hardening/proposal.md`](../openspec/changes/add-v9-rc-ga-hardening/proposal.md), [`openspec/changes/add-v9-rc-ga-hardening/design.md`](../openspec/changes/add-v9-rc-ga-hardening/design.md), [`openspec/changes/add-v9-rc-ga-hardening/tasks.md`](../openspec/changes/add-v9-rc-ga-hardening/tasks.md), [`openspec/changes/add-v9-rc-ga-hardening/specs/v9-rc-ga-hardening/spec.md`](../openspec/changes/add-v9-rc-ga-hardening/specs/v9-rc-ga-hardening/spec.md) | OpenSpec proposal, design, tasks, and spec |
 | IL-046 | WP7 | Validate the V9 RC / GA hardening OpenSpec and approve implementation readiness gating | COMPLETE | [`docs/v9/v9-wp7-openspec-validation.md`](./v9-wp7-openspec-validation.md), [`docs/v9/v9-wp7-implementation-readiness-review.md`](./v9-wp7-implementation-readiness-review.md) | OpenSpec validation and implementation readiness records |
 | IL-047 | WP7 | Approve implementation readiness for the V9 RC / GA hardening lane without starting implementation | COMPLETE | [`docs/v9/v9-wp7-implementation-readiness-review.md`](./v9-wp7-implementation-readiness-review.md) | Implementation readiness review |
+| IL-048 | WP7 | Implement the V9 hardening gate entrypoint, deterministic ABI sequence, gate checks, and evidence record | COMPLETE | [`scripts/run-v9-rc-ga-hardening.mjs`](../scripts/run-v9-rc-ga-hardening.mjs), [`src/server/v9/rc-ga-hardening-gate.test.ts`](../src/server/v9/rc-ga-hardening-gate.test.ts), [`docs/v9/v9-wp7-hardening-gate-evidence.md`](./v9-wp7-hardening-gate-evidence.md) | Hardening gate script, order test, and evidence record |
 
 ## Guardrails
 

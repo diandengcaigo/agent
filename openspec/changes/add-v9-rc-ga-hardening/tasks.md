@@ -2,19 +2,19 @@
 
 ## Release gate hardening
 
-- [ ] Bind WP7 to the V9 implementation ledger.
-- [ ] Confirm the RC / GA hardening route, release record, and archive docs as
+- [x] Bind WP7 to the V9 implementation ledger.
+- [x] Confirm the RC / GA hardening route, release record, and archive docs as
   the canonical closeout surfaces.
-- [ ] Freeze WP1-WP6 scope from the release-control lane.
-- [ ] Freeze scope to deterministic release gates, evidence sealing, and tag
+- [x] Freeze WP1-WP6 scope from the release-control lane.
+- [x] Freeze scope to deterministic release gates, evidence sealing, and tag
   governance only.
-- [ ] Document the ABI gate order and release validation sequence.
+- [x] Document the ABI gate order and release validation sequence.
 - [ ] Document the release record, archive, and tag lineage model.
 - [ ] Document upgrade, rollback, smoke, and security evidence boundaries.
-- [ ] Add or update focused release-gate coverage if gaps remain.
-- [ ] Add `pnpm gate:v8:rc` as the deterministic release-gate entrypoint if the
-  existing command surface needs a V9 alias.
-- [ ] Confirm new features are forbidden during RC / GA hardening.
+- [x] Add or update focused release-gate coverage if gaps remain.
+- [x] Add `pnpm gate:v9:rc-ga-hardening` as the deterministic release-gate
+  entrypoint if the existing command surface needs a V9 alias.
+- [x] Confirm new features are forbidden during RC / GA hardening.
 
 ## RC hardening
 
