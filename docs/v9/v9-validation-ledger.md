@@ -64,6 +64,7 @@ used to gate implementation planning and execution.
 | WP7 RC / GA Release Gate Freeze | COMPLETE |
 | WP7 OpenSpec | CREATED |
 | WP7 OpenSpec Validation | PASS |
+| WP7 Implementation Readiness | APPROVED |
 | WP7 Implementation | NOT STARTED |
 | RC / GA Execution | NOT STARTED |
 ## Validation entries
@@ -127,6 +128,7 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-034 | WP6 beta follow-up covers validation history / trend, lifecycle completion, partner feedback loop, adoption lineage, expanded deterministic exception states, org isolation, UI / API failure states, and Playwright evidence | PASS | `corepack pnpm vitest run src/app/api/v9/validation/route.test.ts src/app/api/v9/validation/[id]/route.test.ts src/app/v9/validation/page.test.ts`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-customer-validation.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp6-beta-follow-up-review.md`](./v9-wp6-beta-follow-up-review.md) |
 | VL-035 | WP6 final validation covers validation lineage binding, cost / usage trace preservation, partner evidence traceability, lifecycle consistency, RBAC / isolation, deterministic exception states, and no real settlement or payment execution | PASS | `corepack pnpm sqlite:ensure:node`, `corepack pnpm vitest run src/app/api/v9/validation/route.test.ts src/app/api/v9/validation/[id]/route.test.ts src/app/v9/validation/page.test.ts`, `corepack pnpm typecheck`, `corepack pnpm sqlite:ensure:electron`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-customer-validation.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp6-validation.md`](./v9-wp6-validation.md) |
 | VL-036 | WP7 OpenSpec proposal, design, tasks, and spec remain aligned and the RC / GA release-control boundary is frozen | PASS | `docs/v9/v9-wp7-openspec-validation.md`, `docs/v9/v9-wp7-scope-intake-record.md`, `docs/v9/v9-wp7-reuse-audit.md`, `docs/v9/v9-wp7-rc-ga-release-gate-freeze.md`, `openspec/changes/add-v9-rc-ga-hardening/*` | [`docs/v9/v9-wp7-openspec-validation.md`](./v9-wp7-openspec-validation.md) |
+| VL-037 | WP7 implementation readiness confirms the frozen RC / GA lane is safe to branch once authorization is granted | PASS | `docs/v9/v9-wp7-implementation-readiness-review.md`, `docs/v9/v9-wp7-openspec-validation.md`, `docs/v9/v9-wp7-scope-intake-record.md`, `docs/v9/v9-wp7-reuse-audit.md`, `docs/v9/v9-wp7-rc-ga-release-gate-freeze.md` | [`docs/v9/v9-wp7-implementation-readiness-review.md`](./v9-wp7-implementation-readiness-review.md) |
 
 ## Closure rule
 

@@ -11,7 +11,7 @@
 | OpenSpec Change | `add-v9-rc-ga-hardening` |
 | OpenSpec Status | CREATED |
 | OpenSpec Validation | PASS |
-| Implementation Readiness | NOT STARTED |
+| Implementation Readiness | APPROVED |
 | Feature Branch | NOT CREATED |
 | RC / GA Execution | NOT STARTED |
 | Branch Head | `a095af2c` |

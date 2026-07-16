@@ -8,7 +8,7 @@
 | Work Package | WP7 — RC / GA Hardening |
 | OpenSpec Change | `add-v9-rc-ga-hardening` |
 | Validation State | PASS |
-| Implementation Readiness | NOT STARTED |
+| Implementation Readiness | APPROVED |
 | Target Stage | RC / GA HARDENING |
 | Implementation | NOT STARTED |
 | Feature Branch | NOT CREATED |
@@ -36,7 +36,7 @@
   runtime, archive system, or tag mutation path.
 - ABI sequencing, release evidence, RC observation, and immutable tag
   governance are stated as hard gates, not deferred implementation details.
-- The validation gate is satisfied for implementation planning.
+- The validation gate is satisfied for implementation readiness.
 
 ## Decision
 

@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP7 OpenSpec Validation PASS |
+| Current Phase | WP7 Implementation Readiness APPROVED |
 
 ## Activation baseline
 
@@ -84,9 +84,9 @@
   remain deterministic, and closeout is now the next permitted step before
   merge coordination.
 - WP6 closeout has completed, the feature branch has been merged into
-  `develop/v9`, and WP7 scope intake, reuse audit, release gate freeze, and
-  OpenSpec validation are now complete while implementation readiness remains
-  pending.
+  `develop/v9`, and WP7 scope intake, reuse audit, release gate freeze,
+  OpenSpec validation, and implementation readiness are now complete while
+  feature branching remains unauthorized.
 
 ## Notes
 
