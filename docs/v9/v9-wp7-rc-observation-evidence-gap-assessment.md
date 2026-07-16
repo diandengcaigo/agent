@@ -32,6 +32,25 @@ the pass criteria. It only separates:
 - what is blocking `RC Observation: PASS`,
 - what is accepted as non-blocking while remaining controlled.
 
+## Remediation record
+
+### Workspace security remediation
+
+- Status: CLOSED
+- Remediation commit: `d42bbd7`
+- Typecheck: PASS
+- Targeted regression tests: PASS
+- External-write reproduction: BLOCKED
+- Full-suite serial regression: PASS × 3
+
+### SQLite lifecycle stabilization
+
+- Status: CLOSED
+- Stabilization commit: `358d9fd`
+- Isolated route test: PASS
+- Full-suite serial regression: PASS × 3
+- Production code impact: NONE
+
 ## Evidence matrix
 
 | Criteria | Required Evidence | Existing Evidence | Missing Evidence | Owner | Status | Blocking / Non-blocking | Evidence Path |
@@ -62,6 +81,30 @@ the pass criteria. It only separates:
 - Node / Electron ABI control
 - Release smoke
 - Workspace / remote state
+- Workspace security remediation
+- SQLite lifecycle stabilization
+- Full-suite serial regression evidence
+
+### Accepted skips
+
+The following `workspace-utils.test.ts` entries are intentionally conditional and
+remain non-blocking because they depend on platform behavior or filesystem
+capabilities:
+
+| Test | Skip condition | Acceptance |
+|---|---|---|
+| `isPathWithin > is case-insensitive on Windows` | Skipped on non-Windows platforms via `it.runIf(process.platform === 'win32')` | Platform-specific path semantics |
+| `symlink escape detection > assertNoSymlinkEscape throws for file symlink pointing outside` | Skipped when symlink creation is unavailable and `existsSync(symlinkPath)` is false | Filesystem capability dependent |
+| `symlink escape detection > assertNoSymlinkEscape throws for directory symlink pointing outside` | Skipped when symlink creation is unavailable and `existsSync(symlinkDir)` is false | Filesystem capability dependent |
+| `symlink escape detection > resolveSafePath returns null for symlink escape paths` | Skipped when symlink creation is unavailable and either symlink target is missing | Filesystem capability dependent |
+| `symlink escape detection > assertPathWithinWorkspace throws for symlink escape paths` | Skipped when symlink creation is unavailable and either symlink target is missing | Filesystem capability dependent |
+| `symlink escape detection > normal path inside workspace still works` | Skipped when symlink creation is unavailable and either symlink target is missing | Filesystem capability dependent |
+| `isPathSafe > rejects POSIX system paths` | Skipped on Windows via `it.runIf(process.platform !== 'win32')` | Platform-specific path semantics |
+
+These skips are accepted as long as the corresponding platform-specific or
+filesystem-specific coverage is exercised in the relevant environment. If the CI
+aggregate still reports `7 skipped`, capture the verbose CI log to resolve the
+remaining skipped item before freezing the final GA evidence index.
 
 ### Blocking gaps
 
@@ -80,10 +123,12 @@ the pass criteria. It only separates:
 ## Assessment conclusion
 
 `RC Observation: PASS` is **not yet supported** by the current repository
-evidence alone. The release package and smoke evidence are strong, but the
-observation-window artifacts for blocker-zero confirmation, customer / partner
-feedback review, support bundle traceability, and record closure are still
-missing or only partially evidenced.
+evidence alone. Workspace security and SQLite stability gaps are now closed,
+and the serial full-suite evidence is complete. The remaining blocker is the
+observation-window and governance evidence set: blocker-zero confirmation,
+customer / partner feedback review, support bundle traceability, production
+audit confirmation, and record closure are still missing or only partially
+evidenced.
 
 ## Next evidence collection targets
 
