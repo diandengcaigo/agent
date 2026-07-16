@@ -15,11 +15,11 @@
 | First POC | PASS |
 | Beta Follow-up | PASS |
 | Validation | PASS |
-| Closeout State | READY TO START |
-| Merge State | NOT STARTED |
-| develop/v9 | UPDATED AND PUSHED AFTER MERGE |
+| Closeout State | COMPLETE |
+| Merge State | COMPLETE |
+| develop/v9 | UPDATED AND PUSHED |
 | Workspace | CLEAN |
-| WP7 Scope Intake | NOT AUTHORIZED |
+| WP7 Scope Intake | AUTHORIZED |
 | WP7 OpenSpec | NOT CREATED |
 | WP7 Implementation | NOT STARTED |
 
@@ -34,18 +34,17 @@ behavior.
 
 - Validation evidence is complete and recorded in `docs/v9/v9-wp6-validation.md`.
 - The implementation and validation ledgers reflect WP6 final validation pass.
-- The feature branch is ready to be merged into `develop/v9`.
-- Post-merge verification on `develop/v9` is the next required gate.
+- The feature branch has been merged into `develop/v9`.
+- Post-merge verification on `develop/v9` passed.
 
 ## Next steps
 
-1. Merge the feature branch into `develop/v9`.
-2. Run post-merge verification on `develop/v9`.
-3. Normalize the WP6 governance records.
-4. Do not authorize WP7 until the post-merge verification is complete.
+1. Start WP7 scope intake only from the authorized boundary.
+2. Do not create the WP7 OpenSpec until the intake record is ready.
+3. Do not start WP7 implementation work.
 
 ## Merge evidence
 
-- Merge commit: `pending`
-- Post-merge verification: `pending`
-- `develop/v9`: `pending`
+- Merge commit: `b8fd9138`
+- Post-merge verification: `PASS`
+- `develop/v9`: `UPDATED AND PUSHED`

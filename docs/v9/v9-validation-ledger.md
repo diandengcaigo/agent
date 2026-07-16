@@ -11,7 +11,7 @@ used to gate implementation planning and execution.
 |---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP6 VALIDATION PASS |
+| V9 Implementation | ACTIVATED — WP6 MERGE COMPLETE |
 | develop/v9 | UPDATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 | WP2 First Slice | PASS |
@@ -57,8 +57,11 @@ used to gate implementation planning and execution.
 | WP6 First POC | PASS |
 | WP6 Beta Follow-up | PASS |
 | WP6 Validation | PASS |
-| WP6 Closeout | READY TO START |
-| WP6 Merge | NOT STARTED |
+| WP6 Closeout | COMPLETE |
+| WP6 Merge | COMPLETE |
+| WP7 Scope Intake | AUTHORIZED |
+| WP7 OpenSpec | NOT CREATED |
+| WP7 Implementation | NOT STARTED |
 ## Validation entries
 
 | Entry ID | Validation Item | Status | Required Evidence | Owner Document |

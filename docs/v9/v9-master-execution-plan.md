@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP6 Final Validation PASS` |
+| V9 Current Phase | `WP7 Scope Intake AUTHORIZED` |
 
 ## Working positioning
 
