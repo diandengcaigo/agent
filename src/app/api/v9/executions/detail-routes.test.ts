@@ -10,16 +10,16 @@ const service = vi.hoisted(() => ({
   getFederatedRecoveryRecord: vi.fn(),
 }))
 
-vi.mock('@/server/v9/federated-execution', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/server/v9/federated-execution')>()
-  return {
-    ...actual,
-    getFederatedApprovalRecord: service.getFederatedApprovalRecord,
-    getFederatedArtifactRecord: service.getFederatedArtifactRecord,
-    getFederatedEvidenceRecord: service.getFederatedEvidenceRecord,
-    getFederatedRecoveryRecord: service.getFederatedRecoveryRecord,
-  }
-})
+vi.mock('@/server/v9/federated-execution', () => ({
+  resolveFederatedExecutionGateState: (v8Flags: { federationEnabled?: boolean }, v9Flags: { federatedExecutionEnabled?: boolean }) => ({
+    v8FederationEnabled: Boolean(v8Flags.federationEnabled),
+    v9FederatedExecutionEnabled: Boolean(v9Flags.federatedExecutionEnabled),
+  }),
+  getFederatedApprovalRecord: service.getFederatedApprovalRecord,
+  getFederatedArtifactRecord: service.getFederatedArtifactRecord,
+  getFederatedEvidenceRecord: service.getFederatedEvidenceRecord,
+  getFederatedRecoveryRecord: service.getFederatedRecoveryRecord,
+}))
 
 import { GET as getApproval } from './approvals/[id]/route'
 import { GET as getArtifact } from './artifacts/[id]/route'

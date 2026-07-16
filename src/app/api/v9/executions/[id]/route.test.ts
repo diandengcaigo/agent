@@ -7,7 +7,13 @@ const service = vi.hoisted(() => ({
   getFederatedExecutionRecord: vi.fn(),
 }))
 
-vi.mock('@/server/v9/federated-execution', () => service)
+vi.mock('@/server/v9/federated-execution', () => ({
+  resolveFederatedExecutionGateState: (v8Flags: { federationEnabled?: boolean }, v9Flags: { federatedExecutionEnabled?: boolean }) => ({
+    v8FederationEnabled: Boolean(v8Flags.federationEnabled),
+    v9FederatedExecutionEnabled: Boolean(v9Flags.federatedExecutionEnabled),
+  }),
+  getFederatedExecutionRecord: service.getFederatedExecutionRecord,
+}))
 
 import { GET } from './route'
 

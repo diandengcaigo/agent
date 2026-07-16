@@ -9,21 +9,26 @@ const service = vi.hoisted(() => ({
   createFederatedExecutionInvocation: vi.fn(),
 }))
 
-vi.mock('@/server/v9/federated-execution', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/server/v9/federated-execution')>()
-  return {
-    ...actual,
-    getFederatedExecutionSnapshot: service.getFederatedExecutionSnapshot,
-  }
-})
+vi.mock('@/server/v9/federated-execution', () => ({
+  resolveFederatedExecutionGateState: (v8Flags: { federationEnabled?: boolean }, v9Flags: { federatedExecutionEnabled?: boolean }) => ({
+    v8FederationEnabled: Boolean(v8Flags.federationEnabled),
+    v9FederatedExecutionEnabled: Boolean(v9Flags.federatedExecutionEnabled),
+  }),
+  getFederatedExecutionSnapshot: service.getFederatedExecutionSnapshot,
+}))
 
-vi.mock('@/server/v9/federated-execution/federated-execution-command-service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/server/v9/federated-execution/federated-execution-command-service')>()
-  return {
-    ...actual,
-    createFederatedExecutionInvocation: service.createFederatedExecutionInvocation,
-  }
-})
+vi.mock('@/server/v9/federated-execution/federated-execution-command-service', () => ({
+  FederatedExecutionInvocationError: class FederatedExecutionInvocationError extends Error {
+    constructor(
+      message: string,
+      public readonly code: string,
+    ) {
+      super(message)
+      this.name = 'FederatedExecutionInvocationError'
+    }
+  },
+  createFederatedExecutionInvocation: service.createFederatedExecutionInvocation,
+}))
 
 import { GET, POST } from './route'
 
