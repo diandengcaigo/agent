@@ -8,9 +8,9 @@
 | Typecheck | PASS |
 | Test suite | PASS |
 | Serial Vitest | PASS |
-| F-01 Control-plane audit coverage | OPEN |
-| F-02 Commercial budget/cost persistence | OPEN |
-| F-03 Policy shadow implementation | OPEN |
+| F-01 Control-plane audit coverage | RESOLVED |
+| F-02 Commercial budget/cost persistence | RESOLVED |
+| F-03 Policy shadow implementation | RESOLVED |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -31,9 +31,9 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Impact | Weakens incident reconstruction, change attribution, and RC/GA governance evidence. |
 | Remediation plan | Reuse the existing audit service/repository and record successful create/update/delete/enable/disable events with safe change summaries and correlation metadata. |
 | Acceptance criteria | Successful mutations write durable audit rows; failed validation does not create false success events; sensitive fields are excluded; response semantics remain unchanged. |
-| Status | OPEN |
-| Fix commit | TBD |
-| Validation evidence | TBD |
+| Status | RESOLVED |
+| Fix commit | 68dcfb3 |
+| Validation evidence | Persistent audit rows added for successful control-plane mutations; targeted tests passed. |
 
 ### Notes
 
@@ -54,9 +54,9 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Impact | Undermines budget control, cost attribution, replayability, and evidence credibility. |
 | Remediation plan | Replace in-memory stores with a persistent repository, add schema/migrations/indexes, and keep API/service/page views on the same source of truth. |
 | Acceptance criteria | Data survives restart; API/service/page projections converge; budget mutation and cost writes are audited; amounts and time ranges are unambiguous. |
-| Status | OPEN |
-| Fix commit | TBD |
-| Validation evidence | TBD |
+| Status | RESOLVED |
+| Fix commit | 21654f5 |
+| Validation evidence | Persistent billing ledger tables added; targeted ledger and commercialization tests passed. |
 
 ### Notes
 
@@ -76,9 +76,9 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Impact | Creates a shadow policy plane and makes successful API responses misleading. |
 | Remediation plan | First confirm all callers and contracts. Then either delete the unused route or unify API, governance page, and runtime on a persistent policy service. |
 | Acceptance criteria | No in-memory shadow source remains; API and governance view converge; policy changes persist across restart or the route is removed cleanly. |
-| Status | OPEN |
-| Fix commit | TBD |
-| Validation evidence | TBD |
+| Status | RESOLVED |
+| Fix commit | 21654f5 |
+| Validation evidence | `/api/policies` removed; governance page continues to read `PolicyEngine` directly; repo search shows no remaining runtime callers. |
 
 ## Project-level assessment
 
@@ -88,9 +88,9 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Typecheck | PASS |
 | Test suite | PASS |
 | Serial Vitest | PASS |
-| Control-plane audit coverage | INCOMPLETE |
-| Commercial persistence | INCOMPLETE |
-| Policy convergence | INCOMPLETE |
+| Control-plane audit coverage | COMPLETE |
+| Commercial persistence | COMPLETE |
+| Policy convergence | COMPLETE |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
