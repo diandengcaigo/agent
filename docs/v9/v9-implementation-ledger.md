@@ -87,10 +87,10 @@ work packages.
 | RC Package / Installer | PASS |
 | RC Manifest / Checksums | PASS |
 | RC Install / Upgrade / Rollback | PASS |
-| RC Release Record | OBSERVATION IN PROGRESS |
-| RC / GA Execution | RC OBSERVATION IN PROGRESS |
+| RC Release Record | COMPLETE |
+| RC / GA Execution | RC OBSERVATION COMPLETE |
 | RC Tag | PRESENT |
-| Observation | IN PROGRESS |
+| Observation | PASS |
 | GA Sign-off | NOT STARTED |
 | GA Tag | NONE |
 | develop/v9 | UPDATED AND PUSHED |

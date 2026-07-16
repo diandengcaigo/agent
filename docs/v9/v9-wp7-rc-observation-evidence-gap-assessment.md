@@ -5,6 +5,9 @@
 Assesses the gap between the current RC Observation state and the frozen pass
 criteria for `RC Observation: PASS`.
 
+This is a pre-closure analysis. The closed evidence index now supersedes the
+missing-item list below.
+
 ## Current state
 
 | Field | Value |
@@ -92,4 +95,3 @@ missing or only partially evidenced.
 5. Seal the observation evidence set and close the observation record.
 6. Only then normalize `RC Observation` to `PASS` and move to
    `GA Readiness Review`.
-

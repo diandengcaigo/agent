@@ -139,7 +139,8 @@ future backlog, or historical duplicate groups before any V9 branch is created.
   sign-off remain unauthorized until explicitly authorized.
 - RC activation / release preparation is complete; the frozen release source
   has already produced installer, manifest, install / upgrade / rollback
-  evidence, and the published tag now anchors RC Observation.
+  evidence, and the published tag now anchors RC Observation, which has now
+  been completed and closed.
 
 ## WP1 notes
 

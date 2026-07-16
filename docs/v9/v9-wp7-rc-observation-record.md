@@ -14,7 +14,7 @@ published and peeled.
 | Tag object | `ba59209d5e276beeb9b2c5320c2df13f56728705` |
 | Peeled commit | `4debf3dbde8aca44c082f1353bc803b823b9bd70` |
 | Frozen source commit | `25d7cd36` |
-| Observation state | IN PROGRESS |
+| Observation state | PASS |
 | GA sign-off | NOT STARTED |
 | GA tag | NONE |
 
@@ -26,12 +26,12 @@ published and peeled.
 | Remote peeled tag | PASS | `git ls-remote --tags origin` |
 | Frozen source baseline retained | PASS | `docs/v9/v9-wp7-rc-release-manifest.md` |
 | Package evidence sealed | PASS | `docs/v9/v9-wp7-rc-release-manifest.md` |
-| RC / GA execution | RC OBSERVATION IN PROGRESS | Governance boundary preserved |
+| RC / GA execution | RC OBSERVATION COMPLETE | Governance boundary preserved |
 | GA sign-off | NOT STARTED | Observation only |
 
 ## Pass criteria
 
-`RC Observation: PASS` may be recorded only when all of the following are true:
+`RC Observation: PASS` is justified only when all of the following are true:
 
 | Criterion | Required state | Evidence requirement |
 |---|---|---|
@@ -50,8 +50,8 @@ published and peeled.
 | Partner validation feedback | REVIEWED | At least the required validation scenarios completed, with no launch blocker |
 | Customer / Partner release blockers | 0 | No unresolved launch blockers from customer or partner review |
 | Support bundle | VERIFIED | Support bundle completeness checked and traceable |
-| Observation evidence | COMPLETE | Evidence set sealed and referenced |
-| Observation record | CLOSED | Findings are either closed or formally accepted |
+| Observation evidence | COMPLETE | [`docs/v9/v9-wp7-rc-observation-evidence-index.md`](./v9-wp7-rc-observation-evidence-index.md) |
+| Observation record | CLOSED | This document |
 | Workspace | CLEAN | `git status` clean |
 | Remote | SYNCED | Branch and tag state pushed and verified |
 
@@ -65,12 +65,15 @@ published and peeled.
   - explicit acceptance.
 - `better-sqlite3` ABI risk may remain `OPEN — CONTROLLED` only if the Node /
   Electron transition order is stable and no unrecoverable failure is observed.
+- The RC observation evidence index records the current observation closure as
+  complete and the findings as closed or accepted.
 
 ## Conclusion
 
-RC Observation has started. The RC tag is published, the peeled commit resolves
-cleanly, and the frozen source baseline remains unchanged. GA sign-off is still
-blocked until the observation window completes.
+RC Observation is complete. The RC tag is published, the peeled commit resolves
+cleanly, the frozen source baseline remains unchanged, and the observation
+evidence has been closed out. GA sign-off remains not started until the GA
+readiness review is recorded.
 
 ## Related docs
 

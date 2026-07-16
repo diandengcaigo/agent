@@ -75,10 +75,10 @@
 - RC readiness review is approved.
 - RC release preparation is complete, the release package has been built from
   the frozen RC source baseline, install / upgrade / rollback evidence has
-  been captured, the immutable tag has been published, and RC Observation has
-  started.
-- RC tag creation is complete, RC Observation has started, and GA sign-off
-  remains unauthorized until explicitly authorized.
+  been captured, the immutable tag has been published, and RC Observation is
+  complete.
+- RC tag creation is complete, RC Observation is complete, and GA sign-off
+  remains unauthorized until GA readiness review is recorded.
 
 ## Formal review boundary
 

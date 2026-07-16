@@ -5,14 +5,14 @@
 | Field | Value |
 |---|---|
 | Release line | V9 RC |
-| Release state | OBSERVATION IN PROGRESS |
+| Release state | OBSERVATION COMPLETE |
 | Control surface | `develop/v9` |
 | Frozen source commit | `25d7cd36` |
 | RC tag target | `v9.0.0-rc.1` |
 | RC readiness review | APPROVED |
 | RC activation / release preparation | IN PROGRESS |
-| RC / GA execution | RC OBSERVATION IN PROGRESS |
-| Observation | IN PROGRESS |
+| RC / GA execution | RC OBSERVATION COMPLETE |
+| Observation | PASS |
 | GA sign-off | NOT STARTED |
 | GA tag | NONE |
 
@@ -23,7 +23,7 @@
 | draft | Release evidence is being assembled and sealed. | ready-for-tag |
 | ready-for-tag | Package, manifest, and install evidence are complete. | tagged |
 | tagged | Immutable RC tag exists and has been peeled. | observation |
-| observation | RC tag is live and release observation is active. | ga-signoff |
+| observation | RC tag is live and release observation has been completed. | ga-signoff |
 | ga-signoff | GA evidence is ready for the final immutable tag. | final |
 | final | GA tag is published and the release record is sealed. | none |
 
@@ -38,9 +38,9 @@ Clean install, upgrade install, and rollback evidence were captured on disposabl
 paths. Clean install and upgrade install resolved to the same application binary
 hash as the frozen RC package. Rollback restored the prior baseline binary.
 
-The immutable annotated tag now exists and has been peeled. RC Observation is
-active and collecting evidence. GA sign-off remains blocked until observation
-completes.
+The immutable annotated tag now exists and has been peeled. RC Observation has
+completed, the evidence index is sealed, and GA sign-off remains not started
+until GA readiness review is approved.
 
 ## Verification summary
 
@@ -53,9 +53,9 @@ completes.
 | Upgrade smoke | pass | SHA256 evidence in manifest |
 | Rollback smoke | pass | SHA256 evidence in manifest |
 | Package evidence | pass | Build output and checksum ledger |
-| Release record | observation in progress | This document |
+| Release record | observation complete | This document |
 | RC tag | present | `v9.0.0-rc.1` |
-| Observation | in progress | Tag is published and peeled |
+| Observation | pass | Evidence index sealed |
 
 ## Observation freeze
 
@@ -103,11 +103,11 @@ The RC Observation pass decision is frozen to the following closure criteria:
 
 ## Open items
 
-- Complete RC Observation evidence collection.
-- Keep GA sign-off blocked until observation criteria pass.
+- GA readiness review is the next permitted step.
 
 ## Related docs
 
 - [`docs/v9/v9-wp7-rc-release-manifest.md`](./v9-wp7-rc-release-manifest.md)
 - [`docs/v9/v9-wp7-validation.md`](./v9-wp7-validation.md)
 - [`docs/v9/v9-wp7-closeout.md`](./v9-wp7-closeout.md)
+- [`docs/v9/v9-wp7-rc-observation-evidence-index.md`](./v9-wp7-rc-observation-evidence-index.md)
