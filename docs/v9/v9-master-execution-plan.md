@@ -69,7 +69,7 @@
 - The WP1 OpenSpec was scope-only during implementation and is now a closed first-POC record.
 - WP7 implementation is now in progress on the authorized feature branch, and
   the first slice is limited to deterministic gate orchestration, ABI
-  sequencing, and evidence capture.
+  sequencing, release smoke, production audit, and evidence capture.
 
 ## Formal review boundary
 

@@ -14,15 +14,20 @@
 
 This record captures the first implementation slice for the WP7 release-control
 lane. The slice solidifies the deterministic hardening gate entrypoint, ABI
-order, workspace checks, and evidence boundaries.
+order, release smoke, production audit, workspace checks, and evidence
+boundaries.
 
 ## Gate surface
 
 | Check | Status | Evidence |
 |---|---|---|
 | V9 hardening gate entrypoint | implemented | `scripts/run-v9-rc-ga-hardening.mjs` |
+| V9 hardening gate core | implemented | `scripts/run-v9-rc-ga-hardening-core.mjs` |
 | V9 command alias | implemented | `package.json` |
-| Gate order test | implemented | `scripts/run-v9-rc-ga-hardening.test.mjs` |
+| Gate order / failure recovery test | implemented | `src/server/v9/rc-ga-hardening-core.test.ts` |
+| Playwright release smoke | implemented | `e2e/v9-rc-ga-hardening.spec.ts` |
+| Production audit | implemented | `scripts/run-v9-rc-ga-hardening-core.mjs` |
+| Evidence checklist | implemented | `scripts/verify-v9-rc-ga-hardening-evidence.mjs` |
 | ABI sequencing | implemented | `scripts/run-v9-rc-ga-hardening.mjs` |
 | Workspace diff / clean checks | implemented | `scripts/run-v9-rc-ga-hardening.mjs` |
 
@@ -30,8 +35,11 @@ order, workspace checks, and evidence boundaries.
 
 | Check | Status | Evidence |
 |---|---|---|
-| Gate order test | PASS | `corepack pnpm vitest run src/server/v9/rc-ga-hardening-gate.test.ts --maxWorkers=1` |
+| Gate order and failure recovery tests | PASS | `corepack pnpm vitest run src/server/v9/rc-ga-hardening-core.test.ts --maxWorkers=1` |
+| Playwright release smoke | PASS | `corepack pnpm exec playwright test e2e/v9-rc-ga-hardening.spec.ts --project=chromium` |
 | Hardening gate orchestration | PASS | `node scripts/run-v9-rc-ga-hardening.mjs --allow-dirty` |
+| Production audit | PASS | `node scripts/run-v9-rc-ga-hardening.mjs --allow-dirty` |
+| Evidence checklist | PASS | `node scripts/verify-v9-rc-ga-hardening-evidence.mjs` |
 | Node ABI first | PASS | `node scripts/run-v9-rc-ga-hardening.mjs --allow-dirty` |
 | Electron ABI before build | PASS | `node scripts/run-v9-rc-ga-hardening.mjs --allow-dirty` |
 | Build / diff evidence | PASS | `node scripts/run-v9-rc-ga-hardening.mjs --allow-dirty` |
@@ -43,6 +51,7 @@ order, workspace checks, and evidence boundaries.
 - GA sign-off is forbidden in this slice.
 - Immutable release tag mutation is forbidden in this slice.
 - Release record mutation is forbidden in this slice.
+- Failure recovery remains a validation concern, not a runtime feature.
 
 ## Outcome
 

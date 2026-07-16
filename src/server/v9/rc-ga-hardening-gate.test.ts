@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hardeningStages } from '../../../scripts/run-v9-rc-ga-hardening.mjs'
+import { hardeningStages } from '../../../scripts/run-v9-rc-ga-hardening-core.mjs'
 
 describe('run-v9-rc-ga-hardening', () => {
   it('keeps the ABI gate sequence before build and workspace checks', () => {

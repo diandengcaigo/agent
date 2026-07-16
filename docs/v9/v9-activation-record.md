@@ -89,7 +89,7 @@
   feature branching remains unauthorized.
 - WP7 hardening implementation is now in progress on the authorized feature
   branch, and the first slice is limited to deterministic gate orchestration,
-  ABI sequencing, and evidence capture.
+  ABI sequencing, release smoke, production audit, and evidence capture.
 
 ## Notes
 
