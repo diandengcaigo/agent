@@ -1,0 +1,105 @@
+# AgentHub Cross-Version Control-Plane Findings
+
+## Status
+
+| Field | Value |
+|---|---|
+| Runtime blocker | NONE |
+| Typecheck | PASS |
+| Test suite | PASS |
+| Serial Vitest | PASS |
+| F-01 Control-plane audit coverage | OPEN |
+| F-02 Commercial budget/cost persistence | OPEN |
+| F-03 Policy shadow implementation | OPEN |
+| RC Observation | IN PROGRESS |
+| GA | NOT STARTED |
+
+## Scope
+
+This document封存 the current project-level findings across v6, v8, and v9 control-plane surfaces. It is intentionally separate from code remediation so that each fix stream can land, validate, and close independently.
+
+## F-01
+
+| Field | Value |
+|---|---|
+| Finding ID | F-01 |
+| Severity | Medium |
+| Category | Auditability / Governance Contract Drift |
+| Affected components | `/api/cron-jobs`, `/api/profiles`, `/api/notification-channels`, `/api/review-cycles`, `/api/project-memories` |
+| Observed behavior | Successful state mutations do not produce persistent audit records. |
+| Expected contract | Successful control-plane mutations are traceable in the durable audit log. |
+| Impact | Weakens incident reconstruction, change attribution, and RC/GA governance evidence. |
+| Remediation plan | Reuse the existing audit service/repository and record successful create/update/delete/enable/disable events with safe change summaries and correlation metadata. |
+| Acceptance criteria | Successful mutations write durable audit rows; failed validation does not create false success events; sensitive fields are excluded; response semantics remain unchanged. |
+| Status | OPEN |
+| Fix commit | TBD |
+| Validation evidence | TBD |
+
+### Notes
+
+- Audit payloads must avoid secrets, tokens, webhook secrets, and full config blobs.
+- When possible, mutation and audit writes should commit or roll back together.
+- Minimum metadata should include actor, action, resource, result, request/correlation ID, timestamp, and a redacted change summary.
+
+## F-02
+
+| Field | Value |
+|---|---|
+| Finding ID | F-02 |
+| Severity | Medium |
+| Category | Persistence / Commercial Evidence Integrity |
+| Affected components | `/api/billing/budgets`, `/api/billing/costs`, commercialization service, commercialization page and projections |
+| Observed behavior | Budget and cost data are backed by process-local state and can be lost on restart. |
+| Expected contract | Commercial ledgers used as operational evidence must be durable and queryable from a single fact source. |
+| Impact | Undermines budget control, cost attribution, replayability, and evidence credibility. |
+| Remediation plan | Replace in-memory stores with a persistent repository, add schema/migrations/indexes, and keep API/service/page views on the same source of truth. |
+| Acceptance criteria | Data survives restart; API/service/page projections converge; budget mutation and cost writes are audited; amounts and time ranges are unambiguous. |
+| Status | OPEN |
+| Fix commit | TBD |
+| Validation evidence | TBD |
+
+### Notes
+
+- This workstream should stay isolated from unrelated stability fixes.
+- Cost records should remain immutable where appropriate; budgets may be mutable but must still be audited.
+
+## F-03
+
+| Field | Value |
+|---|---|
+| Finding ID | F-03 |
+| Severity | Low |
+| Category | Dead API / Policy Contract Drift |
+| Affected components | `/api/policies`, `/v6/governance`, `PolicyEngine` |
+| Observed behavior | `/api/policies` uses a process-local `Map`, while the visible governance page reads `PolicyEngine` directly and does not consume the route. |
+| Expected contract | A policy change should either update a single durable policy source or the route should be removed if it is not a real contract. |
+| Impact | Creates a shadow policy plane and makes successful API responses misleading. |
+| Remediation plan | First confirm all callers and contracts. Then either delete the unused route or unify API, governance page, and runtime on a persistent policy service. |
+| Acceptance criteria | No in-memory shadow source remains; API and governance view converge; policy changes persist across restart or the route is removed cleanly. |
+| Status | OPEN |
+| Fix commit | TBD |
+| Validation evidence | TBD |
+
+## Project-level assessment
+
+| Item | Status |
+|---|---|
+| Runtime blocker | NONE |
+| Typecheck | PASS |
+| Test suite | PASS |
+| Serial Vitest | PASS |
+| Control-plane audit coverage | INCOMPLETE |
+| Commercial persistence | INCOMPLETE |
+| Policy convergence | INCOMPLETE |
+| RC Observation | IN PROGRESS |
+| GA | NOT STARTED |
+
+## Execution order
+
+1. F-01 control-plane audit coverage.
+2. F-02 commercial budget/cost persistence.
+3. F-03 policy shadow implementation.
+
+## Submission boundary
+
+This document is evidence-only. Code fixes, tests, and governance closeout records should be committed in separate follow-up changes.
