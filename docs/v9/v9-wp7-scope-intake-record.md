@@ -10,7 +10,7 @@
 | RC / GA Release Gate Freeze | COMPLETE |
 | OpenSpec Change | `add-v9-rc-ga-hardening` |
 | OpenSpec Status | CREATED |
-| OpenSpec Validation | NOT STARTED |
+| OpenSpec Validation | PASS |
 | Implementation Readiness | NOT STARTED |
 | Target Stage | RC / GA HARDENING |
 | Implementation | NOT STARTED |
@@ -156,8 +156,8 @@ The WP7 intake OpenSpec would be classified as:
   the source of truth.
 - Reuse-first policy is documented in the scope record.
 - The WP7 reuse audit and RC / GA freeze are complete.
-- The WP7 OpenSpec has now been created and the next permitted gate is OpenSpec
-  validation.
+- The WP7 OpenSpec validation is complete and the next permitted gate is
+  implementation readiness review.
 
 ## Closure evidence
 

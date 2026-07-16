@@ -12,7 +12,7 @@
 | RC / GA Release Gate Freeze | COMPLETE |
 | OpenSpec Change | `add-v9-rc-ga-hardening` |
 | OpenSpec Status | CREATED |
-| OpenSpec Validation | NOT STARTED |
+| OpenSpec Validation | PASS |
 | Implementation Readiness | NOT STARTED |
 | Feature Branch | NOT CREATED |
 | RC / GA Execution | NOT STARTED |
@@ -87,4 +87,4 @@ freeze the RC / GA release-control boundary without inventing a new runtime.
 
 ## Next gate
 
-The next permitted step is WP7 OpenSpec validation.
+The next permitted step is WP7 implementation readiness review.
