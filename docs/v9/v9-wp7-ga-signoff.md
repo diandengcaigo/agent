@@ -21,7 +21,7 @@
 |---|---|
 | Package naming | `AgentHub Setup 9.0.0.exe` |
 | Manifest contents | Version, source commit, build environment, file size, SHA-256, test results, install / upgrade / rollback results, support bundle checksum, known risks, accepted skips, and release date |
-| Checksums | To be produced from the GA package build and recorded in the GA release manifest |
+| Checksums | [`docs/v9/v9-wp7-ga-release-manifest.md`](./v9-wp7-ga-release-manifest.md) |
 | Known limitations | `better-sqlite3` ABI risk remains `OPEN — CONTROLLED` and is accepted as non-blocking |
 | Accepted non-blocking risks | ABI control remains accepted as controlled, and customer / partner feedback is represented by approved proxy review |
 | Rollback position | Revert to the frozen RC / pre-GA baseline if the GA smoke or packaging gate fails |
@@ -36,11 +36,12 @@
 | RC Observation | PASS | [`docs/v9/v9-wp7-rc-observation-record.md`](./v9-wp7-rc-observation-record.md) |
 | Observation Evidence | COMPLETE | [`docs/v9/v9-wp7-rc-observation-evidence-index.md`](./v9-wp7-rc-observation-evidence-index.md) |
 | Support Bundle | VERIFIED | [`docs/v9/v9-wp7-support-bundle-verification.md`](./v9-wp7-support-bundle-verification.md) |
+| GA Release Manifest | COMPLETE | [`docs/v9/v9-wp7-ga-release-manifest.md`](./v9-wp7-ga-release-manifest.md) |
 | Production Audit | PASS | `corepack pnpm audit --prod --registry=https://registry.npmjs.org` |
 | Customer Validation | PASS / APPROVED PROXY | [`docs/v9/v9-wp7-customer-partner-validation.md`](./v9-wp7-customer-partner-validation.md) |
 | Partner Validation | PASS / APPROVED PROXY | [`docs/v9/v9-wp7-customer-partner-validation.md`](./v9-wp7-customer-partner-validation.md) |
-| Installer Evidence | COMPLETE | [`docs/v9/v9-wp7-rc-release-manifest.md`](./v9-wp7-rc-release-manifest.md) |
-| Upgrade / Rollback | PASS | [`docs/v9/v9-wp7-rc-release-manifest.md`](./v9-wp7-rc-release-manifest.md), [`docs/v9/v9-wp7-rc-release-record.md`](./v9-wp7-rc-release-record.md) |
+| Installer Evidence | COMPLETE | [`docs/v9/v9-wp7-ga-release-manifest.md`](./v9-wp7-ga-release-manifest.md) |
+| Upgrade / Rollback | PASS | [`docs/v9/v9-wp7-ga-release-manifest.md`](./v9-wp7-ga-release-manifest.md) |
 | Workspace | CLEAN | `git status --short --branch` |
 
 ## Decision
@@ -62,4 +63,3 @@ tag creation, but no GA tag has been created yet.
 - [`docs/v9/v9-wp7-ga-readiness-review.md`](./v9-wp7-ga-readiness-review.md)
 - [`docs/v9/v9-wp7-rc-observation-record.md`](./v9-wp7-rc-observation-record.md)
 - [`docs/v9/v9-wp7-support-bundle-verification.md`](./v9-wp7-support-bundle-verification.md)
-
