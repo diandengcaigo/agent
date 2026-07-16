@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP7 Hardening Implementation IN PROGRESS |
+| Current Phase | WP7 Hardening Validation PASS |
 
 ## Activation baseline
 
@@ -90,6 +90,9 @@
 - WP7 hardening implementation is now in progress on the authorized feature
   branch, and the first slice is limited to deterministic gate orchestration,
   ABI sequencing, release smoke, production audit, and evidence capture.
+- WP7 first POC and beta follow-up are complete, hardening validation passes,
+  and final validation is now the next permitted step before closeout and
+  merge preparation.
 
 ## Notes
 

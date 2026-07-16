@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP7 Hardening Implementation IN PROGRESS` |
+| V9 Current Phase | `WP7 Hardening Validation PASS` |
 
 ## Working positioning
 
@@ -70,6 +70,9 @@
 - WP7 implementation is now in progress on the authorized feature branch, and
   the first slice is limited to deterministic gate orchestration, ABI
   sequencing, release smoke, production audit, and evidence capture.
+- WP7 first POC and beta follow-up are complete, hardening validation passes,
+  and final validation is now the next permitted step before closeout and
+  merge preparation.
 
 ## Formal review boundary
 

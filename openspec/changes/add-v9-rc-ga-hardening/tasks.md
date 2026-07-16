@@ -9,8 +9,8 @@
 - [x] Freeze scope to deterministic release gates, evidence sealing, and tag
   governance only.
 - [x] Document the ABI gate order and release validation sequence.
-- [ ] Document the release record, archive, and tag lineage model.
-- [ ] Document upgrade, rollback, smoke, and security evidence boundaries.
+- [x] Document the release record, archive, and tag lineage model.
+- [x] Document upgrade, rollback, smoke, and security evidence boundaries.
 - [x] Add or update focused release-gate coverage if gaps remain.
 - [x] Add `pnpm gate:v9:rc-ga-hardening` as the deterministic release-gate
   entrypoint if the existing command surface needs a V9 alias.

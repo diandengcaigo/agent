@@ -57,3 +57,6 @@ boundaries.
 
 This slice is limited to deterministic hardening orchestration and evidence
 capture for the release-control lane. It does not authorize RC / GA execution.
+The hardening follow-up evidence is complete, hardening validation passes, and
+final validation is now the next permitted step before closeout and merge
+preparation.

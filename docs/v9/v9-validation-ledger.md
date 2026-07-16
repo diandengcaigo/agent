@@ -67,8 +67,18 @@ used to gate implementation planning and execution.
 | WP7 Implementation Readiness | APPROVED |
 | WP7 Implementation | IN PROGRESS |
 | WP7 First Slice | PASS |
+| WP7 First POC | PASS |
+| WP7 Beta Follow-up | PASS |
+| WP7 Hardening Validation | PASS |
+| WP7 Final Validation | READY |
+| WP7 Closeout | NOT STARTED |
+| WP7 Merge | NOT STARTED |
 | WP7 Feature Branch | CREATED AND PUSHED |
 | RC / GA Execution | NOT STARTED |
+| RC Tag | NONE |
+| Observation | NOT STARTED |
+| GA Sign-off | NOT STARTED |
+| GA Tag | NONE |
 ## Validation entries
 
 | Entry ID | Validation Item | Status | Required Evidence | Owner Document |
