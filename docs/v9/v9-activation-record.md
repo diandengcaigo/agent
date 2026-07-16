@@ -16,10 +16,10 @@
 | WP1 Scope Intake | COMPLETE |
 | WP1 OpenSpec | CLOSED |
 | V9 Implementation | ACTIVATED — WP5 READINESS APPROVED |
-| V9 Release Target | NOT COMMITTED |
+| V9 Release Target | COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | RC Activation / RC Release Preparation IN PROGRESS |
+| Current Phase | GA Closeout / Post-tag Release COMPLETE |
 
 ## Activation baseline
 
@@ -98,8 +98,10 @@
   clean install / upgrade / rollback evidence has been captured, the RC
   release record is complete, and the immutable tag has been published.
 - RC tag creation is complete, RC Observation is complete, GA readiness
-  review is approved, and GA sign-off is approved while GA release execution
-  is now authorized.
+  review is approved, GA sign-off is approved, and the immutable GA tag
+  `v9.0.0` has been published and peeled.
+- The GA release record and post-tag closeout are complete, and the V9 release
+  target is now committed.
 
 ## Notes
 

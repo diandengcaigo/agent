@@ -12,7 +12,7 @@
 | Status | APPROVED |
 | V9 Activation | COMPLETE |
 | Scope | FROZEN |
-| Release Target | NOT COMMITTED |
+| Release Target | COMMITTED |
 | Implementation Authorization | WP3 READY FOR IMPLEMENTATION |
 
 ## Baseline
@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `RC Activation / RC Release Preparation IN PROGRESS` |
+| V9 Current Phase | `GA Closeout / Post-tag Release COMPLETE` |
 
 ## Working positioning
 
@@ -78,8 +78,10 @@
   been captured, the immutable tag has been published, and RC Observation is
   complete.
 - RC tag creation is complete, RC Observation is complete, GA readiness
-  review is approved, and GA sign-off is approved while GA release execution
-  is now authorized.
+  review is approved, GA sign-off is approved, and the immutable GA tag
+  `v9.0.0` has been published and peeled.
+- The GA release record and post-tag closeout are complete, and the release
+  target is now committed.
 
 ## Formal review boundary
 

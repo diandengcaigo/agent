@@ -93,8 +93,8 @@ work packages.
 | Observation | PASS |
 | GA Readiness Review | APPROVED |
 | GA Sign-off | APPROVED |
-| GA Release Execution | AUTHORIZED |
-| GA Tag | NONE |
+| GA Release Execution | COMPLETE |
+| GA Tag | PRESENT |
 | develop/v9 | UPDATED AND PUSHED |
 | Workspace | CLEAN |
 | Remote | SYNCED |

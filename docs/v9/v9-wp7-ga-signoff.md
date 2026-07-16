@@ -12,8 +12,8 @@
 | RC Observation | PASS |
 | GA Source Commit | `25d7cd36` |
 | Version | `9.0.0` |
-| GA Tag | NONE |
-| GA Release Execution | AUTHORIZED |
+| GA Tag | `v9.0.0` |
+| GA Release Execution | COMPLETE |
 
 ## Frozen release inputs
 
@@ -48,15 +48,15 @@
 
 `GA Sign-off: APPROVED`
 
-`GA Release Execution: AUTHORIZED`
+`GA Release Execution: COMPLETE`
 
-`GA Tag: NONE`
+`GA Tag: v9.0.0`
 
 ## Conclusion
 
 The GA release inputs are frozen from the approved GA source commit. The GA
-release is authorized for packaging, manifest sealing, and eventual immutable
-tag creation, but no GA tag has been created yet.
+package is sealed, the immutable annotated tag has been published, and the
+release-control lane is ready for post-tag closeout.
 
 ## Related docs
 
