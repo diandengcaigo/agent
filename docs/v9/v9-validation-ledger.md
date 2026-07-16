@@ -74,6 +74,7 @@ used to gate implementation planning and execution.
 | WP7 Closeout | COMPLETE |
 | WP7 Merge | COMPLETE |
 | WP7 Feature Branch | CREATED AND PUSHED |
+| RC Readiness Review | APPROVED |
 | RC / GA Execution | NOT STARTED |
 | RC Tag | NONE |
 | Observation | NOT STARTED |
@@ -149,6 +150,7 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-040 | WP7 final validation covers fail-fast gate coverage, failure recovery, release smoke, production audit, evidence checklist, workspace enforcement, and no tag side effects | PASS | `node scripts/run-v9-rc-ga-hardening.mjs`, `corepack pnpm vitest run src/server/v9/rc-ga-hardening-core.test.ts --maxWorkers=1`, `corepack pnpm exec playwright test e2e/v9-rc-ga-hardening.spec.ts --project=chromium --reporter=line`, `node scripts/verify-v9-rc-ga-hardening-evidence.mjs`, `corepack pnpm audit --prod --registry=https://registry.npmjs.org`, `git diff --check`, `git status` | [`docs/v9/v9-wp7-validation.md`](./v9-wp7-validation.md) |
 | VL-041 | WP7 closeout confirms validation pass, merge readiness, and RC / GA boundary retention | PASS | `docs/v9/v9-wp7-closeout.md` | [`docs/v9/v9-wp7-closeout.md`](./v9-wp7-closeout.md) |
 | VL-042 | WP7 post-merge verification passes on `develop/v9` after merge completion and branch sync | PASS | `node scripts/run-v9-rc-ga-hardening.mjs`, `git diff --check`, `git status` | [`docs/v9/v9-wp7-merge.md`](./v9-wp7-merge.md) |
+| VL-043 | WP7 RC readiness review confirms validation, closeout, and merge completion without starting RC execution | PASS | `docs/v9/v9-wp7-rc-readiness-review.md` | [`docs/v9/v9-wp7-rc-readiness-review.md`](./v9-wp7-rc-readiness-review.md) |
 
 ## Closure rule
 

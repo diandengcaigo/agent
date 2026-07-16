@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | RC Readiness Review |
+| Current Phase | RC Readiness Review APPROVED |
 
 ## Activation baseline
 
@@ -93,7 +93,9 @@
 - WP7 first POC and beta follow-up are complete, hardening validation passes,
   final validation passes, and closeout is complete while merge preparation
   is now complete.
-- WP7 merge is complete and the next permitted step is RC Readiness Review.
+- WP7 merge is complete and the RC readiness review is approved.
+- RC tag creation, Observation, and GA sign-off remain unauthorized until
+  explicitly authorized.
 
 ## Notes
 

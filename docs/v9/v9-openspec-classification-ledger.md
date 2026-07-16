@@ -135,6 +135,8 @@ future backlog, or historical duplicate groups before any V9 branch is created.
   hardening implementation is in progress, hardening validation passes,
   validation passes, closeout is complete, merge is complete, and RC / GA
   execution remains unauthorized until release-control promotion is authorized.
+- RC readiness review is approved; RC tag creation, Observation, and GA
+  sign-off remain unauthorized until explicitly authorized.
 
 ## WP1 notes
 

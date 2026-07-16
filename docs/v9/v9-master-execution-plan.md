@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `RC Readiness Review` |
+| V9 Current Phase | `RC Readiness Review APPROVED` |
 
 ## Working positioning
 
@@ -72,7 +72,9 @@
   sequencing, release smoke, production audit, and evidence capture.
 - WP7 first POC and beta follow-up are complete, hardening validation passes,
   final validation passes, closeout is complete, and merge is complete.
-- The next permitted step is RC Readiness Review.
+- RC readiness review is approved.
+- RC tag creation, Observation, and GA sign-off remain unauthorized until
+  explicitly authorized.
 
 ## Formal review boundary
 
