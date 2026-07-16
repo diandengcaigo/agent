@@ -103,6 +103,20 @@ future backlog, or historical duplicate groups before any V9 branch is created.
 - The WP5 activation gate record now separates governance completion from
   feature branch creation.
 
+## WP6 intake classification
+
+| Change ID | Current State | Source capability | V9 delta required | Reuse boundary | New OpenSpec required | Proposed V9 work package | V8 Backport | Customer evidence | Decision | Decision basis |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `add-customer-validation-network-operations` | Scope intake complete; scope freeze complete; OpenSpec created; implementation in progress; first POC pass; beta follow-up pass | Customer validation and network operations | Customer validation evidence projection, network operations review surface, validation ledger / release record joins, and org-scoped scenario verification; no new runtime or marketplace behavior | Reuse WP1-WP5 evidence chain, validation ledger, audit / evidence, org identity, RBAC, RLS, and existing Playwright / release validation surfaces | YES | WP6 | LOCKED | yes | V9 Candidate | WP6 is the validation-ledger-driven follow-up change and must remain reuse-first and no-new-runtime; the first POC and beta follow-up now cover detail-path, trend, and exception-state evidence. |
+
+## WP6 notes
+
+- The WP6 intake OpenSpec is scope-only and does not authorize implementation.
+- The customer validation and network operations boundary must remain
+  reuse-first, org-scoped, and no-new-runtime.
+- Customer validation, release evidence, and network operations review remain
+  outside payment, banking, invoice, tax, and marketplace behavior.
+
 ## WP1 notes
 
 - The WP1 intake OpenSpec is scope-only and does not authorize implementation.

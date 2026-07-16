@@ -11,6 +11,7 @@ export type V9FeatureFlag =
   | 'federatedExecutionEnabled'
   | 'costBoundaryEnabled'
   | 'partnerSettlementEnabled'
+  | 'customerValidationEnabled'
 
 export type V9FeatureFlags = Record<V9FeatureFlag, boolean>
 
@@ -20,6 +21,7 @@ const V9_DEFAULTS: V9FeatureFlags = {
   federatedExecutionEnabled: false,
   costBoundaryEnabled: false,
   partnerSettlementEnabled: false,
+  customerValidationEnabled: false,
 }
 
 export function buildV9FeatureFlags(overrides?: Partial<V9FeatureFlags>): V9FeatureFlags {

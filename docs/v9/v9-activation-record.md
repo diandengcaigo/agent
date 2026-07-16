@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP6 Scope Intake Authorized |
+| Current Phase | WP6 Final Validation PASS |
 
 ## Activation baseline
 
@@ -73,8 +73,16 @@
   readiness is approved.
 - The WP5 feature branch completed the first slice, first POC, and beta
   follow-up on the authorized branch.
-- WP6 scope intake is now authorized, but no WP6 OpenSpec or implementation
-  work has started yet.
+- WP6 scope intake and scope freeze are complete, WP6 OpenSpec validation
+  passes, implementation readiness is approved, the feature branch has been
+  created, and WP6 first slice implementation has advanced through the first
+  POC with lifecycle detail paths and exception coverage.
+- WP6 beta follow-up adds validation history / trend projection, expanded
+  exception states, and controlled UI / API failure-state coverage without
+  expanding beyond the authorized validation lane.
+- WP6 final validation confirms the evidence lineage and exception matrix
+  remain deterministic, and closeout is now the next permitted step before
+  merge coordination.
 
 ## Notes
 

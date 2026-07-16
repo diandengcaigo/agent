@@ -11,7 +11,7 @@ used to gate implementation planning and execution.
 |---|---|
 | Validation Baseline | CONFIRMED |
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP5 READINESS APPROVED |
+| V9 Implementation | ACTIVATED — WP6 VALIDATION PASS |
 | develop/v9 | UPDATED AND PUSHED |
 | ABI Risk | OPEN — CONTROLLED |
 | WP2 First Slice | PASS |
@@ -47,9 +47,18 @@ used to gate implementation planning and execution.
 | WP5 Validation | PASS |
 | WP5 Closeout | COMPLETE |
 | WP5 Merge | COMPLETE |
-| WP6 Scope Intake | AUTHORIZED |
-| WP6 OpenSpec | NOT CREATED |
-| WP6 Implementation | NOT STARTED |
+| WP6 Scope Intake | COMPLETE |
+| WP6 Scope Freeze | COMPLETE |
+| WP6 OpenSpec | CREATED |
+| WP6 OpenSpec Validation | PASS |
+| WP6 Implementation Readiness | APPROVED |
+| WP6 Implementation | IN PROGRESS |
+| WP6 First Slice | PASS |
+| WP6 First POC | PASS |
+| WP6 Beta Follow-up | PASS |
+| WP6 Validation | PASS |
+| WP6 Closeout | READY TO START |
+| WP6 Merge | NOT STARTED |
 ## Validation entries
 
 | Entry ID | Validation Item | Status | Required Evidence | Owner Document |
@@ -106,6 +115,10 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-029 | WP5 beta follow-up covers reputation and renewal projections, lifecycle feedback, revoked partner rejection, capability deprecation, cost evidence mismatch, stale attribution, expired approval, and UI / API / Playwright evidence | PASS | `corepack pnpm vitest run src/app/v9/settlement/page.test.ts src/app/api/v9/settlement/route.test.ts`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-partner-settlement.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp5-beta-follow-up-review.md`](./v9-wp5-beta-follow-up-review.md) |
 | VL-030 | WP5 final validation covers settlement draft lineage, cost attribution trace preservation, reputation / renewal traceability, partner lifecycle consistency, RBAC, isolation, deterministic exceptions, and no real settlement execution | PASS | `corepack pnpm typecheck`, `corepack pnpm lint`, `corepack pnpm vitest run src/app/v9/settlement/page.test.ts src/app/api/v9/settlement/route.test.ts`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-partner-settlement.spec.ts --project=chromium`, `git diff --check`, `git status` | [`docs/v9/v9-wp5-validation.md`](./v9-wp5-validation.md) |
 | VL-031 | WP5 post-merge verification passes on `develop/v9` after closeout, merge completion, and scope intake authorization | PASS | `corepack pnpm typecheck`, `corepack pnpm lint`, `corepack pnpm vitest run src/app/v9/settlement/page.test.ts src/app/api/v9/settlement/route.test.ts`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-partner-settlement.spec.ts --project=chromium`, `git diff --check`, `git status` | [`docs/v9/v9-wp5-closeout.md`](./v9-wp5-closeout.md) |
+| VL-032 | WP6 first slice covers the read-only validation projection, org-scoped partner feedback, capability adoption, evidence review, and the default-off feature gate | PASS | `corepack pnpm vitest run src/app/api/v9/validation/route.test.ts src/app/v9/validation/page.test.ts`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-customer-validation.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp6-first-slice-review.md`](./v9-wp6-first-slice-review.md) |
+| VL-033 | WP6 first POC covers validation lifecycle detail paths, partner feedback loop, capability adoption signals, evidence review completeness, network operations projection, org isolation, deterministic exception states, and Playwright evidence | PASS | `corepack pnpm vitest run src/app/api/v9/validation/route.test.ts src/app/api/v9/validation/[id]/route.test.ts src/app/v9/validation/page.test.ts`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-customer-validation.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp6-first-poc-review.md`](./v9-wp6-first-poc-review.md) |
+| VL-034 | WP6 beta follow-up covers validation history / trend, lifecycle completion, partner feedback loop, adoption lineage, expanded deterministic exception states, org isolation, UI / API failure states, and Playwright evidence | PASS | `corepack pnpm vitest run src/app/api/v9/validation/route.test.ts src/app/api/v9/validation/[id]/route.test.ts src/app/v9/validation/page.test.ts`, `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-customer-validation.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp6-beta-follow-up-review.md`](./v9-wp6-beta-follow-up-review.md) |
+| VL-035 | WP6 final validation covers validation lineage binding, cost / usage trace preservation, partner evidence traceability, lifecycle consistency, RBAC / isolation, deterministic exception states, and no real settlement or payment execution | PASS | `corepack pnpm sqlite:ensure:node`, `corepack pnpm vitest run src/app/api/v9/validation/route.test.ts src/app/api/v9/validation/[id]/route.test.ts src/app/v9/validation/page.test.ts`, `corepack pnpm typecheck`, `corepack pnpm sqlite:ensure:electron`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-customer-validation.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp6-validation.md`](./v9-wp6-validation.md) |
 
 ## Closure rule
 
