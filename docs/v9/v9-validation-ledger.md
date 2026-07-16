@@ -65,8 +65,20 @@ used to gate implementation planning and execution.
 | WP7 OpenSpec | CREATED |
 | WP7 OpenSpec Validation | PASS |
 | WP7 Implementation Readiness | APPROVED |
-| WP7 Implementation | NOT STARTED |
+| WP7 Implementation | IN PROGRESS |
+| WP7 First Slice | PASS |
+| WP7 First POC | PASS |
+| WP7 Beta Follow-up | PASS |
+| WP7 Hardening Validation | PASS |
+| WP7 Validation | PASS |
+| WP7 Closeout | COMPLETE |
+| WP7 Merge | READY |
+| WP7 Feature Branch | CREATED AND PUSHED |
 | RC / GA Execution | NOT STARTED |
+| RC Tag | NONE |
+| Observation | NOT STARTED |
+| GA Sign-off | NOT STARTED |
+| GA Tag | NONE |
 ## Validation entries
 
 | Entry ID | Validation Item | Status | Required Evidence | Owner Document |
@@ -129,6 +141,10 @@ The `better-sqlite3` Node / Electron ABI drift risk remains controlled but open 
 | VL-035 | WP6 final validation covers validation lineage binding, cost / usage trace preservation, partner evidence traceability, lifecycle consistency, RBAC / isolation, deterministic exception states, and no real settlement or payment execution | PASS | `corepack pnpm sqlite:ensure:node`, `corepack pnpm vitest run src/app/api/v9/validation/route.test.ts src/app/api/v9/validation/[id]/route.test.ts src/app/v9/validation/page.test.ts`, `corepack pnpm typecheck`, `corepack pnpm sqlite:ensure:electron`, `corepack pnpm build`, `corepack pnpm exec playwright test e2e/v9-customer-validation.spec.ts --project=chromium`, `git diff --check` | [`docs/v9/v9-wp6-validation.md`](./v9-wp6-validation.md) |
 | VL-036 | WP7 OpenSpec proposal, design, tasks, and spec remain aligned and the RC / GA release-control boundary is frozen | PASS | `docs/v9/v9-wp7-openspec-validation.md`, `docs/v9/v9-wp7-scope-intake-record.md`, `docs/v9/v9-wp7-reuse-audit.md`, `docs/v9/v9-wp7-rc-ga-release-gate-freeze.md`, `openspec/changes/add-v9-rc-ga-hardening/*` | [`docs/v9/v9-wp7-openspec-validation.md`](./v9-wp7-openspec-validation.md) |
 | VL-037 | WP7 implementation readiness confirms the frozen RC / GA lane is safe to branch once authorization is granted | PASS | `docs/v9/v9-wp7-implementation-readiness-review.md`, `docs/v9/v9-wp7-openspec-validation.md`, `docs/v9/v9-wp7-scope-intake-record.md`, `docs/v9/v9-wp7-reuse-audit.md`, `docs/v9/v9-wp7-rc-ga-release-gate-freeze.md` | [`docs/v9/v9-wp7-implementation-readiness-review.md`](./v9-wp7-implementation-readiness-review.md) |
+| VL-038 | WP7 first implementation slice preserves deterministic ABI order, release-control gate checks, and forbidden RC / GA execution boundaries | PASS | `node scripts/run-v9-rc-ga-hardening.mjs --allow-dirty`, `corepack pnpm vitest run src/server/v9/rc-ga-hardening-gate.test.ts --maxWorkers=1` | [`docs/v9/v9-wp7-hardening-gate-evidence.md`](./v9-wp7-hardening-gate-evidence.md) |
+| VL-039 | WP7 hardening follow-up covers Playwright release smoke, production audit, evidence checklist, and failure recovery validation | PASS | `corepack pnpm exec playwright test e2e/v9-rc-ga-hardening.spec.ts --project=chromium`, `node scripts/run-v9-rc-ga-hardening.mjs --allow-dirty`, `node scripts/verify-v9-rc-ga-hardening-evidence.mjs`, `corepack pnpm vitest run src/server/v9/rc-ga-hardening-core.test.ts --maxWorkers=1` | [`docs/v9/v9-wp7-hardening-gate-evidence.md`](./v9-wp7-hardening-gate-evidence.md) |
+| VL-040 | WP7 final validation covers fail-fast gate coverage, failure recovery, release smoke, production audit, evidence checklist, workspace enforcement, and no tag side effects | PASS | `node scripts/run-v9-rc-ga-hardening.mjs`, `corepack pnpm vitest run src/server/v9/rc-ga-hardening-core.test.ts --maxWorkers=1`, `corepack pnpm exec playwright test e2e/v9-rc-ga-hardening.spec.ts --project=chromium --reporter=line`, `node scripts/verify-v9-rc-ga-hardening-evidence.mjs`, `corepack pnpm audit --prod --registry=https://registry.npmjs.org`, `git diff --check`, `git status` | [`docs/v9/v9-wp7-validation.md`](./v9-wp7-validation.md) |
+| VL-041 | WP7 closeout confirms validation pass, merge readiness, and RC / GA boundary retention | PASS | `docs/v9/v9-wp7-closeout.md` | [`docs/v9/v9-wp7-closeout.md`](./v9-wp7-closeout.md) |
 
 ## Closure rule
 

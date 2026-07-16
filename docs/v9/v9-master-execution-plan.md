@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP7 Implementation Readiness APPROVED` |
+| V9 Current Phase | `WP7 Merge READY` |
 
 ## Working positioning
 
@@ -67,6 +67,12 @@
   implementation readiness is approved while the first implementation slice is
   in progress on the authorized feature branch.
 - The WP1 OpenSpec was scope-only during implementation and is now a closed first-POC record.
+- WP7 implementation is now in progress on the authorized feature branch, and
+  the first slice is limited to deterministic gate orchestration, ABI
+  sequencing, release smoke, production audit, and evidence capture.
+- WP7 first POC and beta follow-up are complete, hardening validation passes,
+  final validation passes, and closeout is complete while merge preparation is
+  now the next permitted step.
 
 ## Formal review boundary
 

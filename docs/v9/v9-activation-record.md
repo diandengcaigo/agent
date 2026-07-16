@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP7 Implementation Readiness APPROVED |
+| Current Phase | WP7 Merge READY |
 
 ## Activation baseline
 
@@ -87,6 +87,12 @@
   `develop/v9`, and WP7 scope intake, reuse audit, release gate freeze,
   OpenSpec validation, and implementation readiness are now complete while
   feature branching remains unauthorized.
+- WP7 hardening implementation is now in progress on the authorized feature
+  branch, and the first slice is limited to deterministic gate orchestration,
+  ABI sequencing, release smoke, production audit, and evidence capture.
+- WP7 first POC and beta follow-up are complete, hardening validation passes,
+  final validation passes, and closeout is complete while merge preparation
+  is now the next permitted step.
 
 ## Notes
 
