@@ -33,6 +33,8 @@ if (!globalForDb.sqlite) {
   globalForDb.sqlite = sqlite
 }
 
+sqlite.pragma('busy_timeout = 5000')
+
 // 同步建表 + seed 内置 agent（CREATE TABLE IF NOT EXISTS + 只在空时插入，幂等）。
 // 打包后桌面版第一次起 server 时，userData 里只有空 DB 文件，必须在这里把 schema / 数据补齐。
 // dev 模式下 HMR 可能会引入新 schema，重复调用也只是 no-op，开销可忽略。

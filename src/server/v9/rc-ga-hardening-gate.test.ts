@@ -9,6 +9,9 @@ describe('run-v9-rc-ga-hardening', () => {
       'Lint',
       'Electron ABI prepare',
       'Build',
+      'Release smoke',
+      'Production audit',
+      'Release evidence checklist',
       'Diff check',
       'Workspace clean check',
     ])

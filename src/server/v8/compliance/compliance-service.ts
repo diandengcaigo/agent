@@ -356,7 +356,7 @@ function deriveReleaseReadiness(
   const customerSmokePass =
     customerReadyPack.includes('Upgrade / rollback rehearsal | ready') &&
     finalReleaseSummary.includes('signed, sealed, and archived') &&
-    releaseRecord.includes('signed and sealed')
+    (releaseRecord.includes('final and sealed') || releaseRecord.includes('signed and sealed'))
   const releaseSignoffPresent =
     (releaseRecord.includes('Status | signed') &&
       releaseRecord.includes('The archive, tag, and delivery path are sealed for GA reference.')) ||

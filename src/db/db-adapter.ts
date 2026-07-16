@@ -50,6 +50,8 @@ function createSqliteDb() {
     globalForDb.sqlite = sqlite
   }
 
+  sqlite.pragma('busy_timeout = 5000')
+
   bootstrapDatabase(sqlite)
 
   const db = drizzleSqlite(sqlite, { schema: sqliteSchema })
