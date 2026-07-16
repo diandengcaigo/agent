@@ -59,9 +59,10 @@ used to gate implementation planning and execution.
 | WP6 Validation | PASS |
 | WP6 Closeout | COMPLETE |
 | WP6 Merge | COMPLETE |
-| WP7 Scope Intake | AUTHORIZED |
+| WP7 Scope Intake | COMPLETE |
 | WP7 OpenSpec | NOT CREATED |
 | WP7 Implementation | NOT STARTED |
+| RC / GA Execution | NOT STARTED |
 ## Validation entries
 
 | Entry ID | Validation Item | Status | Required Evidence | Owner Document |

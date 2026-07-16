@@ -67,10 +67,11 @@ work packages.
 | WP6 Validation | PASS |
 | WP6 Closeout | COMPLETE |
 | WP6 Merge | COMPLETE |
-| WP7 Scope Intake | AUTHORIZED |
+| WP7 Scope Intake | COMPLETE |
 | WP7 OpenSpec | NOT CREATED |
 | WP7 Implementation | NOT STARTED |
-| WP6 Feature Branch | CREATED |
+| WP7 Feature Branch | NOT CREATED |
+| RC / GA Execution | NOT STARTED |
 
 ## Ledger entries
 
@@ -117,6 +118,7 @@ work packages.
 | IL-039 | WP6 | Deliver the customer validation first POC with lifecycle detail paths, partner feedback, capability adoption, evidence review completeness, deterministic exception states, and Playwright coverage | COMPLETE | [`docs/v9/v9-wp6-first-poc-review.md`](./v9-wp6-first-poc-review.md), [`src/app/api/v9/validation/[id]/route.ts`](../src/app/api/v9/validation/[id]/route.ts), [`src/app/v9/validation/[id]/page.tsx`](../src/app/v9/validation/[id]/page.tsx), [`e2e/v9-customer-validation.spec.ts`](../e2e/v9-customer-validation.spec.ts) | Read-only detail paths, exception projections, and POC coverage |
 | IL-040 | WP6 | Deliver the customer validation beta follow-up with validation history / trend, lifecycle completion, expanded exception states, UI / API failure-state coverage, and Playwright verification | COMPLETE | [`docs/v9/v9-wp6-beta-follow-up-review.md`](./v9-wp6-beta-follow-up-review.md), [`src/server/v9/customer-validation/customer-validation-service.ts`](../src/server/v9/customer-validation/customer-validation-service.ts), [`src/app/v9/validation/page.tsx`](../src/app/v9/validation/page.tsx), [`e2e/v9-customer-validation.spec.ts`](../e2e/v9-customer-validation.spec.ts) | Validation history, trend panel, and expanded beta exception matrix |
 | IL-041 | WP6 | Complete WP6 final validation for evidence lineage, trace preservation, lifecycle consistency, RBAC / isolation, deterministic exceptions, and no-real-settlement boundary | COMPLETE | [`docs/v9/v9-wp6-validation.md`](./v9-wp6-validation.md), [`e2e/v9-customer-validation.spec.ts`](../e2e/v9-customer-validation.spec.ts) | Final validation evidence and controlled non-goal exclusions |
+| IL-042 | WP7 | Complete scope intake for RC / GA hardening and record the release-control boundary | COMPLETE | [`docs/v9/v9-wp7-scope-intake-record.md`](./v9-wp7-scope-intake-record.md) | Scope intake record and reuse decision matrix |
 
 ## Guardrails
 

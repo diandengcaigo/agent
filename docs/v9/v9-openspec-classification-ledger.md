@@ -117,6 +117,21 @@ future backlog, or historical duplicate groups before any V9 branch is created.
 - Customer validation, release evidence, and network operations review remain
   outside payment, banking, invoice, tax, and marketplace behavior.
 
+## WP7 intake classification
+
+| Change ID | Current State | Source capability | V9 delta required | Reuse boundary | New OpenSpec required | Proposed V9 work package | V8 Backport | Customer evidence | Decision | Decision basis |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `add-v8-rc-ga-hardening` | Scope intake complete; OpenSpec not created; RC / GA execution not started | RC / GA hardening | Deterministic release gate sequencing, ABI preparation order, release evidence sealing, and immutable tag governance | Reuse V8 release record, RC observation record, GA closeout plan, signed package archive, ABI guard scripts, and release validation commands | YES | WP7 | LOCKED | yes | V9 Candidate | First WP7 intake path for release-control hardening and immutable release evidence. |
+
+## WP7 notes
+
+- The WP7 intake OpenSpec is scope-only and does not authorize RC / GA
+  execution by itself.
+- The release-control boundary must remain reuse-first, repo-scoped, and
+  no-new-runtime.
+- Immutable tags, release records, and evidence sealing remain outside product
+  feature delivery.
+
 ## WP1 notes
 
 - The WP1 intake OpenSpec is scope-only and does not authorize implementation.
