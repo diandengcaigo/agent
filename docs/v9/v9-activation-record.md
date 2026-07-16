@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP7 RC / GA Release Gate Freeze COMPLETE |
+| Current Phase | WP7 OpenSpec CREATED |
 
 ## Activation baseline
 
@@ -85,7 +85,7 @@
   merge coordination.
 - WP6 closeout has completed, the feature branch has been merged into
   `develop/v9`, and WP7 scope intake, reuse audit, and release gate freeze are
-  now complete with no OpenSpec yet created.
+  now complete with the WP7 OpenSpec created but not yet validated.
 
 ## Notes
 
