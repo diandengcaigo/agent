@@ -97,9 +97,9 @@
 - RC release preparation is complete, the release package has been built,
   clean install / upgrade / rollback evidence has been captured, the RC
   release record is complete, and the immutable tag has been published.
-- RC tag creation is complete, RC Observation is complete, and GA readiness
-  review is approved while GA sign-off remains unauthorized until the sign-off
-  record is created.
+- RC tag creation is complete, RC Observation is complete, GA readiness
+  review is approved, and GA sign-off is approved while GA release execution
+  is now authorized.
 
 ## Notes
 

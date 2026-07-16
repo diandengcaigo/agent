@@ -92,7 +92,8 @@ work packages.
 | RC Tag | PRESENT |
 | Observation | PASS |
 | GA Readiness Review | APPROVED |
-| GA Sign-off | NOT STARTED |
+| GA Sign-off | APPROVED |
+| GA Release Execution | AUTHORIZED |
 | GA Tag | NONE |
 | develop/v9 | UPDATED AND PUSHED |
 | Workspace | CLEAN |
