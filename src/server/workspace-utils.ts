@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from 'node:fs'
+import { accessSync, constants, existsSync, lstatSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
@@ -15,6 +15,22 @@ export class WorkspacePathError extends Error {
   }
 }
 
+export class BoundPathValidationError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'BOUND_PATH_WINDOWS_ABSOLUTE_REQUIRED'
+      | 'BOUND_PATH_NOT_ABSOLUTE'
+      | 'BOUND_PATH_NOT_FOUND'
+      | 'BOUND_PATH_NOT_DIRECTORY'
+      | 'BOUND_PATH_NOT_READABLE_WRITABLE'
+      | 'BOUND_PATH_NOT_ALLOWED',
+  ) {
+    super(message)
+    this.name = 'BoundPathValidationError'
+  }
+}
+
 /**
  * workspace 模式相关 helper：
  *  - getEffectiveCwd：决定 bash / fs 工具的 cwd（local 模式用 boundPath，sandbox 用 rootPath）
@@ -28,6 +44,64 @@ export function getEffectiveCwd(workspace: WorkspaceRow): string {
     return workspace.boundPath
   }
   return workspace.rootPath
+}
+
+export function validateWorkspaceBoundPath(rawBoundPath: string): string {
+  const raw = rawBoundPath.trim()
+  if (!raw) {
+    throw new BoundPathValidationError('boundPath must not be empty', 'BOUND_PATH_NOT_ABSOLUTE')
+  }
+
+  if (IS_WIN && !/^([A-Za-z]:[\\/]|\\\\)/.test(raw)) {
+    throw new BoundPathValidationError(
+      `boundPath must start with a drive letter or UNC path on Windows: ${raw}`,
+      'BOUND_PATH_WINDOWS_ABSOLUTE_REQUIRED',
+    )
+  }
+
+  const candidate = path.resolve(raw)
+  if (!path.isAbsolute(candidate)) {
+    throw new BoundPathValidationError('boundPath must be absolute', 'BOUND_PATH_NOT_ABSOLUTE')
+  }
+
+  let stat
+  try {
+    stat = statSync(candidate)
+  } catch {
+    throw new BoundPathValidationError(`Path does not exist: ${candidate}`, 'BOUND_PATH_NOT_FOUND')
+  }
+
+  if (!stat.isDirectory()) {
+    throw new BoundPathValidationError(`Not a directory: ${candidate}`, 'BOUND_PATH_NOT_DIRECTORY')
+  }
+
+  try {
+    accessSync(candidate, constants.R_OK | constants.W_OK)
+  } catch {
+    throw new BoundPathValidationError(
+      `Not readable/writable: ${candidate}`,
+      'BOUND_PATH_NOT_READABLE_WRITABLE',
+    )
+  }
+
+  let canonical: string
+  try {
+    canonical = realpathSync(candidate)
+  } catch {
+    throw new BoundPathValidationError(
+      `Unable to resolve bound path: ${candidate}`,
+      'BOUND_PATH_NOT_ALLOWED',
+    )
+  }
+
+  if (!isPathSafe(canonical)) {
+    throw new BoundPathValidationError(
+      `Path is not allowed (system / sensitive directory): ${canonical}`,
+      'BOUND_PATH_NOT_ALLOWED',
+    )
+  }
+
+  return canonical
 }
 
 const IS_WIN = IS_WINDOWS
@@ -63,12 +137,87 @@ export function assertNoSymlinkEscape(absPath: string, workspaceRoot: string): v
   }
 }
 
+function assertNoSymlinkEscapeForWrite(absPath: string, workspaceRoot: string): void {
+  const normalizedRoot = path.resolve(workspaceRoot)
+  const canonicalRoot = realpathSync(normalizedRoot)
+  const normalizedTarget = path.resolve(absPath)
+  if (!isPathWithin(normalizedTarget, normalizedRoot)) {
+    throw new WorkspacePathError(
+      `Path "${absPath}" is outside workspace`,
+      'PATH_OUTSIDE_WORKSPACE',
+    )
+  }
+
+  const targetParent = path.dirname(normalizedTarget)
+  const relativeParent = path.relative(normalizedRoot, targetParent)
+  const segments = relativeParent ? relativeParent.split(path.sep).filter(Boolean) : []
+  let cursor = normalizedRoot
+  let deepestExisting = normalizedRoot
+
+  for (const segment of segments) {
+    cursor = path.join(cursor, segment)
+    if (!existsSync(cursor)) break
+
+    deepestExisting = cursor
+    const stat = lstatSync(cursor)
+    if (stat.isSymbolicLink()) {
+      throw new WorkspacePathError(
+        `Symlink escape detected: symlink at "${cursor}" is not allowed for writes`,
+        'PATH_OUTSIDE_WORKSPACE',
+      )
+    }
+    if (!stat.isDirectory()) {
+      throw new WorkspacePathError(
+        `Path component "${cursor}" is not a directory`,
+        'PATH_OUTSIDE_WORKSPACE',
+      )
+    }
+  }
+
+  const deepestReal = realpathSync(deepestExisting)
+  if (!isPathWithin(deepestReal, canonicalRoot)) {
+    throw new WorkspacePathError(
+      `Path "${absPath}" resolves outside workspace`,
+      'PATH_OUTSIDE_WORKSPACE',
+    )
+  }
+
+  if (existsSync(normalizedTarget)) {
+    const targetStat = lstatSync(normalizedTarget)
+    if (targetStat.isSymbolicLink()) {
+      throw new WorkspacePathError(
+        `Symlink escape detected: target "${normalizedTarget}" is not allowed for writes`,
+        'PATH_OUTSIDE_WORKSPACE',
+      )
+    }
+    const realTarget = realpathSync(normalizedTarget)
+    if (!isPathWithin(realTarget, canonicalRoot)) {
+      throw new WorkspacePathError(
+        `Path "${absPath}" resolves outside workspace`,
+        'PATH_OUTSIDE_WORKSPACE',
+      )
+    }
+  }
+}
+
 export function resolveSafePath(workspace: WorkspaceRow, target: string): string | null {
   const cwd = getEffectiveCwd(workspace)
   const abs = path.isAbsolute(target) ? path.resolve(target) : path.resolve(cwd, target)
   if (!isPathWithin(abs, cwd)) return null
   try {
     assertNoSymlinkEscape(abs, cwd)
+  } catch {
+    return null
+  }
+  return abs
+}
+
+export function resolveSafeWritePath(workspace: WorkspaceRow, target: string): string | null {
+  const cwd = getEffectiveCwd(workspace)
+  const abs = path.isAbsolute(target) ? path.resolve(target) : path.resolve(cwd, target)
+  if (!isPathWithin(abs, cwd)) return null
+  try {
+    assertNoSymlinkEscapeForWrite(abs, cwd)
   } catch {
     return null
   }
@@ -85,12 +234,34 @@ export function assertPathWithinWorkspace(workspace: WorkspaceRow, target: strin
   return resolved
 }
 
+export function assertPathWithinWorkspaceForWrite(workspace: WorkspaceRow, target: string): string {
+  const resolved = resolveSafeWritePath(workspace, target)
+  if (!resolved) {
+    throw new WorkspacePathError(`Path "${target}" is outside workspace`, 'PATH_OUTSIDE_WORKSPACE')
+  }
+  return resolved
+}
+
 export function resolveAllowedWorkspacePath(
   workspace: WorkspaceRow,
   target: string,
   allowlist: readonly string[] | null | undefined,
 ): string | null {
   const resolved = resolveSafePath(workspace, target)
+  if (!resolved) return null
+
+  const hasConfiguredAllowlist = !!allowlist?.some((entry) => entry.trim())
+  const normalizedAllowlist = normalizeWorkspacePathAllowlist(workspace, allowlist)
+  if (normalizedAllowlist.length === 0) return hasConfiguredAllowlist ? null : resolved
+  return normalizedAllowlist.some((entry) => isPathWithin(resolved, entry)) ? resolved : null
+}
+
+export function resolveAllowedWorkspaceWritePath(
+  workspace: WorkspaceRow,
+  target: string,
+  allowlist: readonly string[] | null | undefined,
+): string | null {
+  const resolved = resolveSafeWritePath(workspace, target)
   if (!resolved) return null
 
   const hasConfiguredAllowlist = !!allowlist?.some((entry) => entry.trim())
@@ -110,6 +281,28 @@ export function assertPathWithinWorkspaceAllowlist(
     throw new WorkspacePathError(`Path "${target}" is outside workspace`, 'PATH_OUTSIDE_WORKSPACE')
   }
   const resolved = resolveAllowedWorkspacePath(workspace, target, allowlist)
+  if (!resolved) {
+    throw new WorkspacePathError(
+      hasConfiguredAllowlist
+        ? `Path "${target}" is outside this agent workspace path allowlist`
+        : `Path "${target}" is outside workspace`,
+      hasConfiguredAllowlist ? 'PATH_OUTSIDE_ALLOWLIST' : 'PATH_OUTSIDE_WORKSPACE',
+    )
+  }
+  return resolved
+}
+
+export function assertPathWithinWorkspaceAllowlistForWrite(
+  workspace: WorkspaceRow,
+  target: string,
+  allowlist: readonly string[] | null | undefined,
+): string {
+  const hasConfiguredAllowlist = !!allowlist?.some((entry) => entry.trim())
+  const safePath = resolveSafeWritePath(workspace, target)
+  if (!safePath) {
+    throw new WorkspacePathError(`Path "${target}" is outside workspace`, 'PATH_OUTSIDE_WORKSPACE')
+  }
+  const resolved = resolveAllowedWorkspaceWritePath(workspace, target, allowlist)
   if (!resolved) {
     throw new WorkspacePathError(
       hasConfiguredAllowlist

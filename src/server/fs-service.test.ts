@@ -1,10 +1,21 @@
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { WorkspaceRow } from '@/db/schema'
+
+vi.mock('@/db/client', () => ({
+  db: {
+    query: {
+      workspaces: {
+        findFirst: vi.fn(),
+      },
+    },
+  },
+  schema: {},
+}))
 
 import { listDirInWorkspace, readFileInWorkspace, writeFileInWorkspace } from './fs-service'
 
@@ -97,5 +108,24 @@ describe('writeFileInWorkspace', () => {
     expect(() => writeFileInWorkspace(workspace, 'README.md', '# AgentHub', ['src'])).toThrow(
       'Path "README.md" is outside this agent workspace path allowlist',
     )
+  })
+
+  it('rejects writes through symlinked or junctioned directories', () => {
+    const workspace = makeWorkspace()
+    const outsideDir = mkdtempSync(path.join(tmpdir(), 'agenthub-fs-service-outside-'))
+    const linkDir = path.join(workspace.rootPath, 'escape')
+    const outsideFile = path.join(outsideDir, 'new.txt')
+
+    try {
+      symlinkSync(outsideDir, linkDir, process.platform === 'win32' ? 'junction' : 'dir')
+    } catch {
+      rmSync(outsideDir, { recursive: true, force: true })
+      return
+    }
+
+    expect(() => writeFileInWorkspace(workspace, 'escape/new.txt', 'leak-test')).toThrow(
+      'Path "escape/new.txt" is outside workspace',
+    )
+    expect(existsSync(outsideFile)).toBe(false)
   })
 })

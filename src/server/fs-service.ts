@@ -16,6 +16,7 @@ import type { WorkspaceRow } from '@/db/schema'
 
 import {
   assertPathWithinWorkspaceAllowlist,
+  assertPathWithinWorkspaceAllowlistForWrite,
   getEffectiveCwd,
 } from './workspace-utils'
 
@@ -158,11 +159,12 @@ export function writeFileInWorkspace(
     }
   }
 
-  mkdirSync(path.dirname(absPath), { recursive: true })
-  writeFileSync(absPath, content, 'utf8')
+  const safePath = assertPathWithinWorkspaceAllowlistForWrite(workspace, target, workspacePathAllowlist)
+  mkdirSync(path.dirname(safePath), { recursive: true })
+  writeFileSync(safePath, content, 'utf8')
   return {
     path: target,
-    absolutePath: absPath,
+    absolutePath: safePath,
     cwd: getEffectiveCwd(workspace),
     bytes,
   }

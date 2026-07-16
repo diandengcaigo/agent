@@ -1,4 +1,4 @@
-import { accessSync, constants, mkdirSync, statSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { rm as fsRm } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -22,8 +22,10 @@ import {
   newWorkspaceId,
 } from './ids'
 import { pendingDispatchPlans, PendingDispatchPlanError } from './pending-dispatch-plans'
-import { IS_WINDOWS } from './platform'
-import { isPathSafe } from './workspace-utils'
+import {
+  BoundPathValidationError,
+  validateWorkspaceBoundPath,
+} from './workspace-utils'
 
 // Electron 模式下 main 进程注入 AGENTHUB_DATA_DIR；web / dev 走 cwd 兜底（详见 Spec 12 §5）
 const DATA_DIR =
@@ -135,42 +137,15 @@ export async function createConversation(args: CreateConversationArgs): Promise<
   let resolvedBoundPath: string | null = null
   if (args.boundPath && args.boundPath.trim()) {
     const raw = args.boundPath.trim()
-    // Windows 上必须显式给盘符或 UNC；否则 `/tmp` 会被 path.resolve 当成 `C:\tmp`，不符用户意图
-    if (IS_WINDOWS && !/^([A-Za-z]:[\\/]|\\\\)/.test(raw)) {
-      throw new CreateConversationError(
-        `boundPath must start with a drive letter (e.g. D:\\projects\\foo) on Windows: ${raw}`,
-        'BOUND_PATH_WINDOWS_ABSOLUTE_REQUIRED',
-      )
-    }
-    const candidate = path.resolve(raw)
-    if (!path.isAbsolute(candidate)) {
-      throw new CreateConversationError('boundPath must be absolute', 'BOUND_PATH_NOT_ABSOLUTE')
-    }
-    let stat
     try {
-      stat = statSync(candidate)
-    } catch {
-      throw new CreateConversationError(`Path does not exist: ${candidate}`, 'BOUND_PATH_NOT_FOUND')
-    }
-    if (!stat.isDirectory()) {
-      throw new CreateConversationError(`Not a directory: ${candidate}`, 'BOUND_PATH_NOT_DIRECTORY')
-    }
-    try {
-      accessSync(candidate, constants.R_OK | constants.W_OK)
-    } catch {
-      throw new CreateConversationError(
-        `Not readable/writable: ${candidate}`,
-        'BOUND_PATH_NOT_READABLE_WRITABLE',
-      )
-    }
-    if (!isPathSafe(candidate)) {
-      throw new CreateConversationError(
-        `Path is not allowed (system / sensitive directory): ${candidate}`,
-        'BOUND_PATH_NOT_ALLOWED',
-      )
+      resolvedBoundPath = validateWorkspaceBoundPath(raw)
+    } catch (err) {
+      if (err instanceof BoundPathValidationError) {
+        throw new CreateConversationError(err.message, err.code)
+      }
+      throw err
     }
     workspaceMode = 'local'
-    resolvedBoundPath = candidate
   }
 
   const now = Date.now()
