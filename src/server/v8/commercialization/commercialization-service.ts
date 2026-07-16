@@ -4,12 +4,13 @@ import { getV8FeatureFlags } from '@/config/v8-features'
 import { db, schema } from '@/db/client'
 import { recordAuditEvent } from '@/server/audit-service'
 import { listAuditEvents } from '@/server/audit-service'
+import {
+  createBillingBudget,
+  listBillingBudgets,
+  listBillingCosts,
+  patchBillingBudget,
+} from '@/server/billing/billing-ledger-service'
 import { newId } from '@/server/ids'
-
-import { GET as getBillingCosts } from '@/app/api/billing/costs/route'
-import { GET as getBillingBudgets, POST as postBillingBudget, PATCH as patchBillingBudget } from '@/app/api/billing/budgets/route'
-
-type BillingRouteRequest = Parameters<typeof getBillingCosts>[0]
 
 export type CommercializationRole = 'viewer' | 'member' | 'admin' | 'owner'
 
@@ -357,28 +358,14 @@ export async function createCommercialBudget(
   scope: CommercializationScope,
   input: CommercializationBudgetInput,
 ): Promise<CommercializationMutationResult> {
-  const response = await postBillingBudget(
-    new Request('http://localhost/api/billing/budgets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        projectId: scope.projectId,
-        name: input.name,
-        limitMicros: input.limitMicros,
-        period: input.period,
-        alertThreshold: input.alertThreshold ?? 80,
-        enabled: input.enabled ?? true,
-      }),
-    }) as BillingRouteRequest,
-  )
-  const payload = (await response.json()) as { budget?: CommercializationMutationResult['budget']; success?: boolean; error?: string }
-  if (!response.ok) {
-    throw new Error(payload.error ?? 'Failed to create budget')
-  }
-  const budget = payload.budget
-  if (!budget) {
-    throw new Error('Budget was not returned by the budget API')
-  }
+  const budget = await createBillingBudget({
+    projectId: scope.projectId,
+    name: input.name,
+    limitMicros: input.limitMicros,
+    period: input.period,
+    alertThreshold: input.alertThreshold ?? 80,
+    enabled: input.enabled ?? true,
+  })
 
   const auditEvent = await recordAuditEvent({
     projectId: scope.projectId,
@@ -409,29 +396,15 @@ export async function patchCommercialBudget(
   scope: CommercializationScope,
   input: CommercializationBudgetPatchInput,
 ): Promise<CommercializationMutationResult> {
-  const response = await patchBillingBudget(
-    new Request('http://localhost/api/billing/budgets', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        id: input.id,
-        projectId: scope.projectId,
-        name: input.name,
-        limitMicros: input.limitMicros,
-        period: input.period,
-        alertThreshold: input.alertThreshold,
-        enabled: input.enabled,
-      }),
-    }) as BillingRouteRequest,
-  )
-  const payload = (await response.json()) as { budget?: CommercializationMutationResult['budget']; success?: boolean; error?: string }
-  if (!response.ok) {
-    throw new Error(payload.error ?? 'Failed to update budget')
-  }
-  const budget = payload.budget
-  if (!budget) {
-    throw new Error('Budget was not returned by the budget API')
-  }
+  const budget = await patchBillingBudget({
+    id: input.id,
+    projectId: scope.projectId,
+    name: input.name,
+    limitMicros: input.limitMicros,
+    period: input.period,
+    alertThreshold: input.alertThreshold,
+    enabled: input.enabled,
+  })
 
   const auditEvent = await recordAuditEvent({
     projectId: scope.projectId,
@@ -458,18 +431,12 @@ export async function patchCommercialBudget(
   }
 }
 
-async function fetchCommercialCosts(projectId: string) {
-  const response = await getBillingCosts(
-    new Request(`http://localhost/api/billing/costs?projectId=${encodeURIComponent(projectId)}`) as BillingRouteRequest,
-  )
-  return (await response.json()) as CommercializationView['costs']
+async function fetchCommercialCosts(projectId: string): Promise<CommercializationView['costs']> {
+  return listBillingCosts({ projectId })
 }
 
-async function fetchCommercialBudgets(projectId: string) {
-  const response = await getBillingBudgets(
-    new Request(`http://localhost/api/billing/budgets?projectId=${encodeURIComponent(projectId)}`) as BillingRouteRequest,
-  )
-  return (await response.json()) as CommercializationView['budgets']
+async function fetchCommercialBudgets(projectId: string): Promise<CommercializationView['budgets']> {
+  return listBillingBudgets(projectId)
 }
 
 async function listCommercialAuditEvents(projectId: string) {

@@ -200,7 +200,7 @@ export async function getPartnerSettlementSnapshot(
     references: {
       projectSources: ['src/server/project-workspace.ts'],
       commercializationSources: ['src/server/v8/commercialization/commercialization-service.ts', 'src/app/api/v8/commercialization/route.ts'],
-      costSources: ['src/app/api/billing/costs/route.ts', 'src/server/billing/cost-attribution-v2.ts'],
+      costSources: ['src/server/billing/billing-ledger-service.ts', 'src/server/billing/cost-attribution-v2.ts'],
       partnerSources: ['src/server/v8/federation/federation-service.ts'],
       evidenceSources: ['src/server/audit-service.ts', 'src/server/v9/federated-execution/federated-execution-service.ts'],
       lineageSources: ['src/server/v8/commercialization/commercialization-service.ts', 'src/server/v8/federation/federation-service.ts'],
@@ -517,7 +517,7 @@ function buildEmptySnapshot(
     references: {
       projectSources: ['src/server/project-workspace.ts'],
       commercializationSources: ['src/server/v8/commercialization/commercialization-service.ts'],
-      costSources: ['src/app/api/billing/costs/route.ts'],
+      costSources: ['src/server/billing/billing-ledger-service.ts'],
       partnerSources: ['src/server/v8/federation/federation-service.ts'],
       evidenceSources: ['src/server/audit-service.ts'],
       lineageSources: ['src/server/v8/commercialization/commercialization-service.ts'],

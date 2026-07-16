@@ -1156,6 +1156,10 @@ export type FederationCredentialRow = typeof federationCredentials.$inferSelect
 export type FederationCredentialInsert = typeof federationCredentials.$inferInsert
 export type SettlementRecordRow = typeof settlementRecords.$inferSelect
 export type SettlementRecordInsert = typeof settlementRecords.$inferInsert
+export type BillingBudgetRow = typeof billingBudgets.$inferSelect
+export type BillingBudgetInsert = typeof billingBudgets.$inferInsert
+export type BillingCostRecordRow = typeof billingCostRecords.$inferSelect
+export type BillingCostRecordInsert = typeof billingCostRecords.$inferInsert
 export type TrustedMarketplaceEntryRow = typeof trustedMarketplaceEntries.$inferSelect
 export type TrustedMarketplaceEntryInsert = typeof trustedMarketplaceEntries.$inferInsert
 export type IndustryPackInstallationRow = typeof industryPackInstallations.$inferSelect
@@ -1394,6 +1398,45 @@ export const settlementRecords = sqliteTable(
     index('idx_settlement_records_org_project_updated').on(t.organizationId, t.projectId, t.updatedAt),
     index('idx_settlement_records_status_updated').on(t.status, t.updatedAt),
     index('idx_settlement_records_partner_window').on(t.partnerName, t.usageWindowStartAt),
+  ],
+)
+
+export const billingBudgets = sqliteTable(
+  'billing_budgets',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    name: text('name').notNull(),
+    limitMicros: integer('limit_micros').notNull(),
+    usedMicros: integer('used_micros').notNull().default(0),
+    period: text('period', { enum: ['daily', 'weekly', 'monthly', 'quarterly'] }).notNull(),
+    alertThreshold: integer('alert_threshold').notNull().default(80),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_billing_budgets_project_updated').on(t.projectId, t.updatedAt),
+    index('idx_billing_budgets_enabled_updated').on(t.enabled, t.updatedAt),
+  ],
+)
+
+export const billingCostRecords = sqliteTable(
+  'billing_cost_records',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    tokensInput: integer('tokens_input').notNull(),
+    tokensOutput: integer('tokens_output').notNull(),
+    costMicros: integer('cost_micros').notNull(),
+    currency: text('currency').notNull().default('USD'),
+    timestamp: integer('timestamp').notNull(),
+  },
+  (t) => [
+    index('idx_billing_cost_records_project_timestamp').on(t.projectId, t.timestamp),
+    index('idx_billing_cost_records_timestamp').on(t.timestamp),
   ],
 )
 

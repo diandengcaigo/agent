@@ -814,6 +814,33 @@ const DDL: string[] = [
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS billing_budgets (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    limit_micros INTEGER NOT NULL,
+    used_micros INTEGER NOT NULL DEFAULT 0,
+    period TEXT NOT NULL,
+    alert_threshold INTEGER NOT NULL DEFAULT 80,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_budgets_project_updated ON billing_budgets(project_id, updated_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_budgets_enabled_updated ON billing_budgets(enabled, updated_at)`,
+  `CREATE TABLE IF NOT EXISTS billing_cost_records (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    tokens_input INTEGER NOT NULL,
+    tokens_output INTEGER NOT NULL,
+    cost_micros INTEGER NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'USD',
+    timestamp INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_cost_records_project_timestamp ON billing_cost_records(project_id, timestamp)`,
+  `CREATE INDEX IF NOT EXISTS idx_billing_cost_records_timestamp ON billing_cost_records(timestamp)`,
   `CREATE TABLE IF NOT EXISTS trusted_marketplace_entries (
     id TEXT PRIMARY KEY,
     package_name TEXT NOT NULL,
@@ -1458,6 +1485,84 @@ function ensureSettlementSeeds(sqlite: Database.Database): void {
   })
 }
 
+function ensureBillingLedgerSeeds(sqlite: Database.Database): void {
+  const budgetCount = sqlite.prepare('SELECT COUNT(*) AS count FROM billing_budgets').get() as {
+    count: number
+  }
+  const costCount = sqlite.prepare('SELECT COUNT(*) AS count FROM billing_cost_records').get() as {
+    count: number
+  }
+  if (budgetCount.count > 0 && costCount.count > 0) return
+
+  const now = Date.now()
+  const insertBudget = sqlite.prepare(`
+    INSERT OR IGNORE INTO billing_budgets (
+      id, project_id, name, limit_micros, used_micros, period,
+      alert_threshold, enabled, created_at, updated_at
+    ) VALUES (
+      @id, @projectId, @name, @limitMicros, @usedMicros, @period,
+      @alertThreshold, @enabled, @createdAt, @updatedAt
+    )
+  `)
+
+  insertBudget.run({
+    id: 'bud_default',
+    projectId: 'proj_default',
+    name: 'Default Monthly Budget',
+    limitMicros: 10_000_000,
+    usedMicros: 344_800,
+    period: 'monthly',
+    alertThreshold: 80,
+    enabled: 1,
+    createdAt: now - 7 * 86400000,
+    updatedAt: now,
+  })
+
+  const insertCost = sqlite.prepare(`
+    INSERT OR IGNORE INTO billing_cost_records (
+      id, project_id, provider, model, tokens_input, tokens_output,
+      cost_micros, currency, timestamp
+    ) VALUES (
+      @id, @projectId, @provider, @model, @tokensInput, @tokensOutput,
+      @costMicros, @currency, @timestamp
+    )
+  `)
+
+  insertCost.run({
+    id: 'cost_001',
+    projectId: 'proj_default',
+    provider: 'anthropic',
+    model: 'claude-sonnet-4-20250514',
+    tokensInput: 1500,
+    tokensOutput: 3200,
+    costMicros: 84_500,
+    currency: 'USD',
+    timestamp: now - 3_600_000,
+  })
+  insertCost.run({
+    id: 'cost_002',
+    projectId: 'proj_default',
+    provider: 'anthropic',
+    model: 'claude-sonnet-4-20250514',
+    tokensInput: 2800,
+    tokensOutput: 5100,
+    costMicros: 152_300,
+    currency: 'USD',
+    timestamp: now - 7_200_000,
+  })
+  insertCost.run({
+    id: 'cost_003',
+    projectId: 'proj_default',
+    provider: 'openai',
+    model: 'gpt-4o',
+    tokensInput: 4200,
+    tokensOutput: 1800,
+    costMicros: 108_000,
+    currency: 'USD',
+    timestamp: now - 86_400_000,
+  })
+}
+
 function ensureTrustedMarketplaceSeeds(sqlite: Database.Database): void {
   const marketplaceCount = sqlite
     .prepare('SELECT COUNT(*) AS count FROM trusted_marketplace_entries')
@@ -1670,6 +1775,7 @@ export function bootstrapDatabase(sqlite: Database.Database): void {
   ensureProtocolHubSeeds(sqlite)
   ensureV7TrustRuntimeSeeds(sqlite)
   ensureSettlementSeeds(sqlite)
+  ensureBillingLedgerSeeds(sqlite)
   ensureAutoRouterSeeds(sqlite)
   ensureProtocolLabSeeds(sqlite)
   ensureTrustedMarketplaceSeeds(sqlite)
