@@ -11,7 +11,7 @@ work packages.
 | Field | Value |
 |---|---|
 | V9 Activation | COMPLETE |
-| V9 Implementation | ACTIVATED — WP6 BETA FOLLOW-UP PASS |
+| V9 Implementation | ACTIVATED — WP6 VALIDATION PASS |
 | develop/v9 | UPDATED AND PUSHED |
 | WP0 | COMPLETE |
 | WP1 | COMPLETE |
@@ -64,6 +64,9 @@ work packages.
 | WP6 First Slice | PASS |
 | WP6 First POC | PASS |
 | WP6 Beta Follow-up | PASS |
+| WP6 Validation | PASS |
+| WP6 Closeout | READY TO START |
+| WP6 Merge | NOT STARTED |
 | WP6 Feature Branch | CREATED |
 
 ## Ledger entries
@@ -110,6 +113,7 @@ work packages.
 | IL-038 | WP6 | Validate the customer validation and network operations OpenSpec and approve implementation readiness | COMPLETE | [`docs/v9/v9-wp6-openspec-validation.md`](./v9-wp6-openspec-validation.md), [`docs/v9/v9-wp6-implementation-readiness-review.md`](./v9-wp6-implementation-readiness-review.md) | OpenSpec validation and readiness review |
 | IL-039 | WP6 | Deliver the customer validation first POC with lifecycle detail paths, partner feedback, capability adoption, evidence review completeness, deterministic exception states, and Playwright coverage | COMPLETE | [`docs/v9/v9-wp6-first-poc-review.md`](./v9-wp6-first-poc-review.md), [`src/app/api/v9/validation/[id]/route.ts`](../src/app/api/v9/validation/[id]/route.ts), [`src/app/v9/validation/[id]/page.tsx`](../src/app/v9/validation/[id]/page.tsx), [`e2e/v9-customer-validation.spec.ts`](../e2e/v9-customer-validation.spec.ts) | Read-only detail paths, exception projections, and POC coverage |
 | IL-040 | WP6 | Deliver the customer validation beta follow-up with validation history / trend, lifecycle completion, expanded exception states, UI / API failure-state coverage, and Playwright verification | COMPLETE | [`docs/v9/v9-wp6-beta-follow-up-review.md`](./v9-wp6-beta-follow-up-review.md), [`src/server/v9/customer-validation/customer-validation-service.ts`](../src/server/v9/customer-validation/customer-validation-service.ts), [`src/app/v9/validation/page.tsx`](../src/app/v9/validation/page.tsx), [`e2e/v9-customer-validation.spec.ts`](../e2e/v9-customer-validation.spec.ts) | Validation history, trend panel, and expanded beta exception matrix |
+| IL-041 | WP6 | Complete WP6 final validation for evidence lineage, trace preservation, lifecycle consistency, RBAC / isolation, deterministic exceptions, and no-real-settlement boundary | COMPLETE | [`docs/v9/v9-wp6-validation.md`](./v9-wp6-validation.md), [`e2e/v9-customer-validation.spec.ts`](../e2e/v9-customer-validation.spec.ts) | Final validation evidence and controlled non-goal exclusions |
 
 ## Guardrails
 

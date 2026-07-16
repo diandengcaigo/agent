@@ -47,13 +47,13 @@
 
 ## Final validation evidence
 
-- [ ] Confirm validation evidence lineage binding remains intact.
-- [ ] Confirm cost / usage trace preservation.
-- [ ] Confirm partner onboarding and adoption evidence remain traceable.
-- [ ] Confirm partner lifecycle transitions remain consistent.
-- [ ] Confirm RBAC and organization isolation remain complete.
-- [ ] Confirm all exception states remain deterministic.
-- [ ] Confirm no real settlement or payment execution was introduced.
+- [x] Confirm validation evidence lineage binding remains intact.
+- [x] Confirm cost / usage trace preservation.
+- [x] Confirm partner onboarding and adoption evidence remain traceable.
+- [x] Confirm partner lifecycle transitions remain consistent.
+- [x] Confirm RBAC and organization isolation remain complete.
+- [x] Confirm all exception states remain deterministic.
+- [x] Confirm no real settlement or payment execution was introduced.
 
 ## Closeout evidence
 

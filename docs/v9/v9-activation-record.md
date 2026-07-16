@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | WP6 Beta Follow-up PASS |
+| Current Phase | WP6 Final Validation PASS |
 
 ## Activation baseline
 
@@ -80,6 +80,9 @@
 - WP6 beta follow-up adds validation history / trend projection, expanded
   exception states, and controlled UI / API failure-state coverage without
   expanding beyond the authorized validation lane.
+- WP6 final validation confirms the evidence lineage and exception matrix
+  remain deterministic, and closeout is now the next permitted step before
+  merge coordination.
 
 ## Notes
 
