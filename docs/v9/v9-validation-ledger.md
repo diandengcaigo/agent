@@ -83,6 +83,7 @@ used to gate implementation planning and execution.
 | RC / GA Execution | RC OBSERVATION COMPLETE |
 | RC Tag | PRESENT |
 | Observation | PASS |
+| GA Readiness Review | APPROVED |
 | GA Sign-off | NOT STARTED |
 | GA Tag | NONE |
 | develop/v9 | UPDATED AND PUSHED |
