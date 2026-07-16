@@ -69,6 +69,7 @@ work packages.
 | WP6 Merge | COMPLETE |
 | WP7 Scope Intake | COMPLETE |
 | WP7 Reuse Audit | COMPLETE |
+| WP7 RC / GA Release Gate Freeze | COMPLETE |
 | WP7 OpenSpec | NOT CREATED |
 | WP7 Implementation | NOT STARTED |
 | WP7 Feature Branch | NOT CREATED |
@@ -121,6 +122,7 @@ work packages.
 | IL-041 | WP6 | Complete WP6 final validation for evidence lineage, trace preservation, lifecycle consistency, RBAC / isolation, deterministic exceptions, and no-real-settlement boundary | COMPLETE | [`docs/v9/v9-wp6-validation.md`](./v9-wp6-validation.md), [`e2e/v9-customer-validation.spec.ts`](../e2e/v9-customer-validation.spec.ts) | Final validation evidence and controlled non-goal exclusions |
 | IL-042 | WP7 | Complete scope intake for RC / GA hardening and record the release-control boundary | COMPLETE | [`docs/v9/v9-wp7-scope-intake-record.md`](./v9-wp7-scope-intake-record.md) | Scope intake record and reuse decision matrix |
 | IL-043 | WP7 | Complete the RC / GA reuse audit and freeze release-control reuse boundaries | COMPLETE | [`docs/v9/v9-wp7-reuse-audit.md`](./v9-wp7-reuse-audit.md) | Reuse audit record and release-control matrix |
+| IL-044 | WP7 | Freeze the RC / GA release gate sequence, evidence requirements, ABI controls, and tag governance | COMPLETE | [`docs/v9/v9-wp7-rc-ga-release-gate-freeze.md`](./v9-wp7-rc-ga-release-gate-freeze.md) | Release gate freeze record and evidence matrix |
 
 ## Guardrails
 

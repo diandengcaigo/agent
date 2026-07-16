@@ -9,7 +9,7 @@
 | Audit Result | PASS |
 | Scope Intake | COMPLETE |
 | Reuse Audit | COMPLETE |
-| RC / GA Release Gate Freeze | NOT STARTED |
+| RC / GA Release Gate Freeze | COMPLETE |
 | OpenSpec Change | NOT CREATED |
 | OpenSpec Validation | NOT STARTED |
 | Implementation Readiness | NOT STARTED |
@@ -86,5 +86,5 @@ freeze the RC / GA release-control boundary without inventing a new runtime.
 
 ## Next gate
 
-The next permitted step is WP7 RC / GA Release Gate Freeze, followed by
-OpenSpec creation only after that freeze is recorded.
+The next permitted step is WP7 OpenSpec creation, followed by OpenSpec
+validation only after the release gate freeze is recorded.
