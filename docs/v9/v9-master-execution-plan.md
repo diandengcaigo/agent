@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `WP7 Hardening Validation PASS` |
+| V9 Current Phase | `WP7 Merge READY` |
 
 ## Working positioning
 
@@ -71,8 +71,8 @@
   the first slice is limited to deterministic gate orchestration, ABI
   sequencing, release smoke, production audit, and evidence capture.
 - WP7 first POC and beta follow-up are complete, hardening validation passes,
-  and final validation is now the next permitted step before closeout and
-  merge preparation.
+  final validation passes, and closeout is complete while merge preparation is
+  now the next permitted step.
 
 ## Formal review boundary
 

@@ -78,9 +78,9 @@ work packages.
 | WP7 First POC | PASS |
 | WP7 Beta Follow-up | PASS |
 | WP7 Hardening Validation | PASS |
-| WP7 Final Validation | READY |
-| WP7 Closeout | NOT STARTED |
-| WP7 Merge | NOT STARTED |
+| WP7 Validation | PASS |
+| WP7 Closeout | COMPLETE |
+| WP7 Merge | READY |
 | WP7 Feature Branch | CREATED AND PUSHED |
 | RC / GA Execution | NOT STARTED |
 | RC Tag | NONE |
@@ -141,6 +141,8 @@ work packages.
 | IL-047 | WP7 | Approve implementation readiness for the V9 RC / GA hardening lane without starting implementation | COMPLETE | [`docs/v9/v9-wp7-implementation-readiness-review.md`](./v9-wp7-implementation-readiness-review.md) | Implementation readiness review |
 | IL-048 | WP7 | Implement the V9 hardening gate entrypoint, deterministic ABI sequence, gate checks, and evidence record | COMPLETE | [`scripts/run-v9-rc-ga-hardening.mjs`](../scripts/run-v9-rc-ga-hardening.mjs), [`src/server/v9/rc-ga-hardening-gate.test.ts`](../src/server/v9/rc-ga-hardening-gate.test.ts), [`docs/v9/v9-wp7-hardening-gate-evidence.md`](./v9-wp7-hardening-gate-evidence.md) | Hardening gate script, order test, and evidence record |
 | IL-049 | WP7 | Complete the WP7 hardening gate follow-up with release smoke, production audit, and failure recovery validation | COMPLETE | [`e2e/v9-rc-ga-hardening.spec.ts`](../e2e/v9-rc-ga-hardening.spec.ts), [`src/server/v9/rc-ga-hardening-core.test.ts`](../src/server/v9/rc-ga-hardening-core.test.ts), [`scripts/verify-v9-rc-ga-hardening-evidence.mjs`](../scripts/verify-v9-rc-ga-hardening-evidence.mjs) | Release smoke, production audit, evidence checklist, and failure recovery validation |
+| IL-050 | WP7 | Complete final validation for fail-fast gate coverage, failure recovery, release smoke, production audit, evidence checklist, workspace enforcement, and no tag side effects | PASS | [`docs/v9/v9-wp7-validation.md`](./v9-wp7-validation.md), [`scripts/run-v9-rc-ga-hardening.mjs`](../scripts/run-v9-rc-ga-hardening.mjs), [`corepack pnpm vitest run src/server/v9/rc-ga-hardening-core.test.ts --maxWorkers=1`](../src/server/v9/rc-ga-hardening-core.test.ts), [`corepack pnpm exec playwright test e2e/v9-rc-ga-hardening.spec.ts --project=chromium --reporter=line`](../e2e/v9-rc-ga-hardening.spec.ts), [`node scripts/verify-v9-rc-ga-hardening-evidence.mjs`](../scripts/verify-v9-rc-ga-hardening-evidence.mjs) | Final validation evidence and controlled non-goal exclusions |
+| IL-051 | WP7 | Complete closeout record and mark merge readiness after final validation | COMPLETE | [`docs/v9/v9-wp7-closeout.md`](./v9-wp7-closeout.md) | Closeout record, merge readiness, and RC / GA boundary confirmation |
 
 ## Guardrails
 
