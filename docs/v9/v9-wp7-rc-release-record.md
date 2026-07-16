@@ -57,6 +57,32 @@ completes.
 | RC tag | present | `v9.0.0-rc.1` |
 | Observation | in progress | Tag is published and peeled |
 
+## Observation freeze
+
+The RC Observation pass decision is frozen to the following closure criteria:
+
+| Area | Required state |
+|---|---|
+| Core Function Stability | PASS |
+| Clean Install | PASS |
+| Upgrade | PASS |
+| Rollback | PASS |
+| Node / Electron ABI Control | PASS |
+| Release Smoke | PASS |
+| Production Audit | PASS |
+| Open P0 | 0 |
+| Open P1 | 0 |
+| Open Release Blockers | 0 |
+| Known Production Vulnerabilities | 0 |
+| Customer Validation Feedback | REVIEWED |
+| Partner Validation Feedback | REVIEWED |
+| Customer / Partner Release Blockers | 0 |
+| Support Bundle | VERIFIED |
+| Observation Evidence | COMPLETE |
+| Observation Record | CLOSED |
+| Workspace | CLEAN |
+| Remote | SYNCED |
+
 ## Package evidence
 
 | Artifact | Status | SHA256 |
