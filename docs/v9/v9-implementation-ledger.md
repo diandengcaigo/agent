@@ -83,6 +83,11 @@ work packages.
 | WP7 Merge | COMPLETE |
 | WP7 Feature Branch | CREATED AND PUSHED |
 | RC Readiness Review | APPROVED |
+| RC Activation / RC Release Preparation | IN PROGRESS |
+| RC Package / Installer | PASS |
+| RC Manifest / Checksums | PASS |
+| RC Install / Upgrade / Rollback | PASS |
+| RC Release Record | COMPLETE |
 | RC / GA Execution | NOT STARTED |
 | RC Tag | NONE |
 | Observation | NOT STARTED |

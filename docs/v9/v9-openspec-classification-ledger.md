@@ -137,6 +137,9 @@ future backlog, or historical duplicate groups before any V9 branch is created.
   execution remains unauthorized until release-control promotion is authorized.
 - RC readiness review is approved; RC tag creation, Observation, and GA
   sign-off remain unauthorized until explicitly authorized.
+- RC activation / release preparation is in progress; the frozen release
+  source has already produced installer, manifest, and install / upgrade /
+  rollback evidence.
 
 ## WP1 notes
 

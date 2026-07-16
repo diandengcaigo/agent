@@ -19,7 +19,7 @@
 | V9 Release Target | NOT COMMITTED |
 | V8 Backport Boundary | LOCKED |
 | Workspace | CLEAN |
-| Current Phase | RC Readiness Review APPROVED |
+| Current Phase | RC Activation / RC Release Preparation IN PROGRESS |
 
 ## Activation baseline
 
@@ -94,6 +94,9 @@
   final validation passes, and closeout is complete while merge preparation
   is now complete.
 - WP7 merge is complete and the RC readiness review is approved.
+- RC release preparation is in progress, the release package has been built,
+  clean install / upgrade / rollback evidence has been captured, and the RC
+  release record is complete and waiting for immutable tag creation.
 - RC tag creation, Observation, and GA sign-off remain unauthorized until
   explicitly authorized.
 

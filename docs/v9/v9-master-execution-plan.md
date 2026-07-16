@@ -24,7 +24,7 @@
 | V8 Final Record Commit | `601f9cd5` |
 | Post-tag Addendum | `fd62cbb0` |
 | V8 Current Phase | `Post-GA Maintenance` |
-| V9 Current Phase | `RC Readiness Review APPROVED` |
+| V9 Current Phase | `RC Activation / RC Release Preparation IN PROGRESS` |
 
 ## Working positioning
 
@@ -73,6 +73,10 @@
 - WP7 first POC and beta follow-up are complete, hardening validation passes,
   final validation passes, closeout is complete, and merge is complete.
 - RC readiness review is approved.
+- RC release preparation is in progress, the release package has been built
+  from the frozen RC source baseline, install / upgrade / rollback evidence
+  has been captured, and the RC release record is complete and waiting for
+  immutable tag creation.
 - RC tag creation, Observation, and GA sign-off remain unauthorized until
   explicitly authorized.
 
