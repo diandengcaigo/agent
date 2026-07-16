@@ -11,6 +11,7 @@
 | F-01 Control-plane audit coverage | RESOLVED |
 | F-02 Commercial budget/cost persistence | RESOLVED |
 | F-03 Policy shadow implementation | RESOLVED |
+| F-04 Plugin shadow API | RESOLVED |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -80,6 +81,23 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Fix commit | 21654f5 |
 | Validation evidence | `/api/policies` removed; governance page continues to read `PolicyEngine` directly; repo search shows no remaining runtime callers. |
 
+## F-04
+
+| Field | Value |
+|---|---|
+| Finding ID | F-04 |
+| Severity | Low |
+| Category | Dead API / Plugin Contract Drift |
+| Affected components | `/api/plugins`, plugin registry, rollback guide |
+| Observed behavior | The plugin API route exposed an in-memory registry that was not consumed by runtime surfaces and had no internal callers. |
+| Expected contract | Either a real durable plugin control plane exists or the route is removed when it is only a dead API surface. |
+| Impact | Leaves an unused shadow API and stale documentation that can mislead operators about the actual plugin control plane. |
+| Remediation plan | Remove the dead route, keep marketplace / sandbox surfaces on their existing in-process primitives, and update docs to stop advertising the removed API. |
+| Acceptance criteria | No runtime `/api/plugins` route remains; repo search finds no live callers; documentation no longer points to the removed API. |
+| Status | RESOLVED |
+| Fix commit | TBD |
+| Validation evidence | `/api/plugins` removed; rollback guide now uses CLI-only discovery; no runtime callers remain. |
+
 ## Project-level assessment
 
 | Item | Status |
@@ -91,6 +109,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Control-plane audit coverage | COMPLETE |
 | Commercial persistence | COMPLETE |
 | Policy convergence | COMPLETE |
+| Plugin API convergence | COMPLETE |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -99,6 +118,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 1. F-01 control-plane audit coverage.
 2. F-02 commercial budget/cost persistence.
 3. F-03 policy shadow implementation.
+4. F-04 plugin shadow API.
 
 ## Submission boundary
 

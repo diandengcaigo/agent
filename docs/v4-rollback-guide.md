@@ -55,9 +55,6 @@ V4 adds new plugin lifecycle hooks, marketplace API changes, and updated plugin 
 ```bash
 # CLI
 agenthub plugin list --format json
-
-# API
-curl -X GET https://api.example.com/v4/plugins/installed
 ```
 
 ### 2. Uninstall v4 plugins
