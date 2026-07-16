@@ -1,26 +1,58 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetV8FeatureFlags } from '@/config/v8-features'
-import { createGoldenPathProject } from '@/server/golden-path-service'
+ 
+let tempDataDir: string
+let oldDataDir: string | undefined
 
-import { GET as getCommercialization } from './route'
-import { GET as listCommercialSettlements, POST as createCommercialSettlement } from './settlements/route'
-import { PATCH as patchCommercialSettlement } from './settlements/[id]/route'
-import { GET as listCommercialBudgets, POST as createCommercialBudget } from './budgets/route'
-import { PATCH as patchCommercialBudget } from './budgets/[id]/route'
+async function loadCommercializationModules() {
+  vi.resetModules()
+  const goldenPath = await import('@/server/golden-path-service')
+  const commercialization = await import('./route')
+  const settlements = await import('./settlements/route')
+  const settlementPatch = await import('./settlements/[id]/route')
+  const budgets = await import('./budgets/route')
+  const budgetPatch = await import('./budgets/[id]/route')
+
+  return {
+    createGoldenPathProject: goldenPath.createGoldenPathProject,
+    getCommercialization: commercialization.GET,
+    listCommercialSettlements: settlements.GET,
+    createCommercialSettlement: settlements.POST,
+    patchCommercialSettlement: settlementPatch.PATCH,
+    listCommercialBudgets: budgets.GET,
+    createCommercialBudget: budgets.POST,
+    patchCommercialBudget: budgetPatch.PATCH,
+  }
+}
 
 describe('commercialization api routes', () => {
   beforeEach(() => {
+    tempDataDir = mkdtempSync(path.join(os.tmpdir(), 'agenthub-commercialization-'))
+    oldDataDir = process.env.AGENTHUB_DATA_DIR
+    process.env.AGENTHUB_DATA_DIR = tempDataDir
     process.env.AGENTHUB_V8_FEATURES = 'commercializationEnabled=true,commercializationWrites=true'
     resetV8FeatureFlags()
   })
 
   afterEach(() => {
+    if (oldDataDir === undefined) delete process.env.AGENTHUB_DATA_DIR
+    else process.env.AGENTHUB_DATA_DIR = oldDataDir
     delete process.env.AGENTHUB_V8_FEATURES
     resetV8FeatureFlags()
+    try {
+      rmSync(tempDataDir, { recursive: true, force: true })
+    } catch {
+      // SQLite may keep a handle open briefly on Windows; best-effort cleanup only.
+    }
   })
 
   it('returns a controlled unavailable response when the feature is disabled', async () => {
+    const { getCommercialization } = await loadCommercializationModules()
     delete process.env.AGENTHUB_V8_FEATURES
     resetV8FeatureFlags()
 
@@ -32,6 +64,17 @@ describe('commercialization api routes', () => {
   })
 
   it('reads, creates, and updates org-scoped commercialization records', async () => {
+    const {
+      createGoldenPathProject,
+      getCommercialization,
+      listCommercialSettlements,
+      createCommercialSettlement,
+      patchCommercialSettlement,
+      listCommercialBudgets,
+      createCommercialBudget,
+      patchCommercialBudget,
+    } = await loadCommercializationModules()
+
     const seed = await createGoldenPathProject({
       name: 'WP10 Commercialization POC Project',
       goal: 'Validate settlement, cost, and budget evidence from the commercialization surface.',
