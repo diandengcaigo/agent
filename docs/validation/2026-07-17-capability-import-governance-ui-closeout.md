@@ -83,5 +83,5 @@ Unrelated workspace changes were left untouched and are still present outside th
 
 - Branch: `develop/v9`
 - Remote: `origin/develop/v9`
-- Commit SHA: pending final commit
-- Push status: pending final push
+- Commit SHA: `97e65292`
+- Push status: `origin/develop/v9` pushed in this closeout sequence
