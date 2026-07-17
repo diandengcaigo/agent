@@ -99,8 +99,8 @@ test.describe('V9 federated directory POC', () => {
 
     await page.goto('/v9/directory?v8Federation=true&v9FederatedDirectory=true&orgId=org-v9-lifecycle&role=admin')
 
-    await expect(page.getByText('Partner Suspended', { exact: false })).toBeVisible()
-    await expect(page.getByText('Partner Revoked', { exact: false })).toBeVisible()
+    await expect(page.getByText('Partner Suspended', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Partner Revoked', { exact: false }).first()).toBeVisible()
     await expect(page.getByText('Suspended partner', { exact: false })).toBeVisible()
     await expect(page.getByText('Revoked partner', { exact: false })).toBeVisible()
 

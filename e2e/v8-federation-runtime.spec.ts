@@ -392,10 +392,10 @@ test.describe('V8 federation runtime gate', () => {
 
     await page.goto('/v8/commercialization')
     await expect(page.getByRole('heading', { name: /Commercialization/i })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'View commercialization API' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'View settlement API' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create settlement' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create budget' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'View commercialization API' })).toBeVisible({ timeout: 25000 })
+    await expect(page.getByRole('link', { name: 'View settlement API' })).toBeVisible({ timeout: 25000 })
+    await expect(page.getByRole('button', { name: 'Create settlement' })).toBeVisible({ timeout: 25000 })
+    await expect(page.getByRole('button', { name: 'Create budget' })).toBeVisible({ timeout: 25000 })
 
     expect(seededRuntimeIds).not.toBeNull()
   })

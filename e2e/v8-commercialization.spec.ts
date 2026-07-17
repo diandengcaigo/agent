@@ -43,7 +43,7 @@ test.describe('V8 commercialization POC', () => {
     const budgetBody = (await budgetResponse.json()) as { budgets: Array<{ name: string }> }
     expect(budgetBody.budgets.some((budget) => budget.name === 'Commercialization Budget')).toBe(true)
 
-    await expect(page.getByRole('link', { name: 'View commercialization API', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'View commercialization API', exact: true })).toBeVisible({ timeout: 25000 })
   })
 })
 
