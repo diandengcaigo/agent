@@ -3,10 +3,18 @@
   "version": "9.0.0",
   "license": "AGPL-3.0-only",
   "private": true,
+  "engines": {
+    "node": ">=22.0.0 <25.0.0",
+    "pnpm": ">=10.0.0"
+  },
   "main": "dist-electron/main.js",
   "scripts": {
     "sqlite:ensure:node": "node scripts/ensure-node-sqlite.mjs",
     "sqlite:ensure:electron": "node scripts/ensure-electron-sqlite.mjs",
+    "obsidian:sync": "node scripts/sync-obsidian-vault.mjs",
+    "obsidian:today": "node scripts/create-obsidian-daily-note.mjs",
+    "obsidian:summary": "node scripts/create-obsidian-summary-note.mjs",
+    "design:lint": "designmd lint DESIGN.md",
     "dev": "corepack pnpm sqlite:ensure:node && node node_modules/next/dist/bin/next dev",
     "build:server": "corepack pnpm sqlite:ensure:node && node node_modules/next/dist/bin/next build",
     "build": "corepack pnpm sqlite:ensure:electron && node scripts/run-electron-node.mjs node_modules/next/dist/bin/next build",
@@ -98,6 +106,7 @@
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",
+    "@google/design.md": "0.3.0",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4.3.2",
     "@types/better-sqlite3": "^7.6.13",
