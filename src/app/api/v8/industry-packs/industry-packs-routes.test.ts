@@ -39,6 +39,11 @@ describe('industry packs api routes', () => {
       { params: Promise.resolve({ slug: 'software-delivery-pack' }) },
     )
     expect(validationResponse.status).toBe(200)
+    const validationBody = (await validationResponse.json()) as {
+      validation: { governance: { capabilityFamily: string; compatibility: { status: string } } }
+    }
+    expect(validationBody.validation.governance.capabilityFamily).toBe('pack')
+    expect(validationBody.validation.governance.compatibility.status).toBe('PASS')
 
     const installResponse = await postInstall(
       new Request('http://localhost/api/v8/industry-packs/software-delivery-pack/install', {

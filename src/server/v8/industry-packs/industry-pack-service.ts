@@ -5,6 +5,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { getV8FeatureFlags } from '@/config/v8-features'
 import { db, schema } from '@/db/client'
 import { newId } from '@/server/ids'
+import { buildPackGovernance, type CapabilityImportGovernance } from '@/server/capability-import-governance'
 import type { IndustryPackInstallationRow } from '@/db/schema'
 
 export type IndustryPackRole = 'viewer' | 'member' | 'admin' | 'owner'
@@ -63,6 +64,7 @@ export interface IndustryPackValidation {
   packVersion: string
   organizationId: string
   role: IndustryPackRole
+  governance: CapabilityImportGovernance
   checks: IndustryPackValidationCheck[]
   warnings: string[]
   evidenceRefs: string[]
@@ -166,6 +168,14 @@ export function validateIndustryPackInstallation(input: {
   if (!pack) {
     return buildFailureValidation(input, 'Pack not found', `Unknown built-in pack: ${input.slug}`)
   }
+  const governance = buildPackGovernance({
+    targetOrganizationId: input.organizationId,
+    targetRole: input.role,
+    packSlug: pack.slug,
+    packVersion: input.packVersion ?? pack.latestVersion,
+    sourceRefs: buildSourceRefs(pack),
+    allowExternalSources: isIndustryPackExternalImportEnabled(),
+  })
 
   const checks: IndustryPackValidationCheck[] = [
     {
@@ -207,7 +217,12 @@ export function validateIndustryPackInstallation(input: {
 
   const warnings = checks.filter((check) => check.result === 'WARN').map((check) => check.message)
   const failures = checks.filter((check) => check.result === 'FAIL')
-  const status: IndustryPackStatus = failures.length > 0 ? 'FAIL' : warnings.length > 0 ? 'WARN' : 'PASS'
+  const status: IndustryPackStatus =
+    failures.length > 0 || governance.compatibility.status === 'FAIL'
+      ? 'FAIL'
+      : warnings.length > 0 || governance.compatibility.status === 'WARN'
+        ? 'WARN'
+        : 'PASS'
 
   return {
     status,
@@ -216,6 +231,7 @@ export function validateIndustryPackInstallation(input: {
     packVersion: pack.latestVersion,
     organizationId: input.organizationId,
     role: input.role,
+    governance,
     checks,
     warnings,
     evidenceRefs: [...pack.evidenceRefs, 'docs/v8/v8-implementation-ledger.md', 'docs/v8/v8-validation-ledger.md'],
@@ -446,6 +462,14 @@ function buildFailureValidation(input: {
   role: IndustryPackRole
   slug: string
 }, message: string, detail: string): IndustryPackValidation {
+  const governance = buildPackGovernance({
+    targetOrganizationId: input.organizationId,
+    targetRole: input.role,
+    packSlug: input.slug,
+    packVersion: 'unknown',
+    sourceRefs: [],
+    allowExternalSources: isIndustryPackExternalImportEnabled(),
+  })
   return {
     status: 'FAIL',
     packId: input.slug,
@@ -453,6 +477,7 @@ function buildFailureValidation(input: {
     packVersion: 'unknown',
     organizationId: input.organizationId,
     role: input.role,
+    governance,
     checks: [{ label: message, result: 'FAIL', message: detail }],
     warnings: [],
     evidenceRefs: [],
