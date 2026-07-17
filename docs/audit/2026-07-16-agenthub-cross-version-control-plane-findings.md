@@ -13,6 +13,7 @@
 | F-03 Policy shadow implementation | RESOLVED |
 | F-04 Plugin shadow API | RESOLVED |
 | F-05 Collaboration review shadow API | RESOLVED |
+| F-06 Collab service dead in-memory store | RESOLVED |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -96,7 +97,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Remediation plan | Remove the dead route, keep marketplace / sandbox surfaces on their existing in-process primitives, and update docs to stop advertising the removed API. |
 | Acceptance criteria | No runtime `/api/plugins` route remains; repo search finds no live callers; documentation no longer points to the removed API. |
 | Status | RESOLVED |
-| Fix commit | TBD |
+| Fix commit | 989ec92 |
 | Validation evidence | `/api/plugins` removed; rollback guide now uses CLI-only discovery; no runtime callers remain. |
 
 ## F-05
@@ -113,8 +114,25 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Remediation plan | Remove the dead collaboration review route tree and keep the durable review flow on `review-result-service` and its API. |
 | Acceptance criteria | No runtime `/api/collaboration/reviews` route remains; repo search finds no live callers; review flows continue through the durable review-result service. |
 | Status | RESOLVED |
-| Fix commit | TBD |
+| Fix commit | f6f395e |
 | Validation evidence | `/api/collaboration/reviews` removed; no repo callers were found; existing `review-result-service` routes remain the active review surface. |
+
+## F-06
+
+| Field | Value |
+|---|---|
+| Finding ID | F-06 |
+| Severity | Low |
+| Category | Dead Code / Unused In-Memory Collaboration Store |
+| Affected components | `src/server/collaboration/collab-service.ts` |
+| Observed behavior | The collaboration service kept review runs and comments only in process-local `Map` objects and had no repo callers. |
+| Expected contract | Unused in-memory collaboration state should not remain in the codebase once no runtime surface depends on it. |
+| Impact | Leaves dead code that can mislead maintainers into thinking an active collaboration subsystem still exists. |
+| Remediation plan | Remove the unused service and keep the durable review flow on the actual review service and API surfaces. |
+| Acceptance criteria | No imports or runtime callers remain; repo search no longer finds `collab-service`; durable review paths stay intact. |
+| Status | RESOLVED |
+| Fix commit | TBD |
+| Validation evidence | File removed; repo search found no callers before deletion; review-cycle and review-result services remain the active review surfaces. |
 
 ## Project-level assessment
 
@@ -129,6 +147,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Policy convergence | COMPLETE |
 | Plugin API convergence | COMPLETE |
 | Collaboration review API convergence | COMPLETE |
+| Collaboration service dead-code cleanup | COMPLETE |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -139,6 +158,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 3. F-03 policy shadow implementation.
 4. F-04 plugin shadow API.
 5. F-05 collaboration review shadow API.
+6. F-06 collaboration service dead-code cleanup.
 
 ## Submission boundary
 
