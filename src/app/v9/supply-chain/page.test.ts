@@ -124,6 +124,15 @@ describe('/v9/supply-chain page', () => {
           sourceVersion: 'current',
           sourceUpdatedAt: 2,
           projectionGeneratedAt: 3,
+          trust: {
+            publisher: 'global',
+            issuer: 'V8 Skill Evolution Registry',
+            artifactDigest: 'skill-digest-1',
+            verificationStatus: 'verified',
+            revocationStatus: 'active',
+            evidenceRefs: ['skill:skill-1'],
+            versionTrustChain: ['skill:skill-1@current'],
+          },
           updatedAt: 2,
         },
         {
@@ -151,6 +160,15 @@ describe('/v9/supply-chain page', () => {
           sourceVersion: '1.0.0',
           sourceUpdatedAt: 3,
           projectionGeneratedAt: 3,
+          trust: {
+            publisher: 'AgentHub Built-in Packs',
+            issuer: 'V8 Industry Pack Registry',
+            artifactDigest: 'manifest-hash',
+            verificationStatus: 'verified',
+            revocationStatus: 'active',
+            evidenceRefs: ['pack:software-delivery-pack@1.0.0'],
+            versionTrustChain: ['pack:software-delivery-pack@1.0.0'],
+          },
           updatedAt: 3,
         },
       ],
@@ -202,6 +220,15 @@ describe('/v9/supply-chain page', () => {
         sourceVersion: '1.0.0',
         sourceUpdatedAt: 3,
         projectionGeneratedAt: 3,
+        trust: {
+          publisher: 'AgentHub Built-in Packs',
+          issuer: 'V8 Industry Pack Registry',
+          artifactDigest: 'manifest-hash',
+          verificationStatus: 'verified',
+          revocationStatus: 'active',
+          evidenceRefs: ['pack:software-delivery-pack@1.0.0'],
+          versionTrustChain: ['pack:software-delivery-pack@1.0.0'],
+        },
         updatedAt: 3,
       },
       facets: {
@@ -230,6 +257,8 @@ describe('/v9/supply-chain page', () => {
     expect(html).toContain('Lifecycle')
     expect(html).toContain('Partner One')
     expect(html).toContain('Software Delivery Pack')
+    expect(html).toContain('Trust bundle')
+    expect(html).toContain('verification verified')
     expect(supplyChainMocks.getCapabilitySupplyChainSnapshot).toHaveBeenCalled()
   })
 

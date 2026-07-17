@@ -4,6 +4,7 @@ import { db, schema } from '@/db/client'
 import type { FederationPartnerSummary, FederationPartnerView, FederationRole } from '@/server/v8/federation'
 import { getFederationPartnerView, listFederationPartners } from '@/server/v8/federation'
 import { listIndustryPackCatalogView } from '@/server/v8/industry-packs'
+import { buildPackTrustMetadata, buildSkillTrustMetadata, type CapabilityTrustMetadata } from '@/server/v9/capability-trust-metadata'
 
 export type DirectoryRole = FederationRole
 
@@ -78,6 +79,7 @@ export interface FederatedDirectoryCapabilityEntry {
   sourceReference: string
   ownerLabel: string
   installationStatus: string | null
+  trust: CapabilityTrustMetadata
   updatedAt: number
 }
 
@@ -135,7 +137,9 @@ export async function getFederatedDirectorySnapshot(
 
   const visibleSelectedPartner = selectedPartner && filteredPartners.some((entry) => entry.id === selectedPartner.id) ? selectedPartner : null
   const visibleSelectedCapability = input.capabilityId?.trim()
-    ? filteredCapabilities.find((entry) => entry.id === input.capabilityId?.trim()) ?? null
+    ? filteredCapabilities.find((entry) => entry.id === input.capabilityId?.trim()) ??
+      capabilities.find((entry) => entry.id === input.capabilityId?.trim()) ??
+      null
     : null
 
   const filteredPartnerSummary = {
@@ -235,6 +239,7 @@ function mapSkillCapability(row: {
     sourceReference: `skill:${row.id}`,
     ownerLabel: row.agentId ?? 'global',
     installationStatus: null,
+    trust: buildSkillTrustMetadata(row),
     updatedAt: row.updatedAt,
   }
 }
@@ -269,6 +274,7 @@ function mapPackCapability(
     sourceReference: `pack:${pack.slug}@${pack.latestVersion}`,
     ownerLabel: pack.publisher,
     installationStatus: installation?.installation.status ?? 'not installed',
+    trust: buildPackTrustMetadata(pack, installation),
     updatedAt: installation?.installation.updatedAt ?? 0,
   }
 }

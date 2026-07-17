@@ -230,6 +230,10 @@ describe('capability supply-chain projection service', () => {
     expect(snapshot.capabilities.some((item) => item.id === 'skill:skill-1')).toBe(true)
     expect(snapshot.capabilities.some((item) => item.id === 'pack:software-delivery-pack')).toBe(true)
     expect(snapshot.capabilities.find((item) => item.id === 'pack:software-delivery-pack')?.publishEligibility).toBe('eligible')
+    expect(snapshot.capabilities.find((item) => item.id === 'skill:skill-1')?.trust.publisher).toBe('global')
+    expect(snapshot.capabilities.find((item) => item.id === 'pack:software-delivery-pack')?.trust.issuer).toBe(
+      'V8 Industry Pack Registry',
+    )
   })
 
   it('returns provenance records for capabilities and partners', async () => {

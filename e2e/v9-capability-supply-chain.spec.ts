@@ -32,6 +32,12 @@ test.describe('V9 capability supply chain POC', () => {
     await page.getByRole('tab', { name: 'Lifecycle' }).click()
     await expect(page.getByText('Lifecycle matrix', { exact: false })).toBeVisible()
 
+    await page.goto(
+      '/v9/supply-chain?v8Federation=true&v9CapabilitySupplyChain=true&orgId=org-v9-supply-a&role=admin&capabilityId=pack%3Asoftware-delivery-pack',
+    )
+    await expect(page.getByText('Selected capability', { exact: false })).toBeVisible()
+    await expect(page.getByText('Trust bundle', { exact: false })).toBeVisible()
+
     await page.getByLabel('Search supply chain').fill('Partner Supply Org A')
     await page.getByRole('button', { name: 'Search' }).click()
     await expect(page).toHaveURL(/q=Partner\+Supply\+Org\+A/)

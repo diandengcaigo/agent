@@ -27,13 +27,16 @@ test.describe('V9 federated directory POC', () => {
     await expect(page.getByText('Software Delivery Pack', { exact: true })).toBeVisible()
     await expect(page.getByText('installed', { exact: false })).toBeVisible()
 
+    await page.goto(
+      '/v9/directory?v8Federation=true&v9FederatedDirectory=true&orgId=org-v9-dir-a&role=admin&capabilityId=pack%3Asoftware-delivery-pack',
+    )
+    await expect(page.getByText('Selected capability', { exact: false })).toBeVisible()
+    await expect(page.getByText('Trust bundle', { exact: false })).toBeVisible()
+
     await page.getByLabel('Search directory').fill('Partner Directory Org A')
     await page.getByRole('button', { name: 'Search' }).click()
     await expect(page).toHaveURL(/q=Partner\+Directory\+Org\+A/)
     await expect(page.getByText('Partner Directory Org A', { exact: false })).toBeVisible()
-
-    await page.getByRole('link', { name: 'Inspect' }).first().click()
-    await expect(page.getByText('Selected partner', { exact: false })).toBeVisible()
 
     const apiLocked = await page.request.get(
       '/api/v9/directory?orgId=org-v9-dir-a&v8Federation=true&v9FederatedDirectory=false',

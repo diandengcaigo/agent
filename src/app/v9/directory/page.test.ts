@@ -117,6 +117,15 @@ describe('/v9/directory page', () => {
           sourceVersion: 'current',
           sourceUpdatedAt: 2,
           projectionGeneratedAt: 3,
+          trust: {
+            publisher: 'global',
+            issuer: 'V8 Skill Evolution Registry',
+            artifactDigest: 'skill-digest-1',
+            verificationStatus: 'verified',
+            revocationStatus: 'active',
+            evidenceRefs: ['skill:skill-1'],
+            versionTrustChain: ['skill:skill-1@current'],
+          },
           updatedAt: 2,
         },
         {
@@ -142,11 +151,53 @@ describe('/v9/directory page', () => {
           sourceVersion: '1.0.0',
           sourceUpdatedAt: 3,
           projectionGeneratedAt: 3,
+          trust: {
+            publisher: 'AgentHub Built-in Packs',
+            issuer: 'V8 Industry Pack Registry',
+            artifactDigest: 'manifest-hash',
+            verificationStatus: 'verified',
+            revocationStatus: 'active',
+            evidenceRefs: ['pack:software-delivery-pack@1.0.0'],
+            versionTrustChain: ['pack:software-delivery-pack@1.0.0'],
+          },
           updatedAt: 3,
         },
       ],
       selectedPartner: null,
-      selectedCapability: null,
+      selectedCapability: {
+        id: 'pack:software-delivery-pack',
+        capabilityType: 'INDUSTRY_PACK',
+        name: 'Software Delivery Pack',
+        description: 'Pack desc',
+        version: '1.0.0',
+        lifecycleStatus: 'ACTIVE',
+        visibility: 'builtin',
+        trustRequirement: 'manifest checksum and component lineage',
+        installEligibility: 'eligible',
+        invokeEligibility: 'projection-only',
+        dataClassification: 'internal',
+        runtimeBoundary: 'V8 Industry Pack Registry',
+        evidenceRequirement: 'manifest, checksum, and installation evidence',
+        sourceSystem: 'V8 Industry Pack Registry',
+        sourceReference: 'pack:software-delivery-pack@1.0.0',
+        ownerLabel: 'AgentHub Built-in Packs',
+        installationStatus: 'not installed',
+        sourceType: 'V8 Industry Pack Registry',
+        sourceId: 'software-delivery-pack',
+        sourceVersion: '1.0.0',
+        sourceUpdatedAt: 3,
+        projectionGeneratedAt: 3,
+        trust: {
+          publisher: 'AgentHub Built-in Packs',
+          issuer: 'V8 Industry Pack Registry',
+          artifactDigest: 'manifest-hash',
+          verificationStatus: 'verified',
+          revocationStatus: 'active',
+          evidenceRefs: ['pack:software-delivery-pack@1.0.0'],
+          versionTrustChain: ['pack:software-delivery-pack@1.0.0'],
+        },
+        updatedAt: 3,
+      },
       facets: {
         partnerStatuses: ['APPROVED'],
         capabilityTypes: ['SKILL', 'INDUSTRY_PACK'],
@@ -167,6 +218,9 @@ describe('/v9/directory page', () => {
     expect(html).toContain('Capabilities')
     expect(html).toContain('Partner One')
     expect(html).toContain('Capability sources')
+    expect(html).toContain('Trust bundle')
+    expect(html).toContain('verification verified')
+    expect(html).toContain('Software Delivery Pack')
     expect(directoryMocks.getFederatedDirectorySnapshot).toHaveBeenCalled()
   })
 

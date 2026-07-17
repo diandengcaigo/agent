@@ -442,6 +442,24 @@ function SupplyCapabilityCard({
         <div>Source version: {capability.sourceVersion}</div>
         <div>Last synchronized: {formatTime(capability.sourceUpdatedAt)}</div>
         <div>Provenance: {capability.provenanceStatus}</div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="text-xs uppercase tracking-[0.22em] text-slate-400">Trust bundle</div>
+          <div className="mt-2 grid gap-1">
+            <div>Publisher: {capability.trust.publisher}</div>
+            <div>Issuer: {capability.trust.issuer}</div>
+            <div>Digest: {capability.trust.artifactDigest.slice(0, 16)}</div>
+            <div>Evidence refs: {capability.trust.evidenceRefs.length}</div>
+            <div>Version chain: {capability.trust.versionTrustChain.join(' · ')}</div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant="outline" className="border-white/15 text-slate-200">
+              verification {capability.trust.verificationStatus}
+            </Badge>
+            <Badge variant="outline" className="border-white/15 text-slate-200">
+              revocation {capability.trust.revocationStatus}
+            </Badge>
+          </div>
+        </div>
         {capability.lifecycleStatus === 'DEPRECATED' ? (
           <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-amber-100">
             Deprecated capability
@@ -643,6 +661,24 @@ function CapabilityDetail({ capability }: { capability: SupplyChainCapabilityEnt
         <div>Source reference: {capability.sourceReference}</div>
         <div>Owner label: {capability.ownerLabel}</div>
         <div>Installation status: {capability.installationStatus ?? 'n/a'}</div>
+        <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div className="text-xs uppercase tracking-[0.22em] text-slate-400">Trust bundle</div>
+          <div className="mt-2 grid gap-1">
+            <div>Publisher: {capability.trust.publisher}</div>
+            <div>Issuer: {capability.trust.issuer}</div>
+            <div>Digest: {capability.trust.artifactDigest.slice(0, 16)}</div>
+            <div>Evidence refs: {capability.trust.evidenceRefs.length}</div>
+            <div>Version chain: {capability.trust.versionTrustChain.join(' · ')}</div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant="outline" className="border-white/15 text-slate-200">
+              verification {capability.trust.verificationStatus}
+            </Badge>
+            <Badge variant="outline" className="border-white/15 text-slate-200">
+              revocation {capability.trust.revocationStatus}
+            </Badge>
+          </div>
+        </div>
       </CardContent>
     </Card>
   )
