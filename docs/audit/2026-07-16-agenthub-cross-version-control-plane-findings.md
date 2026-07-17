@@ -14,6 +14,7 @@
 | F-04 Plugin shadow API | RESOLVED |
 | F-05 Collaboration review shadow API | RESOLVED |
 | F-06 Collab service dead in-memory store | RESOLVED |
+| F-07 Portal catalog/certification dead services | RESOLVED |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -131,8 +132,25 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Remediation plan | Remove the unused service and keep the durable review flow on the actual review service and API surfaces. |
 | Acceptance criteria | No imports or runtime callers remain; repo search no longer finds `collab-service`; durable review paths stay intact. |
 | Status | RESOLVED |
-| Fix commit | TBD |
+| Fix commit | df85fe1 |
 | Validation evidence | File removed; repo search found no callers before deletion; review-cycle and review-result services remain the active review surfaces. |
+
+## F-07
+
+| Field | Value |
+|---|---|
+| Finding ID | F-07 |
+| Severity | Low |
+| Category | Dead Code / Unused Portal Services |
+| Affected components | `src/server/portal/catalog-service.ts`, `src/server/portal/certification-service.ts`, `src/server/portal/index.ts` |
+| Observed behavior | The portal catalog and certification services were in-memory only and had no repo callers beyond their barrel exports. |
+| Expected contract | Unused portal services should not remain in the codebase once no runtime or documentation surface depends on them. |
+| Impact | Leaves misleading dead code that implies a plugin portal capability exists when the repo does not use it. |
+| Remediation plan | Remove the unused portal services and barrel export, leaving only concrete portal surfaces if they are later implemented. |
+| Acceptance criteria | No imports or runtime callers remain; repo search no longer finds the portal service symbols. |
+| Status | RESOLVED |
+| Fix commit | TBD |
+| Validation evidence | Portal service files removed; repo search found no callers before deletion. |
 
 ## Project-level assessment
 
@@ -148,6 +166,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Plugin API convergence | COMPLETE |
 | Collaboration review API convergence | COMPLETE |
 | Collaboration service dead-code cleanup | COMPLETE |
+| Portal service dead-code cleanup | COMPLETE |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -159,6 +178,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 4. F-04 plugin shadow API.
 5. F-05 collaboration review shadow API.
 6. F-06 collaboration service dead-code cleanup.
+7. F-07 portal service dead-code cleanup.
 
 ## Submission boundary
 
