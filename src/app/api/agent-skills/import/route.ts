@@ -1,9 +1,11 @@
 import { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
+import { db, schema } from '@/db/client'
 import { buildSkillBundleGovernance } from '@/server/capability-import-governance'
-import { upsertSkill } from '@/server/skill-service'
+import { upsertSkillOn } from '@/server/skill-service'
 
 const SkillImport = z.object({
   name: z.string().min(1).max(128),
@@ -67,19 +69,35 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const results: ImportResult[] = []
-  let created = 0
-  let skipped = 0
-  let overwritten = 0
-
   try {
-    for (const skill of parsed.data.skills) {
-      const existing = await findExistingSkillByName(skill.name)
+    const outcome = db.transaction((tx) => {
+      const results: ImportResult[] = []
+      let created = 0
+      let skipped = 0
+      let overwritten = 0
 
-      if (existing) {
-        if (parsed.data.overwrite) {
-          await upsertSkill({
-            id: existing.id,
+      for (const skill of parsed.data.skills) {
+        const existing = tx.select().from(schema.agentSkills).where(eq(schema.agentSkills.name, skill.name)).get()
+
+        if (existing) {
+          if (parsed.data.overwrite) {
+            upsertSkillOn(tx, {
+              id: existing.id,
+              name: skill.name,
+              description: skill.description,
+              content: skill.content,
+              triggerKeywords: skill.triggerKeywords,
+              tags: skill.tags,
+              agentId: skill.agentId ?? null,
+            })
+            results.push({ name: skill.name, status: 'overwritten' })
+            overwritten++
+          } else {
+            results.push({ name: skill.name, status: 'skipped' })
+            skipped++
+          }
+        } else {
+          upsertSkillOn(tx, {
             name: skill.name,
             description: skill.description,
             content: skill.content,
@@ -87,34 +105,25 @@ export async function POST(req: NextRequest) {
             tags: skill.tags,
             agentId: skill.agentId ?? null,
           })
-          results.push({ name: skill.name, status: 'overwritten' })
-          overwritten++
-        } else {
-          results.push({ name: skill.name, status: 'skipped' })
-          skipped++
+          results.push({ name: skill.name, status: 'created' })
+          created++
         }
-      } else {
-        await upsertSkill({
-          name: skill.name,
-          description: skill.description,
-          content: skill.content,
-          triggerKeywords: skill.triggerKeywords,
-          tags: skill.tags,
-          agentId: skill.agentId ?? null,
-        })
-        results.push({ name: skill.name, status: 'created' })
-        created++
       }
-    }
 
-    const statusCode = created > 0 ? 201 : 200
-    return NextResponse.json(
-      {
+      return {
         results,
         summary: { created, skipped, overwritten },
+        statusCode: created > 0 ? 201 : 200,
+      }
+    })
+
+    return NextResponse.json(
+      {
+        results: outcome.results,
+        summary: outcome.summary,
         governance,
       },
-      { status: statusCode },
+      { status: outcome.statusCode },
     )
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -126,12 +135,4 @@ export async function POST(req: NextRequest) {
 function normalizeRole(value: string | null): 'viewer' | 'member' | 'admin' | 'owner' {
   if (value === 'viewer' || value === 'member' || value === 'admin' || value === 'owner') return value
   return 'member'
-}
-
-async function findExistingSkillByName(name: string) {
-  const { db, schema } = await import('@/db/client')
-  const { eq } = await import('drizzle-orm')
-  return db.query.agentSkills.findFirst({
-    where: eq(schema.agentSkills.name, name),
-  })
 }

@@ -22,7 +22,7 @@ vi.mock('@/db/client', () => ({
   schema,
 }))
 
-import { matchSkillsForAgent, recordSkillUse, renderSkillsForPrompt } from './skill-service'
+import { deleteSkill, matchSkillsForAgent, recordSkillUse, renderSkillsForPrompt, upsertSkill } from './skill-service'
 
 const TEST_AGENT_ID = 'test_agent_skill_svc'
 const TEST_AGENT_ID_2 = 'test_agent_skill_svc_2'
@@ -86,6 +86,10 @@ async function insertTestSkill(overrides: Partial<AgentSkillRow> & { agentId?: s
     createdAt: overrides.createdAt ?? now,
     updatedAt: overrides.updatedAt ?? now,
   } as AgentSkillRow
+}
+
+function parseAuditMetadata(metadata: string | null): Record<string, unknown> {
+  return metadata ? (JSON.parse(metadata) as Record<string, unknown>) : {}
 }
 
 beforeEach(() => {
@@ -233,5 +237,93 @@ describe('recordSkillUse', () => {
     const row = sqliteMem.prepare('SELECT * FROM agent_skills WHERE id = ?').get(s.id) as AgentSkillCounterRow
     expect(row.use_count).toBe(1)
     expect(row.success_rate).toBe(1)
+  })
+})
+
+describe('skill audit coverage', () => {
+  it('records a sanitized audit event when creating a skill', async () => {
+    const skill = await upsertSkill({
+      name: 'Audit Create',
+      description: 'Create skill audit coverage',
+      content: 'Use this for audit coverage.',
+      triggerKeywords: ['audit', 'create'],
+      tags: ['audit'],
+      agentId: null,
+    })
+
+    expect(skill.id).toMatch(/^sk_/)
+    const auditRows = await (globalThis as TestGlobal).__testDb!.query.auditEvents.findMany()
+    expect(auditRows).toHaveLength(1)
+    const metadata = parseAuditMetadata(auditRows[0].metadata)
+    expect(metadata.resourceType).toBe('agent-skill')
+    expect(metadata.changeSummary).toEqual({
+      name: 'Audit Create',
+      descriptionLength: 'Create skill audit coverage'.length,
+      contentLength: 'Use this for audit coverage.'.length,
+      triggerKeywordCount: 2,
+      tagCount: 1,
+      agentId: null,
+    })
+  })
+
+  it('records a sanitized audit diff when updating a skill', async () => {
+    const skill = await insertTestSkill({
+      name: 'Audit Update',
+      description: 'Before update',
+      content: 'Before content',
+      triggerKeywords: ['audit'],
+      tags: ['before'],
+    })
+
+    await upsertSkill({
+      id: skill.id,
+      name: 'Audit Update V2',
+      description: 'After update',
+      content: 'After content',
+      triggerKeywords: ['audit', 'update'],
+      tags: ['after'],
+      agentId: TEST_AGENT_ID,
+    })
+
+    const auditRows = await (globalThis as TestGlobal).__testDb!.query.auditEvents.findMany({
+      orderBy: (events, { asc }) => [asc(events.eventOrdinal)],
+    })
+    expect(auditRows).toHaveLength(1)
+    const updatedEvent = auditRows.find((row) => row.action === 'updated')
+    expect(updatedEvent).toBeTruthy()
+    expect(parseAuditMetadata(updatedEvent!.metadata).changeSummary).toEqual({
+      name: { before: 'Audit Update', after: 'Audit Update V2' },
+      descriptionLength: { before: 'Before update'.length, after: 'After update'.length },
+      contentLength: { before: 'Before content'.length, after: 'After content'.length },
+      triggerKeywordCount: { before: 1, after: 2 },
+      agentId: { before: null, after: TEST_AGENT_ID },
+    })
+  })
+
+  it('records a sanitized audit event when deleting a skill', async () => {
+    const skill = await insertTestSkill({
+      name: 'Audit Delete',
+      description: 'Delete skill audit coverage',
+      content: 'Delete me after audit.',
+      triggerKeywords: ['audit', 'delete'],
+      tags: ['remove'],
+    })
+
+    await deleteSkill(skill.id)
+
+    const auditRows = await (globalThis as TestGlobal).__testDb!.query.auditEvents.findMany({
+      orderBy: (events, { asc }) => [asc(events.eventOrdinal)],
+    })
+    expect(auditRows).toHaveLength(1)
+    const deletedEvent = auditRows.find((row) => row.action === 'deleted')
+    expect(deletedEvent).toBeTruthy()
+    expect(parseAuditMetadata(deletedEvent!.metadata).changeSummary).toEqual({
+      name: 'Audit Delete',
+      descriptionLength: 'Delete skill audit coverage'.length,
+      contentLength: 'Delete me after audit.'.length,
+      triggerKeywordCount: 2,
+      tagCount: 1,
+      agentId: null,
+    })
   })
 })

@@ -2,15 +2,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NextRequest } from 'next/server'
 
 const dbMocks = vi.hoisted(() => ({
-  findFirst: vi.fn(),
+  transaction: vi.fn((handler: (tx: { select: typeof dbMocks.select }) => unknown) =>
+    handler({ select: dbMocks.select }),
+  ),
+  select: vi.fn(() => ({
+    from: vi.fn(() => ({
+      where: vi.fn(() => ({
+        get: vi.fn(() => null),
+      })),
+    })),
+  })),
 }))
 
 const skillServiceMocks = vi.hoisted(() => ({
-  upsertSkill: vi.fn(),
+  upsertSkillOn: vi.fn(),
 }))
 
 vi.mock('@/db/client', () => ({
   db: {
+    transaction: dbMocks.transaction,
     query: {
       agentSkills: {
         findFirst: dbMocks.findFirst,
@@ -30,8 +40,8 @@ import { POST } from './route'
 
 describe('/api/agent-skills/import', () => {
   afterEach(() => {
-    dbMocks.findFirst.mockReset()
-    skillServiceMocks.upsertSkill.mockReset()
+    dbMocks.select.mockReset()
+    skillServiceMocks.upsertSkillOn.mockReset()
   })
 
   it('rejects viewer mutations before import', async () => {
@@ -51,7 +61,7 @@ describe('/api/agent-skills/import', () => {
     )
 
     expect(response.status).toBe(403)
-    expect(skillServiceMocks.upsertSkill).not.toHaveBeenCalled()
+    expect(skillServiceMocks.upsertSkillOn).not.toHaveBeenCalled()
   })
 
   it('rejects external sources by default', async () => {
@@ -73,12 +83,13 @@ describe('/api/agent-skills/import', () => {
     )
 
     expect(response.status).toBe(400)
-    expect(skillServiceMocks.upsertSkill).not.toHaveBeenCalled()
+    expect(skillServiceMocks.upsertSkillOn).not.toHaveBeenCalled()
   })
 
   it('imports a skill bundle with governance metadata', async () => {
-    dbMocks.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(null)
-    skillServiceMocks.upsertSkill.mockResolvedValueOnce({ id: 'skill-a' }).mockResolvedValueOnce({ id: 'skill-b' })
+    skillServiceMocks.upsertSkillOn
+      .mockReturnValueOnce({ id: 'skill-a' })
+      .mockReturnValueOnce({ id: 'skill-b' })
 
     const response = await POST(
       new Request('http://localhost/api/agent-skills/import', {

@@ -8,9 +8,12 @@ import { desc, eq, isNull, or } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { AgentSkillRow } from '@/db/schema'
+import { recordAuditEventOn } from '@/server/audit-service'
+import { buildControlPlaneAuditMetadata, summarizeChangedFields } from '@/server/control-plane-audit'
 
 const MAX_SKILLS_PER_PROMPT = 3
 const MAX_SKILL_TOKENS = 2000
+type SkillDatabase = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete' | 'query'>
 
 /**
  * Match agent skills based on user message keywords.
@@ -107,11 +110,22 @@ export async function recordSkillUse(
 export async function upsertSkill(
   skill: Omit<AgentSkillRow, 'id' | 'useCount' | 'successRate' | 'lastUsedAt' | 'createdAt' | 'updatedAt'> & { id?: string },
 ): Promise<AgentSkillRow> {
+  return db.transaction((tx) => upsertSkillOn(tx, skill))
+}
+
+export function upsertSkillOn(
+  database: SkillDatabase,
+  skill: Omit<AgentSkillRow, 'id' | 'useCount' | 'successRate' | 'lastUsedAt' | 'createdAt' | 'updatedAt'> & { id?: string },
+): AgentSkillRow {
   const now = Date.now()
 
   if (skill.id) {
-    // Update existing
-    await db
+    const current = database.select().from(schema.agentSkills).where(eq(schema.agentSkills.id, skill.id)).get()
+    if (!current) {
+      throw new Error(`Agent skill not found: ${skill.id}`)
+    }
+
+    database
       .update(schema.agentSkills)
       .set({
         name: skill.name,
@@ -123,14 +137,36 @@ export async function upsertSkill(
         updatedAt: now,
       })
       .where(eq(schema.agentSkills.id, skill.id))
-    return (await db.query.agentSkills.findFirst({
-      where: eq(schema.agentSkills.id, skill.id),
-    }))!
+      .run()
+
+    const updated = database.select().from(schema.agentSkills).where(eq(schema.agentSkills.id, skill.id)).get()
+    if (!updated) {
+      throw new Error(`Agent skill update succeeded but row missing: ${skill.id}`)
+    }
+
+    recordAuditEventOn(database, {
+      entityType: 'control_plane',
+      entityId: updated.id,
+      action: 'updated',
+      actorId: null,
+      metadata: buildControlPlaneAuditMetadata({
+        resourceType: 'agent-skill',
+        resourceId: updated.id,
+        actorType: 'user',
+        result: 'success',
+        changeSummary: summarizeChangedFields(
+          summarizeSkillSnapshot(current),
+          summarizeSkillSnapshot(updated),
+          ['name', 'descriptionLength', 'contentLength', 'triggerKeywordCount', 'tagCount', 'agentId'],
+        ),
+      }),
+    })
+
+    return updated
   }
 
-  // Create new
   const id = `sk_${nanoidSuffix()}`
-  await db.insert(schema.agentSkills).values({
+  database.insert(schema.agentSkills).values({
     id,
     agentId: skill.agentId,
     name: skill.name,
@@ -142,13 +178,74 @@ export async function upsertSkill(
     successRate: 0,
     createdAt: now,
     updatedAt: now,
+  }).run()
+
+  const inserted = database.select().from(schema.agentSkills).where(eq(schema.agentSkills.id, id)).get()
+  if (!inserted) {
+    throw new Error(`Agent skill insert succeeded but row missing: ${id}`)
+  }
+
+  recordAuditEventOn(database, {
+    entityType: 'control_plane',
+    entityId: inserted.id,
+    action: 'created',
+    actorId: null,
+    metadata: buildControlPlaneAuditMetadata({
+      resourceType: 'agent-skill',
+      resourceId: inserted.id,
+      actorType: 'user',
+      result: 'success',
+      changeSummary: summarizeSkillSnapshot(inserted),
+    }),
   })
-  return (await db.query.agentSkills.findFirst({
-    where: eq(schema.agentSkills.id, id),
-  }))!
+
+  return inserted
+}
+
+export async function deleteSkill(id: string): Promise<AgentSkillRow> {
+  return db.transaction((tx) => deleteSkillOn(tx, id))
+}
+
+export function deleteSkillOn(database: SkillDatabase, id: string): AgentSkillRow {
+  const current = database.select().from(schema.agentSkills).where(eq(schema.agentSkills.id, id)).get()
+  if (!current) {
+    throw new Error(`Agent skill not found: ${id}`)
+  }
+
+  database
+    .delete(schema.agentSkills)
+    .where(eq(schema.agentSkills.id, id))
+    .run()
+
+  recordAuditEventOn(database, {
+    entityType: 'control_plane',
+    entityId: current.id,
+    action: 'deleted',
+    actorId: null,
+    metadata: buildControlPlaneAuditMetadata({
+      resourceType: 'agent-skill',
+      resourceId: current.id,
+      actorType: 'user',
+      result: 'success',
+      changeSummary: summarizeSkillSnapshot(current),
+    }),
+  })
+
+  return current
 }
 
 // ─── internal helpers ─────────────────────────────────────────
+
+function summarizeSkillSnapshot(skill: Pick<AgentSkillRow, 'name' | 'description' | 'content' | 'triggerKeywords' | 'tags' | 'agentId'>) {
+  return {
+    name: skill.name,
+    descriptionLength: skill.description.length,
+    contentLength: skill.content.length,
+    triggerKeywordCount: skill.triggerKeywords.length,
+    tagCount: skill.tags.length,
+    agentId: skill.agentId,
+  }
+}
 
 function truncateToTokens(text: string, maxTokens: number): string {
   // Rough estimate: 1 token ≈ 2 chars for Chinese, 4 chars for English

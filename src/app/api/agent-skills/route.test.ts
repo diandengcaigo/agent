@@ -1,20 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NextRequest } from 'next/server'
 
-const dbMocks = vi.hoisted(() => ({
-  delete: vi.fn(),
-  returning: vi.fn(),
-  where: vi.fn(),
+const serviceMocks = vi.hoisted(() => ({
+  deleteSkill: vi.fn(),
 }))
 
 vi.mock('@/db/client', () => ({
-  db: {
-    delete: dbMocks.delete,
-  },
   schema: {
     agentSkills: {},
   },
 }))
+
+vi.mock('@/server/skill-service', () => serviceMocks)
 
 import { DELETE } from './route'
 
@@ -27,8 +24,7 @@ describe('/api/agent-skills', () => {
   })
 
   it('returns 404 when the skill is missing', async () => {
-    dbMocks.delete.mockReturnValue({ where: dbMocks.where })
-    dbMocks.where.mockReturnValue({ returning: async () => [] })
+    serviceMocks.deleteSkill.mockRejectedValueOnce(new Error('Agent skill not found: skill_missing'))
 
     const response = await DELETE(
       new Request('http://localhost/api/agent-skills?id=skill_missing', { method: 'DELETE' }) as unknown as NextRequest,
@@ -39,8 +35,7 @@ describe('/api/agent-skills', () => {
   })
 
   it('returns 200 when the skill is deleted', async () => {
-    dbMocks.delete.mockReturnValue({ where: dbMocks.where })
-    dbMocks.where.mockReturnValue({ returning: async () => [{ id: 'skill_1' }] })
+    serviceMocks.deleteSkill.mockResolvedValueOnce({ id: 'skill_1' })
 
     const response = await DELETE(
       new Request('http://localhost/api/agent-skills?id=skill_1', { method: 'DELETE' }) as unknown as NextRequest,

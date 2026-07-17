@@ -15,6 +15,7 @@
 | F-05 Collaboration review shadow API | RESOLVED |
 | F-06 Collab service dead in-memory store | RESOLVED |
 | F-07 Portal catalog/certification dead services | RESOLVED |
+| F-08 Agent skill control-plane audit gap | RESOLVED |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -152,6 +153,23 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Fix commit | TBD |
 | Validation evidence | Portal service files removed; repo search found no callers before deletion. |
 
+## F-08
+
+| Field | Value |
+|---|---|
+| Finding ID | F-08 |
+| Severity | Medium |
+| Category | Auditability / Control-Plane Transaction Drift |
+| Affected components | `/api/agent-skills`, `/api/agent-skills/import`, `src/server/skill-service.ts` |
+| Observed behavior | Skill create, update, delete, and bundle import flows mutated durable state without persistent control-plane audit rows, and bundle import could partially commit before a later failure. |
+| Expected contract | Successful skill control-plane mutations should be durably audited, and bundle import should not leave a partial state when a later step fails. |
+| Impact | Weakens traceability for skill governance and can leave inconsistent skill bundles in the database after a mid-import failure. |
+| Remediation plan | Run skill mutations through a shared transaction boundary, record sanitized audit metadata for create/update/delete, and keep bundle import atomic. |
+| Acceptance criteria | Skill create/update/delete/import emit durable audit rows; sensitive content is not written to audit payloads; bundle import rolls back on failure; HTTP semantics remain stable. |
+| Status | RESOLVED |
+| Fix commit | TBD |
+| Validation evidence | `pnpm typecheck`; `pnpm test -- --runInBand src/server/skill-service.test.ts src/server/skill-service.rollback.test.ts src/app/api/agent-skills/route.test.ts src/app/api/agent-skills/import/route.test.ts` |
+
 ## Project-level assessment
 
 | Item | Status |
@@ -167,6 +185,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 | Collaboration review API convergence | COMPLETE |
 | Collaboration service dead-code cleanup | COMPLETE |
 | Portal service dead-code cleanup | COMPLETE |
+| Agent skill audit coverage | COMPLETE |
 | RC Observation | IN PROGRESS |
 | GA | NOT STARTED |
 
@@ -179,6 +198,7 @@ This document封存 the current project-level findings across v6, v8, and v9 con
 5. F-05 collaboration review shadow API.
 6. F-06 collaboration service dead-code cleanup.
 7. F-07 portal service dead-code cleanup.
+8. F-08 agent skill control-plane audit gap.
 
 ## Submission boundary
 

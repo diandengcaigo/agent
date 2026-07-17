@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 import { db, schema } from '@/db/client'
-import { upsertSkill } from '@/server/skill-service'
+import { deleteSkill, upsertSkill } from '@/server/skill-service'
 
 export async function GET(req: NextRequest) {
   try {
@@ -116,17 +116,14 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
 
   try {
-    const deleted = await db
-      .delete(schema.agentSkills)
-      .where(eq(schema.agentSkills.id, id))
-      .returning({ id: schema.agentSkills.id })
-    if (deleted.length === 0) {
-      return NextResponse.json({ error: `Agent skill not found: ${id}` }, { status: 404 })
-    }
+    await deleteSkill(id)
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.warn('[agent-skills] DELETE error:', message)
+    if (message.startsWith('Agent skill not found: ')) {
+      return NextResponse.json({ error: message }, { status: 404 })
+    }
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
