@@ -22,6 +22,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { FormEvent, Suspense, useEffect, useMemo, useState } from 'react'
 
 import InstancePanel from '@/components/instance-panel'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type {
@@ -38,6 +39,7 @@ import type {
   WebhookSubscriptionRow,
 } from '@/db/schema'
 import { isEnabled } from '@/config/features'
+import type { CapabilityImportGovernance } from '@/server/capability-import-governance'
 
 type CronJobsResponse = { jobs: CronJobRow[] } | { error: string }
 type ReviewCyclesResponse = { cycles: ReviewCycleRow[] } | { error: string }
@@ -110,6 +112,29 @@ interface ManagementForms {
   taskLeaseOwner: string
   approvalRiskLevel: 'low' | 'medium' | 'high'
   approvalRequest: string
+}
+
+type SkillImportEntry = {
+  name: string
+  description: string
+  content: string
+  triggerKeywords: string[]
+  tags: string[]
+  agentId: string | null
+}
+
+type SkillImportBundle = {
+  skills: SkillImportEntry[]
+  overwrite?: boolean
+  sourceType?: 'registry' | 'external'
+  sourceRef?: string
+  sourceVersion?: string
+}
+
+type SkillImportDraft = {
+  fileName: string
+  bundle: SkillImportBundle
+  governance: CapabilityImportGovernance
 }
 
 const EMPTY_FORMS: ManagementForms = {
@@ -185,6 +210,7 @@ function ManagementPageContent() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [skillImportDraft, setSkillImportDraft] = useState<SkillImportDraft | null>(null)
 
   const activeProfiles = useMemo(() => data.profiles.filter((profile) => profile.isActive).length, [data.profiles])
   const enabledChannels = useMemo(
@@ -196,6 +222,8 @@ function ManagementPageContent() {
     () => data.reviewCycles.filter((cycle) => cycle.status !== 'completed' && cycle.status !== 'rejected').length,
     [data.reviewCycles],
   )
+  const importOrganizationId = searchParams.get('orgId') ?? 'local-user'
+  const importRole = normalizeRole(searchParams.get('role'))
 
   async function loadManagementData(override?: { projectId?: string; search?: string; type?: string; activeProjectId?: string }) {
     setError(null)
@@ -456,28 +484,60 @@ function ManagementPageContent() {
     })
   }
 
-  async function handleImportSkills(files: FileList | null) {
+  async function handlePreviewSkillsImport(files: FileList | null) {
     if (!files || files.length === 0) return
-    await withBusy('skill-import', async () => {
+    await withBusy('skill-import-validate', async () => {
       const file = files[0]
       const text = await file.text()
-      let skillsJson: unknown
-      try {
-        skillsJson = JSON.parse(text)
-      } catch {
-        throw new Error('Invalid JSON file')
-      }
+      const bundle = parseSkillImportBundle(text)
+      const response = await fetch('/api/agent-skills/import/validate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-org-id': importOrganizationId,
+          'x-org-role': importRole,
+        },
+        body: JSON.stringify(bundle),
+      })
+      const payload = (await response.json().catch(() => ({}))) as { governance?: CapabilityImportGovernance; error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      if (!payload.governance) throw new Error('Import validation did not return a governance payload')
+      setSkillImportDraft({
+        fileName: file.name,
+        bundle,
+        governance: payload.governance,
+      })
+      setNotice(`Preflight ready for ${file.name}`)
+    })
+  }
+
+  async function handleConfirmSkillsImport() {
+    if (!skillImportDraft) return
+    await withBusy('skill-import', async () => {
       const response = await fetch('/api/agent-skills/import', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(skillsJson),
+        headers: {
+          'Content-Type': 'application/json',
+          'x-org-id': importOrganizationId,
+          'x-org-role': importRole,
+        },
+        body: JSON.stringify(skillImportDraft.bundle),
       })
-      const payload = (await response.json().catch(() => ({}))) as { results?: Array<{ name: string; status: string }>; summary?: { created: number; skipped: number; overwritten: number }; error?: string }
+      const payload = (await response.json().catch(() => ({}))) as { summary?: { created: number; skipped: number; overwritten: number }; error?: string }
       if (!response.ok) throw new Error(payload.error ?? response.statusText)
       const summary = payload.summary
       setNotice(`Import complete: ${summary?.created ?? 0} created, ${summary?.overwritten ?? 0} overwritten, ${summary?.skipped ?? 0} skipped`)
+      setSkillImportDraft(null)
       await loadManagementData()
     })
+  }
+
+  function clearSkillImportDraft() {
+    setSkillImportDraft(null)
+  }
+
+  async function handleImportSkills(files: FileList | null) {
+    await handlePreviewSkillsImport(files)
   }
 
   function loadSkillIntoEditor(skill: AgentSkillRow) {
@@ -774,21 +834,111 @@ function ManagementPageContent() {
             <Panel
               icon={<Wrench className="size-4 text-muted-foreground" />}
               title="Skill editor"
-              description="Create, update, bind, and tune trigger keywords."
+              description="Create, update, bind, tune trigger keywords, and review import governance before mutation."
             >
               <div className="flex flex-wrap gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-accent">
                   <Upload className="size-3.5" />
-                  Import Skill
+                  Review import file
                   <input
                     type="file"
                     accept=".json"
                     className="hidden"
                     onChange={(e) => void handleImportSkills(e.target.files)}
-                    disabled={busy === 'skill-import'}
+                    disabled={busy === 'skill-import' || busy === 'skill-import-validate'}
                   />
                 </label>
               </div>
+              {skillImportDraft ? (
+                <div className="grid gap-3 rounded-md border bg-background p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Preflight</div>
+                      <div className="mt-1 text-sm font-semibold">{skillImportDraft.fileName}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {skillImportDraft.bundle.skills.length} skills · {skillImportDraft.governance.capabilityFamily} capability · {skillImportDraft.governance.permissionSummary.currentRole} role
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="border-white/15 text-slate-200">
+                      {skillImportDraft.governance.compatibility.status}
+                    </Badge>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="rounded-md border bg-card px-3 py-2">
+                      <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Source</div>
+                      <div className="mt-1 text-sm font-medium">{skillImportDraft.governance.sourceType}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {skillImportDraft.governance.sourceId}@{skillImportDraft.governance.sourceVersion.slice(0, 12)}
+                      </div>
+                    </div>
+                    <div className="rounded-md border bg-card px-3 py-2">
+                      <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Permission</div>
+                      <div className="mt-1 text-sm font-medium">{skillImportDraft.governance.permissionSummary.message}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        Target {skillImportDraft.governance.targetOrganizationId} · {skillImportDraft.governance.targetRole}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="rounded-md border bg-card px-3 py-2">
+                    <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Compatibility matrix</div>
+                    <div className="mt-2 grid gap-2">
+                      {skillImportDraft.governance.compatibility.checks.map((check) => (
+                        <div key={check.label} className="rounded-md border bg-background px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="text-sm font-medium">{check.label}</div>
+                            <Badge variant="outline" className="border-white/15 text-slate-200">
+                              {check.result}
+                            </Badge>
+                          </div>
+                          <p className="mt-1 text-xs text-muted-foreground">{check.message}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <div className="rounded-md border bg-card px-3 py-2">
+                      <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Provenance</div>
+                      <div className="mt-1 break-all text-xs text-muted-foreground">{skillImportDraft.governance.provenanceRef}</div>
+                    </div>
+                    <div className="rounded-md border bg-card px-3 py-2">
+                      <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Rollback</div>
+                      <div className="mt-1 break-all text-xs text-muted-foreground">{skillImportDraft.governance.rollbackRef}</div>
+                    </div>
+                    <div className="rounded-md border bg-card px-3 py-2">
+                      <div className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Source refs</div>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {skillImportDraft.governance.sourceRefs.map((ref) => (
+                          <Badge key={ref} variant="outline" className="border-white/10 text-[10px] text-slate-200">
+                            {ref}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <Banner tone={skillImportDraft.governance.sourceType === 'external' ? 'error' : 'info'}>
+                    External capability sources stay default-off. {skillImportDraft.governance.sourceType === 'external' ? 'This bundle is blocked until the gate is explicitly opened.' : 'Registry bundles are the supported path for the first POC.'}
+                  </Banner>
+                  {skillImportDraft.governance.compatibility.status !== 'PASS' ? (
+                    <Banner tone="error">
+                      {skillImportDraft.governance.compatibility.checks.find((check) => check.result === 'FAIL')?.message ?? 'Import is blocked until the compatibility matrix is PASS.'}
+                    </Banner>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy === 'skill-import' || busy === 'skill-import-validate' || skillImportDraft.governance.compatibility.status !== 'PASS'}
+                      onClick={() => void handleConfirmSkillsImport()}
+                    >
+                      {busy === 'skill-import' ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+                      Confirm import
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={clearSkillImportDraft} disabled={busy === 'skill-import' || busy === 'skill-import-validate'}>
+                      Clear review
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
               <form onSubmit={(event) => void handleSaveSkill(event)} className="grid gap-2 rounded-md border bg-background p-3">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TextField label="Skill name" value={forms.skillName} onChange={(value) => updateForm('skillName', value)} required />
@@ -1260,6 +1410,83 @@ async function deleteJson(url: string): Promise<unknown> {
     throw new Error(payload.error ? `${url}: ${payload.error}` : `${url}: ${response.statusText}`)
   }
   return payload
+}
+
+function parseSkillImportBundle(text: string): SkillImportBundle {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new Error('Invalid JSON file')
+  }
+
+  if (Array.isArray(raw)) {
+    return {
+      skills: raw.map((item) => normalizeSkillImportEntry(item)),
+      overwrite: false,
+      sourceType: 'registry',
+    }
+  }
+
+  if (raw && typeof raw === 'object') {
+    const candidate = raw as Record<string, unknown>
+    if ('skills' in candidate && Array.isArray(candidate.skills)) {
+      return {
+        skills: candidate.skills.map((item) => normalizeSkillImportEntry(item)),
+        overwrite: typeof candidate.overwrite === 'boolean' ? candidate.overwrite : false,
+        sourceType: candidate.sourceType === 'external' ? 'external' : 'registry',
+        sourceRef: typeof candidate.sourceRef === 'string' ? candidate.sourceRef : undefined,
+        sourceVersion: typeof candidate.sourceVersion === 'string' ? candidate.sourceVersion : undefined,
+      }
+    }
+
+    if (typeof candidate.name === 'string' && typeof candidate.content === 'string') {
+      return {
+        skills: [normalizeSkillImportEntry(candidate)],
+        overwrite: typeof candidate.overwrite === 'boolean' ? candidate.overwrite : false,
+        sourceType: candidate.sourceType === 'external' ? 'external' : 'registry',
+        sourceRef: typeof candidate.sourceRef === 'string' ? candidate.sourceRef : undefined,
+        sourceVersion: typeof candidate.sourceVersion === 'string' ? candidate.sourceVersion : undefined,
+      }
+    }
+  }
+
+  throw new Error('Unsupported skill import file format')
+}
+
+function normalizeSkillImportEntry(item: unknown): SkillImportEntry {
+  if (!item || typeof item !== 'object') {
+    throw new Error('Invalid skill entry in import file')
+  }
+
+  const candidate = item as Record<string, unknown>
+  const name = typeof candidate.name === 'string' ? candidate.name.trim() : ''
+  const content = typeof candidate.content === 'string' ? candidate.content.trim() : ''
+  if (!name || !content) {
+    throw new Error('Each imported skill needs a name and content')
+  }
+
+  return {
+    name,
+    description: typeof candidate.description === 'string' ? candidate.description : '',
+    content,
+    triggerKeywords: normalizeStringArray(candidate.triggerKeywords),
+    tags: normalizeStringArray(candidate.tags),
+    agentId: typeof candidate.agentId === 'string' && candidate.agentId.trim() ? candidate.agentId.trim() : null,
+  }
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+function normalizeRole(value: string | null): 'viewer' | 'member' | 'admin' | 'owner' {
+  if (value === 'viewer' || value === 'member' || value === 'admin' || value === 'owner') return value
+  return 'member'
 }
 
 function splitList(value: string): string[] {

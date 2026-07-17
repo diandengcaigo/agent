@@ -116,3 +116,58 @@ test('management page supports deep 2.0 operations', async ({ page, request }) =
   await expect(page.getByRole('button', { name: 'Check active profile' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Test notification' })).toBeVisible()
 })
+
+test('management skill import preflights governance before mutation', async ({ page }) => {
+  await page.goto('/management')
+  await page.getByRole('heading', { name: 'Skill editor' }).click()
+
+  const importInput = page.locator('input[type="file"]').first()
+  await importInput.setInputFiles({
+    name: 'governance-skill-bundle.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        skills: [
+          {
+            name: 'Governance Import Skill',
+            description: 'Preflight coverage for the skill import governance UI.',
+            content: '# governance import\n- keep the review visible\n',
+            triggerKeywords: ['governance', 'import'],
+            tags: ['e2e', 'ui'],
+          },
+        ],
+        overwrite: true,
+      }),
+    ),
+  })
+
+  await expect(page.getByText('Preflight', { exact: true })).toBeVisible()
+  await expect(page.getByText('Role member may review and mutate skill capabilities.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirm import', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Confirm import', exact: true }).click()
+  await expect(page.getByText('Import complete:', { exact: false })).toBeVisible()
+  await expect(page.getByText('Governance Import Skill', { exact: true })).toHaveCount(1)
+
+  await importInput.setInputFiles({
+    name: 'external-skill-bundle.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        sourceType: 'external',
+        sourceRef: 'https://example.invalid/skills.json',
+        skills: [
+          {
+            name: 'Blocked External Skill',
+            description: 'Should remain blocked by default.',
+            content: '# external\n- do not auto-enable\n',
+            triggerKeywords: ['blocked'],
+            tags: ['external'],
+          },
+        ],
+      }),
+    ),
+  })
+
+  await expect(page.getByText('This bundle is blocked until the gate is explicitly opened.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirm import', exact: true })).toBeDisabled()
+})

@@ -83,6 +83,18 @@ test.describe('V8 industry packs POC', () => {
     expect(keptProject.project.id).toBe(createdProjectId)
     expect(keptProject.project.name).toBe('Software Delivery Pack Pilot')
   })
+
+  test('shows a blocked viewer state with governance context', async ({ page }) => {
+    await page.goto('/v8/industry-packs/software-delivery-pack?role=viewer&orgId=org-viewer')
+
+    await expect(page.getByRole('heading', { name: 'Install controls' })).toBeVisible()
+    await expect(page.getByText('Viewer access cannot mutate capability state.').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Install', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Activate', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Uninstall', exact: true })).toBeDisabled()
+    await expect(page.getByText('Governance matrix', { exact: true })).toBeVisible()
+    await expect(page.getByText('Permission: Viewer access is review-only.', { exact: false })).toBeVisible()
+  })
 })
 
 async function getJson<T>(

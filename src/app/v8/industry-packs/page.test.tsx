@@ -68,6 +68,28 @@ describe('/v8/industry-packs page', () => {
       packVersion: '1.0.0',
       organizationId: 'local-user',
       role: 'member',
+      governance: {
+        capabilityFamily: 'pack',
+        sourceType: 'builtin',
+        sourceId: 'software-delivery-pack',
+        sourceVersion: '1.0.0',
+        targetOrganizationId: 'local-user',
+        targetRole: 'member',
+        compatibility: {
+          status: 'PASS',
+          checks: [],
+          warnings: [],
+        },
+        permissionSummary: {
+          requiredRole: 'member',
+          currentRole: 'member',
+          canMutate: true,
+          message: 'Role member may review and mutate pack capabilities.',
+        },
+        provenanceRef: 'pack:software-delivery-pack#1.0.0',
+        rollbackRef: 'pack:software-delivery-pack@1.0.0:rollback',
+        sourceRefs: ['component:template'],
+      },
       checks: [],
       warnings: [],
       evidenceRefs: [],
@@ -75,7 +97,7 @@ describe('/v8/industry-packs page', () => {
       targetProjectTemplate: 'Software Delivery Pack Pilot',
     })
 
-    const element = await V8IndustryPacksPage()
+    const element = await V8IndustryPacksPage({})
     const html = renderToStaticMarkup(element)
 
     expect(html).toContain('Industry packs route is locked')

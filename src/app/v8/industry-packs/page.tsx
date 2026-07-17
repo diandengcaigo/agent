@@ -10,17 +10,23 @@ import { listIndustryPackCatalogView, validateIndustryPackInstallation } from '@
 
 export const dynamic = 'force-dynamic'
 
-export default async function V8IndustryPacksPage() {
+export default async function V8IndustryPacksPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ orgId?: string; role?: string }>
+}) {
+  const query = (await searchParams) ?? {}
   const headerList = await headers()
-  const organizationId = headerList.get('x-org-id') ?? 'local-user'
-  const role = headerList.get('x-org-role') ?? 'member'
+  const organizationId = query.orgId ?? headerList.get('x-org-id') ?? 'local-user'
+  const role = query.role ?? headerList.get('x-org-role') ?? 'member'
   const featureFlags = getV8FeatureFlags()
-  const view = await listIndustryPackCatalogView({ organizationId, role: role as 'viewer' | 'member' | 'admin' | 'owner' })
+  const normalizedRole = role as 'viewer' | 'member' | 'admin' | 'owner'
+  const view = await listIndustryPackCatalogView({ organizationId, role: normalizedRole })
   const pack = view.catalog[0]!
   const installation = view.installations[0] ?? null
   const validation = validateIndustryPackInstallation({
     organizationId,
-    role: role as 'viewer' | 'member' | 'admin' | 'owner',
+    role: normalizedRole,
     slug: pack.slug,
   })
 

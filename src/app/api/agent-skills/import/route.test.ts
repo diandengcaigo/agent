@@ -21,11 +21,6 @@ const skillServiceMocks = vi.hoisted(() => ({
 vi.mock('@/db/client', () => ({
   db: {
     transaction: dbMocks.transaction,
-    query: {
-      agentSkills: {
-        findFirst: dbMocks.findFirst,
-      },
-    },
   },
   schema: {
     agentSkills: {

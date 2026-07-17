@@ -13,13 +13,16 @@ export const dynamic = 'force-dynamic'
 
 export default async function V8IndustryPackDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>
+  searchParams?: Promise<{ orgId?: string; role?: string }>
 }) {
   const { slug } = await params
+  const query = (await searchParams) ?? {}
   const headerList = await headers()
-  const organizationId = headerList.get('x-org-id') ?? 'local-user'
-  const role = headerList.get('x-org-role') ?? 'member'
+  const organizationId = query.orgId ?? headerList.get('x-org-id') ?? 'local-user'
+  const role = query.role ?? headerList.get('x-org-role') ?? 'member'
   const featureFlags = getV8FeatureFlags()
   const pack = getIndustryPack(slug)
   if (!pack) {
@@ -137,6 +140,37 @@ export default async function V8IndustryPackDetailPage({
                 <p className="mt-2 text-sm leading-6 text-slate-300">{check.message}</p>
               </div>
             ))}
+          </div>
+          <div className="mt-4 rounded-[1.5rem] border border-white/10 bg-black/20 p-4 text-sm text-slate-300">
+            <div className="text-xs uppercase tracking-[0.24em] text-slate-400">Governance matrix</div>
+            <div className="mt-2 grid gap-2">
+              {validation.governance.compatibility.checks.map((check) => (
+                <div key={check.label} className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-sm font-medium text-white">{check.label}</div>
+                    <Badge variant="outline" className="border-white/15 text-slate-200">
+                      {check.result}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs leading-6 text-slate-300">{check.message}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 text-xs text-slate-400">
+              {validation.governance.capabilityFamily} · {validation.governance.sourceType} · {validation.governance.sourceId}@{validation.governance.sourceVersion.slice(0, 12)}
+            </div>
+            <div className="mt-2 text-xs text-slate-300">
+              Permission: {validation.governance.permissionSummary.message}
+            </div>
+            <div className="mt-2 break-all text-xs text-slate-400">Provenance: {validation.governance.provenanceRef}</div>
+            <div className="mt-1 break-all text-xs text-slate-400">Rollback: {validation.governance.rollbackRef}</div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {validation.governance.sourceRefs.map((ref) => (
+                <Badge key={ref} variant="outline" className="border-white/10 text-slate-200">
+                  {ref}
+                </Badge>
+              ))}
+            </div>
           </div>
           <div className="mt-4 rounded-[1.5rem] border border-white/10 bg-black/20 p-4 text-sm text-slate-300">
             <div className="text-xs uppercase tracking-[0.24em] text-slate-400">Evidence refs</div>
