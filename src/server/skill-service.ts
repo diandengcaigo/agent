@@ -15,6 +15,45 @@ const MAX_SKILLS_PER_PROMPT = 3
 const MAX_SKILL_TOKENS = 2000
 type SkillDatabase = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete' | 'query'>
 
+/** Tokenize a string into normalized word tokens */
+function tokenize(text: string): string[] {
+  return text.toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+}
+
+/** Compute Jaccard similarity between two token sets */
+function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
+  let intersection = 0
+  for (const token of a) {
+    if (b.has(token)) intersection++
+  }
+  const union = a.size + b.size - intersection
+  return union > 0 ? intersection / union : 0
+}
+
+/** Compute relevance score: combines keyword match + semantic similarity */
+function computeRelevance(messageTokens: Set<string>, skill: AgentSkillRow): number {
+  const lowerMessage = Array.from(messageTokens).join(' ')
+  let score = 0
+
+  // 1. Exact keyword match (strongest signal)
+  const keywords = skill.triggerKeywords ?? []
+  for (const kw of keywords) {
+    if (lowerMessage.includes(kw.toLowerCase())) {
+      score += 3.0
+    }
+  }
+
+  // 2. Semantic similarity against name + description + keywords
+  const skillText = [skill.name, skill.description, ...keywords].join(' ')
+  const skillTokens = new Set(tokenize(skillText))
+  score += jaccardSimilarity(messageTokens, skillTokens) * 2.0
+
+  return score
+}
+
 /**
  * Match agent skills based on user message keywords.
  * Returns up to MAX_SKILLS_PER_PROMPT skills sorted by use_count * success_rate.
@@ -33,21 +72,20 @@ export async function matchSkillsForAgent(
     orderBy: [desc(schema.agentSkills.useCount)],
   })
 
-  // Filter by keyword match
-  const lowerMessage = message.toLowerCase()
-  const matched = rows.filter((skill) => {
-    const keywords = skill.triggerKeywords ?? []
-    return keywords.some((kw) => lowerMessage.includes(kw.toLowerCase()))
-  })
+  // Filter by semantic relevance
+  const messageTokens = new Set(tokenize(message))
+  const scored = rows
+    .map((skill) => ({ skill, score: computeRelevance(messageTokens, skill) }))
+    .filter(({ score }) => score > 0)
 
-  // Sort by use_count * success_rate (higher = more proven)
-  matched.sort((a, b) => {
-    const scoreA = a.useCount * (a.successRate || 0)
-    const scoreB = b.useCount * (b.successRate || 0)
+  // Sort by relevance score * use_count * success_rate
+  scored.sort((a, b) => {
+    const scoreA = a.score * a.skill.useCount * (a.skill.successRate || 0)
+    const scoreB = b.score * b.skill.useCount * (b.skill.successRate || 0)
     return scoreB - scoreA
   })
 
-  return matched.slice(0, MAX_SKILLS_PER_PROMPT)
+  return scored.slice(0, MAX_SKILLS_PER_PROMPT).map((s) => s.skill)
 }
 
 /**

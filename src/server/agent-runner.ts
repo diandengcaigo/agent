@@ -30,6 +30,7 @@ import {
 
 import { eventBus } from './event-bus'
 import { initOutcomeRecorder } from './self-improvement/outcome-recorder'
+import { WorkerReconciler } from './worker-reconciler'
 import { classifyHandoffRisk } from './handoff-risk'
 import { newArtifactId, newRunId } from './ids'
 import {
@@ -90,6 +91,9 @@ const activeRuns = new Map<string, AbortController>()
 
 // 启动 outcome recorder（幂等，模块导入时自动注册）
 initOutcomeRecorder()
+
+// 启动 Worker 自愈 Reconciler（幂等，60s 巡检）
+WorkerReconciler.start()
 
 // ── Mesh Router (feature flag: MESH_ENABLED, default on) ──
 let sharedMeshRouter: MeshRouter | null | undefined = undefined
