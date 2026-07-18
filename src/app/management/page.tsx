@@ -214,6 +214,8 @@ function ManagementPageContent() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [skillImportDraft, setSkillImportDraft] = useState<SkillImportDraft | null>(null)
+  const [skillSearch, setSkillSearch] = useState('')
+  const [skillTagFilter, setSkillTagFilter] = useState<string | null>(null)
 
   const activeProfiles = useMemo(() => data.profiles.filter((profile) => profile.isActive).length, [data.profiles])
   const enabledChannels = useMemo(
@@ -708,6 +710,28 @@ function ManagementPageContent() {
     setNotice(active ? `Active profile selected: ${active.name}` : 'No active profile selected')
   }
 
+  const skillTags = useMemo(() => {
+    const all = data.agentSkills.flatMap((skill) => skill.tags ?? [])
+    return [...new Set(all)].sort()
+  }, [data.agentSkills])
+
+  const filteredSkills = useMemo(() => {
+    let items = data.agentSkills
+    if (skillTagFilter) {
+      items = items.filter((skill) => (skill.tags ?? []).includes(skillTagFilter))
+    }
+    if (skillSearch.trim()) {
+      const query = skillSearch.trim().toLowerCase()
+      items = items.filter(
+        (skill) =>
+          skill.name.toLowerCase().includes(query) ||
+          skill.description.toLowerCase().includes(query) ||
+          skill.triggerKeywords.some((kw) => kw.toLowerCase().includes(query)),
+      )
+    }
+    return items
+  }, [data.agentSkills, skillSearch, skillTagFilter])
+
   return (
     <main className="h-screen overflow-y-auto bg-background">
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
@@ -991,9 +1015,51 @@ function ManagementPageContent() {
                   </Button>
                 </div>
               </form>
+              <div className="grid gap-2 rounded-md border bg-background p-3">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+                  <input
+                    type="text"
+                    placeholder="Search skills by name, description, or keywords..."
+                    value={skillSearch}
+                    onChange={(e) => {
+                      setSkillSearch(e.currentTarget.value)
+                      setSkillTagFilter(null)
+                    }}
+                    className="h-9 w-full rounded-md border bg-background pl-8 pr-3 text-sm outline-none transition focus:border-foreground/30"
+                  />
+                </div>
+                {skillTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSkillTagFilter(null)}
+                      className={`rounded-md border px-2 py-0.5 text-[11px] transition hover:bg-accent ${
+                        skillTagFilter === null ? 'border-primary/40 bg-primary/10 text-primary' : 'text-muted-foreground'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {skillTags.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setSkillTagFilter(skillTagFilter === tag ? null : tag)}
+                        className={`rounded-md border px-2 py-0.5 text-[11px] transition hover:bg-accent ${
+                          skillTagFilter === tag
+                            ? 'border-primary/40 bg-primary/10 text-primary'
+                            : 'text-muted-foreground'
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <ItemList
                 empty="No skills registered."
-                items={data.agentSkills.map((skill) => ({
+                items={filteredSkills.map((skill) => ({
                   id: skill.id,
                   title: skill.name,
                   meta: skill.agentId ?? 'global',
