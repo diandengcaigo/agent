@@ -64,6 +64,7 @@ import {
   abortRun as serviceAbortRun,
 } from './run-service'
 import { getGuardService } from './guard/guard-service'
+import '@/server/trace-v2/index'
 
 export type {
   AgentTargetResolution,
@@ -90,12 +91,12 @@ const activeRuns = new Map<string, AbortController>()
 // 启动 outcome recorder（幂等，模块导入时自动注册）
 initOutcomeRecorder()
 
-// ── Mesh Router (feature flag: MESH_ENABLED, default off) ──
+// ── Mesh Router (feature flag: MESH_ENABLED, default on) ──
 let sharedMeshRouter: MeshRouter | null | undefined = undefined
 
 function getMeshRouter(): MeshRouter | null {
   if (sharedMeshRouter !== undefined) return sharedMeshRouter
-  if (process.env.MESH_ENABLED !== 'true') {
+  if (process.env.MESH_ENABLED === 'false') {
     sharedMeshRouter = null
     return null
   }

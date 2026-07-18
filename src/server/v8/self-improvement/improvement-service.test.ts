@@ -47,7 +47,7 @@ describe('buildControlledSelfImprovementSnapshot', () => {
     expect(snapshot.approval.decision).toBe('APPROVE')
     expect(snapshot.canary.status).toBe('PASS')
     expect(snapshot.rollback.status).toBe('PASS')
-    expect(snapshot.featureFlags.selfImprovement).toBe(false)
+    expect(snapshot.featureFlags.selfImprovement).toBe(true)
     expect(snapshot.lineage.map((node) => node.phase)).toEqual([
       'Suggestion',
       'Sandbox',

@@ -135,7 +135,7 @@ export class GuardService {
     const env = (typeof process !== 'undefined' ? process.env : {}) as Record<string, string | undefined>
     const mode = (env['GUARD_MODE'] ?? '').toLowerCase()
     if (mode === 'off' || mode === 'audit' || mode === 'block') return mode
-    return 'off'
+    return 'audit'
   }
 
   private recordStats(mode: GuardMode, action: 'allow' | 'block' | 'audit'): void {

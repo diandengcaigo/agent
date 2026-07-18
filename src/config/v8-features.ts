@@ -39,7 +39,7 @@ export type V8FeatureFlag =
 export type V8FeatureFlags = Record<V8FeatureFlag, boolean>
 
 const V8_DEFAULTS: V8FeatureFlags = {
-  selfImprovement: false,
+  selfImprovement: true,
   evaluation: false,
   canary: false,
   temporalPoc: false,

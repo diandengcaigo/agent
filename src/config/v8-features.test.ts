@@ -11,7 +11,7 @@ describe('v8 feature flags', () => {
   it('keeps the V8 POC flags disabled by default', () => {
     const flags = buildV8FeatureFlags()
 
-    expect(flags.selfImprovement).toBe(false)
+    expect(flags.selfImprovement).toBe(true)
     expect(flags.evaluation).toBe(false)
     expect(flags.canary).toBe(false)
     expect(flags.temporalPoc).toBe(false)

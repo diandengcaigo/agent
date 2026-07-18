@@ -51,7 +51,7 @@ export interface GuardConfig {
 // ─── Default configuration ───
 
 const DEFAULT_CONFIG: Required<GuardConfig> = {
-  mode: 'off',
+  mode: 'audit',
   maxInputLength: DEFAULT_MAX_INPUT_LENGTH,
   blockThreshold: 60,
   warnThreshold: 30,
