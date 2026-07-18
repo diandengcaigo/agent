@@ -1,6 +1,6 @@
 'use client'
 
-import { Cpu, MessageSquareText, Server, ShieldCheck, SlidersHorizontal, Sparkles, User, Wrench } from 'lucide-react'
+import { BookText, Cpu, MessageSquareText, Server, ShieldCheck, SlidersHorizontal, Sparkles, User, Wrench } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { AgentCreateWizard } from '@/components/agent-create-wizard'
@@ -53,8 +53,9 @@ import {
 } from '@/shared/workspace-path-allowlist'
 import { useAppStore } from '@/stores/app-store'
 import { normalizeAgentAvatar } from '@/shared/agent-config'
+import SkillSelector from './settings/skill-selector'
 
-type AgentTab = 'basic' | 'model' | 'toolsPrompt'
+type AgentTab = 'basic' | 'model' | 'toolsPrompt' | 'skills'
 type CreateStep = 'choose' | 'wizard' | 'detail'
 
 const DEFAULT_CUSTOM_SYSTEM_PROMPT = `你是一个 AgentHub custom agent。你的任务是理解用户目标，使用已启用的工具完成工作，并把结果清晰交付给用户。
@@ -117,6 +118,7 @@ export function CreateAgentDialog({
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<AgentTab>('basic')
   const [createStep, setCreateStep] = useState<CreateStep>('choose')
+  const [skillIds, setSkillIds] = useState<string[]>([])
   const avatarFileInputRef = useRef<HTMLInputElement | null>(null)
 
   // 每次打开 / 切换 agent 时，重置表单到该 agent 的当前值（或创建态的默认）。
@@ -155,10 +157,13 @@ export function CreateAgentDialog({
       setMcpServerIds(new Set(agent.mcpServerIds ?? []))
       setWorkspacePathAllowlistText(formatWorkspacePathAllowlist(agent.workspacePathAllowlist))
       setSupportsVision(agent.supportsVision)
+      setSkillIds(agent.skillIds ?? [])
       setIsOrchestrator(agent.isOrchestrator)
       setApiKey(agent.apiKey ?? '')
       setApiBaseUrl(agent.apiBaseUrl ?? '')
     } else {
+      // 新建模式：重置状态
+      setSkillIds([])
       setAdapterKind('custom')
       setName('')
       setAvatar(DEFAULT_AGENT_AVATAR)
@@ -290,6 +295,7 @@ export function CreateAgentDialog({
         mcpServerIds: [],
         workspacePathAllowlist: [],
         supportsVision: draft.supportsVision,
+        skillIds: skillIds,
       }
       const created = await createAgent(body)
       upsertAgent(created)
@@ -357,6 +363,7 @@ export function CreateAgentDialog({
           apiKey: trimmedApiKey || null,
           apiBaseUrl: trimmedApiBaseUrl || null,
           isOrchestrator,
+          skillIds: skillIds,
         }
         const updated = await updateAgent(agent.id, patch)
         upsertAgent(updated)
@@ -377,6 +384,7 @@ export function CreateAgentDialog({
           apiKey: trimmedApiKey || undefined,
           apiBaseUrl: trimmedApiBaseUrl || undefined,
           isOrchestrator,
+          skillIds: skillIds,
         }
         const created = await createAgent(body)
         upsertAgent(created)
@@ -445,6 +453,10 @@ export function CreateAgentDialog({
               <TabsTrigger value="toolsPrompt">
                 <Wrench className="size-3.5" />
                 工具与提示词
+              </TabsTrigger>
+              <TabsTrigger value="skills">
+                <BookText className="size-3.5" />
+                Skills
               </TabsTrigger>
             </TabsList>
 
@@ -975,6 +987,9 @@ export function CreateAgentDialog({
                     className="min-h-[160px] font-mono text-xs"
                   />
                 </div>
+              </TabsContent>
+              <TabsContent value="skills" className="mt-0 space-y-3 py-1">
+                <SkillSelector selectedIds={skillIds} onChange={setSkillIds} />
               </TabsContent>
             </div>
           </Tabs>

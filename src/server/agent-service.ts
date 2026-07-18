@@ -39,6 +39,8 @@ export interface CreateAgentArgs {
   mcpServerIds?: string[]
   /** 是否为群聊 Orchestrator */
   isOrchestrator?: boolean
+  /** Agent 绑定的 skill IDs */
+  skillIds?: string[]
 }
 
 export class AgentServiceError extends Error {
@@ -90,6 +92,7 @@ export async function createCustomAgent(args: CreateAgentArgs) {
     isOrchestrator: args.isOrchestrator ?? false,
     supportsVision: args.supportsVision ?? false,
     mcpServerIds: args.mcpServerIds ?? [],
+    skillIds: args.skillIds ?? [],
     createdAt,
   }
 

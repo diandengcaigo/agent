@@ -76,6 +76,8 @@ export interface CreateAgentBody {
   /** 自定义 API base URL。Claude/Codex 对 endpoint 协议兼容性要求不同；空走默认 */
   apiBaseUrl?: string
   isOrchestrator?: boolean
+  /** Agent skill IDs to bind */
+  skillIds?: string[]
 }
 
 export async function createAgent(body: CreateAgentBody): Promise<AgentRow> {

@@ -27,6 +27,7 @@ const CreateBody = z
     apiBaseUrl: z.string().nullable().optional(),
     mcpServerIds: z.array(z.string()).default([]),
     isOrchestrator: z.boolean().optional(),
+    skillIds: z.array(z.string()).default([]),
   })
   .refine(
     (d) => d.adapterName !== 'custom' || (d.modelProvider && d.modelId),
