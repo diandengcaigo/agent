@@ -7,8 +7,6 @@ import {
   Clipboard,
   KeyRound,
   Loader2,
-  Monitor,
-  Network,
   QrCode,
   RotateCw,
   Smartphone,
@@ -17,16 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { drawQRCode, encodeQR } from '@/lib/qr-encoder'
 import type { ConnectionHint } from '@/lib/api'
-
-function hintIcon(kind: ConnectionHint['kind']) {
-  switch (kind) {
-    case 'tailscale':
-    case 'lan':
-      return <Network className="size-4 flex-none text-muted-foreground" />
-    case 'local':
-      return <Monitor className="size-4 flex-none text-muted-foreground" />
-  }
-}
+import { hintIcon } from './key-field'
 
 interface CompanionTabProps {
   hints: ConnectionHint[]
