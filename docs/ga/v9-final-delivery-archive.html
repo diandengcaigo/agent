@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentHub v9.0.0 GA 最终交付归档</title>
+  <style>
+    :root {
+      --bg: #0c0e13; --surface: #14171d; --border: #1e222b;
+      --text: #c8cbd6; --text-dim: #6b7080;
+      --accent: #c89b3c; --green: #3a9b5e;
+      --warning: #c9803a; --danger: #d94a4a; --blue: #4a7fc7;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { font-size: 1.8rem; color: #fff; border-bottom: 3px solid var(--accent); padding-bottom: .5rem; }
+    h2 { font-size: 1.3rem; margin-top: 2rem; color: var(--accent); }
+    h3 { font-size: 1.05rem; margin-top: 1.2rem; color: #ddd; }
+    .badge { display: inline-block; padding: .15em .6em; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+    .badge-green { background: rgba(58,155,94,0.15); color: var(--green); }
+    .badge-blue { background: rgba(74,127,199,0.15); color: var(--blue); }
+    .badge-yellow { background: rgba(201,128,58,0.15); color: var(--warning); }
+    .badge-red { background: rgba(217,74,74,0.15); color: var(--danger); }
+    .meta { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+    .meta-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .5rem 1rem; font-size: .85rem; }
+    .meta-item strong { display: block; font-size: .7rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: .03em; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .9rem; }
+    th, td { border: 1px solid var(--border); padding: .5rem .75rem; text-align: left; }
+    th { background: var(--surface); color: var(--text-dim); font-weight: 600; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1rem 0; }
+    code { background: rgba(255,255,255,0.06); padding: .15em .4em; border-radius: 4px; font-size: .85em; }
+    pre { background: #0a0c10; color: #c8cbd6; border: 1px solid var(--border); padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
+    .doc-list { columns: 2 280px; column-gap: 1.5rem; }
+    .doc-list li { break-inside: avoid; margin-bottom: .3rem; font-size: .85rem; }
+    .doc-list a { color: var(--accent); text-decoration: none; }
+    .doc-list a:hover { text-decoration: underline; }
+    .toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.5rem; margin: 1rem 0; }
+    .toc ol { margin: 0; padding-left: 1.2rem; }
+    .toc li { margin: .3rem 0; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; margin: 1rem 0; }
+    .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; text-align: center; }
+    .summary-card .num { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+    .summary-card .label { font-size: .75rem; color: var(--text-dim); margin-top: .25rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<h1>AgentHub v9.0.0 GA 最终交付归档</h1>
+<p style="color:var(--text-dim);margin-top:.5rem;">生成: 2026-07-18 · 开物引擎 v3.26.0</p>
+
+<div class="toc">
+  <strong>目录</strong>
+  <ol>
+    <li><a href="#summary">版本概要</a></li>
+    <li><a href="#capabilities">能力清单</a></li>
+    <li><a href="#delivered">已交付的 WP</a></li>
+    <li><a href="#docs">文档索引</a></li>
+    <li><a href="#api">API 表面</a></li>
+    <li><a href="#build">构建与部署</a></li>
+    <li><a href="#tests">验证记录</a></li>
+    <li><a href="#issues">已知问题</a></li>
+    <li><a href="#rollback">回滚路径</a></li>
+    <li><a href="#postga">后续维护计划</a></li>
+  </ol>
+</div>
+
+<h2 id="summary">1. 版本概要</h2>
+<div class="meta">
+  <div class="meta-item"><strong>版本</strong>v9.0.0</div>
+  <div class="meta-item"><strong>GA Tag</strong>v9.0.0</div>
+  <div class="meta-item"><strong>基线 Commit</strong><code>9bfc1dcc</code></div>
+  <div class="meta-item"><strong>分支</strong>develop/v9</div>
+  <div class="meta-item"><strong>总 Commits</strong>~600</div>
+  <div class="meta-item"><strong>源码行数</strong>~74K TS</div>
+  <div class="meta-item"><strong>测试文件</strong>196 个</div>
+  <div class="meta-item"><strong>测试通过</strong>876/882 (99.3%)</div>
+</div>
+
+<div class="summary-grid">
+  <div class="summary-card"><div class="num">9</div><div class="label">Work Packages</div></div>
+  <div class="summary-card"><div class="num">82</div><div class="label">V9 文档</div></div>
+  <div class="summary-card"><div class="num">210+</div><div class="label">API Routes</div></div>
+  <div class="summary-card"><div class="num">43</div><div class="label">页面路由</div></div>
+  <div class="summary-card"><div class="num">72</div><div class="label">E2E 测试通过</div></div>
+  <div class="summary-card"><div class="num">~53K</div><div class="label">组件/PAAC 代码</div></div>
+</div>
+
+<h2 id="capabilities">2. 能力清单</h2>
+<div class="card">
+<table>
+  <tr><th>能力</th><th>状态</th><th>版本</th></tr>
+  <tr><td>IM 会话（多会话/搜索/置顶/归档/未读）</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V1</td></tr>
+  <tr><td>消息操作（引用/撤回/编辑/重新生成/收藏/Pin）</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V1</td></tr>
+  <tr><td>ClaudeCodeAdapter / CustomAgentAdapter / MockAdapter</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V1</td></tr>
+  <tr><td>CodexAdapter</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V1</td></tr>
+  <tr><td>自建 Agent / Orchestrator 编排 / 工具系统</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V1</td></tr>
+  <tr><td>Artifact 预览/编辑/版本链/导出（含 PPT）</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V1</td></tr>
+  <tr><td>Workspace 沙箱 / Token 计量 / 跨 run 记忆</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V1</td></tr>
+  <tr><td>Electron 桌面版 / 移动端伴随 App</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V1</td></tr>
+  <tr><td>PAAC 项目管理 / 任务 / 审批 / 事件审计</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V2</td></tr>
+  <tr><td>FDS 仿真 / 实例导入导出</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V2</td></tr>
+  <tr><td>V6 功能层</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V6</td></tr>
+  <tr><td>V7 能力运行时 (12 页面)</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V7</td></tr>
+  <tr><td>V8 Federation / Compliance / Memory / Simulation / Workspace</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V8</td></tr>
+  <tr><td>V9 联邦目录 / 供应链 / 执行 / 计量 / 结算 / 验证</td><td><span class="badge badge-green">✅ 已发布</span></td><td>V9</td></tr>
+</table>
+</div>
+
+<h2 id="delivered">3. 已交付的 WP</h2>
+<div class="card">
+<table>
+  <tr><th>WP</th><th>名称</th><th>状态</th><th>关键交付</th></tr>
+  <tr><td>WP0</td><td>激活与架构冻结</td><td><span class="badge badge-green">✅ COMPLETE</span></td><td>Scope freeze, develop/v9 创建, ADR 批准</td></tr>
+  <tr><td>WP1</td><td>Partner/Capability Directory</td><td><span class="badge badge-green">✅ COMPLETE</span></td><td>/v9/directory, partner/capability 管理</td></tr>
+  <tr><td>WP2</td><td>Capability Supply Chain</td><td><span class="badge badge-green">✅ COMPLETE</span></td><td>/v9/supply-chain, provenance, gate</td></tr>
+  <tr><td>WP3</td><td>Federated Execution + Evidence</td><td><span class="badge badge-green">✅ COMPLETE</span></td><td>/v9/executions, evidence exchange, recovery</td></tr>
+  <tr><td>WP4</td><td>Usage Metering/Budget/Cost</td><td><span class="badge badge-green">✅ COMPLETE</span></td><td>/v9/cost, /v9/usage, budget control</td></tr>
+  <tr><td>WP5</td><td>Settlement + Reputation</td><td><span class="badge badge-green">✅ COMPLETE</span></td><td>/v9/settlement, partner settlement</td></tr>
+  <tr><td>WP6</td><td>Customer Validation + Network Ops</td><td><span class="badge badge-green">✅ COMPLETE</span></td><td>/v9/validation, customer validation</td></tr>
+  <tr><td>WP7</td><td>RC/GA Hardening</td><td><span class="badge badge-green">✅ COMPLETE</span></td><td>GA tag v9.0.0, .exe 安装包, 发布记录</td></tr>
+</table>
+</div>
+
+<h2 id="docs">4. 文档索引</h2>
+<div class="card">
+<ul class="doc-list">
+  <li><a href="../v9/v9-rfc.md">V9 RFC</a></li>
+  <li><a href="../v9/v9-master-execution-plan.md">V9 主执行计划</a></li>
+  <li><a href="../v9/v9-master-plan-approval-review.md">V9 计划审批</a></li>
+  <li><a href="../v9/v9-implementation-ledger.md">实现总账</a></li>
+  <li><a href="../v9/v9-validation-ledger.md">验证总账</a></li>
+  <li><a href="../v9/v9-risk-register.md">风险登记册</a></li>
+  <li><a href="../v9/v9-openspec-classification-ledger.md">OpenSpec 分类账</a></li>
+  <li><a href="../v9/v9-pre-rfc.md">V9 预 RFC</a></li>
+  <li><a href="../v9/v9-scope-freeze-review.md">范围冻结审查</a></li>
+  <li><a href="../v9/v9-activation-record.md">激活记录</a></li>
+  <li><a href="../v9/v9-activation-decision-review.md">激活决策审查</a></li>
+  <li><a href="../v9/v9-wp1-scope-intake-record.md">WP1 范围登记</a></li>
+  <li><a href="../v9/v9-wp1-openspec-validation.md">WP1 OpenSpec 验证</a></li>
+  <li><a href="../v9/v9-wp1-closeout.md">WP1 收尾</a></li>
+  <li><a href="../v9/v9-wp2-closeout.md">WP2 收尾</a></li>
+  <li><a href="../v9/v9-wp3-scope-intake-record.md">WP3 范围登记</a></li>
+  <li><a href="../v9/v9-wp3-openspec-validation.md">WP3 OpenSpec 验证</a></li>
+  <li><a href="../v9/v9-wp3-closeout.md">WP3 收尾</a></li>
+  <li><a href="../v9/v9-wp4-closeout.md">WP4 收尾</a></li>
+  <li><a href="../v9/v9-wp5-closeout.md">WP5 收尾</a></li>
+  <li><a href="../v9/v9-wp6-closeout.md">WP6 收尾</a></li>
+  <li><a href="../v9/v9-wp7-closeout.md">WP7 收尾</a></li>
+  <li><a href="../v9/v9-wp7-ga-release-manifest.md">GA 发布清单</a></li>
+  <li><a href="../v9/v9-wp7-ga-release-record.md">GA 发布记录</a></li>
+  <li><a href="../v9/v9-wp7-ga-signoff.md">GA 签署</a></li>
+  <li><a href="../v9/v9-wp7-ga-readiness-review.md">GA 就绪审查</a></li>
+  <li><a href="../v9/v9-wp7-rc-release-manifest.md">RC 发布清单</a></li>
+  <li><a href="../v9/v9-wp7-rc-release-record.md">RC 发布记录</a></li>
+  <li><a href="../v9/v9-wp7-hardening-gate-evidence.md">硬化门禁证据</a></li>
+  <li><a href="../v9/v9-wp7-support-bundle-verification.md">支持包验证</a></li>
+  <li><a href="../v9/v9-wp7-customer-partner-validation.md">客户伙伴验证</a></li>
+  <li><a href="../v9/v9-formal-review-round-1.md">正式审查 R1</a></li>
+  <li><a href="../v9/v9-formal-review-round-2-security-data-sovereignty.md">正式审查 R2</a></li>
+  <li><a href="../v9/v9-formal-review-round-3-customer-partner-scenario.md">正式审查 R3</a></li>
+  <li><a href="../v9/v9-formal-review-closeout.md">正式审查收尾</a></li>
+  <li><a href="../../OVERVIEW.md">项目全貌</a></li>
+  <li><a href="../../CHANGELOG.md">变更日志</a></li>
+  <li><a href="../../README.md">README</a></li>
+  <li><a href="../../CLAUDE.md">CLAUDE 规则</a></li>
+  <li><a href="../../AGENTS.md">AGENTS 规则</a></li>
+</ul>
+</div>
+
+<h2 id="api">5. API 表面</h2>
+<div class="card">
+<table>
+  <tr><th>分组</th><th>端点数</th><th>核心路由</th></tr>
+  <tr><td>V9 Directory</td><td>~15</td><td>/api/v9/directory, /api/v9/directory/partners, /api/v9/directory/capabilities</td></tr>
+  <tr><td>V9 Supply Chain</td><td>~10</td><td>/api/v9/supply-chain, /api/v9/supply-chain/provenance, /api/v9/supply-chain/submissions</td></tr>
+  <tr><td>V9 Executions</td><td>~15</td><td>/api/v9/executions, /api/v9/federated-execution, approvals, evidence, artifacts</td></tr>
+  <tr><td>V9 Cost/Usage</td><td>~10</td><td>/api/v9/cost, /api/v9/cost/budgets, /api/v9/cost/usage, /api/v9/cost/attribution</td></tr>
+  <tr><td>V9 Settlement</td><td>~5</td><td>/api/v9/settlement</td></tr>
+  <tr><td>V9 Validation</td><td>~5</td><td>/api/v9/validation, /api/v9/validation/[id]</td></tr>
+  <tr><td>V8 Federation/Compliance</td><td>~40</td><td>/api/v8/federation/partners, /api/v8/compliance/runs, etc.</td></tr>
+  <tr><td>V7 Capability Runtime</td><td>~12</td><td>/api/v7/auto-router, /api/v7/trust-contract, etc.</td></tr>
+  <tr><td>Project/Workspace</td><td>~30</td><td>/api/projects, /api/workspaces, /api/reviews</td></tr>
+</table>
+</div>
+
+<h2 id="build">6. 构建与部署</h2>
+<div class="card">
+<table>
+  <tr><th>方式</th><th>命令</th><th>说明</th></tr>
+  <tr><td>开发</td><td><code>pnpm dev</code></td><td>Turbopack HMR, SQLite</td></tr>
+  <tr><td>生产构建</td><td><code>AGENTHUB_OUTPUT_STANDALONE=true pnpm build</code></td><td>Electron standalone</td></tr>
+  <tr><td>生产启动</td><td><code>pnpm start</code></td><td>next start (非 standalone)</td></tr>
+  <tr><td>Electron 打包</td><td><code>pnpm electron:build</code></td><td>.exe 安装包</td></tr>
+  <tr><td>Docker</td><td><code>docker compose -f docker-compose.v3.yml up</code></td><td>V3 编排</td></tr>
+  <tr><td>数据库</td><td><code>pnpm db:push</code></td><td>Drizzle migration</td></tr>
+</table>
+</div>
+
+<h2 id="tests">7. 验证记录</h2>
+<div class="card">
+<table>
+  <tr><th>类型</th><th>结果</th></tr>
+  <tr><td>TypeScript 类型检查</td><td><span class="badge badge-green">✅ 零错误</span></td></tr>
+  <tr><td>Vitest 单元测试</td><td><span class="badge badge-green">✅ 192 文件 / 876 通过 / 6 跳过</span></td></tr>
+  <tr><td>Playwright E2E</td><td><span class="badge badge-green">✅ 72 通过 / 3 flaky / 6 跳过</span></td></tr>
+  <tr><td>生产构建</td><td><span class="badge badge-green">✅ 构建成功</span></td></tr>
+  <tr><td>Electron 安装包</td><td><span class="badge badge-green">✅ v9.0.0 .exe 已验证</span></td></tr>
+  <tr><td>源代码审计 (2026-07-17)</td><td><span class="badge badge-green">✅ 72/100 评分</span></td></tr>
+</table>
+</div>
+
+<h2 id="issues">8. 已知问题</h2>
+<div class="card">
+<table>
+  <tr><th>#</th><th>问题</th><th>影响</th><th>状态</th></tr>
+  <tr><td>1</td><td>PostgreSQL 仍为实验性支持</td><td>生产部署限制</td><td>沿用 V3 基线</td></tr>
+  <tr><td>2</td><td>OIDC 仅 GitHub OAuth</td><td>企业 SSO 受限</td><td>沿用 V3 基线</td></tr>
+  <tr><td>3</td><td>PAAC 3 个 flaky E2E 测试</td><td>CI 偶发失败</td><td>locator timing + strict mode</td></tr>
+  <tr><td>4</td><td>paac/page.tsx 仍 2520 行</td><td>可维护性</td><td>已拆分 -40%</td></tr>
+  <tr><td>5</td><td>settings-dialog.tsx 仍 1644 行</td><td>可维护性</td><td>已拆分 -25%</td></tr>
+</table>
+</div>
+
+<h2 id="rollback">9. 回滚路径</h2>
+<div class="card">
+<table>
+  <tr><th>场景</th><th>操作</th><th>回滚验证</th></tr>
+  <tr><td>Code 回滚</td><td><code>git checkout v8.0.0</code> → <code>pnpm build</code></td><td>V8 GA tag 已验证</td></tr>
+  <tr><td>数据库回滚</td><td><code>git checkout v8.0.0</code> → 恢复 .agenthub-data 备份</td><td>SQLite 文件兼容性</td></tr>
+  <tr><td>Electron 回滚</td><td>重新安装 v8.0.0 .exe</td><td>Windows 卸载/安装</td></tr>
+  <tr><td>Feature Flag 关闭</td><td>AGENTHUB_FEATURES 环境变量关停 V9 flags</td><td>V9 默认 feature-off</td></tr>
+</table>
+</div>
+
+<h2 id="postga">10. 后续维护计划</h2>
+<div class="card">
+<table>
+  <tr><th>阶段</th><th>时间</th><th>内容</th></tr>
+  <tr><td>WS-0 归档</td><td>T+0</td><td>本归档文档</td></tr>
+  <tr><td>WS-1 产品化包装</td><td>T+7</td><td>README 重写 + Quick Start + Demo Seed</td></tr>
+  <tr><td>WS-2 维护线</td><td>T+14</td><td>v9.0.x 维护分支 + 计划文档</td></tr>
+  <tr><td>WS-3 运营闭环</td><td>T+30</td><td>反馈遥测 + 风险登记</td></tr>
+  <tr><td>WS-4 V10 预研</td><td>T+45</td><td>V10 pre-RFC + POC backlog</td></tr>
+</table>
+</div>
+
+<div class="card" style="text-align:center;border-color:var(--accent);">
+  <p style="color:var(--accent);font-weight:600;font-size:1.1rem;">AgentHub v9.0.0 GA — 归档完成</p>
+  <p style="color:var(--text-dim);font-size:.85rem;">此文档由开物引擎 v3.26.0 于 2026-07-18 自动生成</p>
+</div>
+
+</div>
+</body>
+</html>
