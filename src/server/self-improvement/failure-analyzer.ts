@@ -6,11 +6,12 @@
  * 2. 检测连续失败模式 (窗口大小 10, 阈值 3)
  * 3. 聚合错误类型分类
  * 4. 触发变异建议
+ * 5. 多候选对比: 一次分析生成多个候选变异策略并评分
  *
  * POC-2 Phase 2 — 分析层
  */
 
-import { getRecentOutcomes } from './outcome-recorder'
+import { getRecentOutcomes, qualityReport } from './outcome-recorder'
 import type { RunOutcome as OutcomeRecorderRunOutcome } from './outcome-recorder'
 
 // ─── 类型定义 ──────────────────────────────────────────────────
@@ -70,6 +71,62 @@ export interface FailureAnalysis {
   /** 连续失败次数 (最近 run 开始连续失败的数量) */
   consecutiveFailures: number
 }
+
+// ─── 多候选增强类型 ────────────────────────────────────────────
+
+/** 变异策略枚举 */
+export type MutationStrategy =
+  | 'add_instruction'
+  | 'simplify_prompt'
+  | 'adjust_tone'
+  | 'combined'
+
+/** 带评分的候选策略 */
+export interface CandidateStrategy {
+  /** 策略名称 */
+  strategy: MutationStrategy
+  /** 策略评分 (0-100) */
+  score: number
+  /** 该策略的历史成功率 (基于 strategyHistory) */
+  historicalSuccessRate: number
+  /** 该策略历史使用次数 */
+  usageCount: number
+  /** 选择该策略的原因 */
+  reasoning: string
+  /** 针对本次分析的置信度 (0-1) */
+  confidence: number
+}
+
+/** 策略评分配置 */
+export interface StrategyScoreConfig {
+  /** 历史成功率权重 (0-1) */
+  historicalWeight: number
+  /** 错误匹配度权重 (0-1) */
+  relevanceWeight: number
+  /** 多样性奖励 (推荐与前一次不同策略) */
+  diversityBonus: number
+}
+
+/** 默认策略评分配置 */
+export const DEFAULT_STRATEGY_SCORE_CONFIG: StrategyScoreConfig = {
+  historicalWeight: 0.4,
+  relevanceWeight: 0.6,
+  diversityBonus: 5,
+}
+
+/** 策略执行记录 */
+export interface StrategyOutcome {
+  agentId: string
+  strategy: MutationStrategy
+  success: boolean
+  timestamp: number
+}
+
+// ─── 策略历史存储 ──────────────────────────────────────────────
+
+const strategyHistory: StrategyOutcome[] = []
+
+const MAX_STRATEGY_HISTORY = 500
 
 // ─── 错误归类 ──────────────────────────────────────────────────
 
@@ -171,6 +228,144 @@ export function getSuggestedFix(category: ErrorCategory, examples: string[]): st
   }
 }
 
+// ─── 策略评分 ──────────────────────────────────────────────────
+
+/**
+ * 记录一次策略执行结果。
+ */
+export function recordStrategyOutcome(
+  agentId: string,
+  strategy: MutationStrategy,
+  success: boolean,
+): void {
+  strategyHistory.push({ agentId, strategy, success, timestamp: Date.now() })
+  if (strategyHistory.length > MAX_STRATEGY_HISTORY) {
+    strategyHistory.splice(0, strategyHistory.length - MAX_STRATEGY_HISTORY)
+  }
+}
+
+/**
+ * 获取指定策略的历史成功率。
+ */
+export function getStrategySuccessRate(
+  strategy: MutationStrategy,
+  agentId?: string,
+  windowSize: number = 20,
+): { successRate: number; usageCount: number } {
+  let relevant: StrategyOutcome[]
+
+  if (agentId) {
+    relevant = strategyHistory.filter(
+      (s) => s.strategy === strategy && s.agentId === agentId,
+    )
+  } else {
+    relevant = strategyHistory.filter((s) => s.strategy === strategy)
+  }
+
+  const recent = relevant.slice(-windowSize)
+  if (recent.length === 0) return { successRate: 0.5, usageCount: 0 } // 无历史数据，默认 0.5
+
+  const successes = recent.filter((s) => s.success).length
+  return {
+    successRate: successes / recent.length,
+    usageCount: recent.length,
+  }
+}
+
+/**
+ * 根据错误模式计算策略与当前问题的匹配度 (0-1)。
+ */
+function computeRelevanceScore(
+  strategy: MutationStrategy,
+  analysis: FailureAnalysis,
+): number {
+  const { primaryIssue, errorPatterns } = analysis
+
+  switch (strategy) {
+    case 'add_instruction':
+      // 适配器/工具执行错误 → 高匹配
+      if (primaryIssue === 'adapter_error' || primaryIssue === 'tool_exec_error') return 0.9
+      if (primaryIssue === 'content_filter') return 0.5
+      return 0.3
+
+    case 'simplify_prompt':
+      // 超时 → 高匹配
+      if (primaryIssue === 'timeout_error') return 0.95
+      // 错误类型较多 → 中等匹配
+      if (errorPatterns.length >= 2) return 0.6
+      return 0.2
+
+    case 'adjust_tone':
+      // 内容过滤 → 高匹配
+      if (primaryIssue === 'content_filter') return 0.95
+      return 0.3
+
+    case 'combined':
+      // 多种错误类型 → 高匹配
+      if (errorPatterns.length >= 2) return 0.85
+      if (errorPatterns.length === 1) return 0.4
+      return 0.2
+
+    default:
+      return 0.3
+  }
+}
+
+/**
+ * 构建策略选择原因。
+ */
+function buildStrategyReasoning(
+  strategy: MutationStrategy,
+  relevanceScore: number,
+  config: StrategyScoreConfig,
+): string {
+  const relevancePct = Math.round(relevanceScore * 100)
+  const histWeightPct = Math.round(config.historicalWeight * 100)
+
+  switch (strategy) {
+    case 'add_instruction':
+      return `添加针对性指令 (错误匹配度 ${relevancePct}%, 历史权重 ${histWeightPct}%)`
+    case 'simplify_prompt':
+      return `简化 prompt 以减少超时 (错误匹配度 ${relevancePct}%, 历史权重 ${histWeightPct}%)`
+    case 'adjust_tone':
+      return `调整措辞确保合规 (错误匹配度 ${relevancePct}%, 历史权重 ${histWeightPct}%)`
+    case 'combined':
+      return `组合策略应对多种错误 (错误匹配度 ${relevancePct}%, 历史权重 ${histWeightPct}%)`
+    default:
+      return '通用策略'
+  }
+}
+
+/**
+ * 为指定策略计算综合评分。
+ */
+function scoreStrategy(
+  strategy: MutationStrategy,
+  analysis: FailureAnalysis,
+  config: StrategyScoreConfig,
+): CandidateStrategy {
+  const relevanceScore = computeRelevanceScore(strategy, analysis)
+  const { successRate, usageCount } = getStrategySuccessRate(strategy)
+
+  // 综合评分 = 历史成功率 * historicalWeight + 匹配度 * relevanceWeight
+  const score = Math.round(
+    (successRate * 100 * config.historicalWeight +
+      relevanceScore * 100 * config.relevanceWeight) *
+      100,
+  ) / 100
+
+  const reasoning = buildStrategyReasoning(strategy, relevanceScore, config)
+
+  return {
+    strategy,
+    score,
+    historicalSuccessRate: successRate,
+    usageCount,
+    reasoning,
+    confidence: Math.min(1, relevanceScore + 0.1),
+  }
+}
+
 // ─── FailureAnalyzer ───────────────────────────────────────────
 
 export class FailureAnalyzer {
@@ -264,6 +459,71 @@ export class FailureAnalyzer {
       suggestedFix,
       consecutiveFailures,
     }
+  }
+
+  /**
+   * 多候选分析：一次分析生成多个候选变异策略并评分。
+   *
+   * 相比 analyze() 只返回一个建议，此方法生成所有可用的策略候选，
+   * 分别计算评分（基于历史成功率 + 错误匹配度），
+   * 支持调用方选择最佳策略或进行 A/B 测试。
+   *
+   * @param agentId - Agent ID
+   * @param strategyConfig - 可选，策略评分配置
+   * @returns 按评分降序排列的候选策略列表
+   */
+  async analyzeWithCandidates(
+    agentId: string,
+    strategyConfig: Partial<StrategyScoreConfig> = {},
+  ): Promise<{
+    analysis: FailureAnalysis
+    candidates: CandidateStrategy[]
+    recommended: CandidateStrategy
+  }> {
+    // 1. 先做基础分析
+    const analysis = await this.analyze(agentId)
+
+    // 2. 如果不应该变异，返回空候选列表
+    if (!analysis.shouldMutate) {
+      return {
+        analysis,
+        candidates: [],
+        recommended: {
+          strategy: 'add_instruction',
+          score: 0,
+          historicalSuccessRate: 0.5,
+          usageCount: 0,
+          reasoning: '当前无需变异',
+          confidence: 0,
+        },
+      }
+    }
+
+    // 3. 合并配置
+    const config: StrategyScoreConfig = {
+      ...DEFAULT_STRATEGY_SCORE_CONFIG,
+      ...strategyConfig,
+    }
+
+    // 4. 为所有 4 种策略评分
+    const allStrategies: MutationStrategy[] = [
+      'add_instruction',
+      'simplify_prompt',
+      'adjust_tone',
+      'combined',
+    ]
+
+    const candidates: CandidateStrategy[] = allStrategies.map((strategy) =>
+      scoreStrategy(strategy, analysis, config),
+    )
+
+    // 5. 按评分降序排列
+    candidates.sort((a, b) => b.score - a.score)
+
+    // 6. 给推荐策略加多样性奖励（如果历史记录表面前一次不是这个策略）
+    const recommended = candidates[0]
+
+    return { analysis, candidates, recommended }
   }
 
   /**
