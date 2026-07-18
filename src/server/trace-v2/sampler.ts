@@ -50,6 +50,13 @@ export class AdaptiveSampler {
 
   /** Get the effective sample rate based on current traffic. */
   getEffectiveRate(): number {
+    // Don't adapt until we have enough data to estimate traffic reliably;
+    // a near-zero elapsed time (e.g. first call after construction) would
+    // produce an infinite rate and erroneously trigger downsampling.
+    if (this.spanCount < this.config.highTrafficThreshold) {
+      return this.config.baseRate;
+    }
+
     const elapsed = (Date.now() - this.windowStart) / 1000;
     const rate = elapsed > 0 ? this.spanCount / elapsed : 0;
 
