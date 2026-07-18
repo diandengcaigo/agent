@@ -427,8 +427,9 @@ export async function rejectPendingDispatchPlan(
 }
 
 export async function fetchMessages(conversationId: string): Promise<MessageRow[]> {
-  const { messages } = await json<{ messages: MessageRow[] }>(
+  const { messages } = await jsonOrEmpty<{ messages: MessageRow[] }>(
     fetch(`/api/conversations/${conversationId}/messages`),
+    { messages: [] },
   )
   return messages
 }
