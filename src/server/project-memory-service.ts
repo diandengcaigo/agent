@@ -2,10 +2,11 @@
  * Project memory service — L3 Application Service for cross-session project knowledge.
  *
  * Stores and retrieves durable facts, decisions, lessons, and conventions
- * associated with a project. Uses FTS5-like text search (LIKE + relevance scoring)
- * for retrieval, injected into agent-runner's buildAdapterInput.
+ * associated with a project. Uses Jaccard semantic similarity + keyword
+ * match + recency boost for retrieval, injected into agent-runner's
+ * buildAdapterInput. Inspired by Rowboat's knowledge graph approach.
  */
-import { and, desc, eq, like, or } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { ProjectMemoryRow } from '@/db/schema'
@@ -18,6 +19,22 @@ import {
 const MAX_MEMORIES_PER_PROMPT = 5
 const MAX_MEMORY_TOKENS = 1500
 
+/** Tokenize a string for semantic matching */
+function tokenize(text: string): string[] {
+  return text.toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+}
+
+/** Jaccard similarity between two token sets */
+function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
+  let intersection = 0
+  for (const t of a) if (b.has(t)) intersection++
+  const union = a.size + b.size - intersection
+  return union > 0 ? intersection / union : 0
+}
+
 /**
  * Retrieve relevant project memories by keyword search.
  * Scores by: exact source match > content match, with recency bonus.
@@ -27,31 +44,47 @@ export async function retrieveRelevantMemories(
   query: string,
   limit: number = MAX_MEMORIES_PER_PROMPT,
 ): Promise<ProjectMemoryRow[]> {
-  // Extract potential keywords from the query (words of 2+ chars)
-  const keywords = query
-    .toLowerCase()
-    .split(/[\s,，。！？、]+/)
-    .filter((w) => w.length >= 2)
-    .slice(0, 10)
-
-  if (keywords.length === 0) return []
-
-  // Build LIKE conditions for FTS5-like matching
-  const conditions = keywords.map((kw) =>
-    like(schema.projectMemories.content, `%${kw}%`),
-  )
-
+  // Get all memories for this project
   const rows = await db.query.projectMemories.findMany({
-    where: conditions.length > 0
-      ? and(eq(schema.projectMemories.projectId, projectId), or(...conditions))
-      : eq(schema.projectMemories.projectId, projectId),
+    where: eq(schema.projectMemories.projectId, projectId),
     orderBy: [desc(schema.projectMemories.relevanceScore), desc(schema.projectMemories.createdAt)],
   })
 
-  const matched = rows.slice(0, limit)
+  if (rows.length === 0 || !query.trim()) return []
+
+  // Score by semantic similarity (Jaccard) + keyword match + recency
+  const queryTokens = new Set(tokenize(query))
+  const now = Date.now()
+  const DAY_MS = 86400000
+
+  const scored = rows
+    .map((m) => {
+      let score = 0
+
+      // 1. Jaccard similarity against memory content
+      const contentTokens = new Set(tokenize(m.content))
+      score += jaccardSimilarity(queryTokens, contentTokens) * 10
+
+      // 2. Exact keyword match bonus
+      const lowerQuery = query.toLowerCase()
+      const keywords = tokenize(query)
+      for (const kw of keywords) {
+        if (m.content.toLowerCase().includes(kw)) score += 2
+      }
+
+      // 3. Recency bonus (memories from last 7 days get boost)
+      const ageDays = (now - m.createdAt) / DAY_MS
+      if (ageDays < 7) score += 3
+      else if (ageDays < 30) score += 1
+
+      return { memory: m, score }
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
 
   // Boost relevance_score for matched memories
-  for (const m of matched) {
+  for (const { memory: m } of scored) {
     void db
       .update(schema.projectMemories)
       .set({
@@ -62,7 +95,7 @@ export async function retrieveRelevantMemories(
       .catch(() => undefined)
   }
 
-  return matched
+  return scored.map((s) => s.memory)
 }
 
 /**
