@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
+  DollarSign,
   Download,
   FolderKanban,
   Loader2,
@@ -731,6 +732,20 @@ function ManagementPageContent() {
             >
               <Monitor className="size-3.5" />
               Mesh
+            </Link>
+            <Link
+              href="/management/helm-chart"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <Boxes className="size-3.5" />
+              Helm
+            </Link>
+            <Link
+              href="/management/billing"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <DollarSign className="size-3.5" />
+              Billing
             </Link>
             <Link href="/" className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
               Back to AgentHub
