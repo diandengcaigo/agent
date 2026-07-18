@@ -9,6 +9,7 @@ import {
   Download,
   FolderKanban,
   Loader2,
+  Monitor,
   Plus,
   RefreshCw,
   Search,
@@ -16,6 +17,7 @@ import {
   Upload,
   UserRoundCog,
   Wrench,
+  Zap,
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -712,12 +714,28 @@ function ManagementPageContent() {
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-normal sm:text-3xl">AgentHub 2.0 Management</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Automation, profiles, notifications, reviews, memory, skills, and instances.
+              Automation, profiles, notifications, reviews, mutations, memory, skills, and instances.
             </p>
           </div>
-          <Link href="/" className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
-            Back to AgentHub
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              href="/management/mutations"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <Zap className="size-3.5" />
+              Mutations
+            </Link>
+            <Link
+              href="/management/mesh"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <Monitor className="size-3.5" />
+              Mesh
+            </Link>
+            <Link href="/" className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
+              Back to AgentHub
+            </Link>
+          </div>
         </header>
 
         {error ? <Banner tone="error">{error}</Banner> : null}
