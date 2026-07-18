@@ -116,7 +116,7 @@
     "@types/react-dom": "^19.2.3",
     "concurrently": "^9.2.3",
     "drizzle-kit": "^0.31.10",
-    "electron": "33.4.11",
+    "electron": "43.1.1",
     "electron-builder": "^26.15.3",
     "eslint": "^9.39.4",
     "eslint-config-next": "16.2.6",
