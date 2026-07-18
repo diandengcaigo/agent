@@ -50,6 +50,9 @@ export { buildHandoffRiskContext, materializeHandoffRequest, resolveBlockedRepor
 export type { BlockerResolution } from './agent-runner-handoff'
 import { executeOrchestratorRun as executeOrchestratorRunImpl } from './agent-runner-execution'
 import { buildAdapterInput, consumeStream } from './agent-runner-runtime'
+import { MeshRouter } from './mesh/mesh-router'
+import { MeshClient } from './mesh/mesh-client'
+import { MeshDiscoveryService } from './mesh/discovery'
 export { normalizeRemediationPlanItem } from './agent-runner-execution'
 import type { ChildTaskContext, RunArgs, RunExecutionResult, RunResult } from './agent-runner-types'
 import {
@@ -82,6 +85,22 @@ export type {
 
 const activeRuns = new Map<string, AbortController>()
 
+// ── Mesh Router (feature flag: MESH_ENABLED, default off) ──
+let sharedMeshRouter: MeshRouter | null | undefined = undefined
+
+function getMeshRouter(): MeshRouter | null {
+  if (sharedMeshRouter !== undefined) return sharedMeshRouter
+  if (process.env.MESH_ENABLED !== 'true') {
+    sharedMeshRouter = null
+    return null
+  }
+  const client = new MeshClient()
+  const discovery = new MeshDiscoveryService()
+  discovery.start()
+  sharedMeshRouter = new MeshRouter({ client, discovery })
+  return sharedMeshRouter
+}
+
 export const AgentRunner = {
   run(args: RunArgs): { runId: string; promise: Promise<RunResult> } {
     const runId = newRunId()
@@ -98,7 +117,21 @@ export const AgentRunner = {
 
     activeRuns.set(runId, controller)
 
-    const promise = executeRun(runId, controller.signal, args).finally(() => {
+    const promise = (async () => {
+      const router = getMeshRouter()
+      if (router && router.canHandle(args)) {
+        try {
+          const events = await router.execute(args)
+          for (const event of events) {
+            eventBus.publish(event)
+          }
+          return { runId, status: 'complete' as const, artifactIds: [], outputMessageIds: [], outputArtifacts: {} }
+        } catch (err) {
+          return failRun(runId, args, String(err))
+        }
+      }
+      return executeRun(runId, controller.signal, args)
+    })().finally(() => {
       activeRuns.delete(runId)
     })
 
