@@ -109,7 +109,7 @@ Editing an artifact SHALL create a new artifact version linked to the previous v
 
 ### Requirement: Artifact provenance SHALL be persisted
 
-Artifact rows SHOULD have a provenance record that captures whether they came from an agent tool call, a user edit, or another system flow, together with the best available run or tool invocation linkage.
+Artifact rows MUST have a provenance record that captures whether they came from an agent tool call, a user edit, or another system flow, together with the best available run or tool invocation linkage.
 
 #### Scenario: Agent writes an artifact
 - **WHEN** `write_artifact` succeeds
@@ -118,7 +118,7 @@ Artifact rows SHOULD have a provenance record that captures whether they came fr
 
 ### Requirement: Release manifests SHALL freeze artifact snapshots
 
-Project artifact pages SHOULD be able to persist a release manifest that captures the artifact version snapshot and provenance summary for a project-linked conversation.
+Project artifact pages MUST be able to persist a release manifest that captures the artifact version snapshot and provenance summary for a project-linked conversation.
 
 #### Scenario: Operator freezes a release
 - **WHEN** the project artifact page creates a release manifest

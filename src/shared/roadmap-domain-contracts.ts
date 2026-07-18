@@ -1,0 +1,805 @@
+import { z } from 'zod'
+
+export const RoadmapTaskStatusSchema = z.enum([
+  'DRAFT',
+  'READY',
+  'WAITING_DEPENDENCY',
+  'BLOCKED',
+  'RUNNING',
+  'REVIEW_REQUIRED',
+  'COMPLETED',
+  'FAILED',
+  'CANCELLED',
+])
+
+export const TaskBoardColumnSchema = z.enum([
+  'backlog',
+  'ready',
+  'running',
+  'blocked',
+  'review',
+  'done',
+  'failed',
+])
+
+export const RoadmapTaskRoleSchema = z.enum(['pm', 'architect', 'developer', 'reviewer', 'qa'])
+
+export const RiskLevelSchema = z.enum(['low', 'medium', 'high'])
+
+export const EvidenceRefSchema = z.object({
+  kind: z.enum(['event', 'run', 'artifact', 'tool_invocation', 'approval', 'checkpoint', 'handoff']),
+  id: z.string().min(1),
+  label: z.string().min(1).optional(),
+})
+
+export const ProjectTaskContractSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().nullable(),
+  status: RoadmapTaskStatusSchema,
+  kind: z.string().min(1),
+  assigneeAgentId: z.string().min(1).nullable(),
+  role: RoadmapTaskRoleSchema,
+  acceptanceCriteria: z.array(z.string()),
+  expectedArtifacts: z.array(z.string()),
+  leaseOwner: z.string().min(1).nullable(),
+  leaseExpiresAt: z.number().int().nullable(),
+  version: z.number().int().positive(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+  completedAt: z.number().int().nullable(),
+})
+
+export const RunProjectionSchema = z.object({
+  runId: z.string().min(1),
+  status: z.enum(['created', 'queued', 'running', 'waiting_approval', 'complete', 'failed', 'aborted', 'cancelled', 'finalized']),
+  agentId: z.string().min(1),
+  startedAt: z.number().int().nullable(),
+  endedAt: z.number().int().nullable(),
+  error: z.string().nullable(),
+})
+
+export const TaskBoardItemSchema = ProjectTaskContractSchema.extend({
+  column: TaskBoardColumnSchema,
+  priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
+  blocker: z
+    .object({
+      reason: z.string().min(1),
+      evidence: z.array(EvidenceRefSchema).default([]),
+    })
+    .nullable(),
+  runProjection: RunProjectionSchema.nullable(),
+  reviewState: z.enum(['none', 'requested', 'approved', 'rejected', 'needs_evidence']).default('none'),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  nextAction: z.string().min(1),
+})
+
+export const TaskPlanStepSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  status: z.enum(['pending', 'running', 'blocked', 'complete', 'failed']).default('pending'),
+  requiredInputs: z.array(z.string()).default([]),
+  acceptanceCriteria: z.array(z.string()).default([]),
+})
+
+export const TaskPlanContractSchema = z.object({
+  taskId: z.string().min(1),
+  objective: z.string().min(1),
+  steps: z.array(TaskPlanStepSchema),
+  dependencies: z.array(z.string()).default([]),
+  risk: RiskLevelSchema.default('low'),
+  stopCondition: z.string().min(1),
+  version: z.number().int().positive(),
+})
+
+export const ReviewResultContractSchema = z.object({
+  taskId: z.string().min(1),
+  decision: z.enum(['approved', 'rejected', 'needs_evidence']),
+  reviewerId: z.string().min(1),
+  requiredEvidence: z.array(z.string()).default([]),
+  testResultArtifactIds: z.array(z.string()).default([]),
+  comments: z.string().nullable(),
+  createdAt: z.number().int(),
+})
+
+export const ReviewQueueItemSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  taskId: z.string().min(1),
+  taskTitle: z.string().min(1),
+  taskStatus: RoadmapTaskStatusSchema,
+  status: z.enum(['pending', 'approved', 'rejected', 'retry_requested', 'merged']),
+  risk: RiskLevelSchema,
+  changedFiles: z.array(z.string()).default([]),
+  diffSummary: z.string().nullable(),
+  riskNotes: z.string().nullable(),
+  testResultArtifactId: z.string().min(1).nullable(),
+  artifactIds: z.array(z.string()).default([]),
+  pendingApprovalIds: z.array(z.string()).default([]),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  createdAt: z.number().int(),
+  decidedAt: z.number().int().nullable(),
+  decidedBy: z.string().min(1).nullable(),
+})
+
+export const ArtifactContractSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  taskId: z.string().min(1).nullable(),
+  title: z.string().min(1),
+  kind: z.enum(['plan', 'code', 'test_report', 'review', 'document', 'other']),
+  provenance: z.array(EvidenceRefSchema).default([]),
+  validationState: z.enum(['unvalidated', 'valid', 'invalid', 'superseded']),
+  createdAt: z.number().int(),
+})
+
+export const ApprovalContractSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  taskId: z.string().min(1).nullable(),
+  action: z.string().min(1),
+  risk: RiskLevelSchema,
+  status: z.enum(['requested', 'approved', 'rejected', 'expired', 'executed', 'cancelled']),
+  requestedBy: z.string().min(1),
+  decidedBy: z.string().min(1).nullable(),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  createdAt: z.number().int(),
+})
+
+export const TaskDetailSchema = z.object({
+  task: ProjectTaskContractSchema,
+  plan: TaskPlanContractSchema.nullable(),
+  runProjection: RunProjectionSchema.nullable(),
+  review: ReviewResultContractSchema.nullable(),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  events: z.array(EvidenceRefSchema).default([]),
+  artifactIds: z.array(z.string()).default([]),
+})
+
+export const ApiErrorCodeSchema = z.enum([
+  'VALIDATION_ERROR',
+  'VERSION_CONFLICT',
+  'POLICY_DENIED',
+  'NOT_FOUND',
+  'RETRYABLE_FAILURE',
+  'DEPENDENCY_UNAVAILABLE',
+  'UNKNOWN_ERROR',
+])
+
+export const ApiErrorEnvelopeSchema = z.object({
+  error: z.object({
+    code: ApiErrorCodeSchema,
+    message: z.string().min(1),
+    requestId: z.string().min(1).optional(),
+    retryable: z.boolean().default(false),
+    details: z.record(z.string(), z.unknown()).optional(),
+  }),
+})
+
+export const EndpointContractSchema = z.object({
+  id: z.string().min(1),
+  method: z.enum(['GET', 'POST', 'PATCH', 'DELETE']),
+  path: z.string().min(1),
+  purpose: z.string().min(1),
+  requestSchema: z.string().min(1),
+  responseSchema: z.string().min(1),
+  errorSchema: z.literal('ApiErrorEnvelope'),
+  permission: z.string().min(1),
+  emitsEvent: z.string().min(1).nullable(),
+  idempotency: z.enum(['none', 'required', 'recommended']),
+})
+
+export const ProjectTaskEventTypeSchema = z.enum([
+  'task.created',
+  'task.updated',
+  'task.assigned',
+  'task.claimed',
+  'task.blocked',
+  'task.review_requested',
+  'task.review_resolved',
+  'task.completed',
+  'task.cancelled',
+])
+
+export const ProjectTaskEventPayloadSchema = z.object({
+  taskId: z.string().min(1),
+  type: ProjectTaskEventTypeSchema,
+  expectedVersion: z.number().int().positive().optional(),
+  patch: z.record(z.string(), z.unknown()).default({}),
+  evidence: z.array(EvidenceRefSchema).default([]),
+})
+
+export const ReducerContractSchema = z.object({
+  eventType: ProjectTaskEventTypeSchema,
+  target: z.enum(['project_tasks', 'task_board_projection', 'task_detail_projection']),
+  idempotencyKeyRequired: z.boolean(),
+  staleVersionBehavior: z.enum(['reject', 'ignore', 'merge']),
+})
+
+export const PolicyDecisionSchema = z.object({
+  actor: z.object({
+    type: z.enum(['user', 'agent', 'system', 'tool']),
+    id: z.string().min(1).nullable(),
+  }),
+  action: z.string().min(1),
+  resource: z.object({
+    type: z.string().min(1),
+    id: z.string().min(1).nullable(),
+  }),
+  risk: RiskLevelSchema,
+  decision: z.enum(['allow', 'require_approval', 'deny']),
+  requiredApproval: z
+    .object({
+      reason: z.string().min(1),
+      expiresAt: z.number().int().nullable(),
+    })
+    .nullable(),
+  auditFields: z.record(z.string(), z.unknown()).default({}),
+})
+
+export const ProjectMemoryScopeSchema = z.enum(['global', 'project'])
+
+export const ProjectMemoryNodeSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1).nullable(),
+  scope: ProjectMemoryScopeSchema,
+  kind: z.enum(['fact', 'decision', 'artifact', 'preference', 'entity', 'skill_evidence']),
+  title: z.string().min(1),
+  summary: z.string().min(1),
+  sourceEvidence: z.array(EvidenceRefSchema).default([]),
+  inheritedFromGlobal: z.boolean().default(false),
+  confidence: z.number().min(0).max(1),
+  updatedAt: z.number().int(),
+})
+
+export const CapabilityCardSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  capabilityType: z.enum(['skill', 'subagent', 'automation', 'tool', 'skip']),
+  description: z.string().min(1),
+  stableInputs: z.array(z.string()).default([]),
+  clearOutputs: z.array(z.string()).default([]),
+  recurrenceEvidence: z.array(EvidenceRefSchema).default([]),
+  confidence: z.enum(['low', 'medium', 'high']),
+  validation: z.string().min(1),
+})
+
+export const AgentDraftRecordSchema = z.object({
+  id: z.string().min(1),
+  source: z.enum(['user_create_agent', 'queue_gap', 'manual_admin']),
+  requestedCapability: z.string().min(1),
+  proposedAgentName: z.string().min(1),
+  roleBoundary: z.string().min(1),
+  requiredTools: z.array(z.string()).default([]),
+  requiredMemoryScopes: z.array(ProjectMemoryScopeSchema).default(['project']),
+  approvalState: z.enum(['draft', 'needs_user_approval', 'approved', 'rejected']),
+  createdAt: z.number().int(),
+})
+
+export const ToolManifestContractSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  source: z.enum(['npm', 'github', 'mcp', 'local', 'custom']),
+  adapterBoundary: z.string().min(1),
+  permissions: z.array(z.string()).default([]),
+  risk: RiskLevelSchema,
+  healthCheck: z.string().min(1),
+  owner: z.string().min(1),
+})
+
+export const GraphRunContractSchema = z.object({
+  id: z.string().min(1),
+  graphName: z.string().min(1),
+  plannerNode: z.string().min(1),
+  executorNodes: z.array(z.string()).default([]),
+  routerNode: z.string().min(1),
+  humanGateNodes: z.array(z.string()).default([]),
+  status: z.enum(['draft', 'ready', 'running', 'waiting_human', 'complete', 'failed']),
+  checkpointId: z.string().min(1).nullable(),
+})
+
+export const CheckpointContractSchema = z.object({
+  id: z.string().min(1),
+  runId: z.string().min(1),
+  stateVersion: z.number().int().positive(),
+  summary: z.string().min(1),
+  artifactIds: z.array(z.string()).default([]),
+  resumeCursor: z.string().min(1).nullable(),
+  createdAt: z.number().int(),
+})
+
+export const HandoffPacketSchema = z.object({
+  id: z.string().min(1),
+  fromAgentId: z.string().min(1),
+  toAgentId: z.string().min(1),
+  taskId: z.string().min(1),
+  objective: z.string().min(1),
+  currentState: z.string().min(1),
+  requiredEvidence: z.array(EvidenceRefSchema).default([]),
+  stopCondition: z.string().min(1),
+})
+
+export const RoadmapFeatureFlagSchema = z.object({
+  capability: z.string().min(1),
+  uiMock: z.boolean(),
+  readProjection: z.boolean(),
+  writeActions: z.boolean(),
+  automation: z.boolean(),
+})
+
+export const ReuseDecisionSchema = z.object({
+  dependency: z.string().min(1),
+  capabilityLayer: z.string().min(1),
+  license: z.string().min(1),
+  maintenance: z.enum(['active', 'watch', 'risky', 'unknown']),
+  adapterBoundary: z.string().min(1),
+  replacementCost: z.enum(['low', 'medium', 'high']),
+  spikeRequired: z.boolean(),
+  approved: z.boolean(),
+})
+
+export const EvalSampleSchema = z.object({
+  id: z.string().min(1),
+  category: z.enum(['route', 'skill_match', 'autopilot', 'sse_resume', 'context_replay', 'handoff', 'artifact_provenance']),
+  input: z.record(z.string(), z.unknown()),
+  expected: z.record(z.string(), z.unknown()),
+  stopCondition: z.string().min(1),
+  risk: RiskLevelSchema,
+  source: z.string().min(1),
+})
+
+export const PerformanceBudgetSchema = z.object({
+  metric: z.string().min(1),
+  scope: z.string().min(1),
+  initialThreshold: z.number().positive(),
+  matureThreshold: z.number().positive(),
+  unit: z.string().min(1),
+  degradation: z.string().min(1),
+})
+
+export const RoadmapFirstSliceScopeSchema = z.object({
+  id: z.literal('wp1-project-task-board'),
+  route: z.literal('/projects/[id]/tasks'),
+  goal: z.string().min(1),
+  phases: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      deliverable: z.string().min(1),
+      gate: z.string().min(1),
+    }),
+  ),
+  includedCapabilities: z.array(z.string()).min(1),
+  excludedCapabilities: z.array(z.string()).min(1),
+  rollback: z.string().min(1),
+  doneCriteria: z.array(z.string()).min(1),
+})
+
+export const RoadmapContractFixtureSchema = z.object({
+  project: z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    memoryGraphId: z.string().min(1),
+  }),
+  tasks: z.array(TaskBoardItemSchema).min(3),
+  run: RunProjectionSchema,
+  artifact: ArtifactContractSchema,
+  approval: ApprovalContractSchema,
+  checkpoint: CheckpointContractSchema,
+  handoff: HandoffPacketSchema,
+})
+
+export const ROADMAP_ENDPOINTS = [
+  {
+    id: 'project.tasks.list',
+    method: 'GET',
+    path: '/api/projects/[id]/tasks',
+    purpose: 'List project tasks for the board projection.',
+    requestSchema: 'none',
+    responseSchema: 'TaskBoardItem[]',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.tasks.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+  {
+    id: 'project.tasks.create',
+    method: 'POST',
+    path: '/api/projects/[id]/tasks',
+    purpose: 'Create a project task and append a task.created event.',
+    requestSchema: 'ProjectTaskCreateInput',
+    responseSchema: 'ProjectTaskContract',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.tasks.write',
+    emitsEvent: 'task.created',
+    idempotency: 'recommended',
+  },
+  {
+    id: 'project.tasks.detail',
+    method: 'GET',
+    path: '/api/projects/[id]/tasks/[taskId]',
+    purpose: 'Return task detail projection with plan, run, review, artifact, and event evidence.',
+    requestSchema: 'none',
+    responseSchema: 'TaskDetail',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.tasks.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+  {
+    id: 'project.tasks.updateStatus',
+    method: 'PATCH',
+    path: '/api/projects/[id]/tasks/[taskId]',
+    purpose: 'Move a task through the first-slice state machine with optimistic version checks.',
+    requestSchema: 'ProjectTaskEventPayload',
+    responseSchema: 'TaskDetail',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.tasks.write',
+    emitsEvent: 'task.updated',
+    idempotency: 'required',
+  },
+  {
+    id: 'project.reviewQueue.list',
+    method: 'GET',
+    path: '/api/projects/[id]/review-queue',
+    purpose: 'List tasks waiting for review with evidence and approval blockers.',
+    requestSchema: 'none',
+    responseSchema: 'ReviewResultContract[]',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.reviews.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+  {
+    id: 'project.reviewQueue.resolve',
+    method: 'POST',
+    path: '/api/projects/[id]/review-queue/[taskId]/resolve',
+    purpose: 'Approve, reject, or request more evidence for a task review.',
+    requestSchema: 'ReviewResultContract',
+    responseSchema: 'TaskDetail',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.reviews.write',
+    emitsEvent: 'task.review_resolved',
+    idempotency: 'required',
+  },
+  {
+    id: 'project.agentGaps.list',
+    method: 'GET',
+    path: '/api/projects/[id]/agent-gaps',
+    purpose: 'List capability gaps where Nuwa may propose a bounded agent draft.',
+    requestSchema: 'none',
+    responseSchema: 'AgentDraftRecord[]',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.capabilities.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+  {
+    id: 'project.agentGaps.propose',
+    method: 'POST',
+    path: '/api/projects/[id]/agent-gaps/proposals',
+    purpose: 'Create a Nuwa agent draft from a queue gap without enabling runtime execution.',
+    requestSchema: 'AgentDraftRecord',
+    responseSchema: 'AgentDraftRecord',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.capabilities.write',
+    emitsEvent: null,
+    idempotency: 'required',
+  },
+  {
+    id: 'project.toolWorkshop.list',
+    method: 'GET',
+    path: '/api/projects/[id]/tool-workshop/manifests',
+    purpose: 'List Luban tool manifests with permissions, risk, owner, and health check.',
+    requestSchema: 'none',
+    responseSchema: 'ToolManifestContract[]',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.tools.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+  {
+    id: 'project.toolWorkshop.validate',
+    method: 'POST',
+    path: '/api/projects/[id]/tool-workshop/manifests/[manifestId]/validate',
+    purpose: 'Validate a tool manifest through the policy and health-check gate before use.',
+    requestSchema: 'ToolManifestContract',
+    responseSchema: 'PolicyDecision',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.tools.validate',
+    emitsEvent: null,
+    idempotency: 'required',
+  },
+  {
+    id: 'project.memoryGraph.list',
+    method: 'GET',
+    path: '/api/projects/[id]/memory-graph',
+    purpose: 'Return project-isolated memory graph nodes with explicit global inheritance markers.',
+    requestSchema: 'none',
+    responseSchema: 'ProjectMemoryNode[]',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.memory.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+  {
+    id: 'project.routeTrace.detail',
+    method: 'GET',
+    path: '/api/projects/[id]/route-trace/[traceId]',
+    purpose: 'Show why a task matched a skill, subagent, automation, tool, or skip decision.',
+    requestSchema: 'none',
+    responseSchema: 'CapabilityCard',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.capabilities.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+  {
+    id: 'project.graphRuns.detail',
+    method: 'GET',
+    path: '/api/projects/[id]/graph-runs/[runId]',
+    purpose: 'Return planner, executor, router, human gate, status, and checkpoint projection for a graph run.',
+    requestSchema: 'none',
+    responseSchema: 'GraphRunContract',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.graphRuns.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+  {
+    id: 'project.graphRuns.create',
+    method: 'POST',
+    path: '/api/projects/[id]/graph-runs',
+    purpose: 'Create a gated graph-run draft without enabling autonomous execution.',
+    requestSchema: 'GraphRunContract',
+    responseSchema: 'GraphRunContract',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.graphRuns.write',
+    emitsEvent: null,
+    idempotency: 'required',
+  },
+  {
+    id: 'project.sse.resume',
+    method: 'GET',
+    path: '/api/projects/[id]/stream?after=<eventId>',
+    purpose: 'Resume a project event stream from the last acknowledged event id.',
+    requestSchema: 'SseResumeCursor',
+    responseSchema: 'StreamEvent',
+    errorSchema: 'ApiErrorEnvelope',
+    permission: 'project.stream.read',
+    emitsEvent: null,
+    idempotency: 'none',
+  },
+] satisfies z.infer<typeof EndpointContractSchema>[]
+
+export const ROADMAP_TASK_ENDPOINTS = ROADMAP_ENDPOINTS.filter((endpoint) => endpoint.id.startsWith('project.tasks.'))
+
+export const ROADMAP_TASK_REDUCERS = [
+  {
+    eventType: 'task.created',
+    target: 'project_tasks',
+    idempotencyKeyRequired: true,
+    staleVersionBehavior: 'reject',
+  },
+  {
+    eventType: 'task.review_requested',
+    target: 'task_board_projection',
+    idempotencyKeyRequired: true,
+    staleVersionBehavior: 'reject',
+  },
+  {
+    eventType: 'task.review_resolved',
+    target: 'task_detail_projection',
+    idempotencyKeyRequired: true,
+    staleVersionBehavior: 'reject',
+  },
+] satisfies z.infer<typeof ReducerContractSchema>[]
+
+export const ROADMAP_FIRST_SLICE_SCOPE = {
+  id: 'wp1-project-task-board',
+  route: '/projects/[id]/tasks',
+  goal: 'Deliver one inspectable task-card workflow before enabling Nuwa, Luban, graph orchestration, or desktop automation.',
+  phases: [
+    {
+      id: 'mock-ui',
+      name: 'Mock UI',
+      deliverable: 'Kanban board, detail drawer, loading, empty, error, and permission states backed by contract fixtures.',
+      gate: 'Playwright can open the page and inspect the task states.',
+    },
+    {
+      id: 'read-projection',
+      name: 'Read projection',
+      deliverable: 'TaskBoardItem[] and TaskDetail projections assembled from existing project task data.',
+      gate: 'Projection tests pass and no database migration is required.',
+    },
+    {
+      id: 'controlled-action',
+      name: 'Controlled action',
+      deliverable: 'Version-checked task status transition with event evidence and policy decision.',
+      gate: 'Happy path, validation error, version conflict, and policy denied tests pass.',
+    },
+  ],
+  includedCapabilities: [
+    'task board',
+    'task detail drawer',
+    'run status projection',
+    'review entry point',
+    'artifact/evidence references',
+    'HTML roadmap status updates',
+  ],
+  excludedCapabilities: [
+    'Nuwa agent creation runtime',
+    'Luban tool generation runtime',
+    'React Flow graph orchestration runtime',
+    'Autopilot code patching runtime',
+    'remote runner fleet',
+    'desktop automation beyond controlled planning',
+  ],
+  rollback: 'Disable the project task board feature flag back to mock/read-only mode and keep append-only evidence intact.',
+  doneCriteria: [
+    'The route can be opened and inspected.',
+    'At least three task cards cover ready, running, and review/blocked states.',
+    'Task detail fields map to documented schemas.',
+    'No deferred P3-P14 capability is enabled by this slice.',
+  ],
+} satisfies z.infer<typeof RoadmapFirstSliceScopeSchema>
+
+export const ROADMAP_FIRST_SLICE_FIXTURE = {
+  project: {
+    id: 'prj_roadmap_wp1',
+    name: 'AgentHub WP1 Task Board Slice',
+    memoryGraphId: 'pmg_prj_roadmap_wp1',
+  },
+  tasks: [
+    {
+      id: 'ptsk_ready_contract',
+      projectId: 'prj_roadmap_wp1',
+      title: 'Freeze task board contracts',
+      description: 'Validate TaskBoardItem and TaskDetail before wiring runtime APIs.',
+      status: 'READY',
+      kind: 'contract',
+      assigneeAgentId: null,
+      role: 'architect',
+      acceptanceCriteria: ['Endpoint map and schema fixtures parse successfully.'],
+      expectedArtifacts: ['roadmap-domain-contracts.ts'],
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      version: 1,
+      createdAt: 1_000,
+      updatedAt: 1_100,
+      completedAt: null,
+      column: 'ready',
+      priority: 'high',
+      blocker: null,
+      runProjection: null,
+      reviewState: 'none',
+      evidence: [],
+      nextAction: 'Assign or claim the task for execution.',
+    },
+    {
+      id: 'ptsk_running_projection',
+      projectId: 'prj_roadmap_wp1',
+      title: 'Build read projection',
+      description: 'Map ProjectTaskRow into board cards without a database migration.',
+      status: 'RUNNING',
+      kind: 'implementation',
+      assigneeAgentId: 'agent_dev_1',
+      role: 'developer',
+      acceptanceCriteria: ['Projection service maps status, criteria, artifacts, and next action.'],
+      expectedArtifacts: ['roadmap-domain-projections.ts'],
+      leaseOwner: 'runner-local-1',
+      leaseExpiresAt: 2_000,
+      version: 2,
+      createdAt: 1_200,
+      updatedAt: 1_500,
+      completedAt: null,
+      column: 'running',
+      priority: 'normal',
+      blocker: null,
+      runProjection: {
+        runId: 'run_wp1_projection',
+        status: 'running',
+        agentId: 'agent_dev_1',
+        startedAt: 1_500,
+        endedAt: null,
+        error: null,
+      },
+      reviewState: 'none',
+      evidence: [{ kind: 'run', id: 'run_wp1_projection', label: 'Projection run' }],
+      nextAction: 'Watch the run and collect execution evidence.',
+    },
+    {
+      id: 'ptsk_review_gate',
+      projectId: 'prj_roadmap_wp1',
+      title: 'Review contract evidence',
+      description: 'Confirm the first slice does not enable deferred autonomous capabilities.',
+      status: 'REVIEW_REQUIRED',
+      kind: 'review',
+      assigneeAgentId: 'agent_reviewer_1',
+      role: 'reviewer',
+      acceptanceCriteria: ['Review evidence references tests and roadmap status updates.'],
+      expectedArtifacts: ['roadmap-domain-projections.test.ts', 'agenthub-optimization-roadmap.html'],
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      version: 1,
+      createdAt: 1_600,
+      updatedAt: 1_900,
+      completedAt: null,
+      column: 'review',
+      priority: 'high',
+      blocker: null,
+      runProjection: null,
+      reviewState: 'requested',
+      evidence: [{ kind: 'artifact', id: 'artifact_wp1_contract_report', label: 'Contract test report' }],
+      nextAction: 'Review the produced evidence and approve, reject, or request more evidence.',
+    },
+  ],
+  run: {
+    runId: 'run_wp1_projection',
+    status: 'running',
+    agentId: 'agent_dev_1',
+    startedAt: 1_500,
+    endedAt: null,
+    error: null,
+  },
+  artifact: {
+    id: 'artifact_wp1_contract_report',
+    projectId: 'prj_roadmap_wp1',
+    taskId: 'ptsk_review_gate',
+    title: 'WP1 contract validation report',
+    kind: 'test_report',
+    provenance: [{ kind: 'run', id: 'run_wp1_projection', label: 'Projection run' }],
+    validationState: 'valid',
+    createdAt: 2_000,
+  },
+  approval: {
+    id: 'approval_wp1_status_change',
+    projectId: 'prj_roadmap_wp1',
+    taskId: 'ptsk_review_gate',
+    action: 'project.tasks.updateStatus',
+    risk: 'medium',
+    status: 'requested',
+    requestedBy: 'agent_reviewer_1',
+    decidedBy: null,
+    evidence: [{ kind: 'artifact', id: 'artifact_wp1_contract_report' }],
+    createdAt: 2_100,
+  },
+  checkpoint: {
+    id: 'checkpoint_wp1_contracts',
+    runId: 'run_wp1_projection',
+    stateVersion: 1,
+    summary: 'WP1 can start from contract fixtures before runtime API wiring.',
+    artifactIds: ['artifact_wp1_contract_report'],
+    resumeCursor: 'event_0021',
+    createdAt: 2_200,
+  },
+  handoff: {
+    id: 'handoff_wp1_ui',
+    fromAgentId: 'architect_1',
+    toAgentId: 'frontend_1',
+    taskId: 'ptsk_ready_contract',
+    objective: 'Build the mock task board UI from the first-slice fixture.',
+    currentState: 'Contract fixtures are ready for UI consumption.',
+    requiredEvidence: [{ kind: 'checkpoint', id: 'checkpoint_wp1_contracts' }],
+    stopCondition: 'The page opens with three task cards and no deferred capability controls enabled.',
+  },
+} satisfies z.infer<typeof RoadmapContractFixtureSchema>
+
+export type RoadmapTaskStatus = z.infer<typeof RoadmapTaskStatusSchema>
+export type TaskBoardColumn = z.infer<typeof TaskBoardColumnSchema>
+export type ProjectTaskContract = z.infer<typeof ProjectTaskContractSchema>
+export type RunProjection = z.infer<typeof RunProjectionSchema>
+export type TaskBoardItem = z.infer<typeof TaskBoardItemSchema>
+export type TaskDetail = z.infer<typeof TaskDetailSchema>
+export type ReviewQueueItem = z.infer<typeof ReviewQueueItemSchema>
+export type EndpointContract = z.infer<typeof EndpointContractSchema>
+export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>
+export type ApiErrorEnvelope = z.infer<typeof ApiErrorEnvelopeSchema>
+export type PolicyDecision = z.infer<typeof PolicyDecisionSchema>
+export type ProjectMemoryNode = z.infer<typeof ProjectMemoryNodeSchema>
+export type CapabilityCard = z.infer<typeof CapabilityCardSchema>
+export type AgentDraftRecord = z.infer<typeof AgentDraftRecordSchema>
+export type ToolManifestContract = z.infer<typeof ToolManifestContractSchema>
+export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
+export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

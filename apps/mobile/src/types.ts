@@ -159,6 +159,54 @@ export interface MobileAskUserAnswer {
 
 export type MobileAskUserAnswers = Record<string, MobileAskUserAnswer>
 
+export type MobileProjectStatus =
+  | 'DRAFT'
+  | 'DISCOVERY'
+  | 'PLANNING'
+  | 'EXECUTING'
+  | 'VERIFYING'
+  | 'AWAITING_APPROVAL'
+  | 'DEPLOYING'
+  | 'COMPLETED'
+  | 'PAUSED'
+  | 'FAILED'
+  | 'TERMINATED'
+
+export type MobileProjectTaskStatus =
+  | 'DRAFT'
+  | 'READY'
+  | 'WAITING_DEPENDENCY'
+  | 'BLOCKED'
+  | 'RUNNING'
+  | 'REVIEW_REQUIRED'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'CANCELLED'
+
+export interface MobileProjectTask {
+  id: string
+  projectId: string
+  projectName: string
+  title: string
+  status: MobileProjectTaskStatus
+  role: 'pm' | 'architect' | 'developer' | 'reviewer' | 'qa'
+  kind: string
+  assigneeAgentId: string | null
+  updatedAt: number
+  completedAt: number | null
+}
+
+export interface MobileProjectTaskSnapshot {
+  projects: Array<{
+    id: string
+    name: string
+    status: MobileProjectStatus
+    updatedAt: number
+    taskCounts: Record<MobileProjectTaskStatus, number>
+  }>
+  tasks: MobileProjectTask[]
+}
+
 export interface MobileSnapshot {
   conversations: MobileConversationSummary[]
   agents: MobileAgent[]

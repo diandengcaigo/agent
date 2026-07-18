@@ -3,11 +3,13 @@ import type {
   MobileAskUserAnswers,
   MobileArtifact,
   MobileConversationDetail,
+  MobileProjectTaskSnapshot,
   MobileSnapshot,
 } from '../types'
 
 export interface MobileApiClient {
   getSnapshot(): Promise<MobileSnapshot>
+  getProjectTasks(): Promise<MobileProjectTaskSnapshot>
   getConversation(id: string): Promise<MobileConversationDetail>
   getArtifact(id: string): Promise<MobileArtifact>
   sendMessage(id: string, content: string): Promise<void>
@@ -52,6 +54,7 @@ export function createMobileApiClient(config: ConnectionConfig): MobileApiClient
 
   return {
     getSnapshot: () => request<MobileSnapshot>('/api/mobile/snapshot'),
+    getProjectTasks: () => request<MobileProjectTaskSnapshot>('/api/mobile/project-tasks'),
     getConversation: (id) => request<MobileConversationDetail>(`/api/mobile/conversations/${id}`),
     getArtifact: async (id) => {
       const result = await request<{ artifact: MobileArtifact }>(`/api/mobile/artifacts/${id}`)

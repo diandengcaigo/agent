@@ -1,7 +1,16 @@
-import { desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
-import type { ArtifactRow, ConversationRow, ProjectApprovalRow, ProjectEventRow, ProjectRow, ProjectTaskRow } from '@/db/schema'
+import type {
+  AgentRunRow,
+  ArtifactProvenanceRow,
+  ArtifactRow,
+  ConversationRow,
+  ProjectApprovalRow,
+  ProjectEventRow,
+  ProjectRow,
+  ProjectTaskRow,
+} from '@/db/schema'
 
 export interface ProjectWorkspaceListItem {
   project: ProjectRow
@@ -27,6 +36,13 @@ export interface ProjectWorkspaceHeader {
   eventCount: number
   latestEvent: ProjectEventRow | null
   artifactCount: number
+}
+
+export interface ProjectWorkspaceTaskDetailSources {
+  events: ProjectEventRow[]
+  artifactProvenance: ArtifactProvenanceRow[]
+  artifacts: ArtifactRow[]
+  run: AgentRunRow | null
 }
 
 export async function listProjectWorkspaceItems(): Promise<ProjectWorkspaceListItem[]> {
@@ -131,11 +147,76 @@ export async function listProjectWorkspaceTasks(projectId: string): Promise<Proj
   })
 }
 
+export async function getProjectWorkspaceTask(projectId: string, taskId: string): Promise<ProjectTaskRow | null> {
+  const task = await db.query.projectTasks.findFirst({
+    where: eq(schema.projectTasks.id, taskId),
+  })
+  if (!task || task.projectId !== projectId) return null
+  return task
+}
+
+export async function getProjectWorkspaceTaskDetailSources(
+  projectId: string,
+  taskId: string,
+): Promise<ProjectWorkspaceTaskDetailSources> {
+  const [events, artifactProvenance] = await Promise.all([
+    db.query.projectEvents.findMany({
+      where: and(eq(schema.projectEvents.projectId, projectId), eq(schema.projectEvents.taskId, taskId)),
+      orderBy: [desc(schema.projectEvents.eventOrdinal)],
+    }),
+    db.query.artifactProvenance.findMany({
+      where: and(eq(schema.artifactProvenance.projectId, projectId), eq(schema.artifactProvenance.taskId, taskId)),
+      orderBy: [desc(schema.artifactProvenance.createdAt)],
+    }),
+  ])
+
+  const artifactIds = [...new Set(artifactProvenance.map((row) => row.artifactId))]
+  const artifacts =
+    artifactIds.length > 0
+      ? await db.query.artifacts.findMany({
+          where: inArray(schema.artifacts.id, artifactIds),
+          orderBy: [desc(schema.artifacts.createdAt)],
+        })
+      : []
+
+  const runIds = [
+    ...new Set([
+      ...artifactProvenance.map((row) => row.runId).filter((id): id is string => Boolean(id)),
+      ...events.flatMap((event) => extractRunEvidenceIds(event.payload)),
+    ]),
+  ]
+  const run =
+    runIds.length > 0
+      ? await db.query.agentRuns.findFirst({
+          where: inArray(schema.agentRuns.id, runIds),
+          orderBy: [desc(schema.agentRuns.startedAt)],
+        })
+      : null
+
+  return { events, artifactProvenance, artifacts, run: run ?? null }
+}
+
 export async function listProjectWorkspaceApprovals(projectId: string): Promise<ProjectApprovalRow[]> {
   return db.query.projectApprovals.findMany({
     where: eq(schema.projectApprovals.projectId, projectId),
     orderBy: [desc(schema.projectApprovals.createdAt)],
   })
+}
+
+function extractRunEvidenceIds(payload: Record<string, unknown>): string[] {
+  const evidence = payload.evidence
+  if (!Array.isArray(evidence)) return []
+  return evidence
+    .filter(
+      (item): item is { kind: 'run'; id: string } =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        'kind' in item &&
+        item.kind === 'run' &&
+        'id' in item &&
+        typeof item.id === 'string',
+    )
+    .map((item) => item.id)
 }
 
 export async function listProjectWorkspaceEvents(projectId: string): Promise<ProjectEventRow[]> {

@@ -373,4 +373,38 @@ describe('database bootstrap multi-agent fusion tables', () => {
       'idx_project_approvals_project_status',
     ]))
   })
+
+  it('creates review result table and indexes', () => {
+    const sqlite = new Database(':memory:')
+    bootstrapDatabase(sqlite)
+
+    const columns = sqlite.prepare('PRAGMA table_info(review_results)').all() as {
+      name: string
+    }[]
+    const indexes = sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'review_results'")
+      .all() as { name: string }[]
+
+    expect(columns.map((column) => column.name)).toEqual([
+      'id',
+      'project_id',
+      'task_id',
+      'run_id',
+      'workspace_id',
+      'branch_name',
+      'commit_sha',
+      'changed_files_json',
+      'diff_summary',
+      'test_result_artifact_id',
+      'risk_notes',
+      'status',
+      'created_at',
+      'decided_at',
+      'decided_by',
+    ])
+    expect(indexes.map((index) => index.name)).toEqual(expect.arrayContaining([
+      'idx_review_results_project_created',
+      'idx_review_results_task_status',
+    ]))
+  })
 })

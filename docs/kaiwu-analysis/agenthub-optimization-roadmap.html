@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AgentHub 项目优化路径 · 开物路线图</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --ink: #16202f;
+      --muted: #66758a;
+      --line: #d9e0ea;
+      --blue: #175cff;
+      --blue-soft: #eaf1ff;
+      --green: #0f7a4f;
+      --green-soft: #e8f7ef;
+      --amber: #8f5a00;
+      --amber-soft: #fff4dc;
+      --red: #b42318;
+      --red-soft: #ffebe8;
+      --code: #253348;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      line-height: 1.55;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, .94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .header-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+    h1, h2, h3 { margin: 0; letter-spacing: 0; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 19px; margin-bottom: 12px; }
+    h3 { font-size: 15px; margin: 18px 0 8px; }
+    main { max-width: 1480px; margin: 0 auto; padding: 22px 24px 60px; }
+    section { margin-top: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      min-width: 0;
+    }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+    .three-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .metric-label { color: var(--muted); font-size: 12px; }
+    .metric-value { font-size: 24px; font-weight: 760; margin-top: 3px; }
+    .subtle { color: var(--muted); font-size: 13px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: #0e48ca;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .status-planned { background: var(--blue-soft); color: #0e48ca; }
+    .status-ready { background: var(--green-soft); color: var(--green); }
+    .status-risk { background: var(--amber-soft); color: var(--amber); }
+    .status-blocked { background: var(--red-soft); color: var(--red); }
+    .note {
+      border-left: 4px solid var(--blue);
+      background: var(--blue-soft);
+      color: #163e7a;
+      padding: 12px 14px;
+      border-radius: 7px;
+    }
+    .warn { border-left-color: #c47a00; background: var(--amber-soft); color: var(--amber); }
+    .danger { border-left-color: var(--red); background: var(--red-soft); color: var(--red); }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+    th { background: #fbfcff; color: var(--muted); font-size: 12px; font-weight: 700; }
+    td { font-size: 13px; overflow-wrap: anywhere; }
+    code {
+      color: var(--code);
+      background: #eef2f7;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: .92em;
+    }
+    ol, ul { margin: 8px 0 0; padding-left: 20px; }
+    li { margin: 5px 0; }
+    .phase {
+      border-left: 5px solid var(--blue);
+      padding-left: 14px;
+    }
+    .phase-head {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .phase-title { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .phase-title h2 { margin-bottom: 0; }
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(15, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .step {
+      min-height: 92px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background: #fff;
+    }
+    .step strong { display: block; margin-bottom: 4px; }
+    .checklist td:first-child { width: 42%; }
+    .checklist td:nth-child(2) { width: 18%; }
+    .checklist td:nth-child(3) { width: 20%; }
+    .checklist td:nth-child(4) { width: 20%; }
+    footer { color: var(--muted); font-size: 12px; margin-top: 30px; }
+    @media (max-width: 1100px) {
+      .grid, .two-col, .three-col, .timeline { grid-template-columns: 1fr; }
+      .header-inner, .phase-head { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>AgentHub 项目优化路径 · 开物路线图</h1>
+        <div class="subtle">生成时间：2026-07-19 · 状态文件：<code>docs/kaiwu-analysis/agenthub-optimization-roadmap.html</code></div>
+      </div>
+      <span class="pill">每完成一个 P 阶段必须更新此 HTML</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid">
+      <div class="card"><div class="metric-label">阶段数</div><div class="metric-value">P0-P14</div></div>
+      <div class="card"><div class="metric-label">推荐下一步</div><div class="metric-value">COMMIT READY</div></div>
+      <div class="card"><div class="metric-label">同伴模式</div><div class="metric-value">已有P0</div></div>
+      <div class="card"><div class="metric-label">电脑接管策略</div><div class="metric-value">分级</div></div>
+    </section>
+
+    <section class="card">
+      <h2>一、总路线</h2>
+      <div class="note">
+        推荐路径：保持 AgentHub 的 IM 会话工作区为核心，在外层补任务卡控制台；在底层建设 Capability Registry、女娲式 Agent 生成、鲁班式工具生成、可审计记忆；同步把已存在的移动同伴模式升级成远程审批/观察/轻协作入口；远期再扩展 runner fleet 和受控电脑操作。
+      </div>
+      <div class="timeline" style="margin-top:14px">
+        <div class="step"><strong>P0</strong><span class="subtle">统一路线图和 OpenSpec 边界</span></div>
+        <div class="step"><strong>P1</strong><span class="subtle">任务卡 + Agent 执行控制台</span></div>
+        <div class="step"><strong>P2</strong><span class="subtle">Plan / Execute / Review 协议化</span></div>
+        <div class="step"><strong>P3</strong><span class="subtle">女娲：Agent 生成与补位</span></div>
+        <div class="step"><strong>P4</strong><span class="subtle">鲁班：工具生成与治理</span></div>
+        <div class="step"><strong>P5</strong><span class="subtle">local-first Memory Graph</span></div>
+        <div class="step"><strong>P6</strong><span class="subtle">Runner Fleet 与隔离执行</span></div>
+        <div class="step"><strong>P7</strong><span class="subtle">电脑操作能力分级开放</span></div>
+        <div class="step"><strong>P8</strong><span class="subtle">同伴模式产品化升级</span></div>
+        <div class="step"><strong>P9</strong><span class="subtle">Autopilot 自愈闭环</span></div>
+        <div class="step"><strong>P10</strong><span class="subtle">语义 Skill 匹配</span></div>
+        <div class="step"><strong>P11</strong><span class="subtle">能力路由与Token效率</span></div>
+        <div class="step"><strong>P12</strong><span class="subtle">上下文保全与压缩</span></div>
+        <div class="step"><strong>P13</strong><span class="subtle">候选沉淀治理</span></div>
+        <div class="step"><strong>P14</strong><span class="subtle">图编排与流协议硬化</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>二、实时更新规则</h2>
+      <table>
+        <thead><tr><th>触发点</th><th>必须更新内容</th><th>更新位置</th><th>完成标准</th></tr></thead>
+        <tbody>
+          <tr><td>每完成一个 P 阶段</td><td>阶段状态、完成日期、验证结果、遗留风险、下一阶段入口条件</td><td>对应 P 阶段卡片 + 顶部指标</td><td>HTML 中该阶段从 <code>PLANNED</code> 改为 <code>DONE</code> 或 <code>PARTIAL</code></td></tr>
+          <tr><td>新增 OpenSpec change</td><td>change id、任务清单、验收标准</td><td>P0/P1 对应表格</td><td>HTML 中有可追踪 change 名称</td></tr>
+          <tr><td>代码实现合并</td><td>关键文件、测试命令、结果、commit</td><td>阶段验证记录</td><td>能从 HTML 追到代码和验证证据</td></tr>
+          <tr><td>用户调整方向</td><td>决策变化和原因</td><td>决策日志</td><td>旧结论保留，不静默覆盖</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>三、关键产品决策</h2>
+      <div class="three-col">
+        <div class="card">
+          <h3>女娲能力：建议加入</h3>
+          <p>定位为 <strong>Agent Creator / Agent 补位器</strong>，帮助用户创建 agent，也在队列缺少合适 agent 时生成候选 agent。</p>
+          <ul>
+            <li>用户创建 agent 时：女娲负责访谈、提炼职责、生成 persona、技能、触发词、边界。</li>
+            <li>队列缺 agent 时：系统生成 <code>draft agent</code>，必须用户确认后才能执行。</li>
+            <li>输出必须包含保真度/适配度评分，不能只生成 prompt。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>鲁班能力：建议加入</h3>
+          <p>定位为 <strong>Toolsmith / 工具工匠</strong>，负责创建、修复、包装、测试各种工具。</p>
+          <ul>
+            <li>生成 MCP 工具、CLI wrapper、API connector、脚本工具。</li>
+            <li>每个工具必须有 manifest、schema、权限、测试、回滚。</li>
+            <li>工具上线前进入 tool governance，不允许直接给 agent 使用。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>电脑完全接管：不建议一步到位</h3>
+          <p>建议做 <strong>分级电脑操作能力</strong>，默认只观察和低风险操作，高风险动作必须人类确认。</p>
+          <ul>
+            <li>L0 观察：截图、窗口识别、状态读取。</li>
+            <li>L1 指导：给用户步骤，不执行点击。</li>
+            <li>L2 受控操作：限定 app、限定窗口、逐步确认。</li>
+            <li>L3 自动操作：任务白名单 + 可中止 + 全程录像/日志。</li>
+            <li>L4 break-glass：短时授权、强审计、默认关闭。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="note warn" style="margin-top:14px">电脑控制能力不能叫“完全接管”作为默认产品能力。正确产品化名称应是“受控桌面自动化”，核心卖点是权限、审计、可中止、可回放，而不是无限权限。</div>
+    </section>
+
+    <section class="card">
+      <h2>四、同伴模式当前状态与优化路径</h2>
+      <div class="note">
+        当前同伴模式不是空白功能。项目已有 <code>openspec/specs/mobile-companion/spec.md</code>、<code>specs/14-mobile-remote.md</code>、<code>apps/mobile</code> Capacitor/Vite App、<code>/api/mobile/*</code> 安全裁剪 API、Bearer token 鉴权、会话/审批/Artifact 预览/消息编辑重发等基础。它的定位是“桌面 AgentHub 的远程同伴客户端”，不是手机端独立 Agent runtime。
+      </div>
+      <div class="two-col" style="margin-top:14px">
+        <div>
+          <h3>现在已经做到的效果</h3>
+          <table>
+            <thead><tr><th>能力</th><th>当前效果</th><th>证据</th></tr></thead>
+            <tbody>
+              <tr><td>移动 App 壳</td><td>已有 <code>@agenthub/mobile</code>，基于 Capacitor 7 + React 19 + Vite 7</td><td><code>apps/mobile/package.json</code></td></tr>
+              <tr><td>连接桌面 host</td><td>设计为 LAN / Tailscale trusted host，不在手机跑 DB/LLM/tools</td><td><code>specs/14-mobile-remote.md</code></td></tr>
+              <tr><td>Mobile API</td><td>已有 snapshot、dashboard、conversation、messages、approvals、pending writes/questions、artifacts 等 12 个 route</td><td><code>src/app/api/mobile/**</code></td></tr>
+              <tr><td>移动 UI</td><td>已有 Status、Conversations、Approvals、Settings、ArtifactPreview、DiffView 等屏幕</td><td><code>apps/mobile/src/screens/**</code></td></tr>
+              <tr><td>安全边界</td><td>移动端只走安全裁剪 DTO 和 Bearer token；桌面仍是唯一事实源</td><td><code>mobile-auth</code> / <code>mobile-service</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>还没完成/需要优化</h3>
+          <table>
+            <thead><tr><th>缺口</th><th>影响</th><th>优化方向</th></tr></thead>
+            <tbody>
+              <tr><td>配对体验还不够产品化</td><td>用户需要手动理解 base URL/token</td><td>做 QR 配对、一次性 code、设备管理、吊销</td></tr>
+              <tr><td>移动端 server-state 仍偏手写</td><td>刷新、重试、缓存、错误态容易重复实现</td><td>引入 TanStack Query 管理 snapshot/detail/mutation</td></tr>
+              <tr><td>SSE 带 Authorization 的移动兼容性需强化</td><td>原生 WebView/EventSource 对 header 支持有限</td><td>复用 fetch-event-source 或 eventsource-parser</td></tr>
+              <tr><td>token 存储安全级别需分层</td><td>Preferences 足够 P0，但不适合长期敏感 token</td><td>P0 用 Preferences，P1 评估 secure storage 插件</td></tr>
+              <tr><td>同伴模式和任务卡未打通</td><td>手机只能看会话/审批，不能成为项目控制台</td><td>把 P1/P2 的 task plan/review 映射到 mobile dashboard</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <h3>成熟开源/npm 复用清单</h3>
+      <table>
+        <thead><tr><th>方向</th><th>优先复用</th><th>用途</th><th>边界</th></tr></thead>
+        <tbody>
+          <tr><td>原生壳</td><td><a href="https://capacitorjs.com/docs/">Capacitor</a></td><td>继续作为 iOS/Android native runtime</td><td>已采用，不要改成 React Native</td></tr>
+          <tr><td>服务端状态</td><td><a href="https://tanstack.com/query/latest">TanStack Query</a></td><td>缓存、重试、mutation、刷新、错误态</td><td>只管 server state，不替代本地 UI 状态</td></tr>
+          <tr><td>QR 扫描</td><td><a href="https://www.npmjs.com/package/@capacitor/barcode-scanner">@capacitor/barcode-scanner</a></td><td>扫码配对桌面 host</td><td>优先官方插件，避免 deprecated community scanner</td></tr>
+          <tr><td>QR 生成</td><td><a href="https://www.npmjs.com/package/qrcode">qrcode</a></td><td>桌面设置页生成配对 QR</td><td>只生成配对 payload，不存 token 明文</td></tr>
+          <tr><td>SSE with header</td><td><a href="https://github.com/Azure/fetch-event-source">Azure/fetch-event-source</a></td><td>移动端事件流携带 Authorization header、重连、AbortSignal</td><td>需验证移动 WebView 后台行为</td></tr>
+          <tr><td>轻量存储</td><td><a href="https://capacitorjs.com/docs/apis/preferences">@capacitor/preferences</a></td><td>P0 存 baseUrl、device token、recent hosts</td><td>轻量存储，不存大量离线数据</td></tr>
+          <tr><td>安全存储</td><td><a href="https://github.com/martinkasa/capacitor-secure-storage-plugin">capacitor-secure-storage-plugin</a> 或 <a href="https://github.com/aparajita/capacitor-secure-storage">aparajita/capacitor-secure-storage</a></td><td>P1+ 存设备 token</td><td>新增依赖前必须做维护度和平台兼容评估</td></tr>
+          <tr><td>私有网络</td><td><a href="https://tailscale.com/docs/features/tailscale-serve">Tailscale Serve</a></td><td>tailnet 内安全访问桌面 AgentHub</td><td>不是 npm 依赖，只做推荐网络层</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>五、核心引擎四件套</h2>
+      <div class="note">
+        Runner 调度、Autopilot 自愈、知识图谱记忆、语义 skill 匹配是 AgentHub 后续优化的底层闭环：先用知识和 skill 找到合适 agent/tool，再由 runner 调度执行，执行失败由 Autopilot 诊断和修复，最后把经验沉淀回记忆图谱。
+      </div>
+      <table style="margin-top:14px">
+        <thead><tr><th>方向</th><th>当前基础</th><th>推荐复用</th><th>AgentHub 优化路径</th><th>边界</th></tr></thead>
+        <tbody>
+          <tr><td>Runner 调度</td><td>已有 <code>/workers</code>、worker registry、leases、heartbeat、reconciler、BullMQ queue 基础</td><td><a href="https://docs.bullmq.io/">BullMQ</a> retry/backoff/stalled jobs；<a href="https://stately.ai/docs/xstate">XState</a> 状态机</td><td>从 worker console 升级为 scheduler：能力匹配、容量评分、lease、抢占、重试、失败转移、终端流回放</td><td>先做 local runner，不直接上企业 mesh / Kubernetes</td></tr>
+          <tr><td>Autopilot 自愈</td><td>已有 validation、worker reconciler、run/dispatch evidence、测试门禁文档</td><td>XState 建自愈状态机；BullMQ attempts/backoff；现有日志/测试命令复用</td><td>检测失败 -> 分类 -> 选择修复策略 -> dry-run -> 小步 patch -> 验证 -> 回滚/升级人工</td><td>自愈只处理低/中风险，安全/数据/付款/删除必须人工确认</td></tr>
+          <tr><td>知识图谱记忆</td><td>已有 <code>project-memory-service</code>、<code>src/server/v8/memory</code>、lineage/audit、项目记忆 API</td><td><a href="https://docs.lancedb.com/quickstart">LanceDB</a> 本地向量检索；LangGraph memory 思路；SQLite/Markdown 事实源</td><td>每个 Project 自动创建独立 Project Memory Graph，默认隔离项目事实；仅继承全局偏好、平台规则和通用工具经验</td><td>不要先上黑盒向量库；跨项目复用必须显式引用来源，不能污染项目事实</td></tr>
+          <tr><td>语义 skill 匹配</td><td>已有 <code>agentSkills</code>、skill import、skill-service、女娲 perspective 方案</td><td>embedding rerank + zod schema；可选 LanceDB/SQLite FTS 混合检索</td><td>任务意图 -> skill/tool/agent 候选 -> 权限过滤 -> 适配度评分 -> 人工确认或自动注入低风险 skill</td><td>不能只靠向量相似度；必须叠加权限、风险、来源、版本、适配度阈值</td></tr>
+        </tbody>
+      </table>
+      <h3>闭环数据流</h3>
+      <table>
+        <thead><tr><th>步骤</th><th>输入</th><th>处理</th><th>输出</th></tr></thead>
+        <tbody>
+          <tr><td>1. 任务理解</td><td>用户目标、项目、上下文、约束</td><td>语义 skill 匹配 + agent 缺口分析</td><td>候选 agent/skill/tool 列表</td></tr>
+          <tr><td>2. 调度执行</td><td>候选 agent、任务状态、runner 容量</td><td>Runner scheduler 打分、分配 lease、启动 run</td><td>可追踪执行任务</td></tr>
+          <tr><td>3. 自愈修复</td><td>失败日志、测试结果、超时、stalled run</td><td>Autopilot 分类、重试、回滚、小修复或升级人工</td><td>恢复执行或明确阻塞</td></tr>
+          <tr><td>4. 记忆沉淀</td><td>最终结果、失败原因、验证证据、用户决策</td><td>写入当前 Project Memory Graph 和 lineage；可选提升为全局经验</td><td>下次同项目匹配和调度可复用，跨项目复用需来源标记</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>六、成熟 GitHub / npm 复用矩阵</h2>
+      <div class="note">
+        横向原则：AgentHub 不从零手写通用基础设施。优先复用成熟 GitHub/npm 开源方案；自研只负责 AgentHub 特有的产品整合、权限边界、状态契约、审计、UI 适配和安全治理。
+      </div>
+      <table style="margin-top:14px">
+        <thead><tr><th>能力层</th><th>优先复用方案</th><th>复用内容</th><th>AgentHub 自研边界</th><th>对应阶段</th></tr></thead>
+        <tbody>
+          <tr><td>任务/运行状态机</td><td><a href="https://stately.ai/docs/xstate">XState</a> / <a href="https://www.npmjs.com/package/@xstate/react">@xstate/react</a></td><td>task、run、review、approval、autopilot 的状态机、actor、transition、guard</td><td>状态命名、权限 guard、审计事件、与 Project Memory Graph 的 state delta</td><td>P1/P2/P9/P14</td></tr>
+          <tr><td>Runner 队列与调度</td><td><a href="https://docs.bullmq.io/">BullMQ</a> / Redis</td><td>queue、worker、attempts、backoff、stalled job、delay、job event</td><td>能力匹配、runner lease、优先级策略、成本/风险评分、terminal replay</td><td>P6/P9</td></tr>
+          <tr><td>图编排 UI</td><td><a href="https://reactflow.dev/">React Flow / @xyflow/react</a></td><td>node-based editor、节点拖拽、边、布局、mini map、选择/编辑交互</td><td>Planner 节点类型、edge guard、checkpoint、human gate、graph run 持久化</td><td>P14</td></tr>
+          <tr><td>Agent 图执行参考</td><td><a href="https://docs.langchain.com/oss/javascript/langgraph/overview">LangGraph.js</a></td><td>state、nodes、edges、checkpoint、breakpoint、HITL、多 agent workflow 设计参考；可作为后续 adapter</td><td>当前先做 AgentHub-native Graph Orchestrator，不直接替换 AgentRunner</td><td>P14</td></tr>
+          <tr><td>服务端状态管理</td><td><a href="https://tanstack.com/query/latest">TanStack Query</a></td><td>server-state cache、retry、mutation、refetch、dedupe、offline/错误态</td><td>复杂本地 UI 状态仍由页面状态或 XState 管理，不滥用 Query</td><td>P1/P2/P8/P14</td></tr>
+          <tr><td>表单与契约校验</td><td><a href="https://zod.dev/">Zod</a> / JSON Schema</td><td>Agent manifest、Tool manifest、Capability Card、tool args、API DTO 校验</td><td>权限策略、风险分级、失败修复建议、schema version migration</td><td>P3/P4/P10/P11/P14</td></tr>
+          <tr><td>API Mock / Harness</td><td><a href="https://mswjs.io/docs/">MSW</a></td><td>browser/Node API mocking、fixture、tool dry-run、外部 API mock、回归场景</td><td>Tool Call Trace、golden trace、权限模拟、失败注入和 AgentHub 审计格式</td><td>P4/P9/P14</td></tr>
+          <tr><td>E2E 与电脑自动化验证</td><td><a href="https://playwright.dev/">Playwright</a></td><td>浏览器自动化、E2E、截图、交互验证、agent workflow 验收</td><td>桌面完全接管仍按 L0-L4 授权；Playwright 只覆盖浏览器/页面验证</td><td>P1/P2/P7/P8/P14</td></tr>
+          <tr><td>SSE 客户端与解析</td><td><a href="https://www.npmjs.com/package/@microsoft/fetch-event-source">@microsoft/fetch-event-source</a> / <a href="https://www.npmjs.com/package/eventsource-parser">eventsource-parser</a> / <a href="https://www.npmjs.com/package/eventsource">eventsource</a></td><td>Fetch API SSE、header 支持、stream parser、Node/browser EventSource client</td><td>event id、resume cursor、背压、幂等 reducer、协议版本和 lag 观测</td><td>P8/P14</td></tr>
+          <tr><td>语义检索与 RAG</td><td><a href="https://docs.lancedb.com/quickstart">LanceDB</a> + SQLite FTS</td><td>本地向量检索、metadata filter、skill/tool/memory recall、混合检索</td><td>Project Memory Graph 权威事实、来源追踪、跨项目隔离和可删除/导出</td><td>P5/P10/P12</td></tr>
+          <tr><td>观测与 trace</td><td><a href="https://opentelemetry.io/docs/languages/js/">OpenTelemetry JS</a></td><td>traces、metrics、logs、span、上下文关联、vendor-neutral export</td><td>AgentHub 专用 runId/taskId/toolCallId/artifactId 语义和用户可读 Route Trace</td><td>P6/P9/P11/P14</td></tr>
+          <tr><td>移动端壳与原生能力</td><td><a href="https://capacitorjs.com/docs/">Capacitor</a>、<a href="https://github.com/capacitor-community/barcode-scanner">barcode scanner</a>、<a href="https://www.npmjs.com/package/qrcode">qrcode</a></td><td>iOS/Android native shell、QR 配对、设备 token 存储、相机扫码</td><td>配对协议、设备吊销、权限策略、任务卡/审批产品体验</td><td>P8</td></tr>
+          <tr><td>工具生态协议</td><td><a href="https://modelcontextprotocol.io/">MCP</a> + 现有 AgentHub tools</td><td>tool schema、server/client 协议、外部能力接入、权限声明</td><td>鲁班生成工具必须经过 manifest、sandbox、测试、审批和回滚</td><td>P4/P11</td></tr>
+        </tbody>
+      </table>
+      <h3>阶段落地门禁</h3>
+      <table>
+        <thead><tr><th>门禁</th><th>必须回答</th><th>失败处理</th></tr></thead>
+        <tbody>
+          <tr><td>Reuse Scan</td><td>这个阶段是否已有成熟 GitHub/npm 方案覆盖 60% 以上通用逻辑？</td><td>先补调研清单，不进入实现</td></tr>
+          <tr><td>Fit Check</td><td>许可证、维护活跃度、TypeScript 支持、Next/Node 兼容性、安全边界是否可接受？</td><td>不满足则降级为参考，不直接依赖</td></tr>
+          <tr><td>Integration Boundary</td><td>哪些逻辑复用，哪些必须 AgentHub 自研？</td><td>没有边界说明，不新增依赖</td></tr>
+          <tr><td>Replacement Cost</td><td>未来是否可以替换，不污染核心数据模型？</td><td>用 adapter 封装，避免锁死核心域模型</td></tr>
+          <tr><td>Verification</td><td>是否有最小 demo、mock、回归或 Playwright 验证？</td><td>依赖引入后必须有一条可执行验收链</td></tr>
+        </tbody>
+      </table>
+      <h3>不复用的边界</h3>
+      <ul>
+        <li>不把外部框架的概念直接变成 AgentHub 的权威业务模型；核心事实仍由 Project Memory Graph、Canonical State 和 Event Store 管。</li>
+        <li>不为了复用引入大型企业基础设施，例如一开始就上 Kubernetes mesh、全量 gRPC/mTLS fleet 或黑盒云向量库。</li>
+        <li>不复用会绕过 AgentHub 权限、审计、审批、回滚和用户可见控制面的工具。</li>
+        <li>同类方案只选一个主路径，避免 XState、LangGraph、BullMQ、手写状态同时争夺同一层职责。</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>七、页面优先交付清单</h2>
+      <div class="note">
+        执行原则：凡是新增产品能力，先配套对应 UI 页面或现有页面入口，再接 API 和后端逻辑。这样每个阶段都能被用户打开、检查、反馈，避免只在服务层堆能力。
+      </div>
+      <table style="margin-top:14px">
+        <thead><tr><th>能力</th><th>优先页面</th><th>页面要展示什么</th><th>先做 UI 的验收标准</th></tr></thead>
+        <tbody>
+          <tr><td>任务卡控制台</td><td><code>/projects/[id]/tasks</code></td><td>Kanban 列、任务卡、agent、workspace、run 状态、阻塞原因、验证结果</td><td>无真实 API 时也能用 mock 数据看完整交互和空/错/加载态</td></tr>
+          <tr><td>任务详情</td><td><code>/projects/[id]/tasks/[taskId]</code></td><td>目标、计划、执行日志、diff、review、证据、关联会话</td><td>用户能从任务详情判断“现在做到哪一步、还差什么”</td></tr>
+          <tr><td>执行审查</td><td><code>/projects/[id]/reviews</code></td><td>待审任务、diff、验收标准、测试证据、批准/驳回/要求补证据</td><td>Review 操作按钮、状态变化、风险提示齐全</td></tr>
+          <tr><td>Agent 创建器</td><td><code>/agents/new</code> 或现有 Agent 编辑弹窗</td><td>女娲访谈、职责边界、技能推荐、工具权限、适配度评分、draft agent 预览</td><td>用户不填 prompt 也能通过引导生成一个候选 agent</td></tr>
+          <tr><td>Agent 缺口补位</td><td><code>/projects/[id]/agent-gaps</code></td><td>任务需求、现有 agent 匹配度、缺失能力、女娲候选 agent</td><td>系统能解释“为什么当前队列没有合适 agent”</td></tr>
+          <tr><td>鲁班工具工坊</td><td><code>/tools/workshop</code></td><td>工具需求、输入输出 schema、权限、风险、测试、安装状态</td><td>每个工具上线前都有 manifest 和测试门禁位置</td></tr>
+          <tr><td>能力注册表</td><td><code>/capabilities</code></td><td>skills、commands、hooks、tools、agents、来源、版本、启用状态、风险</td><td>用户能启用/禁用/查看来源，不需要读 DB</td></tr>
+          <tr><td>Runner 调度</td><td><code>/workers/scheduler</code></td><td>runner 容量、任务队列、调度分数、lease、重试、stalled、失败转移</td><td>用户能看懂任务为什么分配给某个 runner</td></tr>
+          <tr><td>Autopilot 自愈</td><td><code>/autopilot</code></td><td>失败队列、诊断分类、修复策略、dry-run、验证、人工升级</td><td>每个自愈动作都有原因、权限、验证和回滚</td></tr>
+          <tr><td>知识图谱记忆</td><td><code>/memory/graph</code></td><td>每个 Project 的 Decision、Constraint、Skill、Tool、Agent、Run、Artifact 节点和关系；显示继承的全局记忆</td><td>项目事实默认隔离，用户能追溯一条建议来自项目事实还是全局经验</td></tr>
+          <tr><td>语义 skill 匹配</td><td><code>/skills/match</code></td><td>任务输入、候选 skills、匹配分、权限过滤、风险、注入预览</td><td>用户能批准或拒绝系统推荐的 skill/tool/agent</td></tr>
+          <tr><td>能力路由观测</td><td><code>/agentops/routing</code></td><td>标准化请求、召回候选、精排分数、过滤原因、最终选择、参数校验、回退链</td><td>每次能力调用都能追踪“为什么选它、为什么没选另一个”</td></tr>
+          <tr><td>Token 效率面板</td><td><code>/agentops/tokens</code></td><td>Prompt cache、上下文命中率、检索命中率、工具 schema token、重复上下文比例</td><td>能区分 Prompt Cache 命中、上下文命中和检索命中</td></tr>
+          <tr><td>上下文保全</td><td><code>/context/checkpoints</code></td><td>Checkpoint、来源事件、摘要版本、完整性校验、恢复演练</td><td>用户能确认“压缩的是运行上下文，不是删除原文”</td></tr>
+          <tr><td>Artifact Registry</td><td><code>/artifacts/registry</code></td><td>文件/交付物版本、哈希、来源、血缘、验收状态、依赖引用</td><td>任何交付物都能追溯来源和验证证据</td></tr>
+          <tr><td>Agent 交接包</td><td><code>/agentops/handoffs</code></td><td>Agent assignment、completed、decisions、state deltas、artifacts、unresolved、next actions</td><td>下一个 agent 不读全部对话也能接手</td></tr>
+          <tr><td>候选沉淀治理</td><td><code>/agentops/packaging</code></td><td>重复工作流、证据日期、频率/置信度、推荐形态、跳过原因、创建记录</td><td>只有高置信缺口会被创建为 Skill、子 Agent 或 Automation</td></tr>
+          <tr><td>图编排控制台</td><td><code>/agentops/graphs</code></td><td>Planner、Executor、Tool Router、State Machine、Human Gate、节点状态、边条件、checkpoint</td><td>多 subagent 编排不再只是 ReAct loop，用户能审查和恢复图执行</td></tr>
+          <tr><td>Harness 工程台</td><td><code>/agentops/harness</code></td><td>tool 调用链、参数校验、sandbox、mock、replay、golden trace、失败注入</td><td>每个 tool/agent workflow 都能离线复现和回归</td></tr>
+          <tr><td>SSE 流协议观测</td><td><code>/agentops/streams</code></td><td>连接保活、断线续传、背压、超时重试、事件序号、丢包/重连、客户端 lag</td><td>流式事件不再只看“能连上”，而能看稳定性和恢复能力</td></tr>
+          <tr><td>同伴模式配对</td><td><code>/settings/companion</code></td><td>Companion mode、QR、pairing code、设备列表、吊销、Tailscale/LAN 提示</td><td>打开页面即可完成手机配对前的全部桌面操作</td></tr>
+          <tr><td>移动任务视图</td><td><code>apps/mobile</code> 内 Dashboard/Tasks screen</td><td>任务卡、运行状态、审批、ask_user、Artifact 预览、终止 run</td><td>手机端能完成远程观察和关键决策，不承担本地执行</td></tr>
+          <tr><td>桌面自动化授权</td><td><code>/settings/automation</code></td><td>L0-L4 权限、白名单 app、录屏/日志、暂停键、break-glass 记录</td><td>任何高风险电脑操作前都有可见授权边界</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>八、UI 页面详细规划</h2>
+      <div class="note">
+        UI 先行标准：每个新页面先做可打开、可点击、可看状态的页面骨架；数据可以先用 mock，但布局、主要操作、空态、错误态、权限态、加载态必须一次规划清楚。页面实现优先复用现有 AgentHub shell、表格、卡片、抽屉、Tabs、Dialog、Badge、SSE 状态组件和 TanStack Query / XState / React Flow 等成熟方案。
+      </div>
+      <h3>任务与审查工作台</h3>
+      <table>
+        <thead><tr><th>页面</th><th>首屏布局</th><th>核心组件</th><th>关键交互</th><th>数据/状态</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td><code>/projects/[id]/tasks</code></td><td>左侧项目导航；中间 Kanban 列；右侧可折叠任务详情抽屉</td><td>状态列、任务卡、agent avatar、run badge、priority、blocker、SSE live dot、批量操作栏</td><td>新建任务、拖拽排序、分配 agent、启动/暂停、打开详情、过滤 blocked/review</td><td>ProjectTask、AgentRun、workspace、conversation、review status；XState 管任务迁移</td><td>mock 数据下能完整体验 backlog -> executing -> review -> accepted</td></tr>
+          <tr><td><code>/projects/[id]/tasks/[taskId]</code></td><td>顶部任务摘要；中间 Plan/Execute/Review/Evidence Tabs；右侧上下文和风险栏</td><td>计划步骤树、执行日志流、diff 摘要、artifact 列表、验证结果、关联会话</td><td>批准计划、请求改计划、查看日志、打开 artifact、提交 review、要求补证据</td><td>task detail、plan、logs、tool calls、artifacts、review_result、checkpoint</td><td>用户一眼知道目标、当前步骤、失败原因、交付物和下一动作</td></tr>
+          <tr><td><code>/projects/[id]/reviews</code></td><td>左侧待审队列；中间 diff/evidence；右侧验收 checklist 和决策面板</td><td>风险 badge、测试证据、diff viewer placeholder、批准/驳回/补证据按钮</td><td>按风险排序、逐项验收、批注、驳回回到执行、批准进入 accepted</td><td>review queue、artifact provenance、test evidence、human decision</td><td>Review 不再散落在聊天里，所有人工决策有结构化记录</td></tr>
+        </tbody>
+      </table>
+      <h3>Agent 与工具创建</h3>
+      <table>
+        <thead><tr><th>页面</th><th>首屏布局</th><th>核心组件</th><th>关键交互</th><th>数据/状态</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td><code>/agents/new</code></td><td>左侧女娲访谈表单；中间 draft agent 预览；右侧适配度和风险</td><td>目标输入、能力标签、skill 推荐、tool 权限、边界规则、persona 预览、评分条</td><td>从任务生成 agent、补问关键问题、保存 draft、人工批准入队、拒绝低分候选</td><td>agent draft、skills、tools、capability score、risk level、source task</td><td>用户不写完整 prompt 也能生成职责清晰、权限受限的候选 agent</td></tr>
+          <tr><td><code>/projects/[id]/agent-gaps</code></td><td>顶部任务需求摘要；中间现有 agent 匹配矩阵；右侧女娲补位建议</td><td>能力缺口列表、匹配分、缺失 skill、候选 agent、创建理由、跳过原因</td><td>选择现有 agent、要求女娲创建、合并到现有 agent、标记证据不足</td><td>task requirements、agent capability index、skill match、gap evidence</td><td>系统能解释为什么当前队列没有合适 agent，以及是否值得创建新 agent</td></tr>
+          <tr><td><code>/tools/workshop</code></td><td>左侧工具需求；中间 manifest/schema 编辑；右侧 sandbox/test/权限面板</td><td>输入输出 schema、MCP/CLI/API 类型、权限矩阵、dry-run、测试结果、安装状态</td><td>生成 manifest、运行 mock、执行 dry-run、批准启用、回滚或禁用</td><td>tool manifest、Zod/JSON schema、test trace、permission policy、install state</td><td>任何鲁班生成工具上线前都有 manifest、测试、权限和回滚路径</td></tr>
+          <tr><td><code>/capabilities</code></td><td>能力目录表格；顶部搜索/过滤；右侧能力详情抽屉</td><td>skill/tool/agent/plugin 卡片、来源、版本、风险、启用状态、依赖关系</td><td>搜索、按来源过滤、查看 schema、启停、查看使用记录、打开 Route Trace</td><td>Capability Card、version、source、permission、success rate、last used</td><td>用户无需读数据库即可审查当前 AgentHub 到底能调用什么</td></tr>
+        </tbody>
+      </table>
+      <h3>调度、自愈与能力路由</h3>
+      <table>
+        <thead><tr><th>页面</th><th>首屏布局</th><th>核心组件</th><th>关键交互</th><th>数据/状态</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td><code>/workers/scheduler</code></td><td>顶部 runner 健康概览；中间队列表；右侧 runner/lease 详情</td><td>容量条、队列深度、调度分、lease、heartbeat、stalled job、重试记录</td><td>暂停 runner、释放 lease、重试任务、查看终端流、解释调度结果</td><td>BullMQ jobs、runner heartbeat、lease、capacity score、terminal stream</td><td>每个任务为什么排队、为什么分配、为什么失败转移都可解释</td></tr>
+          <tr><td><code>/autopilot</code></td><td>左侧失败队列；中间诊断时间线；右侧修复策略和人工审批</td><td>失败分类、日志摘要、dry-run diff、验证命令、回滚按钮、升级人工</td><td>批准低风险修复、要求更多证据、重试、回滚、关闭事件</td><td>failure event、XState repair machine、test evidence、patch plan、risk gate</td><td>自愈只处理低/中风险，高风险动作必须进入人工审批</td></tr>
+          <tr><td><code>/skills/match</code></td><td>任务输入区；候选 skill/tool/agent 列表；右侧注入预览</td><td>匹配分、权限过滤、来源、版本、风险、历史成功率、Top-3 推荐</td><td>输入任务、查看候选解释、批准注入、拒绝候选、反馈错配</td><td>embedding/FTS result、rerank score、permission filter、selected capability</td><td>能解释推荐了什么、没推荐什么、错配后如何改进</td></tr>
+          <tr><td><code>/agentops/routing</code></td><td>Route Trace 列表；中间标准化请求和候选漏斗；右侧参数校验</td><td>intent normalize、candidate recall、rerank、policy check、arg schema、fallback chain</td><td>按 run/task 过滤、查看候选淘汰原因、重放路由、导出 golden case</td><td>Capability Card、route trace、tool args、validation result、token cost</td><td>每次 tool/skill/plugin/function 选择都有可回放证据</td></tr>
+          <tr><td><code>/agentops/tokens</code></td><td>顶部 token KPI；中间上下文块瀑布图；右侧优化建议</td><td>prompt cache、context cache、retrieval hit、schema token、重复上下文、裁剪理由</td><td>查看调用详情、比较压缩前后、定位重复块、打开来源事件</td><td>prompt blocks、cache metrics、RAG hits、tool schema size、run cost</td><td>能区分模型上下文问题、检索问题、工具 schema 过大和重复注入</td></tr>
+        </tbody>
+      </table>
+      <h3>记忆、上下文与交付物</h3>
+      <table>
+        <thead><tr><th>页面</th><th>首屏布局</th><th>核心组件</th><th>关键交互</th><th>数据/状态</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td><code>/memory/graph</code></td><td>左侧项目/全局 scope；中间知识图谱；右侧节点详情和来源</td><td>Decision、Constraint、Task、Agent、Tool、Run、Artifact 节点；来源链；继承标记</td><td>切换 scope、搜索节点、查看来源、标记错误、提升为全局经验、删除项目记忆</td><td>Project Memory Graph、Global Memory、lineage、confidence、source event</td><td>项目事实默认隔离，跨项目复用必须显示来源和授权</td></tr>
+          <tr><td><code>/context/checkpoints</code></td><td>Checkpoint 时间线；中间摘要/实体 diff；右侧完整性校验</td><td>L0/L1/L2/L3 分层、实体覆盖、开放循环、来源可达、恢复按钮</td><td>查看压缩范围、比较 checkpoint、打开原始事件、触发恢复演练</td><td>event cursor、summary version、entity diff、integrity result、open loops</td><td>用户能确认压缩只影响运行上下文，不删除原始事实</td></tr>
+          <tr><td><code>/context/replay</code></td><td>左侧 replay 输入；中间恢复进度；右侧恢复出的 canonical state</td><td>event range、checkpoint selector、artifact availability、恢复 diff、失败原因</td><td>选择 checkpoint、开始 replay、查看断链、生成修复任务</td><td>Event Store、Checkpoint、Artifact Registry、Canonical State snapshot</td><td>能证明项目状态可以从事实源恢复，而不是依赖聊天窗口</td></tr>
+          <tr><td><code>/artifacts/registry</code></td><td>交付物表格；右侧 provenance 抽屉；顶部项目/类型过滤</td><td>版本、哈希、来源 task/run、验证状态、依赖、下载/预览、血缘图</td><td>打开 artifact、比较版本、查看验证、标记 accepted/rejected、复制引用</td><td>artifact metadata、hash、lineage、review status、storage reference</td><td>任何交付物能追到来源、生成者、验证和使用位置</td></tr>
+          <tr><td><code>/agentops/handoffs</code></td><td>交接包列表；中间包内容；右侧完整性检查</td><td>assignment、completed、decisions、state deltas、artifacts、unresolved、next actions</td><td>生成 handoff、校验缺字段、交给新 agent、打开来源证据</td><td>handoff packet、agent run、state delta、artifact refs、open loops</td><td>下一个 agent 不读完整聊天，也能从交接包接手</td></tr>
+        </tbody>
+      </table>
+      <h3>图编排、Harness 与流协议</h3>
+      <table>
+        <thead><tr><th>页面</th><th>首屏布局</th><th>核心组件</th><th>关键交互</th><th>数据/状态</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td><code>/agentops/graphs</code></td><td>左侧 graph run 列表；中间 React Flow 图；右侧节点状态、边条件和 checkpoint</td><td>Planner、Executor、Tool Router、State Machine、Human Gate 节点；edge guard；run timeline</td><td>暂停、恢复、重试节点、跳到人工审批、查看节点输入输出、保存模板</td><td>Graph Run State、nodes/edges、checkpoint、human gate、state delta</td><td>复杂任务可视化，不再把多 agent 编排藏在一段 prompt 里</td></tr>
+          <tr><td><code>/agentops/harness</code></td><td>Trace 列表；中间 tool call timeline；右侧 args/result/mock/replay 面板</td><td>tool contract、schema validation、sandbox、mock、golden trace、failure injection</td><td>从失败创建 replay、标记 golden、模拟 timeout/权限拒绝、导出回归用例</td><td>tool call trace、args hash、result schema、permission, fixture、test result</td><td>每个 tool/agent workflow 都能离线复现和回归</td></tr>
+          <tr><td><code>/agentops/streams</code></td><td>SSE 连接表；中间事件时间线；右侧 lag、cursor、resume 和协议版本</td><td>heartbeat、event id、Last-Event-ID、resume cursor、backpressure、retry、protocol version</td><td>过滤 project/run、模拟断线、恢复连接、查看丢包/重复事件、导出流事件</td><td>StreamEvent、connection metrics、client lag、event buffer、reducer result</td><td>流式事件不是只看能连接，而是能验证稳定性和恢复能力</td></tr>
+        </tbody>
+      </table>
+      <h3>移动、同伴与桌面授权</h3>
+      <table>
+        <thead><tr><th>页面</th><th>首屏布局</th><th>核心组件</th><th>关键交互</th><th>数据/状态</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td><code>/settings/companion</code></td><td>左侧配对状态；中间 QR/一次性 code；右侧设备列表和安全提示</td><td>Companion toggle、QR、pairing code、device table、revoke、LAN/Tailscale 提示</td><td>生成 code、刷新 QR、吊销设备、复制连接、查看最近活动</td><td>mobile token、device id、pairing session、last seen、permission scope</td><td>桌面端无需改配置文件即可完成手机配对准备</td></tr>
+          <tr><td><code>apps/mobile</code> Dashboard</td><td>顶部项目状态；中间任务卡；底部消息/审批/Artifact tabs</td><td>任务卡、run status、approval card、ask_user、artifact preview、send message</td><td>扫码配对、审批、驳回、发消息、终止 run、查看 artifact、断线重连</td><td>TanStack Query cache、SSE events、mobile-safe APIs、offline/error states</td><td>手机能做远程观察和关键决策，但不运行本地工具或 LLM runtime</td></tr>
+          <tr><td><code>/settings/automation</code></td><td>顶部当前授权级别；中间 L0-L4 权限矩阵；右侧白名单和审计</td><td>权限级别、app allowlist、danger actions、recording/log、pause key、break-glass</td><td>设置级别、批准临时提升、暂停自动化、查看审计、撤销权限</td><td>automation policy、desktop action log、approval event、risk category</td><td>任何电脑操作都有可见授权边界，高风险动作不能静默执行</td></tr>
+        </tbody>
+      </table>
+      <h3>UI 验收门槛</h3>
+      <table>
+        <thead><tr><th>门槛</th><th>必须满足</th><th>验证方式</th></tr></thead>
+        <tbody>
+          <tr><td>可打开</td><td>每个路由有页面骨架、标题、主要区域、空态和错误态</td><td>Playwright 或本地浏览器逐页打开</td></tr>
+          <tr><td>可操作</td><td>主要按钮、筛选、抽屉、Tabs、Dialog、状态切换可点击</td><td>mock 数据交互验证</td></tr>
+          <tr><td>可解释</td><td>涉及 agent/tool/skill/runner 的页面必须显示选择原因、风险和来源</td><td>检查页面是否有 reason/source/risk 字段</td></tr>
+          <tr><td>可恢复</td><td>涉及 run、graph、SSE、context 的页面必须显示 checkpoint、cursor 或 replay 入口</td><td>用 mock failure/reconnect/replay 场景验证</td></tr>
+          <tr><td>可移交</td><td>涉及多 agent 的页面必须能导出或查看 handoff/state delta</td><td>检查 handoff packet 完整性</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>九、逐步执行手册</h2>
+      <div class="note warn">
+        每个阶段按固定顺序推进：UI 草图/页面骨架 -> OpenSpec/类型契约 -> API/服务 -> 持久化 -> 真实数据接入 -> 测试验证 -> 更新本 HTML 状态。新增依赖必须先列成熟开源方案和取舍，不能从零手写通用逻辑。
+      </div>
+      <table style="margin-top:14px">
+        <thead><tr><th>阶段</th><th>每一步做什么</th><th>怎么做</th><th>验证方式</th></tr></thead>
+        <tbody>
+          <tr><td>P0</td><td>1. 建 OpenSpec change；2. 建页面路由清单；3. 冻结范围；4. 更新 HTML</td><td>创建 <code>openspec/changes/add-agent-task-control-plane</code>，写 proposal/design/tasks/spec；页面清单先按本表落位，不写业务实现</td><td><code>openspec validate</code> 或人工检查 change 文件齐全；HTML 标记 P0 进度</td></tr>
+          <tr><td>P1</td><td>1. 先做任务卡 UI；2. 定义 ProjectTask 状态机；3. 接 task API；4. 绑定 run/workspace/conversation</td><td>先在 <code>/projects/[id]/tasks</code> 用 mock 数据实现 Kanban 和详情抽屉，再接 <code>src/app/api/projects/**</code> 与 service</td><td>Playwright 打开任务页；单测覆盖状态迁移；任务能从 backlog 进入 executing/review</td></tr>
+          <tr><td>P2</td><td>1. 做任务详情的 Plan/Execute/Review tabs；2. 定义 plan/log/review/evidence DTO；3. 接执行日志；4. 接 review 操作</td><td>复用现有 message parts / run / artifact 数据，不另建平行 agent runtime；review action 写入结构化记录</td><td>一个任务详情能展示计划、日志、diff、测试证据；批准/驳回后状态正确</td></tr>
+          <tr><td>P3</td><td>1. 先做 Agent 创建器 UI；2. 做能力缺口页面；3. 接女娲生成 draft agent；4. 做适配度评分；5. 人工确认后入队</td><td>生成内容先保存为 draft，不直接执行；复用 <code>docs/nuwa-skill-integration.md</code> 中 perspective skill 结构和 FIDELITY 思路</td><td>创建 agent 流程能生成职责、边界、skills、tools、评分；低分候选不能执行</td></tr>
+          <tr><td>P4</td><td>1. 先做工具工坊 UI；2. 定义 tool manifest；3. 生成 sandbox；4. 写测试门禁；5. 注册工具</td><td>复用 zod/schema、MCP SDK、现有 tool governance；工具必须先 dry-run，再启用给 agent</td><td>工具 manifest 完整；权限测试通过；失败工具不能安装</td></tr>
+          <tr><td>P5</td><td>1. 做记忆浏览/来源 UI；2. 定义记忆对象；3. Markdown+SQLite 双写；4. 做检索和清理</td><td>不要先上黑盒向量库；先保证每条记忆有 source、timestamp、scope、confidence</td><td>用户能查看、搜索、删除、导出记忆；回答能引用来源</td></tr>
+          <tr><td>P6</td><td>1. 做 Runner 管理页；2. 抽象 local runner；3. 接容量/健康/队列；4. 预留 remote 接口</td><td>先实现本机多 runner，不做 Kubernetes/gRPC/mTLS 全套；远程只留接口和状态模型</td><td>多个任务可排队；runner 下线后 lease 释放；终端流可回放</td></tr>
+          <tr><td>P7</td><td>1. 做授权页面；2. 实现 L0 观察；3. 实现 L1 指导；4. L2+ 逐步 gated；5. 全程审计</td><td>优先复用现有 computer-use 能力和 OS 自动化库；默认禁止付款、删除、发信、权限设置等高风险动作</td><td>每个操作有授权、日志、可中止；高风险动作无授权不能执行</td></tr>
+          <tr><td>P8</td><td>1. 做桌面配对页；2. 移动端接 TanStack Query；3. 接 QR 扫描；4. 强化 SSE；5. 接任务卡移动视图</td><td>继续复用 Capacitor；新增依赖优先 TanStack Query、@capacitor/barcode-scanner、qrcode、fetch-event-source、Preferences/secure storage</td><td>手机扫码配对成功；移动端可看任务、审批、发消息、预览 Artifact；断线重连可测</td></tr>
+          <tr><td>P9</td><td>1. 先做 Autopilot 页面；2. 定义失败分类；3. 接日志/测试证据；4. 做策略选择；5. 小步修复和回滚</td><td>用 XState 表达自愈状态机；复用 BullMQ retry/backoff/stalled；所有 patch 走 dry-run、权限、验证</td><td>超时、测试失败、stalled runner 可被分类；低风险修复能自动验证，高风险进入人工队列</td></tr>
+          <tr><td>P10</td><td>1. 先做 skill 匹配 UI；2. 建 skill/tool/agent embedding 索引；3. 做权限过滤；4. 做 rerank；5. 接注入预览</td><td>SQLite FTS + embeddings/LanceDB 混合；匹配分 = 语义相似 + 能力标签 + 风险权限 + 历史成功率</td><td>输入任务后能解释推荐了哪些 skill/agent/tool，以及为什么没有推荐某些候选</td></tr>
+          <tr><td>P11</td><td>1. 定义 Capability Card；2. 做请求标准化；3. 候选召回 3-8 个；4. 精排和条件校验；5. 参数生成与策略审批分离；6. Route Trace 和 token 指标</td><td>把 Skill/Plugin/Tool/Function 固定分层；使用 Progressive Capability Disclosure；只向模型暴露当前候选能力和当前步骤 schema</td><td>Top-3 召回、Top-1 准确率、Wrong-Layer Rate、参数校验通过率、Prompt Cache 命中率都有可观测数据</td></tr>
+          <tr><td>P12</td><td>1. 定义四层上下文；2. 建 Event Store 和 Canonical State；3. 建 Checkpoint/Compaction；4. 建 Artifact Registry 血缘；5. 建 Handoff Packet；6. 做完整性校验和重放</td><td>压缩 L3 运行上下文，不删除 L0 原始事实；摘要必须有来源、版本和校验；未完成事项和硬约束永远高优先级</td><td>仅用 Event Store + Checkpoint + Artifact Registry + Handoff 能恢复当前项目状态</td></tr>
+          <tr><td>P13</td><td>1. 收集候选工作流；2. 生成紧凑 shortlist；3. 判定 Skill/Subagent/Automation/Skip；4. 只创建高置信缺口；5. 记录跳过和待补证据项</td><td>以重复次数、复发成本、输入稳定性、流程可重复性、清晰停止条件、收益和覆盖情况为门槛</td><td>不会创建 speculative、重叠或过宽资产；每个创建项都有来源、验证方式和停止条件</td></tr>
+          <tr><td>P14</td><td>1. 做图编排 UI；2. 定义 Planner/Executor/Tool Router/State Machine/HITL 节点；3. 做 harness replay；4. 硬化 SSE；5. 建 graph + stream eval</td><td>借鉴 LangGraph 的 state/nodes/edges/checkpoint/human-in-the-loop 思路，但先落 AgentHub 自己的显式状态图和事件协议，不直接替换 AgentRunner</td><td>复杂任务能从 ReAct loop 升级为可审查、可暂停、可恢复、可回放的工作流</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P0 · 路线图与 OpenSpec 边界</h2><span class="pill status-planned">PLANNED</span></div>
+        <div class="subtle">建议周期：0.5-1 天 · 风险：低</div>
+      </div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>建立 <code>add-agent-task-control-plane</code> OpenSpec change</td><td>架构</td><td>proposal/design/tasks/spec</td><td>范围明确，不包含远程 runner 和完全电脑接管</td></tr>
+          <tr><td>把参考项目映射为 AgentHub 内部能力层</td><td>产品+架构</td><td>能力映射表</td><td>每个外部项目只对应“可借鉴机制”，不作为直接依赖</td></tr>
+          <tr><td>定义 P0-P14 状态更新协议</td><td>工程</td><td>本 HTML 路线图</td><td>每阶段完成后更新 HTML</td></tr>
+        </tbody>
+      </table>
+      <h3>退出标准</h3>
+      <ul><li>OpenSpec change 创建完成。</li><li>路线图 HTML 更新为 P0 DONE。</li><li>下一阶段 P1 的 schema/UI 边界明确。</li></ul>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P1 · 任务卡 + Agent 执行控制台</h2><span class="pill status-ready">DONE</span></div>
+        <div class="subtle">建议周期：2-4 天 · 风险：中</div>
+      </div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>扩展 ProjectTask 状态机</td><td>后端</td><td><code>backlog/planned/executing/blocked/review/accepted/rejected/merged</code></td><td>状态迁移可测试，非法迁移被拒绝</td></tr>
+          <tr><td>任务卡绑定 conversation、workspace、agentRun</td><td>后端</td><td>DB 字段/API</td><td>一张卡能追踪一次 agent 执行</td></tr>
+          <tr><td>新增任务卡 UI</td><td>前端</td><td><code>/projects/**</code> 控制台</td><td>用户可创建、排序、启动、暂停、进入 review</td></tr>
+          <tr><td>显示实时进度</td><td>前端+SSE</td><td>run 状态投影</td><td>agent 执行中卡片实时更新</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P2 · Plan / Execute / Review 协议化</h2><span class="pill status-planned">PLANNED</span></div>
+        <div class="subtle">建议周期：3-5 天 · 风险：中</div>
+      </div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>新增结构化 plan</td><td>后端</td><td><code>task_plan</code></td><td>计划包含目标、步骤、验收、风险</td></tr>
+          <tr><td>执行日志归档</td><td>后端</td><td><code>execution_log</code></td><td>终端、工具、文件变更可追溯</td></tr>
+          <tr><td>Review 结果结构化</td><td>后端+前端</td><td><code>review_result</code></td><td>可接受、驳回、要求补证据</td></tr>
+          <tr><td>验证证据绑定</td><td>工程</td><td><code>validation_evidence</code></td><td>每项验收标准有命令或人工证据</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P3 · 女娲 Agent Creator</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：4-7 天 · 风险：中高</div>
+      </div>
+      <div class="note">结论：要加入，但不能作为无约束自动造人。女娲应生成“候选 agent”，经过用户确认、权限绑定、能力测试后进入队列。</div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>Agent 创建向导</td><td>产品+前端</td><td>职责访谈、目标、边界、工具需求表单</td><td>用户创建 agent 时得到清晰推荐，不只是空白表单</td></tr>
+          <tr><td>缺口检测</td><td>后端</td><td>任务需求 vs agent 能力匹配器</td><td>队列无合适 agent 时能解释缺什么能力</td></tr>
+          <tr><td>候选 agent 生成</td><td>后端</td><td>persona、system prompt、skills、tools、权限、退出边界</td><td>生成结果默认 draft，不会自动执行</td></tr>
+          <tr><td>适配度评分</td><td>质量</td><td>Nuwa-style fidelity/fit score</td><td>低于阈值禁止进入执行队列</td></tr>
+          <tr><td>导入女娲 perspective skill</td><td>后端</td><td>解析 <code>SKILL.md/FIDELITY.md/references</code></td><td>能加载现有 perspective skill 并显示来源</td></tr>
+        </tbody>
+      </table>
+      <h3>女娲触发规则</h3>
+      <ul>
+        <li>用户手动创建 agent 时触发：作为默认向导。</li>
+        <li>任务队列匹配失败时触发：生成候选 agent，但必须人工批准。</li>
+        <li>已有 agent 能力不足时触发：建议补 skill 或工具，不直接替换 agent。</li>
+      </ul>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P4 · 鲁班 Toolsmith</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：5-8 天 · 风险：高</div>
+      </div>
+      <div class="note">结论：鲁班应该作为“工具生成与治理流水线”，不是让 agent 随手写脚本并立即执行。</div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>工具需求分析器</td><td>后端</td><td>输入/输出/权限/风险/依赖分析</td><td>能判断是 MCP、CLI、API connector 还是本地脚本</td></tr>
+          <tr><td>工具 manifest</td><td>后端</td><td><code>tool.json</code> / schema / permission policy</td><td>每个工具有可审计元数据</td></tr>
+          <tr><td>工具生成 sandbox</td><td>安全</td><td>隔离目录、依赖锁定、测试入口</td><td>生成工具不能越过 workspace 边界</td></tr>
+          <tr><td>工具测试门禁</td><td>质量</td><td>单元测试、dry-run、权限测试</td><td>门禁失败不得安装</td></tr>
+          <tr><td>工具商店/注册表</td><td>前端+后端</td><td>安装、启用、禁用、回滚</td><td>agent 使用前必须明确授权</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P5 · Project Memory Graph</h2><span class="pill status-planned">PLANNED</span></div>
+        <div class="subtle">建议周期：5-10 天 · 风险：中</div>
+      </div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>Project 自动建图</td><td>后端</td><td>创建 Project 时自动创建 <code>Project Memory Graph</code></td><td>每个 Project 都有独立 graph id、scope、owner、created_at</td></tr>
+          <tr><td>记忆继承模型</td><td>架构</td><td>Global Memory -> Project Memory 的只读继承规则</td><td>项目可继承用户偏好、平台规则、通用工具经验，但不能把其他项目事实当成本项目事实</td></tr>
+          <tr><td>项目事实隔离</td><td>后端</td><td>project_id / graph_id 强制过滤，跨项目引用必须显式 provenance</td><td>查询 A 项目不会返回 B 项目的决策、任务、文件和交付物，除非用户授权引用</td></tr>
+          <tr><td>记忆对象模型</td><td>架构</td><td>Goal、Decision、Constraint、Task、Agent、Run、File、Artifact、Evidence、Issue、Handoff</td><td>所有节点和边都有来源、更新时间、可信度和作用域</td></tr>
+          <tr><td>Markdown + SQLite 双层存储</td><td>后端</td><td>人类可读事实 + 查询索引</td><td>可 diff、可导出、可清理，向量索引只做检索加速</td></tr>
+          <tr><td>Obsidian/Git 兼容导出</td><td>集成</td><td>每个 Project 一个 vault-style memory bundle</td><td>项目记忆可备份、回滚、迁移，且不会混入其他项目事实</td></tr>
+        </tbody>
+      </table>
+      <h3>记忆隔离规则</h3>
+      <ul>
+        <li>Global Memory 只保存用户偏好、平台规则、通用工具经验和跨项目可复用模式。</li>
+        <li>Project Memory 保存项目目标、约束、决策、任务、文件、交付物、Agent 运行、验证证据和风险。</li>
+        <li>Conversation / Run Memory 只保存短期上下文、临时计划、局部 handoff 和执行状态。</li>
+        <li>跨项目复用必须显示来源、置信度和授权状态，不能静默污染当前项目事实。</li>
+      </ul>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P6 · Runner Fleet 与隔离执行</h2><span class="pill status-risk">DEFER</span></div>
+        <div class="subtle">建议周期：10-20 天 · 风险：高</div>
+      </div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>抽象 Runner</td><td>后端</td><td>local process、worktree、health、capacity</td><td>多个任务可排队执行</td></tr>
+          <tr><td>终端流标准化</td><td>后端+前端</td><td>实时 terminal stream</td><td>UI 能回放执行输出</td></tr>
+          <tr><td>远程 runner 预留</td><td>架构</td><td>接口，不实现企业 mesh</td><td>不引入 Kubernetes/gRPC/mTLS 全套</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P7 · 受控桌面自动化</h2><span class="pill status-risk">LATER</span></div>
+        <div class="subtle">建议周期：15-30 天 · 风险：很高</div>
+      </div>
+      <div class="note danger">不要做默认“完全接管电脑”。这会带来误点击、隐私泄露、付款/删除/发信等高风险。正确做法是权限分级、范围限定、用户可中止、全程审计。</div>
+      <table>
+        <thead><tr><th>等级</th><th>能力</th><th>默认状态</th><th>风险控制</th></tr></thead>
+        <tbody>
+          <tr><td>L0</td><td>屏幕观察、窗口识别、截图分析</td><td>可默认开启</td><td>敏感窗口遮罩、截图不外传</td></tr>
+          <tr><td>L1</td><td>生成操作步骤，用户手动执行</td><td>可默认开启</td><td>无直接控制</td></tr>
+          <tr><td>L2</td><td>限定窗口内点击/输入</td><td>逐次确认</td><td>只允许白名单 app 和明确区域</td></tr>
+          <tr><td>L3</td><td>连续自动操作</td><td>默认关闭</td><td>任务白名单、暂停键、录像/日志</td></tr>
+          <tr><td>L4</td><td>高权限接管</td><td>禁止默认开放</td><td>短时 token、break-glass、审计导出</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P8 · 同伴模式产品化升级</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：4-8 天 · 风险：中</div>
+      </div>
+      <div class="note">P8 不重写移动端，也不从零做网络/缓存/扫码。基线是继续使用当前 Capacitor App 和 mobile API，补齐配对、缓存、实时流、任务卡联动和安全存储。</div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>QR 配对与设备会话</td><td>后端+前端</td><td>一次性 pairing code、QR、device session、revoke</td><td>手机扫码后可连接桌面，桌面可吊销设备</td></tr>
+          <tr><td>TanStack Query 接入</td><td>移动端</td><td>snapshot/detail/approval/message mutations</td><td>加载、错误、重试、刷新状态统一，不再散落手写</td></tr>
+          <tr><td>移动事件流强化</td><td>移动端+后端</td><td>fetch-event-source 或兼容 adapter</td><td>Authorization header、重连、AbortSignal、后台恢复可测</td></tr>
+          <tr><td>任务卡移动视图</td><td>前端</td><td>mobile dashboard 显示 task plan、run、review、pending action</td><td>手机能完成远程观察、审批、补充意见和中止</td></tr>
+          <tr><td>Artifact 安全预览强化</td><td>安全+前端</td><td>移动端 sandbox preview policy</td><td>web artifact 可看但不能越权访问桌面 API</td></tr>
+          <tr><td>Token 存储分层</td><td>安全</td><td>P0 Preferences，P1 secure storage 评估 ADR</td><td>新增安全存储依赖前有维护度/平台兼容评估</td></tr>
+        </tbody>
+      </table>
+      <h3>退出标准</h3>
+      <ul>
+        <li>手机同伴端能通过 QR 配对连接桌面 AgentHub。</li>
+        <li>能查看项目任务卡、会话、运行状态、审批和 Artifact 预览。</li>
+        <li>移动端不运行 SQLite、LLM SDK、bash、fs 工具，仍只作为远程控制客户端。</li>
+        <li>新增依赖均来自成熟开源/npm，并在 OpenSpec/ADR 中记录理由和边界。</li>
+      </ul>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P9 · Autopilot 自愈闭环</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：6-10 天 · 风险：高</div>
+      </div>
+      <div class="note warn">Autopilot 不是让系统无限自动改代码。它是有状态、有权限、有回滚的恢复流水线：只自动处理可分类、可验证、低/中风险的问题，高风险一律升级人工。</div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>Autopilot 控制台 UI</td><td>前端</td><td><code>/autopilot</code> 页面：失败队列、诊断、策略、修复记录</td><td>用户能看到每个失败项的来源、分类和下一步动作</td></tr>
+          <tr><td>失败分类器</td><td>后端</td><td>timeout、stalled、test-failure、typecheck、lint、network、permission、unknown</td><td>常见失败能稳定分类，unknown 不自动修</td></tr>
+          <tr><td>自愈状态机</td><td>后端</td><td>XState 或等价状态机：detect -> classify -> plan -> dry-run -> apply -> verify -> close/escalate</td><td>状态迁移可测试，不能跳过 dry-run/verify</td></tr>
+          <tr><td>修复策略库</td><td>工程</td><td>retry、restart runner、release lease、rerun test、small patch、rollback、ask human</td><td>每个策略有适用条件和风险等级</td></tr>
+          <tr><td>验证与回滚</td><td>质量</td><td>验证命令、patch diff、rollback action、审计日志</td><td>自愈失败能恢复到执行前状态或明确阻塞</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P10 · 语义 Skill 匹配</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：5-9 天 · 风险：中高</div>
+      </div>
+      <div class="note">语义匹配要服务于“选对 agent/skill/tool”，不能只做向量搜索。最终推荐必须能解释：为什么匹配、需要什么权限、历史成功率如何、是否需要用户确认。</div>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>Skill 匹配页面</td><td>前端</td><td><code>/skills/match</code>：任务输入、候选、分数、权限、注入预览</td><td>用户能批准/拒绝推荐结果</td></tr>
+          <tr><td>索引模型</td><td>后端</td><td>skill/tool/agent 的 text、tags、capabilities、risk、source、version、success stats</td><td>索引可重建，数据来源可追溯</td></tr>
+          <tr><td>混合检索</td><td>后端</td><td>SQLite FTS + embedding/LanceDB 可选向量索引</td><td>关键词和语义相近任务都能召回候选</td></tr>
+          <tr><td>Rerank 和过滤</td><td>后端</td><td>语义相似度、能力标签、权限、风险、历史成功率、项目约束综合评分</td><td>高风险/无权限候选不会被自动注入</td></tr>
+          <tr><td>运行时注入</td><td>后端</td><td>低风险自动注入，高风险人工确认，所有注入写审计</td><td>AgentRunner 收到的 skill 注入可追溯、可撤销</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P11 · 能力路由与 Token 效率</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：6-10 天 · 风险：中高</div>
+      </div>
+      <div class="note">命中率优化的核心不是换更强模型，而是把“用户请求 -> 模型直接从全部工具中选”改造成“请求标准化 -> 候选召回 -> 精排 -> 条件校验 -> 策略审批 -> 执行 -> 结果反馈”。</div>
+      <h3>能力分层</h3>
+      <table>
+        <thead><tr><th>层级</th><th>职责</th><th>调用规则</th><th>例子</th></tr></thead>
+        <tbody>
+          <tr><td>Skill</td><td>完整任务流程、步骤编排、质量标准</td><td>默认优先选择 Skill</td><td><code>validate-cosmetics-test-report</code></td></tr>
+          <tr><td>Plugin</td><td>业务系统或能力集合</td><td>由 Skill 或路由器选择</td><td><code>spreadsheet-analysis</code>、<code>pdf-analysis</code></td></tr>
+          <tr><td>Tool</td><td>原子操作</td><td>简单任务或 Skill 步骤内调用</td><td><code>files.read</code>、<code>pdf.screenshot</code></td></tr>
+          <tr><td>Function</td><td>具体 API/SDK 调用</td><td>Tool 内部实现，不直接暴露给模型</td><td><code>read_range()</code>、<code>render_page()</code></td></tr>
+        </tbody>
+      </table>
+      <h3>Capability Card 必填字段</h3>
+      <table>
+        <thead><tr><th>字段组</th><th>必填字段</th><th>目的</th></tr></thead>
+        <tbody>
+          <tr><td>身份</td><td><code>capability_id</code>、<code>display_name</code>、<code>layer</code>、<code>domain</code></td><td>稳定排序、缓存、路由和审计</td></tr>
+          <tr><td>意图</td><td><code>intents</code>、<code>negative_intents</code>、<code>examples</code>、<code>counterexamples</code></td><td>明确什么时候用、什么时候不用</td></tr>
+          <tr><td>输入</td><td><code>required_inputs</code>、<code>optional_inputs</code>、<code>preconditions</code></td><td>路由前判断是否可执行或需要补输入</td></tr>
+          <tr><td>执行</td><td><code>required_tools</code>、<code>output_schema</code>、<code>fallbacks</code></td><td>把任务完成链路绑定到能力，而不是只绑定原子工具</td></tr>
+          <tr><td>治理</td><td><code>risk_level</code>、<code>estimated_cost</code>、<code>estimated_latency</code>、<code>trust</code></td><td>在调用前做策略、成本和权限判断</td></tr>
+        </tbody>
+      </table>
+      <h3>路由流水线</h3>
+      <table class="checklist">
+        <thead><tr><th>步骤</th><th>做什么</th><th>怎么做</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>请求标准化</td><td>把自然语言转为内部任务表示</td><td>识别 action、object、desired_output、available_inputs、missing_inputs、是否需要拆分</td><td>代词和模糊表达被消解，缺失输入明确</td></tr>
+          <tr><td>候选召回</td><td>从全部能力中召回 3-8 个候选</td><td>BM25/SQLite FTS + embedding 召回，合并去重</td><td>Top-3 召回率达到初期目标</td></tr>
+          <tr><td>精排</td><td>给候选打分和排序</td><td>语义相似、意图匹配、输入完整、前置条件、历史成功、偏好、成本、风险综合评分</td><td>Route Trace 能展示每项得分</td></tr>
+          <tr><td>条件校验</td><td>过滤不可用能力</td><td>检查插件授权、文件是否存在、workspace、工具健康、权限、feature flag、租户策略</td><td>不可用能力标记为 <code>REQUIRES_AUTH</code> / <code>REQUIRES_INPUT</code> / <code>BLOCKED_BY_POLICY</code></td></tr>
+          <tr><td>参数生成</td><td>选择 capability 后再生成参数</td><td>先 <code>capability_id</code>，再 required inputs，再 tool arguments，再 JSON Schema 校验和自动修复</td><td>参数首次校验通过率可观测</td></tr>
+          <tr><td>策略审批</td><td>执行前做风险和权限 gate</td><td>Policy Engine、Trust Metadata、Cost Guard 前置到路由阶段</td><td>高风险能力不会绕过审批</td></tr>
+          <tr><td>执行与反馈</td><td>执行能力并记录结果</td><td>结构化失败类型：ROUTING_MISS、MISSING_INPUT、INVALID_ARGUMENT、PERMISSION_DENIED、TOOL_UNAVAILABLE、EMPTY_RESULT、LOW_CONFIDENCE_RESULT、EXECUTION_ERROR</td><td>失败按 fallback 链处理，不重新自由选择全部工具</td></tr>
+        </tbody>
+      </table>
+      <h3>Progressive Capability Disclosure</h3>
+      <table>
+        <thead><tr><th>时机</th><th>注入内容</th><th>禁止</th></tr></thead>
+        <tbody>
+          <tr><td>始终注入</td><td>稳定系统前缀、平台规则、当前请求、最小运行上下文</td><td>不要注入全部 skill 和工具定义</td></tr>
+          <tr><td>路由后</td><td>3-8 个候选 Capability Card</td><td>不要把无关工具暴露给模型</td></tr>
+          <tr><td>选中 Skill 后</td><td>完整 Skill 执行说明和质量标准</td><td>不要在未选中前塞长篇 SKILL.md</td></tr>
+          <tr><td>执行步骤时</td><td>当前步骤需要的 Tool Schema</td><td>不要把全部插件 schema 放进 prompt</td></tr>
+        </tbody>
+      </table>
+      <h3>指标目标</h3>
+      <table>
+        <thead><tr><th>指标</th><th>初期目标</th><th>成熟目标</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>Top-1 Route Accuracy</td><td>≥75%</td><td>≥88%</td><td>首选能力是否正确</td></tr>
+          <tr><td>Top-3 Recall</td><td>≥90%</td><td>≥97%</td><td>正确能力是否在前三候选</td></tr>
+          <tr><td>Argument Validation Pass Rate</td><td>≥90%</td><td>≥98%</td><td>参数首次 Schema 校验通过率</td></tr>
+          <tr><td>Task Completion Rate</td><td>≥75%</td><td>≥90%</td><td>工具成功不等于任务完成</td></tr>
+          <tr><td>Wrong-Layer Rate</td><td>≤15%</td><td>≤5%</td><td>应该调用 Skill 却调用底层 Tool 的比例</td></tr>
+          <tr><td>Duplicate Context Ratio</td><td>≤20%</td><td>≤5%</td><td>重复上下文 token 占比</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P12 · 上下文保全与项目记忆完整性</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：8-14 天 · 风险：高</div>
+      </div>
+      <div class="note danger">硬原则：不能通过“总结后删除原文”保证上下文不丢失。AgentHub 应永久保留原始事实、文件和交付物；只压缩每次发送给模型的运行上下文。</div>
+      <h3>当前项目基础</h3>
+      <table>
+        <thead><tr><th>已有基础</th><th>证据</th><th>P12 如何复用</th></tr></thead>
+        <tbody>
+          <tr><td>Conversation context</td><td><code>specs/13-conversation-context.md</code></td><td>升级为 Context Assembly Service，不再只做最近消息和 pin</td></tr>
+          <tr><td>Artifact 版本链和 provenance</td><td><code>specs/04-artifacts.md</code>、artifact provenance / release manifest</td><td>扩展成 Artifact Registry：版本、哈希、血缘、验收证据</td></tr>
+          <tr><td>Orchestrator handoff / task evidence</td><td><code>specs/06-orchestrator-flow.md</code>、task result/report 机制</td><td>标准化 Agent Handoff Packet 和 State Delta</td></tr>
+          <tr><td>Project memory</td><td><code>project-memory-service</code>、<code>src/server/v8/memory</code></td><td>作为每个 Project 自动创建独立 Memory Graph 的现有起点；项目事实默认隔离，只继承全局记忆</td></tr>
+          <tr><td>Project recovery</td><td><code>/api/projects/[id]/recovery</code></td><td>扩展为 Context Replay Service 和恢复演练入口</td></tr>
+        </tbody>
+      </table>
+      <h3>四层上下文架构</h3>
+      <table>
+        <thead><tr><th>层</th><th>内容</th><th>处理规则</th><th>是否可丢弃</th></tr></thead>
+        <tbody>
+          <tr><td>L0 事实源层</td><td>原始消息、工具调用、事件、文件、交付物、审计记录</td><td>append-only，不压缩、不覆盖、可追溯</td><td>否</td></tr>
+          <tr><td>L1 规范状态层</td><td>目标、决策、约束、任务、状态、负责人、文件索引</td><td>结构化存储，由事件物化</td><td>否</td></tr>
+          <tr><td>L2 压缩记忆层</td><td>阶段摘要、主题摘要、Agent 工作摘要、文件摘要</td><td>可重新生成，必须带来源和版本</td><td>可重建</td></tr>
+          <tr><td>L3 运行上下文层</td><td>当前模型调用真正需要看到的内容</td><td>动态组装，按任务裁剪</td><td>是</td></tr>
+        </tbody>
+      </table>
+      <h3>绝不能只保留摘要的内容</h3>
+      <table>
+        <thead><tr><th>类型</th><th>必须保留</th><th>原因</th></tr></thead>
+        <tbody>
+          <tr><td>目标/决策/约束</td><td>原始目标、修改、确认版本、理由、决策人、时间、替代方案</td><td>摘要容易丢掉边界和责任</td></tr>
+          <tr><td>数字/ID/状态</td><td>金额、日期、版本、P 值、commit、tag、branch、artifact ID、task ID、状态事件</td><td>不能模糊为“大致通过”</td></tr>
+          <tr><td>文件/交付物</td><td>原文件、版本、哈希、来源、生成者、验收证据、血缘</td><td>交付物必须可恢复和审计</td></tr>
+          <tr><td>未完成事项</td><td>blocker、风险、待确认、失败、partial、pending approval</td><td>未关闭循环必须高优先级保留</td></tr>
+          <tr><td>Agent 责任</td><td>哪个 Agent 做了什么、输出什么、是否完成、交接包</td><td>多 Agent 不能维护各自事实版本</td></tr>
+        </tbody>
+      </table>
+      <h3>服务模块</h3>
+      <table class="checklist">
+        <thead><tr><th>模块</th><th>职责</th><th>先做页面</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>Context Event Store</td><td>不可变项目事件日志</td><td><code>/context/checkpoints</code></td><td>每次压缩有冻结事件游标</td></tr>
+          <tr><td>Canonical State Service</td><td>维护项目、任务、决策、约束、Agent、文件和交付物权威状态</td><td><code>/memory/graph</code></td><td>状态是事件日志物化视图，不被 Agent 直接覆盖</td></tr>
+          <tr><td>Context Compaction Service</td><td>提取原子事实、分类 KEEP/STRUCTURE/SUMMARIZE/DROP_FROM_RUNTIME、生成 checkpoint</td><td><code>/context/checkpoints</code></td><td>摘要都有来源、版本和完整性结果</td></tr>
+          <tr><td>Context Assembly Service</td><td>按当前任务动态组装 L3 运行上下文</td><td><code>/agentops/tokens</code></td><td>能解释每个上下文块为什么进入 prompt</td></tr>
+          <tr><td>Artifact Registry</td><td>文件和交付物版本、哈希、血缘、验收管理</td><td><code>/artifacts/registry</code></td><td>交付物可追到任务、run、工具结果和验证证据</td></tr>
+          <tr><td>Agent Handoff Service</td><td>生成和校验 Agent 交接包</td><td><code>/agentops/handoffs</code></td><td>下一 Agent 只靠 handoff + 必要证据可接手</td></tr>
+          <tr><td>Context Integrity Validator</td><td>实体覆盖、开放循环、状态一致、来源可达校验</td><td><code>/context/checkpoints</code></td><td>关键 ID/数字/blocker 丢失时压缩失败</td></tr>
+          <tr><td>Context Replay Service</td><td>从 Event Log + Checkpoint + Artifact Registry 重建状态</td><td><code>/context/replay</code></td><td>定期恢复演练通过</td></tr>
+        </tbody>
+      </table>
+      <h3>压缩触发与校验</h3>
+      <table>
+        <thead><tr><th>类别</th><th>规则</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>Token 阈值</td><td>55%-65% 清理重复；65%-75% 增量摘要；75%-85% 强制 checkpoint；85%+ 紧急压缩</td><td>每次触发有记录和结果</td></tr>
+          <tr><td>生命周期</td><td>阶段完成、Agent 交接、重要决策、交付物产生、审批完成、合并/发布/回滚</td><td>关键事件后自动产生 checkpoint</td></tr>
+          <tr><td>必填字段</td><td>目标、阶段、未完成任务、blocker、硬约束、最新决策、相关文件、负责人和状态</td><td>缺字段则压缩失败</td></tr>
+          <tr><td>实体覆盖</td><td>task/artifact/decision/run/file/commit/version/date/number 不得消失</td><td>压缩前后实体 diff 可查看</td></tr>
+          <tr><td>开放循环</td><td>TODO、BLOCKED、PENDING_APPROVAL、NEEDS_REVIEW、FAILED、PARTIAL 必须保留</td><td>未关闭事项不能被摘要吞掉</td></tr>
+          <tr><td>来源可达</td><td>summary -> source event；artifact -> storage；decision -> evidence；handoff -> run</td><td>来源断链则 summary 不能成为权威状态</td></tr>
+        </tbody>
+      </table>
+      <h3>退出标准</h3>
+      <ul>
+        <li>即使清空 Agent 临时上下文和聊天运行窗口，仅依靠 Event Store、Checkpoint、Artifact Registry 和 Handoff 记录，也能恢复当前项目状态。</li>
+        <li>所有摘要都有来源、版本、事件范围和完整性校验结果。</li>
+        <li>原文件、交付物、数字、ID、状态变化和未完成事项不会因上下文压缩而丢失。</li>
+        <li>多 Agent 通过状态增量和 Handoff Packet 交接，不直接覆盖 Canonical State。</li>
+      </ul>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P13 · 候选沉淀治理</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：3-6 天 · 风险：中</div>
+      </div>
+      <div class="note">这条规则应该加入计划。它是防止 AgentHub 把一次性想法过度包装成 Skill、插件、工具或自动化的治理门槛。核心产物不是“尽量多创建”，而是“只创建高置信、缺失、窄而实用、易验证的资产”。</div>
+      <h3>创建门槛</h3>
+      <table>
+        <thead><tr><th>门槛</th><th>必须满足</th><th>不满足时</th></tr></thead>
+        <tbody>
+          <tr><td>重复性</td><td>至少出现两次，或明显会复发且重复成本高</td><td>Skip，等待更多证据</td></tr>
+          <tr><td>稳定性</td><td>输入稳定、流程可重复、输出或停止条件清晰</td><td>先写临时 runbook，不做 Skill/Automation</td></tr>
+          <tr><td>收益</td><td>能明显提升速度、质量、一致性或可靠性</td><td>Skip，避免维护负担</td></tr>
+          <tr><td>覆盖情况</td><td>现有 Skill、子 Agent、Automation、工具没有充分覆盖</td><td>Extend existing，而不是新建重叠资产</td></tr>
+          <tr><td>安全与证据</td><td>来源清楚、边界明确、验证方式可执行</td><td>敏感/模糊/证据不足则 Skip</td></tr>
+        </tbody>
+      </table>
+      <h3>形态选择</h3>
+      <table>
+        <thead><tr><th>推荐形态</th><th>适用条件</th><th>输出要求</th></tr></thead>
+        <tbody>
+          <tr><td>Skill</td><td>可复用 workflow / playbook，适合多步骤执行和质量标准</td><td><code>SKILL.md</code>、触发条件、输入、步骤、验证、停止条件</td></tr>
+          <tr><td>Custom subagent</td><td>边界清晰的 specialist role 或调查任务，适合委托</td><td>角色、范围、输入、禁止事项、输出格式、完成条件</td></tr>
+          <tr><td>Automation</td><td>定时/重复检查、报告、提醒、监控</td><td>schedule、触发条件、动作、通知、失败处理、停止规则</td></tr>
+          <tr><td>Extend existing</td><td>已有资产基本覆盖，只缺少小规则/案例/检查项</td><td>补充现有资产，记录变更原因</td></tr>
+          <tr><td>Skip</td><td>一次性、模糊、敏感、证据不足、收益低或已覆盖</td><td>记录跳过原因和需要什么证据</td></tr>
+        </tbody>
+      </table>
+      <h3>Shortlist 输出格式</h3>
+      <table>
+        <thead><tr><th>字段</th><th>说明</th><th>示例</th></tr></thead>
+        <tbody>
+          <tr><td>repeated workflow</td><td>重复出现的工作流或候选能力</td><td>AgentHub 路线图 HTML 每阶段完成后更新</td></tr>
+          <tr><td>supporting evidence and dates</td><td>证据、来源、日期</td><td>2026-07-19 多次要求更新同一 HTML 路线图</td></tr>
+          <tr><td>frequency / confidence</td><td>出现频率和置信度</td><td>3 次 / high</td></tr>
+          <tr><td>recommended form</td><td>Skill、subagent、automation、extend existing、skip</td><td>extend existing roadmap workflow</td></tr>
+          <tr><td>why worth / not worth</td><td>创建或跳过原因</td><td>流程稳定、输出清晰、能减少遗漏</td></tr>
+        </tbody>
+      </table>
+      <h3>页面与服务</h3>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>候选沉淀页面</td><td>前端</td><td><code>/agentops/packaging</code>：shortlist、证据、推荐形态、创建/跳过状态</td><td>用户能审查候选，不会自动创建资产</td></tr>
+          <tr><td>候选检测服务</td><td>后端</td><td>从 Event Store、Route Trace、Autopilot、Handoff、用户指令中收集候选</td><td>候选带来源事件和日期</td></tr>
+          <tr><td>覆盖度检查</td><td>后端</td><td>对比现有 skills、subagents、automations、tools、capabilities</td><td>已覆盖项推荐 extend existing 或 skip</td></tr>
+          <tr><td>资产创建器</td><td>后端</td><td>只为高置信缺口生成 narrow Skill / subagent / automation draft</td><td>生成后默认 draft，需用户批准</td></tr>
+          <tr><td>跳过与证据缺口记录</td><td>后端</td><td>skip reason、needed evidence、review date</td><td>未来证据足够时可重新评估</td></tr>
+        </tbody>
+      </table>
+      <h3>退出标准</h3>
+      <ul>
+        <li>系统能先输出 compact shortlist，再创建高置信缺失项。</li>
+        <li>不会创建 speculative、overlapping、overly broad 的 Skill / 子 Agent / Automation。</li>
+        <li>每个创建项都有来源、稳定输入、重复流程、清晰输出或停止条件。</li>
+        <li>最终报告必须包含 created / deliberately skipped / needs more evidence 三类结果。</li>
+      </ul>
+    </section>
+
+    <section class="card phase">
+      <div class="phase-head">
+        <div class="phase-title"><h2>P14 · 图编排、Harness 工程与 SSE 流协议硬化</h2><span class="pill status-ready">RECOMMENDED</span></div>
+        <div class="subtle">建议周期：10-18 天 · 风险：高</div>
+      </div>
+      <div class="note">结论：复杂任务不能只靠单个 ReAct Loop。AgentHub 应把 ReAct 保留为叶子执行模式，在上层引入 Planner、Executor、Tool Router、State Machine、Human-in-the-loop、Checkpoint、Replay 和 SSE 可恢复事件协议。</div>
+      <h3>当前项目基础</h3>
+      <table>
+        <thead><tr><th>已有基础</th><th>证据</th><th>P14 如何复用</th></tr></thead>
+        <tbody>
+          <tr><td>StreamEvent / SSE 协议</td><td><code>specs/02-stream-events.md</code>、<code>src/app/api/stream/route.ts</code>、<code>src/app/api/projects/[id]/events/stream/route.ts</code></td><td>升级为带 event id、resume cursor、lag、retry、protocol version 的流协议</td></tr>
+          <tr><td>Orchestrator Plan Review</td><td><code>specs/17-orchestrator-plan-review.md</code></td><td>作为 Planner -> Human Gate -> Dispatch 的现有入口</td></tr>
+          <tr><td>Task Contract / Handoff</td><td><code>specs/16-task-contract-handoff.md</code>、<code>specs/06-orchestrator-flow.md</code></td><td>作为 subagent 边界、输入输出、交付物和状态增量的合同层</td></tr>
+          <tr><td>Tool 调用与任务报告</td><td><code>src/server/tools/plan-tasks.ts</code>、<code>src/server/tools/report-task-result.ts</code></td><td>扩展为 Tool Router + Tool Call Harness + golden trace 回归体系</td></tr>
+          <tr><td>项目记忆与恢复</td><td>P5 / P12 已规划 Project Memory Graph、Context Replay、Artifact Registry</td><td>为图节点提供长期事实、checkpoint 和 replay 依据</td></tr>
+        </tbody>
+      </table>
+      <h3>上下文记忆判定</h3>
+      <table>
+        <thead><tr><th>机制</th><th>适合什么</th><th>AgentHub 采用方式</th><th>边界</th></tr></thead>
+        <tbody>
+          <tr><td>单轮 Prompt 拼接</td><td>一次性、低风险、短链路任务</td><td>只作为 L3 Runtime Context 的最终组装结果</td><td>不能承担项目记忆和事实保真</td></tr>
+          <tr><td>Session State</td><td>一次 run 内的节点状态、工具结果、临时变量、重试计数</td><td>作为 Graph Run State，由 checkpoint 持久化</td><td>跨会话事实不能只放这里</td></tr>
+          <tr><td>RAG 检索</td><td>文件、知识、历史证据、相似案例召回</td><td>作为 L2/L3 的检索层，接 Project Memory Graph 和 Artifact Registry</td><td>检索结果不是权威状态，必须可追溯来源</td></tr>
+          <tr><td>跨会话长期记忆系统</td><td>项目目标、约束、决策、任务、Agent、文件、交付物、证据关系</td><td>每个 Project 自动创建 Project Memory Graph，并只读继承 Global Memory</td><td>项目事实默认隔离，不允许跨项目污染</td></tr>
+        </tbody>
+      </table>
+      <h3>编排层级选择</h3>
+      <table>
+        <thead><tr><th>层级</th><th>用途</th><th>怎么做</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>ReAct Loop</td><td>单 agent 叶子执行：查文件、调用工具、产出局部结果</td><td>限制在 Executor node 内运行</td><td>失败可被上层状态机捕获和重试</td></tr>
+          <tr><td>Planner</td><td>把用户目标拆成可审查任务图</td><td>输出 nodes、edges、required agents、tools、inputs、stop conditions</td><td>计划可被 Human Gate 审批、改写或拒绝</td></tr>
+          <tr><td>Executor Fleet</td><td>并发执行 subagent 任务</td><td>每个 Executor 只拿到任务合同和最小上下文</td><td>结果以 state delta + artifacts + evidence 回传</td></tr>
+          <tr><td>Tool Router</td><td>选择 skill、plugin、tool、function，并做参数生成</td><td>复用 P10/P11 的语义匹配、能力路由、schema 校验</td><td>每次调用都有候选、理由、权限、参数和结果 trace</td></tr>
+          <tr><td>State Machine</td><td>控制 pending、running、blocked、review、done、retry、rollback</td><td>显式 transition、guard、timeout、compensation action</td><td>任何任务卡都能解释当前为什么停在此状态</td></tr>
+          <tr><td>Human-in-the-loop</td><td>高风险动作、计划确认、权限提升、交付物验收</td><td>审批节点进入 pending approval，不消耗 runner</td><td>用户批准前不执行高风险工具或桌面自动化</td></tr>
+          <tr><td>Graph Orchestrator</td><td>复杂多 agent 工作流的总控</td><td>借鉴 LangGraph 的 state、nodes、edges、checkpoint、breakpoint 思路，先做 AgentHub-native 图执行</td><td>能暂停、恢复、重放、审查每个节点和边条件</td></tr>
+        </tbody>
+      </table>
+      <h3>Harness Engineering</h3>
+      <table class="checklist">
+        <thead><tr><th>能力</th><th>怎么做</th><th>页面</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>Tool Call Contract</td><td>所有 tool 调用统一记录 tool name、schema version、args、permissions、cwd、timeout、result、error</td><td><code>/agentops/harness</code></td><td>任何失败工具调用都能复现输入</td></tr>
+          <tr><td>Schema Validation</td><td>调用前校验参数，调用后校验返回，失败进入 repair 或 human gate</td><td><code>/agentops/routing</code></td><td>参数校验通过率可观测</td></tr>
+          <tr><td>Sandbox / Mock</td><td>为文件、网络、桌面、外部 API 提供 dry-run、mock、fixture</td><td><code>/agentops/harness</code></td><td>高风险 tool 可在不写真实环境时跑通</td></tr>
+          <tr><td>Replay</td><td>保存 tool trace、prompt input hash、context block ids、artifact ids</td><td><code>/agentops/harness</code></td><td>同一 trace 能离线重放到相同关键状态</td></tr>
+          <tr><td>Golden Trace</td><td>把高频 workflow 固化为回归用例</td><td><code>/agentops/harness</code></td><td>路由、参数、状态迁移、SSE 事件都能回归</td></tr>
+          <tr><td>Failure Injection</td><td>模拟 tool timeout、权限拒绝、断网、无输出、部分成功、重复事件</td><td><code>/agentops/harness</code></td><td>Autopilot 和状态机能进入正确恢复路径</td></tr>
+        </tbody>
+      </table>
+      <h3>SSE 流协议硬化</h3>
+      <table>
+        <thead><tr><th>问题</th><th>方案</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>连接保活</td><td>固定 heartbeat event，包含 server time、project id、cursor、protocol version</td><td>空闲连接不会被无声断开，断开原因可见</td></tr>
+          <tr><td>断线续传</td><td>每个事件写入递增 id；客户端携带 Last-Event-ID 或 resume cursor 重连</td><td>断线后不会丢失 dispatch、approval、artifact、error 等关键事件</td></tr>
+          <tr><td>背压控制</td><td>记录 client lag、队列深度、丢弃策略；低优先级 telemetry 可采样，状态事件不可丢</td><td>慢客户端不会拖垮 runner 或全局事件总线</td></tr>
+          <tr><td>超时重试</td><td>服务端设置 idle timeout、客户端指数退避、最大重试、恢复失败转 polling</td><td>重连策略不会制造请求风暴</td></tr>
+          <tr><td>事件协议设计</td><td>所有 event 带 type、id、runId、projectId、seq、occurredAt、payload、schemaVersion</td><td>前端 reducer 幂等，重复事件不导致状态错乱</td></tr>
+          <tr><td>可观测性</td><td>展示连接数、重连数、平均 lag、失败率、resume 成功率、事件积压</td><td><code>/agentops/streams</code> 能定位流式稳定性问题</td></tr>
+        </tbody>
+      </table>
+      <h3>页面优先</h3>
+      <table>
+        <thead><tr><th>页面</th><th>首屏 UI</th><th>必须可操作</th></tr></thead>
+        <tbody>
+          <tr><td><code>/agentops/graphs</code></td><td>左侧 graph run 列表，中间节点图，右侧 selected node state、edge guard、checkpoint、human gate</td><td>暂停、恢复、重试节点、查看输入输出、查看边条件</td></tr>
+          <tr><td><code>/agentops/harness</code></td><td>trace 列表、tool call timeline、args/result diff、mock/replay/golden 标记</td><td>从失败 trace 创建 replay case 或 golden trace</td></tr>
+          <tr><td><code>/agentops/streams</code></td><td>SSE connection table、event timeline、lag chart、resume cursor、protocol version</td><td>按 project/run 过滤事件，模拟断线和恢复</td></tr>
+        </tbody>
+      </table>
+      <h3>退出标准</h3>
+      <ul>
+        <li>复杂任务默认走 Planner -> Human Gate -> Executor(s) -> Tool Router -> State Machine -> Review 的显式工作流。</li>
+        <li>ReAct Loop 只作为 Executor 内部执行策略，不再承担全局编排。</li>
+        <li>上下文记忆形成 L0 事实源、L1 规范状态、L2 检索/摘要、L3 运行上下文和 Project Memory Graph 的分层架构。</li>
+        <li>SSE 支持 heartbeat、event id、断线续传、背压观测、超时重试和幂等 reducer。</li>
+        <li>Harness 能对 tool 调用、graph run 和流式事件做 mock、replay、golden trace 和失败注入。</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>十、还需要深化的横切专项</h2>
+      <div class="note warn">
+        复核结论：当前路线图已经覆盖主要产品能力，但要进入实现，还需要补齐一组横切工程契约。它们不适合再扩成新的大阶段，而应作为 P0/P1 前置门禁和每个 P 阶段的通用检查项。
+      </div>
+      <h3>深化清单</h3>
+      <table>
+        <thead><tr><th>编号</th><th>需要深化什么</th><th>为什么现在还不够</th><th>怎么补</th><th>产出位置</th><th>进入实现前验收</th></tr></thead>
+        <tbody>
+          <tr><td>D1</td><td>域模型与数据迁移契约</td><td>现在页面和能力很完整，但 ProjectTask、AgentDraft、ToolManifest、CapabilityCard、GraphRun、Checkpoint、Artifact、Handoff 的权威字段还没有统一成 schema 级契约</td><td>先做 ERD + Zod/JSON Schema + migration plan；明确哪些是 append-only event，哪些是 materialized state</td><td>OpenSpec design + <code>specs/</code> 数据模型章节</td><td>每个 UI 页面字段都能映射到 API DTO 和持久化字段</td></tr>
+          <tr><td>D2</td><td>API 边界与事件协议</td><td>页面规划里有很多路由，但 REST/SSE/Event Store 的边界还需要锁定，否则前端会先行假设</td><td>为 task、review、agent gap、tool workshop、memory graph、route trace、graph run、SSE resume 写 endpoint map 和 event type map</td><td>OpenSpec spec deltas + <code>specs/02-stream-events.md</code></td><td>每个页面至少有 list/detail/action/stream/error 的契约</td></tr>
+          <tr><td>D3</td><td>权限、审批与安全威胁模型</td><td>计划里有风险原则，但缺少统一 Policy Engine 输入输出，尤其是女娲、鲁班、电脑自动化、Autopilot、tool 调用</td><td>用 STRIDE/abuse-case 表定义风险动作、审批级别、禁止动作、审计字段、break-glass 限制</td><td><code>specs/security-*.md</code> 或 OpenSpec security section</td><td>每个高风险动作都有 policy check、human gate、audit event 和 rollback/disable 方案</td></tr>
+          <tr><td>D4</td><td>依赖治理与复用评估</td><td>已有复用矩阵，但缺少每个依赖的 license、维护度、bundle/runtime 成本、替换成本和 adapter 边界</td><td>为 XState、BullMQ、React Flow、LangGraph.js、TanStack Query、Zod、MSW、Playwright、LanceDB、OpenTelemetry、Capacitor 插件做 ADR</td><td><code>docs/adr/</code> 或 OpenSpec design appendix</td><td>新增依赖前完成 reuse scan、fit check、integration boundary、replacement cost</td></tr>
+          <tr><td>D5</td><td>评测指标与验收数据集</td><td>P11/P14 有指标目标，但没有定义 golden tasks、route eval、memory eval、SSE fault eval 的样本集</td><td>创建最小 eval pack：10 个任务路由、10 个 skill 匹配、5 个失败自愈、5 个 SSE 断线恢复、5 个 context replay</td><td><code>tests/evals/agenthub-roadmap/</code> 或 docs 中先定义</td><td>每个 P 阶段有一组能自动/半自动跑的验收样本</td></tr>
+          <tr><td>D6</td><td>发布、迁移、回滚与 feature flag</td><td>路线图强调小步实现，但还没明确如何灰度打开、如何回滚数据、如何禁用危险能力</td><td>每个 P 阶段增加 feature flag、migration forward/backward、数据备份、kill switch、回滚命令和人工恢复步骤</td><td>阶段卡片 + release checklist</td><td>没有回滚路径的能力不能默认启用</td></tr>
+          <tr><td>D7</td><td>性能、成本与资源预算</td><td>Runner、RAG、SSE、Graph、OpenTelemetry、移动端缓存都会引入资源开销，当前只有 token 指标</td><td>定义 P95 latency、queue wait、SSE lag、memory index size、embedding cost、prompt cost、mobile payload size、browser FPS 等预算</td><td>指标章节 + <code>/agentops/tokens</code>、<code>/agentops/streams</code> 页面</td><td>每个页面和服务有初期/成熟阈值，超过阈值进入 Autopilot/人工优化队列</td></tr>
+          <tr><td>D8</td><td>实施切片与首个可交付版本</td><td>P0-P14 很完整，但如果并行开太多会失控，需要明确第一条 vertical slice</td><td>推荐第一条切片：<code>/projects/[id]/tasks</code> mock UI -> ProjectTask schema -> task API -> run 状态投影 -> review 入口 -> HTML 状态更新</td><td>P0/P1 执行手册</td><td>第一版只交付任务卡闭环，不同时启动女娲、鲁班、图编排、桌面自动化</td></tr>
+        </tbody>
+      </table>
+      <h3>D1 深化 · 现有模型基线</h3>
+      <table>
+        <thead><tr><th>模型域</th><th>当前可复用基础</th><th>已覆盖</th><th>D1 还要补齐</th></tr></thead>
+        <tbody>
+          <tr><td>Project / Task</td><td><code>projects</code>、<code>project_tasks</code>、<code>project_task_dependencies</code>、<code>ProjectTaskRow</code></td><td>项目、任务、依赖、状态、角色、agent assignee、验收标准、预期 artifact、lease、version</td><td>把任务状态映射到 UI Kanban 列；补 <code>planRef</code>、<code>reviewRef</code>、<code>runProjection</code> 的 DTO，不急着加物理列</td></tr>
+          <tr><td>Project Event / Approval</td><td><code>project_events</code>、<code>project_event_outbox</code>、<code>project_approvals</code></td><td>append-only 事件、outbox、idempotency、审批状态、风险等级</td><td>定义 D1 事件类型命名、payload schema、event -> materialized state reducer</td></tr>
+          <tr><td>Agent Run / Tool Trace</td><td><code>agent_runs</code>、<code>tool_invocations</code>、<code>dispatch_tasks</code>、<code>task_events</code></td><td>run 状态、usage、tool 输入输出、风险、审批、dispatch DAG、task event sequence</td><td>统一 <code>RunProjection</code>、<code>ToolCallContract</code>、<code>RouteTrace</code> 的 API DTO；P14 再决定是否落新表</td></tr>
+          <tr><td>Agent Draft / Capability</td><td><code>agent-draft-schema.ts</code>、<code>agents</code>、<code>agent_skills</code>、<code>capability-registry.ts</code></td><td>女娲 draft schema、agent row、skill row、capability/tool/permission/action id normalizer</td><td>补 <code>AgentDraftRecord</code>、<code>CapabilityCard</code>、<code>CapabilityVersion</code>、<code>risk/trust/cost</code> 字段和入库策略</td></tr>
+          <tr><td>Artifact / Provenance</td><td><code>artifacts</code>、<code>artifact_provenance</code>、<code>project_release_manifests</code></td><td>artifact 内容、版本链、来源、project/conversation/task/run/tool 关联、release manifest</td><td>补 Artifact Registry DTO：验证状态、引用计数、hash/receipt 规范、跨页面 provenance 展示字段</td></tr>
+          <tr><td>Memory / Checkpoint / Replay</td><td><code>project_memories</code>、<code>session_retros</code>、<code>project_checkpoints</code>、<code>project_recovery_decisions</code></td><td>项目记忆、会话复盘、checkpoint、恢复动作</td><td>补 Project Memory Graph 节点/边 schema、L0-L3 context block、checkpoint integrity result、replay result DTO</td></tr>
+          <tr><td>Handoff</td><td><code>pending_handoffs</code>、<code>agent-runner-handoff.ts</code></td><td>handoff request、editable draft、风险、lineage、审批、dispatch key、version</td><td>补 <code>HandoffPacket</code> 标准输出：completed、decisions、state deltas、artifacts、unresolved、next actions</td></tr>
+          <tr><td>Worker / Lease</td><td><code>worker_nodes</code>、<code>worker_leases</code>、worker registry/reconciler</td><td>worker 状态、lease、heartbeat、queue/recovery 基础</td><td>补 Scheduler DTO：capacity score、assignment reason、preemption reason、terminal replay ref</td></tr>
+        </tbody>
+      </table>
+      <h3>D1 深化 · 权威实体契约</h3>
+      <table>
+        <thead><tr><th>实体</th><th>权威来源</th><th>关键字段</th><th>物化/事件边界</th><th>先做/后做</th></tr></thead>
+        <tbody>
+          <tr><td><code>ProjectTaskContract</code></td><td><code>project_tasks</code> + <code>project_events</code></td><td><code>id</code>、<code>projectId</code>、<code>title</code>、<code>status</code>、<code>kind</code>、<code>assigneeAgentId</code>、<code>role</code>、<code>acceptanceCriteria</code>、<code>expectedArtifacts</code>、<code>leaseOwner</code>、<code>version</code></td><td>任务当前状态是物化表；状态变化、分配、阻塞、review 请求写 project event</td><td>先做 P1 必需字段；P2 再扩 plan/review projection</td></tr>
+          <tr><td><code>TaskPlanContract</code></td><td>先存 DTO/事件，后续可拆表</td><td><code>taskId</code>、<code>objective</code>、<code>steps[]</code>、<code>dependencies[]</code>、<code>acceptanceCriteria[]</code>、<code>risk</code>、<code>requiredInputs</code>、<code>stopCondition</code></td><td>计划版本写 append-only event；当前计划作为 task detail projection</td><td>P2 先做 JSON DTO，不新增表</td></tr>
+          <tr><td><code>ReviewResultContract</code></td><td>复用 review service / review result 基础 + project event</td><td><code>taskId</code>、<code>decision</code>、<code>reviewerId</code>、<code>requiredEvidence</code>、<code>testResultArtifactIds</code>、<code>comments</code>、<code>createdAt</code></td><td>决策事件 append-only；任务状态由 reducer 转 <code>REVIEW_REQUIRED/COMPLETED/FAILED</code></td><td>P2 先做 review action DTO 和事件</td></tr>
+          <tr><td><code>AgentDraftRecord</code></td><td><code>agent-draft-schema.ts</code> + draft storage</td><td><code>sourceTaskId</code>、<code>intent</code>、<code>draft</code>、<code>rationale</code>、<code>assumptions</code>、<code>fitScore</code>、<code>riskLevel</code>、<code>status</code>、<code>approvedBy</code></td><td>draft 是候选态，批准后才写 <code>agents</code>；拒绝保留事件和原因</td><td>P3 前补，不阻塞 P1</td></tr>
+          <tr><td><code>ToolManifestContract</code></td><td>现有 tool registry / MCP / tool policy</td><td><code>toolId</code>、<code>kind</code>、<code>inputSchema</code>、<code>outputSchema</code>、<code>permissions</code>、<code>riskLevel</code>、<code>sandboxMode</code>、<code>tests</code>、<code>rollback</code></td><td>manifest 是配置事实；tool invocation 是运行事实；审批写 project approvals</td><td>P4 前补，先用 Zod/JSON Schema</td></tr>
+          <tr><td><code>CapabilityCard</code></td><td><code>capability-registry.ts</code> + agent/skill/tool rows</td><td><code>capabilityId</code>、<code>layer</code>、<code>source</code>、<code>version</code>、<code>tags</code>、<code>permissions</code>、<code>risk</code>、<code>trust</code>、<code>estimatedCost</code>、<code>successStats</code></td><td>能力目录是物化索引，可从 agents/skills/tools 重建</td><td>P10/P11 前补；P1 只引用 assignee agent</td></tr>
+          <tr><td><code>ProjectMemoryNode</code></td><td><code>project_memories</code> + future graph edge table/DTO</td><td><code>nodeId</code>、<code>projectId</code>、<code>scope</code>、<code>type</code>、<code>content</code>、<code>sourceEventId</code>、<code>confidence</code>、<code>validity</code></td><td>原始事实进 event/artifact；memory node 是可重建索引，不覆盖事实源</td><td>P5/P12 前补，P1 只保留 source refs</td></tr>
+          <tr><td><code>GraphRunContract</code></td><td>先用 <code>project_events</code> + <code>dispatch_tasks</code>；P14 再考虑图表</td><td><code>graphRunId</code>、<code>projectId</code>、<code>rootTaskId</code>、<code>nodes[]</code>、<code>edges[]</code>、<code>state</code>、<code>checkpointId</code>、<code>humanGateIds[]</code></td><td>图定义可版本化；节点状态是事件流物化</td><td>P14 前补，不阻塞 P1-P2</td></tr>
+          <tr><td><code>CheckpointContract</code></td><td><code>project_checkpoints</code></td><td><code>checkpointId</code>、<code>projectId</code>、<code>eventCursor</code>、<code>summary</code>、<code>snapshot</code>、<code>integrityResult</code>、<code>createdBy</code></td><td>checkpoint 是恢复快照；不能代替 L0 events/artifacts</td><td>P12 前补，P1 只保留 event cursor</td></tr>
+          <tr><td><code>HandoffPacket</code></td><td><code>pending_handoffs</code> + <code>task_events</code></td><td><code>assignment</code>、<code>completed</code>、<code>decisions</code>、<code>stateDeltas</code>、<code>artifactRefs</code>、<code>unresolved</code>、<code>nextActions</code></td><td>handoff packet 是派生交接包；原始责任和审批保留在 pending_handoffs/task_events</td><td>P12/P14 前补</td></tr>
+        </tbody>
+      </table>
+      <h3>D1 深化 · 关系与边界</h3>
+      <table>
+        <thead><tr><th>关系</th><th>规则</th><th>删除/回滚策略</th><th>UI 影响</th></tr></thead>
+        <tbody>
+          <tr><td>Project -> ProjectTask</td><td>Project 是任务聚合根；任务删除应谨慎，优先取消/归档</td><td>物理删除只允许未执行 draft；执行过的任务保留事件和 artifact refs</td><td>Kanban 默认隐藏 cancelled，不删除历史</td></tr>
+          <tr><td>Conversation -> Message/Run/Artifact</td><td>沿用现有 conversation 聚合；Project 通过 conversation 关联工作区和产物</td><td>保留现有 cascade 语义，不让新 ProjectTask 破坏旧会话行为</td><td>任务详情可跳回关联会话</td></tr>
+          <tr><td>Task -> AgentRun</td><td>一个 task 可有多个 run attempt；当前 run 是 projection，不是唯一事实</td><td>失败 run 保留；重试生成新 run/attempt 事件</td><td>任务详情展示 attempt timeline</td></tr>
+          <tr><td>Task -> Artifact</td><td>通过 <code>artifact_provenance.task_id</code> 和 expectedArtifacts 绑定</td><td>artifact 不随任务状态删除；拒绝只改变 review/provenance 状态</td><td>Review 页能按验收项看 artifact</td></tr>
+          <tr><td>Task -> Approval</td><td>高风险动作通过 <code>project_approvals.task_id</code> 绑定</td><td>审批被拒绝只阻止动作，不删除请求事件</td><td>任务卡显示 pending approval blocker</td></tr>
+          <tr><td>Memory -> Source</td><td>Memory node 必须能追到 event/message/artifact/run/task</td><td>摘要可重建；原始来源不可被摘要覆盖</td><td>记忆图谱节点必须有 source drawer</td></tr>
+          <tr><td>Capability -> Agent/Skill/Tool</td><td>CapabilityCard 是索引，不是新的权威对象</td><td>能力索引可重建；禁用源对象后能力自动不可用</td><td>能力注册表显示 source + availability</td></tr>
+          <tr><td>GraphRun -> Task/Run/Checkpoint</td><td>Graph 负责编排，不拥有业务事实</td><td>图失败可恢复到 checkpoint；任务/产物事实仍在 Project/Event/Artifact 层</td><td>图节点详情引用任务、run、checkpoint</td></tr>
+        </tbody>
+      </table>
+      <h3>D1 深化 · 迁移与版本策略</h3>
+      <table>
+        <thead><tr><th>步骤</th><th>做什么</th><th>怎么做</th><th>回滚</th><th>验证</th></tr></thead>
+        <tbody>
+          <tr><td>1. Contract only</td><td>先新增 TypeScript/Zod 契约，不改 DB</td><td>在 OpenSpec/design 中冻结字段；代码侧放 shared/server schema</td><td>删除未使用 schema 文件即可</td><td>schema parse 单测 + fixture</td></tr>
+          <tr><td>2. Projection DTO</td><td>把 UI 所需字段映射到已有表</td><td>service 层组装 <code>TaskBoardItem</code>、<code>TaskDetail</code>、<code>RunProjection</code></td><td>DTO 不持久化，回滚只影响 API</td><td>API route 单测 + mock UI</td></tr>
+          <tr><td>3. Event payload</td><td>为新增状态变化定义 project event payload</td><td>所有状态迁移写 <code>project_events</code>，带 idempotencyKey</td><td>事件 append-only，不删除；用补偿事件修正</td><td>事件序列和 reducer 单测</td></tr>
+          <tr><td>4. Additive migration</td><td>只有无法从现有表投影时才新增列/表</td><td>仅 additive：新增 nullable/default 字段或新表；不改旧语义</td><td>保留旧读路径；feature flag 关闭新写入</td><td>迁移前后 row count、索引、旧 API smoke</td></tr>
+          <tr><td>5. Backfill</td><td>从已有 conversation/run/artifact/task 数据补 provenance/projection</td><td>幂等脚本，按 projectId 分批，写 backfill event</td><td>按 batch id 撤销 projection，不删除原始事实</td><td>抽样比对 UI、API、Event Store</td></tr>
+          <tr><td>6. Feature flag</td><td>逐步打开页面和写路径</td><td>先 mock UI，再 read-only projection，再 action API，再 automation</td><td>flag 关闭 action，保留只读页面</td><td>Playwright + API + migration smoke</td></tr>
+        </tbody>
+      </table>
+      <h3>D1 深化 · UI/API/DB 字段映射</h3>
+      <table>
+        <thead><tr><th>UI 页面</th><th>API DTO</th><th>现有表/服务</th><th>缺口处理</th></tr></thead>
+        <tbody>
+          <tr><td><code>/projects/[id]/tasks</code></td><td><code>TaskBoardItem[]</code></td><td><code>project_tasks</code>、<code>project_task_dependencies</code>、<code>agent_runs</code> projection、<code>project_events</code></td><td>先从现有 task + latest event/run 组装；不加列</td></tr>
+          <tr><td><code>/projects/[id]/tasks/[taskId]</code></td><td><code>TaskDetail</code></td><td><code>project_tasks</code>、<code>project_events</code>、<code>tool_invocations</code>、<code>artifact_provenance</code></td><td>Plan/Review 先存在事件 payload；P2 再评估表</td></tr>
+          <tr><td><code>/projects/[id]/reviews</code></td><td><code>ReviewQueueItem[]</code></td><td><code>project_tasks</code> status + <code>artifact_provenance</code> + review services</td><td>补 review decision event 和 evidence refs</td></tr>
+          <tr><td><code>/agents/new</code></td><td><code>AgentDraftRecord</code></td><td><code>agent-draft-schema.ts</code>、<code>agents</code></td><td>draft 先作为 event/API 状态，批准后写 agents</td></tr>
+          <tr><td><code>/tools/workshop</code></td><td><code>ToolManifestContract</code></td><td>tool registry、MCP config、tool policy、tool invocations</td><td>manifest schema 先落 JSON/Zod；启用后再进入 registry</td></tr>
+          <tr><td><code>/memory/graph</code></td><td><code>MemoryGraphSnapshot</code></td><td><code>project_memories</code>、<code>session_retros</code>、<code>project_events</code></td><td>图边先作为 DTO 推导；P5 再决定是否新增 edge 表</td></tr>
+          <tr><td><code>/agentops/graphs</code></td><td><code>GraphRunDetail</code></td><td><code>dispatch_tasks</code>、<code>task_events</code>、<code>project_checkpoints</code></td><td>P14 前先用现有 dispatch DAG 映射 React Flow nodes/edges</td></tr>
+          <tr><td><code>/agentops/handoffs</code></td><td><code>HandoffPacket</code></td><td><code>pending_handoffs</code>、task events、artifact provenance</td><td>补标准 packet schema，不复制原始事实</td></tr>
+        </tbody>
+      </table>
+      <h3>D1 深化 · P0 可执行任务</h3>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>创建 <code>roadmap-domain-contracts</code> OpenSpec 变更</td><td>架构</td><td>proposal/design/tasks/spec delta</td><td>明确只冻结契约，不实现 P3-P14 功能</td></tr>
+          <tr><td>写 <code>ProjectTaskContract</code> 与 <code>TaskBoardItem</code> schema</td><td>后端</td><td>Zod schema + fixture</td><td>能从现有 <code>ProjectTaskRow</code> 映射到 board item</td></tr>
+          <tr><td>写 <code>TaskDetail</code> projection schema</td><td>后端</td><td>task、plan、run、tool、artifact、review、events 聚合 DTO</td><td>字段覆盖任务详情 UI 规划</td></tr>
+          <tr><td>写 D1 ERD / relation map</td><td>架构</td><td>Project、Task、Run、ToolInvocation、Artifact、Memory、Checkpoint、Handoff 关系图</td><td>每条关系标注权威来源和删除策略</td></tr>
+          <tr><td>写 migration decision log</td><td>工程</td><td>哪些先 DTO、哪些需要 migration、哪些推迟到 P5/P12/P14</td><td>没有必要迁移不得新增表</td></tr>
+          <tr><td>建立 D1 fixtures</td><td>质量</td><td>最小项目、3 个任务、1 个 run、1 个 artifact、1 个 approval、1 个 checkpoint、1 个 handoff</td><td>fixtures 能驱动 P1 mock UI 和 API 单测</td></tr>
+        </tbody>
+      </table>
+      <h3>D1 深化 · 退出标准</h3>
+      <ul>
+        <li>所有 UI 页面规划中出现的数据字段，都能指向现有表、projection DTO、事件 payload 或明确的 deferred schema。</li>
+        <li>P1 第一条 vertical slice 不需要新增大表；优先用 <code>project_tasks</code>、<code>project_events</code>、<code>agent_runs</code>、<code>artifact_provenance</code> 投影。</li>
+        <li>任何新增字段必须是 additive migration，并有 feature flag、回滚策略和 fixture 验证。</li>
+        <li>Project Memory Graph、GraphRun、CapabilityCard 先作为可重建索引/DTO，不抢占 Project/Event/Artifact 的权威事实地位。</li>
+        <li>D1 完成后才能进入 P1 真实 API 实现；否则只允许继续做 UI mock。</li>
+      </ul>
+      <h3>D2 闭环 · API 边界与事件协议</h3>
+      <table>
+        <thead><tr><th>闭环环节</th><th>内容</th><th>产出物</th><th>完成判定</th></tr></thead>
+        <tbody>
+          <tr><td>输入</td><td>D1 DTO、UI 页面规划、现有 <code>/api/projects/**</code>、<code>/api/project-tasks/**</code>、<code>/api/stream</code>、<code>specs/02-stream-events.md</code></td><td>API inventory</td><td>每个页面都能找到候选 API 或明确缺口</td></tr>
+          <tr><td>Endpoint Map</td><td>为 task board、task detail、review queue、agent gaps、tool workshop、memory graph、route trace、graph run、SSE resume 定义 <code>list/detail/action/stream/error</code></td><td><code>EndpointContract[]</code></td><td>每个 endpoint 有 method、path、request、response、error code、permission</td></tr>
+          <tr><td>Event Type Map</td><td>定义 project event 和 StreamEvent 的边界：项目事实进 <code>project_events</code>，实时 UI 投影走 SSE</td><td><code>ProjectEventPayloadMap</code>、<code>StreamEventExtensionMap</code></td><td>事件有 schemaVersion、idempotencyKey、correlationId、causationId</td></tr>
+          <tr><td>Reducer Contract</td><td>每个 action 写事件后如何物化到 task/status/review/projection</td><td>event -> reducer matrix</td><td>重复事件、乱序事件、过期版本都有预期行为</td></tr>
+          <tr><td>错误协议</td><td>统一 <code>VALIDATION_ERROR</code>、<code>VERSION_CONFLICT</code>、<code>POLICY_DENIED</code>、<code>NOT_FOUND</code>、<code>RETRYABLE_FAILURE</code></td><td><code>ApiErrorEnvelope</code></td><td>前端能按错误类型展示重试/刷新/审批/只读降级</td></tr>
+          <tr><td>验证</td><td>每个 endpoint 至少一个 happy path、一个权限失败、一个 version conflict、一个 schema failure</td><td>API contract tests + MSW fixtures</td><td>测试失败不得进入 P1 真实 API 接线</td></tr>
+          <tr><td>回滚/降级</td><td>新 action API 可通过 feature flag 关闭；页面保留 read-only projection</td><td>feature flag matrix</td><td>关闭 flag 后旧项目/会话/Artifact 行为不变</td></tr>
+        </tbody>
+      </table>
+      <h3>D3 闭环 · 权限、审批与安全威胁模型</h3>
+      <table>
+        <thead><tr><th>闭环环节</th><th>内容</th><th>产出物</th><th>完成判定</th></tr></thead>
+        <tbody>
+          <tr><td>输入</td><td>D1 实体、D2 action API、现有 <code>tool-policy</code>、<code>project_approvals</code>、<code>pending_handoffs</code>、电脑自动化 L0-L4</td><td>risk action inventory</td><td>所有写文件、shell、外部发布、数据库迁移、发信、删除、权限变更、电脑操作都有风险分类</td></tr>
+          <tr><td>Policy Engine Contract</td><td>定义 <code>actor</code>、<code>action</code>、<code>resource</code>、<code>context</code>、<code>risk</code>、<code>decision</code>、<code>requiredApproval</code></td><td><code>PolicyDecision</code> schema</td><td>每个高风险 API/tool 都能先问 policy 再执行</td></tr>
+          <tr><td>Human Gate</td><td>统一审批状态：requested、approved、rejected、expired、executed、cancelled</td><td>approval state machine</td><td>审批通过前不消耗 runner，不执行 tool，不写外部副作用</td></tr>
+          <tr><td>Threat Model</td><td>用 STRIDE/abuse-case 覆盖女娲 agent 创建、鲁班 tool 生成、Autopilot patch、desktop automation、MCP 外部工具</td><td>threat table</td><td>每个威胁有 mitigation、audit field、owner</td></tr>
+          <tr><td>Audit Contract</td><td>记录 who/what/when/why/source/risk/decision/result/rollbackRef</td><td><code>AuditEvent</code> mapping</td><td>用户能从 UI 追溯一次危险动作是谁批准、为什么执行、结果如何</td></tr>
+          <tr><td>验证</td><td>低风险自动通过；中风险要求确认；高风险默认阻断或人工审批；禁止动作永远拒绝</td><td>policy unit tests</td><td>付款、删除大目录、发送邮件、权限设置、外部发布默认不能静默执行</td></tr>
+          <tr><td>回滚/降级</td><td>policy failure 时 action 进入 blocked，不影响读页面；break-glass 只能短时、可审计、默认关闭</td><td>break-glass contract</td><td>没有 audit 的高风险执行视为失败</td></tr>
+        </tbody>
+      </table>
+      <h3>D4 闭环 · 依赖治理与复用评估</h3>
+      <table>
+        <thead><tr><th>闭环环节</th><th>内容</th><th>产出物</th><th>完成判定</th></tr></thead>
+        <tbody>
+          <tr><td>输入</td><td>复用矩阵里的 XState、BullMQ、React Flow、LangGraph.js、TanStack Query、Zod、MSW、Playwright、LanceDB、OpenTelemetry、Capacitor 插件、MCP</td><td>dependency candidate list</td><td>每个候选只绑定一个能力层，避免职责重叠</td></tr>
+          <tr><td>ADR Template</td><td>记录 license、维护活跃度、TS/ESM/Next 兼容、运行时要求、bundle/server cost、安全面、替换成本、adapter 边界</td><td><code>ADR-ReuseDecision</code></td><td>新增依赖前必须有 ADR；没有 ADR 不写 package.json</td></tr>
+          <tr><td>Adapter Boundary</td><td>所有外部库隔离在 adapter/hook/service 层，不进入核心业务事实模型</td><td>adapter map</td><td>换库不需要迁移 Project/Event/Artifact 权威事实</td></tr>
+          <tr><td>Proof Spike</td><td>每个高影响依赖先做最小 spike：React Flow graph mock、XState task state、BullMQ local queue、LanceDB tiny index</td><td>spike notes + smoke command</td><td>spike 通过后才纳入阶段实现</td></tr>
+          <tr><td>供应链检查</td><td>检查 license、install size、transitive deps、native deps、安全警告、维护状态</td><td>dependency risk table</td><td>高风险依赖只能作为参考，不能直接进入 runtime</td></tr>
+          <tr><td>验证</td><td>依赖引入后必须有单测、mock、或 Playwright 验收覆盖实际用法</td><td>dependency verification checklist</td><td>无验证的依赖视为未完成</td></tr>
+          <tr><td>回滚/降级</td><td>保留 feature flag 和 adapter fallback；UI 库失败时降级成表格/只读视图</td><td>fallback plan</td><td>关闭依赖功能不影响核心任务卡闭环</td></tr>
+        </tbody>
+      </table>
+      <h3>D5 闭环 · 评测指标与验收数据集</h3>
+      <table>
+        <thead><tr><th>闭环环节</th><th>内容</th><th>产出物</th><th>完成判定</th></tr></thead>
+        <tbody>
+          <tr><td>输入</td><td>P1-P14 的关键工作流、Route Trace、Skill Match、Autopilot、SSE、Context Replay、Handoff</td><td>eval scope</td><td>每个能力至少有一个可重复样本</td></tr>
+          <tr><td>Eval Pack</td><td>最小集：10 个任务路由、10 个 skill 匹配、5 个失败自愈、5 个 SSE 断线恢复、5 个 context replay、5 个 handoff、5 个 artifact provenance</td><td><code>tests/evals/agenthub-roadmap/</code> 规划</td><td>每个样本有 input、expected、stop condition、risk、source</td></tr>
+          <tr><td>指标定义</td><td>Top-1 accuracy、Top-3 recall、wrong-layer rate、argument validation pass、resume success、replay completeness、handoff completeness</td><td>metric dictionary</td><td>指标有计算公式、分母、阈值和失败解释</td></tr>
+          <tr><td>Golden Trace</td><td>把高频成功路径固化为 route/tool/SSE/context golden trace</td><td>golden trace registry</td><td>变更后能比较 trace drift</td></tr>
+          <tr><td>人工评审</td><td>对女娲、鲁班、UI 质量、HITL 决策保留人工验收列</td><td>review rubric</td><td>不能自动评测的项目也有评分标准</td></tr>
+          <tr><td>验证</td><td>P0 先定义样本；P1 起每个 PR/阶段至少跑相关子集</td><td>eval run report</td><td>低于阈值不得标 DONE，只能 PARTIAL</td></tr>
+          <tr><td>回滚/降级</td><td>新能力 eval 失败时关闭 feature flag，保留旧路径；记录失败样本进入 Autopilot/候选治理</td><td>eval failure policy</td><td>失败不会被口头解释覆盖，必须落入报告</td></tr>
+        </tbody>
+      </table>
+      <h3>D6 闭环 · 发布、迁移、回滚与 Feature Flag</h3>
+      <table>
+        <thead><tr><th>闭环环节</th><th>内容</th><th>产出物</th><th>完成判定</th></tr></thead>
+        <tbody>
+          <tr><td>输入</td><td>D1 migration plan、D2 action API、D3 policy gate、D4 dependencies、D5 eval pack</td><td>release gate inputs</td><td>没有 D1-D5 证据的阶段不能进入真实写路径</td></tr>
+          <tr><td>Feature Flag</td><td>每项新能力至少拆成 <code>uiMock</code>、<code>readProjection</code>、<code>writeActions</code>、<code>automation</code></td><td>flag matrix</td><td>可以只开 UI/只读，不必一次打开自动化</td></tr>
+          <tr><td>Migration</td><td>只做 additive migration；先备份、后迁移、再 backfill、最后启用写路径</td><td>migration checklist</td><td>迁移脚本幂等，重复执行不破坏数据</td></tr>
+          <tr><td>Rollback</td><td>定义关闭 flag、撤销 projection、停止 worker、释放 lease、恢复备份、补偿事件</td><td>rollback runbook</td><td>任何阶段没有回滚 runbook 不允许默认启用</td></tr>
+          <tr><td>Kill Switch</td><td>为 Autopilot、desktop automation、toolsmith、external publish、remote runner 提供全局禁用</td><td>kill switch table</td><td>风险能力可立即降级为人工/只读</td></tr>
+          <tr><td>验证</td><td>每阶段执行 migration smoke、old route smoke、new route smoke、flag-off smoke</td><td>release evidence</td><td>flag off 后旧核心聊天/Artifact/agent run 不受影响</td></tr>
+          <tr><td>状态更新</td><td>每完成阶段更新本 HTML：状态、日期、验证、遗留风险、下一入口</td><td>roadmap status record</td><td>HTML 是路线图状态源，不用口头记忆替代</td></tr>
+        </tbody>
+      </table>
+      <h3>D7 闭环 · 性能、成本与资源预算</h3>
+      <table>
+        <thead><tr><th>闭环环节</th><th>内容</th><th>产出物</th><th>完成判定</th></tr></thead>
+        <tbody>
+          <tr><td>输入</td><td>UI 页面、API、SSE、Runner、RAG、Graph、OpenTelemetry、移动端 payload、token 使用</td><td>budget scope</td><td>每项预算都能对应到页面或服务</td></tr>
+          <tr><td>预算表</td><td>P95 API latency、Kanban 首屏、SSE lag、resume time、queue wait、memory index size、embedding cost、prompt cost、mobile payload、browser FPS</td><td>performance budget table</td><td>每项有初期阈值和成熟阈值</td></tr>
+          <tr><td>采集点</td><td>API middleware、tool invocation、runner queue、SSE connection、route trace、token assembly、mobile query</td><td>metrics map</td><td>指标能落到 <code>/agentops/tokens</code>、<code>/agentops/streams</code>、scheduler 页面</td></tr>
+          <tr><td>成本归因</td><td>按 project/task/run/agent/tool/capability 记录 token、embedding、tool runtime、queue wait</td><td>cost attribution schema</td><td>用户能看到一次任务为什么贵/慢</td></tr>
+          <tr><td>阈值动作</td><td>超过预算进入 Autopilot 诊断或人工优化队列；高成本 capability 需审批或提示</td><td>budget violation policy</td><td>性能/成本不是日志里隐藏的问题，而是产品可见状态</td></tr>
+          <tr><td>验证</td><td>mock data + fixture 跑 baseline；阶段完成后记录 before/after</td><td>benchmark note</td><td>没有预算数据的阶段不能声称“效率优化完成”</td></tr>
+          <tr><td>回滚/降级</td><td>索引过大可关闭向量检索；SSE 压力过高可采样 telemetry；移动 payload 过大可分页</td><td>degradation policy</td><td>降级不丢失权威事实，只影响实时性/丰富度</td></tr>
+        </tbody>
+      </table>
+      <h3>D8 闭环 · 实施切片与首个可交付版本</h3>
+      <table>
+        <thead><tr><th>闭环环节</th><th>内容</th><th>产出物</th><th>完成判定</th></tr></thead>
+        <tbody>
+          <tr><td>范围</td><td>第一条 vertical slice 只做任务卡闭环：mock UI -> D1 schema -> task API projection -> run 状态投影 -> review 入口 -> HTML 状态更新</td><td>P1 slice scope</td><td>明确排除女娲、鲁班、Graph、桌面自动化、远程 runner</td></tr>
+          <tr><td>步骤 1</td><td>页面骨架和 mock 数据</td><td><code>/projects/[id]/tasks</code> Kanban + detail drawer</td><td>Playwright 能打开并完成 mock 状态流转</td></tr>
+          <tr><td>步骤 2</td><td>D1 契约落地</td><td><code>ProjectTaskContract</code>、<code>TaskBoardItem</code>、fixtures</td><td>现有 ProjectTaskRow 能映射到 UI DTO</td></tr>
+          <tr><td>步骤 3</td><td>只读 API projection</td><td><code>GET /api/projects/[id]/tasks</code> 增强或新 projection service</td><td>真实数据能显示在任务看板</td></tr>
+          <tr><td>步骤 4</td><td>写操作和事件</td><td>create/update/claim/complete/review request 写 <code>project_events</code></td><td>状态迁移有 version/idempotency 测试</td></tr>
+          <tr><td>步骤 5</td><td>run/artifact/review 投影</td><td>卡片展示 run、blocker、artifact、review evidence</td><td>用户能判断任务做到哪一步</td></tr>
+          <tr><td>步骤 6</td><td>验证和路线图更新</td><td>API tests + Playwright + HTML 阶段状态</td><td>P1 才能从 PLANNED 改为 DONE/PARTIAL</td></tr>
+          <tr><td>回滚/降级</td><td>关闭 writeActions 后保留只读 task board；失败时回到 management 旧入口</td><td>P1 rollback note</td><td>新任务卡失败不影响现有 management/project tasks API</td></tr>
+        </tbody>
+      </table>
+      <h3>D1-D8 总闭环门禁</h3>
+      <table>
+        <thead><tr><th>门禁</th><th>通过标准</th><th>失败时</th></tr></thead>
+        <tbody>
+          <tr><td>Contract Gate</td><td>D1/D2 schema、API、事件、DTO 全部可追溯到 UI 字段</td><td>只能继续 UI mock，不能接真实写路径</td></tr>
+          <tr><td>Safety Gate</td><td>D3/D6 覆盖高风险动作、审批、审计、feature flag、rollback、kill switch</td><td>生成/自动化能力保持关闭</td></tr>
+          <tr><td>Reuse Gate</td><td>D4 完成依赖 ADR 和 spike，明确 adapter 边界</td><td>不得新增 runtime 依赖</td></tr>
+          <tr><td>Evidence Gate</td><td>D5/D7 有 eval 样本、指标阈值、baseline 和失败处理</td><td>阶段不能标 DONE</td></tr>
+          <tr><td>Slice Gate</td><td>D8 第一条 vertical slice 可演示、可测试、可回滚</td><td>不启动 P3-P14 并行实现</td></tr>
+        </tbody>
+      </table>
+      <h3>推荐补强顺序</h3>
+      <table>
+        <thead><tr><th>顺序</th><th>工作</th><th>完成后才能做什么</th><th>不做的风险</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>D1 域模型 + D2 API/事件契约</td><td>进入 P1 任务卡实现</td><td>UI、API、状态机各自发明字段，后续返工大</td></tr>
+          <tr><td>2</td><td>D3 权限/审批 + D6 feature flag/回滚</td><td>开放 P3/P4/P7/P9 的生成和自动化能力</td><td>女娲/鲁班/Autopilot 可能绕过人工边界</td></tr>
+          <tr><td>3</td><td>D4 依赖 ADR</td><td>引入 XState、React Flow、LanceDB、OpenTelemetry 等新依赖</td><td>依赖职责重叠或污染核心模型</td></tr>
+          <tr><td>4</td><td>D5 eval pack + D7 指标预算</td><td>判断 P10/P11/P12/P14 是否真的有效</td><td>只能凭感觉说“更智能”，无法量化命中率和稳定性</td></tr>
+          <tr><td>5</td><td>D8 第一条 vertical slice</td><td>开始代码实现</td><td>路线图过宽，团队会同时开太多基础设施</td></tr>
+        </tbody>
+      </table>
+      <h3>P0 需要新增的任务</h3>
+      <table class="checklist">
+        <thead><tr><th>任务</th><th>负责人</th><th>产出</th><th>验收</th></tr></thead>
+        <tbody>
+          <tr><td>补 <code>roadmap-contract-pack</code></td><td>架构</td><td>D1-D8 对应的最小契约清单</td><td>每项都有文件路径、owner、验收标准</td></tr>
+          <tr><td>定义第一条 vertical slice</td><td>产品+工程</td><td>P1 任务卡闭环 scope</td><td>明确不包含女娲、鲁班、Graph、桌面自动化</td></tr>
+          <tr><td>建立依赖 ADR 模板</td><td>工程</td><td>license/maintenance/fit/boundary/replacement/test 模板</td><td>新增依赖前必须填写</td></tr>
+          <tr><td>建立 eval pack 目录规划</td><td>质量</td><td>route/memory/SSE/replay/harness 样本清单</td><td>至少有样本名、输入、期望输出、停止条件</td></tr>
+          <tr><td>补 D2 API/Event contract pack</td><td>后端</td><td>endpoint map、event map、error envelope、reducer matrix</td><td>每个页面至少有 list/detail/action/stream/error 契约</td></tr>
+          <tr><td>补 D3/D6 安全发布包</td><td>安全+工程</td><td>policy decision schema、approval state、audit fields、feature flags、rollback runbook</td><td>高风险动作无审批不能执行，flag off 保持旧路径</td></tr>
+          <tr><td>补 D4-D7 证据包</td><td>工程+质量</td><td>依赖 ADR、spike、eval pack、performance budget、cost attribution</td><td>新增依赖和阶段 DONE 都有证据</td></tr>
+        </tbody>
+      </table>
+      <h3>判断</h3>
+      <ul>
+        <li>不需要再扩展更多概念型 P 阶段；当前 P0-P14 已经足够宽。</li>
+        <li>需要把“能不能实现、怎么验证、怎么回滚、怎么度量”深化到合同级别。</li>
+        <li>第一版实现应收敛到 P1 任务卡闭环，其他能力先通过 UI mock、OpenSpec 和 eval pack 预埋。</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>十一、完整执行总控</h2>
+      <div class="note">
+        完整计划定义：先完成 D1-D8 横切闭环，再执行第一条 vertical slice，最后按 P 阶段逐步开放能力。任何阶段只有同时满足“UI 可检查、契约可追溯、实现可验证、风险可回滚、状态已更新”才允许标记 DONE。
+      </div>
+      <h3>最终完成定义</h3>
+      <table>
+        <thead><tr><th>维度</th><th>完成标准</th><th>证据</th><th>失败时状态</th></tr></thead>
+        <tbody>
+          <tr><td>产品闭环</td><td>任务从创建、计划、执行、审查、验收、交付物归档到记忆沉淀形成闭环</td><td>Playwright 路径 + 项目事件 + Artifact provenance + Memory source</td><td>PARTIAL</td></tr>
+          <tr><td>UI 闭环</td><td>规划内页面至少有可打开骨架；核心页面有真实数据、加载态、空态、错误态、权限态</td><td>页面截图/浏览器验证记录</td><td>UI_READY 或 UI_PARTIAL</td></tr>
+          <tr><td>契约闭环</td><td>D1/D2 的 DTO、API、事件、错误、reducer 能覆盖 UI 字段</td><td>OpenSpec + schema fixtures + API contract tests</td><td>CONTRACT_BLOCKED</td></tr>
+          <tr><td>安全闭环</td><td>D3/D6 的 policy、approval、audit、feature flag、rollback 覆盖高风险动作</td><td>Policy tests + rollback runbook + flag-off smoke</td><td>GATED</td></tr>
+          <tr><td>复用闭环</td><td>新增依赖均有 ADR、spike、adapter boundary 和验证</td><td>ADR + spike note + package diff + tests</td><td>REUSE_PENDING</td></tr>
+          <tr><td>证据闭环</td><td>D5/D7 指标、eval、baseline、失败策略可运行或可人工复核</td><td>eval report + metric snapshot</td><td>EVIDENCE_PENDING</td></tr>
+          <tr><td>路线图闭环</td><td>每完成一个阶段，本 HTML 更新状态、日期、验证、风险和下一入口</td><td>本文件对应阶段卡片和决策日志</td><td>NOT_CLOSED</td></tr>
+        </tbody>
+      </table>
+      <h3>完整工作包顺序</h3>
+      <table>
+        <thead><tr><th>工作包</th><th>范围</th><th>必须先完成</th><th>交付物</th><th>验收</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><td>WP0 · Contract Pack</td><td>D1 域模型、D2 API/Event、D3 Policy、D4 ADR 模板、D5 Eval 规划、D6 Flag/Rollback、D7 Budget、D8 Slice</td><td>当前 HTML 路线图</td><td><code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code> 已归档；<code>src/shared/roadmap-domain-contracts.ts</code> 与 <code>src/server/roadmap-domain-projections.ts</code> 已落契约、完整 endpoint map、D8 scope 和第一切片 fixture</td><td>Contract Gate、Reuse Gate、Evidence Gate、Slice Gate 已通过；Safety Gate 留到真实写路径</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>WP1 · Task Board UI Slice</td><td><code>/projects/[id]/tasks</code> mock UI、Kanban、详情抽屉、状态流转</td><td>WP0 Contract Gate</td><td>已新增 contract-driven Kanban、详情预览、fixture/live projection 模式提示；保留现有 create/claim/complete 操作面板；写动作错误统一为 <code>ApiErrorEnvelope</code></td><td>Playwright 已打开 <code>/projects/prj_zO2vWfBY09Ex/tasks</code> 并生成截图；4 个聚焦测试文件 26 项通过；typecheck 通过</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>WP2 · Task API Projection</td><td>TaskBoardItem、TaskDetail、ProjectTask 状态、ProjectEvent 写入、run/artifact 投影</td><td>WP1 UI + D1/D2</td><td><code>GET /api/projects/[id]/tasks</code> 已追加 <code>boardItems</code>；<code>GET /api/projects/[id]/tasks/[taskId]</code> 已返回 <code>taskDetail</code>；create/claim/complete 已追加 <code>project_events</code>；<code>TaskDetail</code> 已聚合 event/artifact/run/review evidence</td><td>7 个聚焦测试文件 39 项通过；typecheck 通过；localhost API smoke 已验证真实 project task 列表和详情稳定返回</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>WP3 · Review And Evidence</td><td>Plan/Execute/Review tabs、review queue、artifact evidence、approval blocker</td><td>WP2</td><td><code>/projects/[projectId]/reviews</code> 已新增 review queue UI；<code>GET /api/projects/[id]/review-queue</code> 返回 <code>ReviewQueueItem</code>；<code>POST /api/projects/[id]/review-queue/[reviewId]/resolve</code> 写 <code>task.review_resolved</code> 事件；bootstrap 已补 <code>review_results</code></td><td>4 个 WP3/bootstrap 测试文件 16 项通过；typecheck 通过；页面 smoke HTTP 200；API smoke 返回空队列稳定响应</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>WP4 · Capability Foundation</td><td>AgentDraftRecord、ToolManifestContract、CapabilityCard、Route Trace 的只读基础</td><td>WP0 + WP2</td><td><code>/projects/[projectId]/capabilities</code> 已新增只读 Capability Index；<code>GET /api/projects/[id]/capabilities</code> 返回 Nuwa draft suggestion、静态 tool registry、tool policy 分类和最近 tool invocation receipts；未启用自动创建/安装/执行</td><td>2 个 WP4 测试文件通过；typecheck 通过；页面 smoke HTTP 200；API smoke 返回 17 张 capability card</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>WP5 · Memory And Context Foundation</td><td>Project Memory Graph DTO、CheckpointContract、Artifact Registry、HandoffPacket</td><td>WP2 + WP3</td><td><code>/projects/[projectId]/memory</code> 已新增 Project Memory Graph 只读页；<code>GET /api/projects/[id]/memory-graph</code> 从 <code>project_memories</code>、tasks、events、artifact provenance 派生节点和边；项目事实默认 <code>scope=project</code>，不继承其他项目事实</td><td>2 个 WP5 测试文件通过；typecheck 通过；页面 smoke HTTP 200；API smoke 返回 5 个节点、3 个 task、1 个 event</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>WP6 · Runner/Autopilot/SSE Hardening</td><td>runner scheduler、Autopilot state machine、SSE resume、harness replay</td><td>WP2 + D3/D6/D7</td><td>SSE 已新增 <code>event id</code>、<code>Last-Event-ID</code>/<code>?after=</code> resume、500 条进程内 replay buffer 和 <code>/api/stream/metrics</code>；Runner/Autopilot 自动修复仍 gated</td><td>3 个 EventBus 测试通过；typecheck 通过；localhost metrics API 返回 replay 指标；<code>/api/stream?after=0</code> 输出 SSE <code>id:</code> 和 cursor</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>WP7 · Nuwa/Luban/Graph/Companion Productization</td><td>女娲创建、鲁班工具、React Flow 图编排、移动同伴任务卡</td><td>WP4-WP6</td><td>移动同伴已新增项目任务 dashboard：<code>/api/mobile/project-tasks</code> 提供 mobile-safe 任务快照，<code>apps/mobile</code> 主页展示项目任务卡、审查/阻塞摘要；女娲/鲁班/Graph/电脑接管继续 gated</td><td>mobile API route 测试通过；<code>corepack pnpm --filter @agenthub/mobile build</code> 通过；未配置 mobile token 时真实 API smoke 返回 503，鉴权门保持有效</td><td><span class="pill status-ready">DONE</span></td></tr>
+        </tbody>
+      </table>
+      <h3>P 阶段到工作包映射</h3>
+      <table>
+        <thead><tr><th>P 阶段</th><th>归属工作包</th><th>执行策略</th><th>不能提前做什么</th></tr></thead>
+        <tbody>
+          <tr><td>P0</td><td>WP0</td><td>完成 OpenSpec、D1-D8 contract pack、依赖 ADR 模板、eval 规划</td><td>不能直接写业务实现</td></tr>
+          <tr><td>P1</td><td>WP1/WP2</td><td>先 mock UI，再接只读 projection，再开放受控 action</td><td>不能同时启动女娲/鲁班/Graph</td></tr>
+          <tr><td>P2</td><td>WP3</td><td>补 Plan/Execute/Review 协议和证据链</td><td>不能把 review 决策只留在聊天文本</td></tr>
+          <tr><td>P3/P4/P10/P11</td><td>WP4</td><td>先做能力只读索引和路由 trace，再启用生成/调用</td><td>不能绕过 CapabilityCard、PolicyDecision 和 ADR</td></tr>
+          <tr><td>P5/P12/P13</td><td>WP5</td><td>先做 Project Memory Graph DTO、Checkpoint、Handoff，再沉淀治理资产</td><td>不能总结后删除原文，不能跨项目污染事实</td></tr>
+          <tr><td>P6/P9/P14</td><td>WP6</td><td>先做可观测、replay、failure injection，再做自动修复和图执行</td><td>不能让 Autopilot 自动改高风险内容</td></tr>
+          <tr><td>P7/P8</td><td>WP7</td><td>移动同伴先接任务卡；桌面自动化默认 L0/L1，逐步 gated</td><td>不能默认完全接管电脑</td></tr>
+        </tbody>
+      </table>
+      <h3>交付物索引</h3>
+      <table>
+        <thead><tr><th>交付物</th><th>路径/形式</th><th>包含内容</th><th>何时必须存在</th></tr></thead>
+        <tbody>
+          <tr><td>OpenSpec Change</td><td><code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code></td><td>proposal、design、tasks、spec deltas</td><td>WP0-WP7 完成后已归档</td></tr>
+          <tr><td>Domain Contract Pack</td><td>shared/server schema + docs</td><td>ProjectTaskContract、TaskBoardItem、TaskDetail、ReviewResultContract 等</td><td>WP0/WP2 前</td></tr>
+          <tr><td>API/Event Contract Pack</td><td>OpenSpec + tests</td><td>endpoint map、event map、error envelope、reducer matrix</td><td>WP2 前</td></tr>
+          <tr><td>Security Release Pack</td><td>security spec + release checklist</td><td>PolicyDecision、approval state、audit、feature flags、rollback</td><td>WP3/WP4 前</td></tr>
+          <tr><td>Dependency ADR Pack</td><td><code>docs/adr/</code></td><td>复用评估、spike、adapter boundary、fallback</td><td>新增依赖前</td></tr>
+          <tr><td>Eval And Budget Pack</td><td><code>tests/evals/agenthub-roadmap/</code> 或 docs 先定义</td><td>样本、指标、阈值、baseline、失败策略</td><td>阶段标 DONE 前</td></tr>
+          <tr><td>UI Evidence Pack</td><td>Playwright/screenshot/manual note</td><td>页面可打开、交互、状态、错误、权限、移动视图</td><td>每个 UI 阶段结束前</td></tr>
+          <tr><td>Roadmap Status Update</td><td>本 HTML</td><td>阶段状态、验证、风险、下一入口、决策日志</td><td>每个阶段结束时</td></tr>
+        </tbody>
+      </table>
+      <h3>风险台账</h3>
+      <table>
+        <thead><tr><th>风险</th><th>触发信号</th><th>控制措施</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><td>路线图过宽</td><td>多个 P 阶段同时进入实现</td><td>D8 Slice Gate：第一版只做任务卡闭环</td><td><span class="pill status-risk">WATCH</span></td></tr>
+          <tr><td>重复造轮子</td><td>新增自研 queue/state graph/mock/eval 基础设施</td><td>D4 Reuse Gate：先 ADR 和成熟方案 spike</td><td><span class="pill status-ready">CONTROLLED</span></td></tr>
+          <tr><td>模型漂移</td><td>UI、API、DB 字段不一致</td><td>D1/D2 Contract Gate，字段必须可追溯</td><td><span class="pill status-risk">WATCH</span></td></tr>
+          <tr><td>高风险自动化越权</td><td>Autopilot/鲁班/桌面自动化绕过审批</td><td>D3/D6 Safety Gate，policy + human gate + kill switch</td><td><span class="pill status-risk">GATED</span></td></tr>
+          <tr><td>记忆污染</td><td>跨项目事实被静默复用</td><td>Project Memory Graph 默认隔离，Global Memory 只读继承并显示来源</td><td><span class="pill status-ready">CONTROLLED</span></td></tr>
+          <tr><td>评测缺失</td><td>阶段声称完成但没有 eval/report</td><td>D5/D7 Evidence Gate，无证据不得 DONE</td><td><span class="pill status-risk">WATCH</span></td></tr>
+          <tr><td>SSE/Runner 稳定性</td><td>断线丢事件、stalled job、重复执行</td><td>SSE 已有 event id、Last-Event-ID resume、短窗口 replay 和 metrics；Runner stalled/Autopilot 仍需 BullMQ lease/idempotency 后续切片</td><td><span class="pill status-risk">PARTIAL</span></td></tr>
+        </tbody>
+      </table>
+      <h3>阶段状态模板</h3>
+      <table>
+        <thead><tr><th>字段</th><th>填写规则</th><th>示例</th></tr></thead>
+        <tbody>
+          <tr><td>Status</td><td><code>PLANNED / UI_READY / CONTRACT_READY / PARTIAL / DONE / GATED / DEFER</code></td><td>P1 = UI_READY</td></tr>
+          <tr><td>Completed Date</td><td>只在 DONE/PARTIAL 时填写具体日期</td><td>2026-07-19</td></tr>
+          <tr><td>Evidence</td><td>测试、截图、OpenSpec、ADR、eval、commit、browser check</td><td>Playwright task board smoke passed</td></tr>
+          <tr><td>Residual Risk</td><td>未解决问题和为什么可接受</td><td>Review action still mock-only</td></tr>
+          <tr><td>Next Entry</td><td>下一阶段入口条件</td><td>D1/D2 Contract Gate passed</td></tr>
+        </tbody>
+      </table>
+      <h3>下一步执行顺序</h3>
+      <ol>
+        <li><strong>已完成：</strong>创建 <code>roadmap-domain-contracts</code> OpenSpec change，并落第一批 TypeScript/Zod contract pack。</li>
+        <li><strong>已完成：</strong>落 D1/D2 契约：ProjectTaskContract、TaskBoardItem、TaskDetail、15 个 endpoint、event map、error envelope、reducer matrix。</li>
+        <li><strong>已完成：</strong>落 D3-D8 schema 骨架：PolicyDecision、reuse decision、eval sample、feature flag、performance budget、first slice scope。</li>
+        <li><strong>已完成：</strong>补第一切片 fixture：1 个 project、3 个 task、1 个 run、1 个 artifact、1 个 approval、1 个 checkpoint、1 个 handoff。</li>
+        <li><strong>已完成：</strong>WP1：<code>/projects/[id]/tasks</code> 已有 contract-driven Kanban、详情预览、Playwright 截图验证和写动作 Safety Gate 测试。</li>
+        <li><strong>已完成：</strong>WP2：<code>GET /api/projects/[id]/tasks</code> 返回 <code>tasks</code> + <code>boardItems</code>，<code>GET /api/projects/[id]/tasks/[taskId]</code> 返回带 evidence 的 <code>taskDetail</code>；create/claim/complete 已写 <code>project_events</code>。</li>
+        <li><strong>已完成：</strong>WP3：新增项目级 Reviews 页面、review queue API、resolve API、approval blocker 和 evidence refs；review 决策会写 <code>task.review_resolved</code> 事件。</li>
+        <li><strong>已完成：</strong>WP4：新增只读 Capability Index，复用 AgentDraft、toolRegistry、tool policy 和 tool invocation receipts；女娲/鲁班仍保持 gated，不自动执行。</li>
+        <li><strong>已完成：</strong>WP5：新增 Project Memory Graph 只读 projection，复用 project memories、tasks、events、artifact provenance，不引入图数据库，项目事实默认隔离。</li>
+        <li><strong>已完成：</strong>WP6：SSE 已支持 event id、Last-Event-ID / after cursor、短窗口 replay buffer 和 stream metrics；Runner/Autopilot 自动化保持 gated。</li>
+        <li><strong>已完成：</strong>WP7：移动同伴主页已接项目任务 dashboard；女娲、鲁班、Graph、电脑接管继续保持审批和权限门禁。</li>
+        <li><strong>已完成：</strong>WP0-WP7 集成复核：关键页面、API、SSE resume、mobile token gate、测试、typecheck 和 mobile build 均通过。</li>
+        <li><strong>已完成：</strong>Archive Readiness：deferred runtime 已确认是后续 gated 范围，不阻塞当前合同/首切片归档准备。</li>
+        <li><strong>已完成：</strong>OpenSpec archive：通过 <code>npx -y @fission-ai/openspec@1.6.0</code> 完成 validate、spec sync 和 archive，归档到 <code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code>。</li>
+        <li><strong>已完成：</strong>提交前评审：已归类 WP0-WP7 runtime/spec/docs/evidence 变更，明确无关脏文件边界；当前不需要再启动多 agent。</li>
+        <li><strong>下一步：</strong>由人工确认提交范围后执行窄提交；后续 Runner、Autopilot、Graph runtime、Nuwa 自动创建、Luban 工具生成、桌面自动化单独开 gated change。</li>
+      </ol>
+      <h3>当前落地状态</h3>
+      <table>
+        <thead><tr><th>项目</th><th>状态</th><th>证据</th><th>下一步</th></tr></thead>
+        <tbody>
+          <tr><td>多 agent 使用判断</td><td><span class="pill status-ready">USED FOR SCOPE REVIEW</span></td><td>WP3-WP7 横跨 UI、API、能力、记忆、Runner/SSE、移动端；已启动 1 个侧翼 agent 做 WP4-WP7 只读复用边界审查，主线程按最小切片完成 WP3-WP7</td><td>进入后续 Runner/Autopilot/Graph runtime 前再按边界拆实现 agent</td></tr>
+          <tr><td>OpenSpec CLI</td><td><span class="pill status-ready">USED VIA NPX</span></td><td>本机没有全局 <code>openspec</code>，已临时复用成熟 npm 包 <code>@fission-ai/openspec@1.6.0</code>；<code>validate --specs --strict</code> 与 change strict validate 均通过</td><td>不新增项目依赖；后续可选择安装 CLI 或继续用 <code>npx</code></td></tr>
+          <tr><td>OpenSpec change</td><td><span class="pill status-ready">ARCHIVED</span></td><td>CLI 已同步主 specs 并归档到 <code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code>；archive 结果：20 added requirements、0 modified、0 removed、0 renamed</td><td>进入提交前评审；后续高级 runtime 单独开 gated change</td></tr>
+          <tr><td>D1-D8 契约代码</td><td><span class="pill status-ready">PASSED</span></td><td><code>src/shared/roadmap-domain-contracts.ts</code> 覆盖 ProjectTask、TaskBoardItem、TaskDetail、AgentDraftRecord、ToolManifestContract、CapabilityCard、ProjectMemoryNode、GraphRun、Checkpoint、Handoff、15 个 endpoint、D8 scope 和第一切片 fixture</td><td>WP2 接正式 projection API，不启用 deferred runtime</td></tr>
+          <tr><td>工程验证</td><td><span class="pill status-ready">PASSED</span></td><td>集成复核：<code>/projects/prj_zO2vWfBY09Ex/tasks</code>、reviews、capabilities、memory 页面均 HTTP 200；任务/review/capability/memory API、<code>/api/stream/metrics</code> 均 HTTP 200；<code>/api/stream?after=0</code> 输出 SSE <code>id:</code> 和 cursor；mobile task API 未配 token 返回 503；10 个聚焦测试文件 25 项通过；typecheck 和 mobile build 通过</td><td>可进入 archive/commit 评审；Runner/Autopilot/Graph runtime 另开 gated change</td></tr>
+          <tr><td>WP1 任务页 UI</td><td><span class="pill status-ready">DONE</span></td><td><code>src/app/projects/[projectId]/tasks/page.tsx</code> 已接入 contract Kanban、详情预览和 live/fixture 模式；截图 <code>output/playwright/wp1-project-tasks.png</code> 已生成；写动作 error envelope tests 已通过</td><td>进入 WP2 API projection</td></tr>
+          <tr><td>WP2 API projection</td><td><span class="pill status-ready">DONE</span></td><td><code>src/server/roadmap-domain-projections.ts</code> 已提供 <code>toTaskBoardItem</code>/<code>toTaskDetail</code>/<code>reduceTaskDetailProjection</code>；任务列表 API 兼容返回 <code>boardItems</code>；任务详情 API 已读取 project events、artifact provenance、artifacts 和 run；task write path 已 append <code>project_events</code></td><td>进入 WP3 Review And Evidence</td></tr>
+          <tr><td>WP3 Review And Evidence</td><td><span class="pill status-ready">DONE</span></td><td><code>src/server/project-review-service.ts</code> 已投影 <code>ReviewQueueItem</code>；<code>/projects/[projectId]/reviews</code> 已显示 evidence refs、approval blockers 和受控决策按钮；resolve API 复用旧 review service 并追加 <code>task.review_resolved</code></td><td>进入 WP4 只读 Capability Index</td></tr>
+          <tr><td>WP4 Capability Index</td><td><span class="pill status-ready">DONE</span></td><td><code>src/server/project-capability-service.ts</code> 已把 Nuwa draft suggestion、静态 tools、policy classification 和 tool receipts 投影为 <code>CapabilityCard</code>；<code>/projects/[projectId]/capabilities</code> 已可打开；未新增 runtime 依赖</td><td>进入 WP5 Project Memory Graph projection</td></tr>
+          <tr><td>WP5 Memory Graph</td><td><span class="pill status-ready">DONE</span></td><td><code>src/server/project-memory-graph-service.ts</code> 已从项目记忆、任务、事件、artifact provenance 派生 <code>ProjectMemoryNode</code> 和 projection edges；<code>/projects/[projectId]/memory</code> 已可打开；未引入图数据库或跨项目事实继承</td><td>进入 WP6 SSE hardening</td></tr>
+          <tr><td>WP6 SSE Hardening</td><td><span class="pill status-ready">DONE</span></td><td><code>src/server/event-bus.ts</code> 已新增短 replay buffer、buffered subscribe 和 metrics；<code>/api/stream</code> 已支持 SSE <code>id:</code>、<code>Last-Event-ID</code>/<code>after</code> cursor；<code>/api/stream/metrics</code> 已可观测 replay 状态</td><td>进入 WP7 移动同伴任务视图；Runner/Autopilot 自动修复后续单独 gated</td></tr>
+          <tr><td>WP7 Companion Task Dashboard</td><td><span class="pill status-ready">DONE</span></td><td><code>src/server/mobile-service.ts</code> 已提供 <code>getMobileProjectTasks</code>；<code>/api/mobile/project-tasks</code> 已接移动端鉴权；<code>apps/mobile/src/screens/ProjectTasksScreen.tsx</code> 已在主页展示任务卡、审查摘要和阻塞摘要</td><td>WP0-WP7 集成复核；女娲/鲁班/Graph/电脑接管仍保持 gated</td></tr>
+          <tr><td>WP0-WP7 Integration Review</td><td><span class="pill status-ready">DONE</span></td><td>页面、API、SSE resume、mobile token gate、聚焦测试、TypeScript 和 mobile build 均已复核通过；未启动新的实现型多 agent，避免扩大改动面</td><td>准备进入归档/提交前人工评审；后续高级 runtime 单独开 gated change</td></tr>
+          <tr><td>Archive Readiness</td><td><span class="pill status-ready">ARCHIVED</span></td><td><code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts/tasks.md</code> 保留 Archive Readiness；deferred runtime 是有意 gated，不阻塞当前合同/首切片归档</td><td>进入提交前评审；确认无关脏文件边界后再提交</td></tr>
+          <tr><td>Commit Review</td><td><span class="pill status-ready">COMMIT READY</span></td><td>纳入范围：WP0-WP7 代码、测试、OpenSpec 主规格同步、<code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code>、路线图 HTML 和 Playwright 证据截图。排除范围：既有/旁路文件 <code>docs/nuwa-skill-integration.md</code>、<code>scripts/generate-kaiwu-function-analysis.mjs</code>、<code>scripts/next-dev-manager.mjs</code>、函数分析报告索引；<code>src/server/agent-runner-prompts.ts</code> 仅是子 agent 预算提示，可作为独立小改纳入或另提</td><td>等待人工确认是否提交；提交时应只 stage 本次 WP0-WP7 闭环文件，不自动包含排除项</td></tr>
+        </tbody>
+      </table>
+      <h3>计划完整性判断</h3>
+      <ul>
+        <li>产品方向完整：P0-P14 已覆盖任务控制、Agent/Tool 生成、记忆、调度、自愈、路由、图编排、同伴模式、桌面自动化。</li>
+        <li>工程门禁完整：D1-D8 已覆盖模型、API、权限、依赖、评测、发布、性能、实施切片。</li>
+        <li>执行路径完整：WP0-WP7 定义了从契约到首个可交付版本再到高级能力开放的顺序。</li>
+        <li>当前不再继续扩展范围；WP0 Contract Pack、WP1 任务看板 UI、WP2 API projection/事件/evidence、WP3 Review And Evidence、WP4 Capability Index、WP5 Memory Graph、WP6 SSE Hardening、WP7 Companion Task Dashboard、WP0-WP7 集成复核、Archive Readiness、OpenSpec archive 和 Commit Review 已完成。</li>
+        <li>落地建议：本次只做窄提交，不继续把 Nuwa、Luban、Runner Fleet、Autopilot、Graph runtime、电脑接管扩进同一个提交；这些能力已经在计划中定义为后续 gated change。</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>十二、决策日志</h2>
+      <table>
+        <thead><tr><th>日期</th><th>决策</th><th>原因</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><td>2026-07-19</td><td>女娲纳入 Agent 创建与补位流程</td><td>能显著降低用户创建 agent 的认知负担，并解决队列无合适 agent 的缺口</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>鲁班纳入工具生成与治理流程</td><td>AgentHub 已有工具治理基础，工具生成必须走 manifest、权限、测试、回滚</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>电脑完全接管改为受控桌面自动化</td><td>无限权限风险过高，必须按 L0-L4 分级开放</td><td><span class="pill status-risk">CONSTRAINED</span></td></tr>
+          <tr><td>2026-07-19</td><td>同伴模式作为 P8 产品化升级</td><td>当前已有 Capacitor/mobile API 基础，应复用成熟开源方案补齐配对、缓存、SSE 和任务卡联动</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>Runner / Autopilot / Memory Graph / Semantic Skill Matching 作为核心引擎四件套</td><td>它们共同形成“匹配 -> 调度 -> 自愈 -> 记忆沉淀”的可持续闭环</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>能力路由与 Token 效率作为 P11</td><td>提高命中率要靠标准化、召回精排、渐进式能力披露和路由评测，而不是单纯加长工具描述</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>上下文保全与项目记忆完整性作为 P12</td><td>压缩只能作用于运行上下文，原始事实、文件和交付物必须 append-only 保留并可重放恢复</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>每个 Project 自动创建 Project Memory Graph</td><td>支持继承全局记忆，但项目目标、约束、决策、任务、文件、交付物和证据默认隔离</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>候选沉淀治理作为 P13</td><td>只有重复、稳定、高收益、未被充分覆盖的工作流才沉淀为 Skill、子 Agent 或 Automation</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>图编排、Harness 工程与 SSE 流协议硬化作为 P14</td><td>复杂多 agent 任务需要显式状态图、可恢复 harness 和可观测流协议，ReAct 只作为叶子执行模式</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>成熟 GitHub/npm 复用矩阵作为横向门禁</td><td>每个阶段必须先做 reuse scan、fit check 和 integration boundary，避免从零手写通用逻辑</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>每个新增能力必须先补 UI 页面详细规划</td><td>页面要先能被打开、检查和反馈，再接 API/服务/持久化，避免只堆后端能力</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>不再扩展概念阶段，改为补 D1-D8 横切工程契约</td><td>P0-P14 已覆盖产品方向，下一步应深化数据/API/权限/依赖/eval/回滚/性能/实施切片，避免路线图过宽</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>D1-D8 深化清单推进到闭环门禁</td><td>每项深化内容必须有输入、执行、产出、验证、回滚/降级和完成判定，才能进入 P1 真实实现</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>路线图补齐为完整执行总控</td><td>用 WP0-WP7、最终完成定义、交付物索引、风险台账和状态模板把计划收束成可执行闭环</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>开始 WP0 Contract Pack 落地</td><td>已创建 <code>roadmap-domain-contracts</code> OpenSpec 文件；当前不启动多 agent，先单线程固定契约边界</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP0 Contract Pack 通过验证</td><td>新增 <code>roadmap-domain-contracts.ts</code>、<code>roadmap-domain-projections.ts</code> 和聚焦测试；完整 endpoint map、D8 scope、第一切片 fixture 已覆盖；14 个 vitest 用例与 TypeScript typecheck 通过</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP1 任务看板 UI 完成</td><td><code>/projects/[projectId]/tasks</code> 已显示 contract-driven Kanban、详情预览、live projection 模式和受控操作面板；Playwright 截图验证通过；create/claim/complete 写动作已补 <code>ApiErrorEnvelope</code> Safety Gate tests</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP2 Task API Projection 完成</td><td>任务列表 API 已追加 <code>boardItems</code>，任务详情 API 已返回带 event/artifact/run/review evidence 的 <code>taskDetail</code>；create/claim/complete 已追加 <code>project_events</code>；聚焦测试 39 项、typecheck、localhost API smoke 均通过</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP3 Review And Evidence 完成</td><td>新增项目级 Reviews 页面、review queue API、resolve API 和 <code>ReviewQueueItem</code> 投影；复用既有 review service，并把决策写入 <code>task.review_resolved</code> project event；同时修复 bootstrap 缺失 <code>review_results</code> 表的问题</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP4-WP7 采用复用优先最小切片</td><td>多 agent 侧翼审查确认：WP4 先做 Capability Index；WP5 先做 Project Memory Graph projection；WP6 先做 SSE event id/replay/metrics；WP7 先做 Mobile project task dashboard，女娲/鲁班/Graph 均保持 gated</td><td><span class="pill status-ready">ACCEPTED</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP4 Capability Index 完成</td><td>新增项目级 Capabilities 页面和 API，复用 AgentDraft、toolRegistry、tool policy、tool invocation receipts 投影 <code>CapabilityCard</code>；真实项目 smoke 返回 17 张 capability card；未启用女娲自动创建或鲁班工具生成</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP5 Project Memory Graph 完成</td><td>新增项目级 Memory 页面和 API，复用 <code>project_memories</code>、project tasks、project events、artifact provenance 派生只读图谱；真实项目 smoke 返回 5 个节点；不新增图数据库，不跨项目继承事实</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP6 SSE Hardening 完成</td><td>复用现有进程内 EventBus 和浏览器 EventSource，不引入新流框架；新增 SSE <code>id:</code>、<code>Last-Event-ID</code>/<code>after</code> resume、500 条短 replay buffer 和 stream metrics；真实 localhost smoke 已验证 metrics 与 cursor 输出</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP7 Companion Task Dashboard 完成</td><td>复用现有 Capacitor/Vite mobile app、mobile Bearer token 和 CORS；新增 mobile-safe 项目任务 API 与移动主页任务卡；女娲、鲁班、Graph、电脑完全接管未启用，继续走 gated productization</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP0-WP7 集成复核完成</td><td>关键项目页面、项目 API、SSE resume、mobile token gate、聚焦测试、typecheck 和 mobile build 均通过；本轮未再启动实现型多 agent，后续 Runner/Autopilot/Graph runtime 需要单独 gated change</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-19</td><td>Archive Readiness 完成</td><td>主任务已完成；Nuwa、Luban、Graph、Autopilot、Remote Runner、Desktop Automation 明确作为后续 gated runtime，不阻塞当前切片归档准备</td><td><span class="pill status-ready">READY</span></td></tr>
+          <tr><td>2026-07-19</td><td>OpenSpec archive 完成</td><td>通过 <code>npx -y @fission-ai/openspec@1.6.0</code> 修复 delta 格式、通过 strict validate、同步主 specs，并归档到 <code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code>；CLI 报告 specsUpdated=true，added=20</td><td><span class="pill status-ready">ARCHIVED</span></td></tr>
+          <tr><td>2026-07-19</td><td>提交前评审完成</td><td>已确认 WP0-WP7 的代码、测试、规格、路线图和证据截图构成本次可提交闭环；无关未跟踪文件和旁路脚本不纳入；当前阶段继续单线程推进比新增实现型多 agent 更稳</td><td><span class="pill status-ready">COMMIT READY</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      ╔ 此路线图由开物引擎 v3.26.0 生成 · 方法：AgentHub 当前架构映射 + 候选沉淀治理/能力路由/Token效率/上下文保全/Runner调度/Autopilot/知识图谱记忆/语义Skill匹配/图编排/Harness工程/SSE流协议治理设计 · 质量：正式生产级规划 ╝
+    </footer>
+  </main>
+</body>
+</html>

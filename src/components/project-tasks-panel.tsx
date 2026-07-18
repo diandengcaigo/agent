@@ -63,8 +63,8 @@ export function ProjectTasksPanel({
           dependsOnTaskIds: splitList(dependsOn),
         }),
       })
-      const body = (await response.json().catch(() => ({}))) as { error?: string }
-      if (!response.ok) throw new Error(body.error ?? response.statusText)
+      const body = (await response.json().catch(() => ({}))) as TaskActionResponse
+      if (!response.ok) throw new Error(readTaskActionError(body, response.statusText))
       setTitle('')
       setDescription('')
       setDependsOn('')
@@ -85,8 +85,8 @@ export function ProjectTasksPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leaseOwner, leaseMs: 15 * 60_000 }),
       })
-      const body = (await response.json().catch(() => ({}))) as { error?: string }
-      if (!response.ok && response.status !== 204) throw new Error(body.error ?? response.statusText)
+      const body = (await response.json().catch(() => ({}))) as TaskActionResponse
+      if (!response.ok && response.status !== 204) throw new Error(readTaskActionError(body, response.statusText))
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -104,8 +104,8 @@ export function ProjectTasksPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ expectedVersion: task.version }),
       })
-      const body = (await response.json().catch(() => ({}))) as { error?: string }
-      if (!response.ok) throw new Error(body.error ?? response.statusText)
+      const body = (await response.json().catch(() => ({}))) as TaskActionResponse
+      if (!response.ok) throw new Error(readTaskActionError(body, response.statusText))
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -221,6 +221,15 @@ export function ProjectTasksPanel({
       </Card>
     </div>
   )
+}
+
+type TaskActionResponse = {
+  error?: string | { message?: string; code?: string }
+}
+
+function readTaskActionError(body: TaskActionResponse, fallback: string): string {
+  if (typeof body.error === 'string') return body.error
+  return body.error?.message ?? body.error?.code ?? fallback
 }
 
 function splitList(value: string): string[] {

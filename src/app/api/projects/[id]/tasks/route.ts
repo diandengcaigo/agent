@@ -6,6 +6,8 @@ import {
   listProjectTasks,
   PaacTaskServiceError,
 } from '@/server/paac-task-service'
+import { taskRouteError } from '@/server/project-task-route-errors'
+import { toTaskBoardItem } from '@/server/roadmap-domain-projections'
 
 const CreateTaskBody = z.object({
   title: z.string().min(1),
@@ -22,14 +24,14 @@ interface RouteContext {
 export async function GET(_req: Request, ctx: RouteContext) {
   const { id } = await ctx.params
   const tasks = await listProjectTasks(id)
-  return NextResponse.json({ tasks })
+  return NextResponse.json({ tasks, boardItems: tasks.map(toTaskBoardItem) })
 }
 
 export async function POST(req: Request, ctx: RouteContext) {
   const { id } = await ctx.params
   const body = CreateTaskBody.safeParse(await req.json().catch(() => null))
   if (!body.success) {
-    return NextResponse.json({ error: 'Invalid project task body' }, { status: 400 })
+    return taskRouteError('VALIDATION_ERROR', 'Invalid project task body', 400, { issues: body.error.flatten() })
   }
 
   try {
@@ -37,19 +39,22 @@ export async function POST(req: Request, ctx: RouteContext) {
     return NextResponse.json({ task }, { status: 201 })
   } catch (err) {
     if (err instanceof PaacTaskServiceError) {
-      return NextResponse.json(
-        { error: err.code },
-        {
-          status:
-            err.code === 'PAAC_TASK_PROJECT_NOT_FOUND'
-              ? 404
-              : err.code === 'PAAC_TASK_INVALID_INPUT'
-                ? 400
-                : 500,
-        },
+      return taskRouteError(
+        err.code === 'PAAC_TASK_PROJECT_NOT_FOUND'
+          ? 'NOT_FOUND'
+          : err.code === 'PAAC_TASK_INVALID_INPUT'
+            ? 'VALIDATION_ERROR'
+            : 'UNKNOWN_ERROR',
+        err.code,
+        err.code === 'PAAC_TASK_PROJECT_NOT_FOUND'
+          ? 404
+          : err.code === 'PAAC_TASK_INVALID_INPUT'
+            ? 400
+            : 500,
+        { domainCode: err.code },
       )
     }
     console.error('[projects/tasks] failed to create task', err)
-    return NextResponse.json({ error: 'Failed to create project task' }, { status: 500 })
+    return taskRouteError('UNKNOWN_ERROR', 'Failed to create project task', 500)
   }
 }

@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const service = vi.hoisted(() => ({
+  PaacTaskServiceError: class PaacTaskServiceError extends Error {
+    constructor(
+      message: string,
+      public readonly code: string,
+    ) {
+      super(message)
+    }
+  },
   claimReadyProjectTask: vi.fn(),
 }))
 
 vi.mock('@/server/paac-task-service', () => service)
+
+import { ApiErrorEnvelopeSchema } from '@/shared/roadmap-domain-contracts'
 
 import { POST } from './route'
 
@@ -46,5 +56,31 @@ describe('/api/projects/[id]/tasks/claim', () => {
     })
 
     expect(response.status).toBe(204)
+  })
+
+  it('returns the contracted validation envelope for invalid claims', async () => {
+    const response = await POST(jsonRequest({ leaseOwner: '', leaseMs: -1 }), {
+      params: Promise.resolve({ id: 'prj_1' }),
+    })
+
+    expect(response.status).toBe(400)
+    expect(service.claimReadyProjectTask).not.toHaveBeenCalled()
+    expect(ApiErrorEnvelopeSchema.parse(await response.json()).error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('maps service validation failures to the contracted envelope', async () => {
+    service.claimReadyProjectTask.mockRejectedValue(
+      new service.PaacTaskServiceError('bad lease', 'PAAC_TASK_INVALID_INPUT'),
+    )
+
+    const response = await POST(jsonRequest({ leaseOwner: 'worker-a', leaseMs: 99_999_999 }), {
+      params: Promise.resolve({ id: 'prj_1' }),
+    })
+
+    expect(response.status).toBe(400)
+    expect(ApiErrorEnvelopeSchema.parse(await response.json()).error).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'PAAC_TASK_INVALID_INPUT',
+    })
   })
 })

@@ -14,6 +14,8 @@ const service = vi.hoisted(() => ({
 
 vi.mock('@/server/paac-task-service', () => service)
 
+import { ApiErrorEnvelopeSchema } from '@/shared/roadmap-domain-contracts'
+
 import { POST } from './route'
 
 function jsonRequest(body: unknown) {
@@ -51,5 +53,35 @@ describe('/api/project-tasks/[id]/complete', () => {
     })
 
     expect(response.status).toBe(409)
+    expect(ApiErrorEnvelopeSchema.parse(await response.json()).error).toMatchObject({
+      code: 'VERSION_CONFLICT',
+      message: 'PAAC_TASK_VERSION_CONFLICT',
+    })
+  })
+
+  it('returns the contracted validation envelope for invalid completion bodies', async () => {
+    const response = await POST(jsonRequest({ expectedVersion: 1.5 }), {
+      params: Promise.resolve({ id: 'ptsk_1' }),
+    })
+
+    expect(response.status).toBe(400)
+    expect(service.completeProjectTask).not.toHaveBeenCalled()
+    expect(ApiErrorEnvelopeSchema.parse(await response.json()).error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('maps missing tasks to the contracted not found envelope', async () => {
+    service.completeProjectTask.mockRejectedValue(
+      new service.PaacTaskServiceError('missing', 'PAAC_TASK_NOT_FOUND'),
+    )
+
+    const response = await POST(jsonRequest({ expectedVersion: 1 }), {
+      params: Promise.resolve({ id: 'ptsk_missing' }),
+    })
+
+    expect(response.status).toBe(404)
+    expect(ApiErrorEnvelopeSchema.parse(await response.json()).error).toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'PAAC_TASK_NOT_FOUND',
+    })
   })
 })

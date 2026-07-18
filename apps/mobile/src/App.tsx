@@ -5,6 +5,7 @@ import { createMobileApiClient } from './api/client'
 import { ApprovalsScreen } from './screens/ApprovalsScreen'
 import { ArtifactPreviewSheet } from './screens/ArtifactPreviewSheet'
 import { ConversationsScreen } from './screens/ConversationsScreen'
+import { ProjectTasksScreen } from './screens/ProjectTasksScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { StatusScreen } from './screens/StatusScreen'
 import { usePullToRefresh } from './lib/usePullToRefresh'
@@ -14,6 +15,7 @@ import type {
   MobileAskUserAnswers,
   MobileArtifact,
   MobileConversationDetail,
+  MobileProjectTaskSnapshot,
   MobileSnapshot,
 } from './types'
 
@@ -29,6 +31,7 @@ export function App() {
   const [recentHosts, setRecentHosts] = useState<string[]>(initialRecentHosts)
   const [lastSuccessfulConnection, setLastSuccessfulConnection] = useState<string | null>(null)
   const [snapshot, setSnapshot] = useState<MobileSnapshot | null>(null)
+  const [projectTasks, setProjectTasks] = useState<MobileProjectTaskSnapshot | null>(null)
   const [conversationDetail, setConversationDetail] = useState<MobileConversationDetail | null>(null)
   const [artifactPreview, setArtifactPreview] = useState<MobileArtifact | null>(null)
   const [artifactCache, setArtifactCache] = useState<Record<string, MobileArtifact>>({})
@@ -67,8 +70,11 @@ export function App() {
 
     async function refreshMobileSnapshot() {
       try {
-        const next = await api.getSnapshot()
-        if (!cancelled) recordSnapshotSuccess(next)
+        const [next, nextProjectTasks] = await Promise.all([api.getSnapshot(), api.getProjectTasks()])
+        if (!cancelled) {
+          recordSnapshotSuccess(next)
+          setProjectTasks(nextProjectTasks)
+        }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err))
       }
@@ -120,8 +126,9 @@ export function App() {
     setLoading(true)
     setError(null)
     try {
-      const next = await api.getSnapshot()
+      const [next, nextProjectTasks] = await Promise.all([api.getSnapshot(), api.getProjectTasks()])
       recordSnapshotSuccess(next)
+      setProjectTasks(nextProjectTasks)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -138,7 +145,9 @@ export function App() {
     setError(null)
     try {
       await action()
-      recordSnapshotSuccess(await api.getSnapshot())
+      const [next, nextProjectTasks] = await Promise.all([api.getSnapshot(), api.getProjectTasks()])
+      recordSnapshotSuccess(next)
+      setProjectTasks(nextProjectTasks)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -293,6 +302,11 @@ export function App() {
           lastSyncedAt={lastSyncedAt}
           onOpenSettings={openSettings}
           onOpenConversation={(id) => void openConversation(id)}
+        />
+        <ProjectTasksScreen
+          connected={connectionOk}
+          loading={loading}
+          snapshot={projectTasks}
         />
         {hasPending && (
           <ApprovalsScreen

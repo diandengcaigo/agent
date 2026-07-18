@@ -3,6 +3,7 @@ import { and, asc, eq } from 'drizzle-orm'
 import { db, schema } from '@/db/client'
 import type { ProjectTaskRow } from '@/db/schema'
 import { newProjectTaskId } from '@/server/ids'
+import { appendProjectEvent } from '@/server/paac-event-service'
 import { deriveRecoveredTaskStatus, deriveTaskStatusAfterDependencyCheck } from '@/server/task-state-machine'
 
 export type ProjectTaskStatus = ProjectTaskRow['status']
@@ -99,7 +100,25 @@ export async function createProjectTask(input: CreateProjectTaskInput): Promise<
     }
   })
 
-  return requireProjectTask(id)
+  const task = await requireProjectTask(id)
+  await appendProjectEvent({
+    projectId: task.projectId,
+    taskId: task.id,
+    type: 'task.created',
+    actorType: 'system',
+    idempotencyKey: `task.created:${task.id}`,
+    payload: {
+      taskId: task.id,
+      type: 'task.created',
+      patch: {
+        status: task.status,
+        title: task.title,
+        kind: task.kind,
+        assigneeAgentId: task.assigneeAgentId,
+      },
+    },
+  })
+  return task
 }
 
 export async function claimReadyProjectTask(
@@ -108,7 +127,7 @@ export async function claimReadyProjectTask(
   const leaseOwner = normalizeRequired(input.leaseOwner, 'leaseOwner')
   const leaseMs = normalizeLeaseMs(input.leaseMs ?? 15 * 60_000)
 
-  return db.transaction((tx) => {
+  const claimed = db.transaction((tx) => {
     const task = tx
       .select()
       .from(schema.projectTasks)
@@ -134,13 +153,34 @@ export async function claimReadyProjectTask(
     if (!claimed) throw new PaacTaskServiceError(`Task not found: ${task.id}`, 'PAAC_TASK_NOT_FOUND')
     return claimed
   })
+  if (claimed) {
+    await appendProjectEvent({
+      projectId: claimed.projectId,
+      taskId: claimed.id,
+      type: 'task.claimed',
+      actorType: 'system',
+      actorId: leaseOwner,
+      idempotencyKey: `task.claimed:${claimed.id}:${claimed.version}`,
+      payload: {
+        taskId: claimed.id,
+        type: 'task.claimed',
+        expectedVersion: claimed.version - 1,
+        patch: {
+          status: claimed.status,
+          leaseOwner: claimed.leaseOwner,
+          leaseExpiresAt: claimed.leaseExpiresAt,
+        },
+      },
+    })
+  }
+  return claimed
 }
 
 export async function completeProjectTask(
   id: string,
   input: CompleteProjectTaskInput,
 ): Promise<ProjectTaskRow> {
-  return db.transaction((tx) => {
+  const completed = db.transaction((tx) => {
     const task = tx.select().from(schema.projectTasks).where(eq(schema.projectTasks.id, id)).get()
     if (!task) throw new PaacTaskServiceError(`Task not found: ${id}`, 'PAAC_TASK_NOT_FOUND')
     if (!Number.isInteger(input.expectedVersion) || input.expectedVersion !== task.version) {
@@ -166,6 +206,23 @@ export async function completeProjectTask(
     if (!completed) throw new PaacTaskServiceError(`Task not found: ${id}`, 'PAAC_TASK_NOT_FOUND')
     return completed
   })
+  await appendProjectEvent({
+    projectId: completed.projectId,
+    taskId: completed.id,
+    type: 'task.completed',
+    actorType: 'system',
+    idempotencyKey: `task.completed:${completed.id}:${completed.version}`,
+    payload: {
+      taskId: completed.id,
+      type: 'task.completed',
+      expectedVersion: input.expectedVersion,
+      patch: {
+        status: completed.status,
+        completedAt: completed.completedAt,
+      },
+    },
+  })
+  return completed
 }
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]

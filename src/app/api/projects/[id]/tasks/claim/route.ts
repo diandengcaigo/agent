@@ -5,6 +5,7 @@ import {
   claimReadyProjectTask,
   PaacTaskServiceError,
 } from '@/server/paac-task-service'
+import { taskRouteError } from '@/server/project-task-route-errors'
 
 const ClaimBody = z.object({
   leaseOwner: z.string().min(1),
@@ -19,7 +20,7 @@ export async function POST(req: Request, ctx: RouteContext) {
   const { id } = await ctx.params
   const body = ClaimBody.safeParse(await req.json().catch(() => null))
   if (!body.success) {
-    return NextResponse.json({ error: 'Invalid task claim body' }, { status: 400 })
+    return taskRouteError('VALIDATION_ERROR', 'Invalid task claim body', 400, { issues: body.error.flatten() })
   }
 
   try {
@@ -28,19 +29,22 @@ export async function POST(req: Request, ctx: RouteContext) {
     return NextResponse.json({ task })
   } catch (err) {
     if (err instanceof PaacTaskServiceError) {
-      return NextResponse.json(
-        { error: err.code },
-        {
-          status:
-            err.code === 'PAAC_TASK_PROJECT_NOT_FOUND'
-              ? 404
-              : err.code === 'PAAC_TASK_INVALID_INPUT'
-                ? 400
-                : 500,
-        },
+      return taskRouteError(
+        err.code === 'PAAC_TASK_PROJECT_NOT_FOUND'
+          ? 'NOT_FOUND'
+          : err.code === 'PAAC_TASK_INVALID_INPUT'
+            ? 'VALIDATION_ERROR'
+            : 'UNKNOWN_ERROR',
+        err.code,
+        err.code === 'PAAC_TASK_PROJECT_NOT_FOUND'
+          ? 404
+          : err.code === 'PAAC_TASK_INVALID_INPUT'
+            ? 400
+            : 500,
+        { domainCode: err.code },
       )
     }
     console.error('[projects/tasks/claim] failed to claim task', err)
-    return NextResponse.json({ error: 'Failed to claim project task' }, { status: 500 })
+    return taskRouteError('UNKNOWN_ERROR', 'Failed to claim project task', 500)
   }
 }

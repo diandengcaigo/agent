@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines the project-first workspace surface, including project creation, project detail navigation, and the task / approval / artifact / audit / recovery views that sit on top of the persisted PAAC project tables.
-
 ## Requirements
-
 ### Requirement: Project workspace SHALL be routed as first-class pages
 
 AgentHub MUST expose `/projects`, `/projects/new`, and `/projects/[projectId]` as user-facing entry points, with nested routes for `requirements`, `architecture`, `tasks`, `approvals`, `artifacts`, `audit`, and `recovery`.
@@ -53,7 +51,7 @@ Approval views MUST show the request payload, risk level, status, resolver, and 
 
 ### Requirement: Approval details SHALL be inspectable by id
 
-Project approval items SHOULD link to a dedicated detail page that exposes request, decision, version, and recovery metadata for audit and recovery workflows.
+Project approval items MUST link to a dedicated detail page that exposes request, decision, version, and recovery metadata for audit and recovery workflows.
 
 #### Scenario: User opens a single approval
 - **WHEN** the user clicks an approval id
@@ -72,7 +70,7 @@ Recovery views MUST show checkpoint snapshots, recovery decisions, and operator 
 
 ### Requirement: Golden path seeding SHALL create a standard demo project
 
-The project creation surface SHOULD offer a Todo Web App seed action that creates a project with a starter PRD artifact, task DAG, approval, checkpoint, and release manifest.
+The project creation surface MUST offer a Todo Web App seed action that creates a project with a starter PRD artifact, task DAG, approval, checkpoint, and release manifest.
 
 #### Scenario: User seeds the template
 - **WHEN** the user clicks the golden path seed action
@@ -88,3 +86,35 @@ Project artifact and audit pages MUST scope to the selected project, using the p
 - **WHEN** the project has a linked conversation
 - **THEN** the artifact page shows only artifacts for that project context
 - **AND** each artifact links back to its version or preview view.
+
+### Requirement: Task board vertical slice SHALL start from contracts
+
+The project task board slice SHALL begin with `ProjectTaskContract`, `TaskBoardItem`, and `TaskDetail` contracts before any new write path is implemented.
+
+#### Scenario: Task board fields are traceable
+- **WHEN** the task board renders a field
+- **THEN** that field is traceable to an existing row, a projection DTO, an append-only project event payload, or an explicitly deferred contract.
+
+### Requirement: First implementation SHALL remain a narrow task board slice
+
+The first implementation slice SHALL focus on `/projects/[id]/tasks` and SHALL NOT include Nuwa, Luban, graph orchestration, Autopilot patching, desktop automation, or remote runner fleet work.
+
+#### Scenario: First slice scope stays bounded
+- **WHEN** WP1 starts
+- **THEN** the only required user-facing implementation target is the project task board with mock data, task detail projection, and controlled transition toward read projection.
+
+### Requirement: Project events SHALL record task actions
+
+Task state changes, review requests, blockers, assignment changes, and evidence updates SHALL be represented as project events before they are used to update materialized views.
+
+#### Scenario: Task action writes an event
+- **WHEN** a user or agent changes a task state
+- **THEN** AgentHub writes a project event with an idempotency key and updates the task projection through a reducer or service boundary.
+
+### Requirement: Roadmap status SHALL be updated after each work package
+
+After WP0 and each later work package, the roadmap HTML SHALL be updated with status, evidence, residual risk, and next entry condition.
+
+#### Scenario: Work package closes
+- **WHEN** a work package is complete or partial
+- **THEN** `docs/kaiwu-analysis/agenthub-optimization-roadmap.html` records the status update instead of relying on chat memory.

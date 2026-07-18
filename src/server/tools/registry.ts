@@ -37,6 +37,10 @@ class ToolRegistry {
     return this.tools.get(name)
   }
 
+  list(): ToolDef[] {
+    return [...this.tools.values()]
+  }
+
   resolve(names: string[]): ToolDef[] {
     const resolved: ToolDef[] = []
     for (const name of names) {

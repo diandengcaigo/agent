@@ -1,7 +1,16 @@
 import type { NextRequest } from 'next/server'
 
 import { recoverQueuedNativeDispatchTasks } from '@/server/agent-runner'
+import type { BufferedStreamEvent } from '@/server/event-bus'
 import { eventBus } from '@/server/event-bus'
+
+function formatSseMessage(id: string, data: unknown): string {
+  return `id: ${id}\ndata: ${JSON.stringify(data)}\n\n`
+}
+
+function controlEventId(type: string): string {
+  return `control:${type}:${Date.now()}`
+}
 
 /**
  * GET /api/stream
@@ -12,30 +21,53 @@ import { eventBus } from '@/server/event-bus'
 export async function GET(req: NextRequest) {
   void recoverQueuedNativeDispatchTasks()
   const encoder = new TextEncoder()
+  const replayCursor = req.headers.get('last-event-id') ?? req.nextUrl.searchParams.get('after')
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       let closed = false
 
-      const send = (data: unknown) => {
+      const send = (id: string, data: unknown) => {
         if (closed) return
         try {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`))
+          controller.enqueue(encoder.encode(formatSseMessage(id, data)))
         } catch {
           // 控制器已关闭，忽略
         }
       }
 
-      // 推送一条 hello 让客户端立即知道连接 OK
-      send({ type: 'connected', timestamp: Date.now() })
+      const sendBuffered = (entry: BufferedStreamEvent) => {
+        send(entry.id, {
+          ...entry.event,
+          streamEventId: entry.id,
+          streamSeq: entry.seq,
+          replayedAt: Date.now(),
+        })
+      }
 
-      const unsubscribe = eventBus.subscribe((event) => {
-        send(event)
+      // 推送一条 hello 让客户端立即知道连接 OK
+      send(controlEventId('connected'), {
+        type: 'connected',
+        timestamp: Date.now(),
+        replayCursor,
+        streamMetrics: eventBus.getMetrics(),
+      })
+
+      for (const entry of eventBus.replayAfter(replayCursor)) {
+        sendBuffered(entry)
+      }
+
+      const unsubscribe = eventBus.subscribeBuffered((entry) => {
+        sendBuffered(entry)
       })
 
       // 15s 心跳防止中间代理 / 浏览器空闲断连
       const heartbeat = setInterval(() => {
-        send({ type: 'heartbeat', timestamp: Date.now() })
+        send(controlEventId('heartbeat'), {
+          type: 'heartbeat',
+          timestamp: Date.now(),
+          streamMetrics: eventBus.getMetrics(),
+        })
       }, 15000)
 
       const close = () => {

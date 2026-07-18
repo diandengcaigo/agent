@@ -5,13 +5,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import type { ProjectWorkspaceHeader } from '@/server/project-workspace'
 import { cn } from '@/lib/utils'
 
-type SectionKey = 'overview' | 'requirements' | 'architecture' | 'tasks' | 'approvals' | 'artifacts' | 'audit' | 'recovery'
+type SectionKey = 'overview' | 'requirements' | 'architecture' | 'tasks' | 'reviews' | 'capabilities' | 'memory' | 'approvals' | 'artifacts' | 'audit' | 'recovery'
 
 const SECTIONS: Array<{ key: SectionKey; label: string; href: (projectId: string) => string }> = [
   { key: 'overview', label: 'Overview', href: (projectId) => `/projects/${projectId}` },
   { key: 'requirements', label: 'Requirements', href: (projectId) => `/projects/${projectId}/requirements` },
   { key: 'architecture', label: 'Architecture', href: (projectId) => `/projects/${projectId}/architecture` },
   { key: 'tasks', label: 'Tasks', href: (projectId) => `/projects/${projectId}/tasks` },
+  { key: 'reviews', label: 'Reviews', href: (projectId) => `/projects/${projectId}/reviews` },
+  { key: 'capabilities', label: 'Capabilities', href: (projectId) => `/projects/${projectId}/capabilities` },
+  { key: 'memory', label: 'Memory', href: (projectId) => `/projects/${projectId}/memory` },
   { key: 'approvals', label: 'Approvals', href: (projectId) => `/projects/${projectId}/approvals` },
   { key: 'artifacts', label: 'Artifacts', href: (projectId) => `/projects/${projectId}/artifacts` },
   { key: 'audit', label: 'Audit', href: (projectId) => `/projects/${projectId}/audit` },

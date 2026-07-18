@@ -2,6 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type { AgentRunRow, ConversationWithMeta } from '@/db/schema'
+import type { ProjectRow, ProjectTaskRow } from '@/db/schema'
 import { listAgentsOrdered } from '@/server/agent-service'
 import {
   editAndResendLatestUserMessage,
@@ -144,6 +145,30 @@ export interface MobilePendingQuestion {
   createdAt: number
 }
 
+export interface MobileProjectTask {
+  id: string
+  projectId: string
+  projectName: string
+  title: string
+  status: ProjectTaskRow['status']
+  role: ProjectTaskRow['role']
+  kind: string
+  assigneeAgentId: string | null
+  updatedAt: number
+  completedAt: number | null
+}
+
+export interface MobileProjectTaskSnapshot {
+  projects: Array<{
+    id: string
+    name: string
+    status: ProjectRow['status']
+    updatedAt: number
+    taskCounts: Record<ProjectTaskRow['status'], number>
+  }>
+  tasks: MobileProjectTask[]
+}
+
 export interface MobileSnapshot {
   conversations: MobileConversationSummary[]
   agents: MobileAgent[]
@@ -155,6 +180,30 @@ export interface MobileSnapshot {
     companionMode: 'lan' | 'tailnet'
   }
 }
+
+const TASK_STATUS_ORDER: Record<ProjectTaskRow['status'], number> = {
+  RUNNING: 0,
+  REVIEW_REQUIRED: 1,
+  BLOCKED: 2,
+  WAITING_DEPENDENCY: 3,
+  READY: 4,
+  DRAFT: 5,
+  FAILED: 6,
+  COMPLETED: 7,
+  CANCELLED: 8,
+}
+
+const TASK_STATUSES: ProjectTaskRow['status'][] = [
+  'DRAFT',
+  'READY',
+  'WAITING_DEPENDENCY',
+  'BLOCKED',
+  'RUNNING',
+  'REVIEW_REQUIRED',
+  'COMPLETED',
+  'FAILED',
+  'CANCELLED',
+]
 
 export async function getMobileSnapshot(): Promise<MobileSnapshot> {
   const [conversations, agents] = await Promise.all([
@@ -193,6 +242,44 @@ export async function getMobileSnapshot(): Promise<MobileSnapshot> {
       version: packageJson.version,
       companionMode: process.env.AGENTHUB_COMPANION_MODE === 'tailnet' ? 'tailnet' : 'lan',
     },
+  }
+}
+
+export async function getMobileProjectTasks(): Promise<MobileProjectTaskSnapshot> {
+  const projects = await db
+    .select()
+    .from(schema.projects)
+    .orderBy(desc(schema.projects.updatedAt))
+    .limit(5)
+
+  if (projects.length === 0) {
+    return { projects: [], tasks: [] }
+  }
+
+  const projectIds = projects.map((project) => project.id)
+  const tasks = await db.query.projectTasks.findMany({
+    where: inArray(schema.projectTasks.projectId, projectIds),
+    orderBy: [desc(schema.projectTasks.updatedAt)],
+  })
+  const projectById = new Map(projects.map((project) => [project.id, project]))
+  const countsByProject = new Map(projects.map((project) => [project.id, emptyTaskCounts()]))
+
+  for (const task of tasks) {
+    countsByProject.get(task.projectId)![task.status] += 1
+  }
+
+  return {
+    projects: projects.map((project) => ({
+      id: project.id,
+      name: project.name,
+      status: project.status,
+      updatedAt: project.updatedAt,
+      taskCounts: countsByProject.get(project.id) ?? emptyTaskCounts(),
+    })),
+    tasks: tasks
+      .map((task) => toMobileProjectTask(task, projectById.get(task.projectId)))
+      .sort((a, b) => TASK_STATUS_ORDER[a.status] - TASK_STATUS_ORDER[b.status] || b.updatedAt - a.updatedAt)
+      .slice(0, 12),
   }
 }
 
@@ -343,6 +430,25 @@ function toMobileRun(run: AgentRunRow): MobileRun {
     status: run.status,
     startedAt: run.startedAt,
   }
+}
+
+function toMobileProjectTask(task: ProjectTaskRow, project?: ProjectRow): MobileProjectTask {
+  return {
+    id: task.id,
+    projectId: task.projectId,
+    projectName: project?.name ?? task.projectId,
+    title: task.title,
+    status: task.status,
+    role: task.role,
+    kind: task.kind,
+    assigneeAgentId: task.assigneeAgentId,
+    updatedAt: task.updatedAt,
+    completedAt: task.completedAt,
+  }
+}
+
+function emptyTaskCounts(): Record<ProjectTaskRow['status'], number> {
+  return Object.fromEntries(TASK_STATUSES.map((status) => [status, 0])) as Record<ProjectTaskRow['status'], number>
 }
 
 function toMobileMessagePart(part: MessagePart): MobileMessagePart {

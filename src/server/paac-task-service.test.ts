@@ -23,6 +23,7 @@ import {
   createProjectTask,
   listProjectTasks,
 } from './paac-task-service'
+import { listProjectEvents } from './paac-event-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -78,6 +79,14 @@ describe('paac-task-service', () => {
     expect(firstClaim?.leaseOwner).toBe('worker-a')
     expect(firstClaim?.leaseExpiresAt).toBeGreaterThan(Date.now())
     expect(secondClaim).toBeNull()
+
+    const events = await listProjectEvents(project.id)
+    expect(events.map((event) => event.type)).toEqual(['task.created', 'task.claimed'])
+    expect(events[1]).toMatchObject({
+      taskId: task.id,
+      actorId: 'worker-a',
+      idempotencyKey: `task.claimed:${task.id}:2`,
+    })
   })
 
   it('completes a dependency and unlocks downstream tasks when all dependencies are done', async () => {
@@ -97,5 +106,29 @@ describe('paac-task-service', () => {
     await completeProjectTask(second.id, { expectedVersion: 1 })
     expect((await listProjectTasks(project.id)).find((task) => task.id === downstream.id)?.status)
       .toBe('READY')
+
+    const events = await listProjectEvents(project.id)
+    expect(events.filter((event) => event.type === 'task.completed').map((event) => event.taskId))
+      .toEqual([first.id, second.id])
+  })
+
+  it('appends task.created project events for new tasks', async () => {
+    const project = await createProject({ name: 'PAAC', goal: 'Event-backed tasks' })
+    const task = await createProjectTask({ projectId: project.id, title: 'Event-backed task' })
+
+    const events = await listProjectEvents(project.id)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      projectId: project.id,
+      taskId: task.id,
+      type: 'task.created',
+      actorType: 'system',
+      idempotencyKey: `task.created:${task.id}`,
+    })
+    expect(events[0]?.payload).toMatchObject({
+      taskId: task.id,
+      type: 'task.created',
+      patch: { status: 'READY', title: 'Event-backed task' },
+    })
   })
 })
