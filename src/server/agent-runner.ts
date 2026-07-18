@@ -63,6 +63,7 @@ import {
   failRun,
   abortRun as serviceAbortRun,
 } from './run-service'
+import { getGuardService } from './guard/guard-service'
 
 export type {
   AgentTargetResolution,
@@ -181,6 +182,20 @@ async function executeRun(runId: string, signal: AbortSignal, args: RunArgs): Pr
   }
 
   const prompt = args.overridePrompt ?? extractTextFromParts(triggerMessage.parts)
+
+  // ─── V10 WP5 Governance: Guard check ───
+  const guardService = getGuardService()
+  const { decision: guardDecision } = guardService.scanAndDecide(prompt)
+
+  if (guardDecision.action === 'block') {
+    return failRun(runId, args, `[Guard] ${guardDecision.reason}`)
+  }
+
+  if (guardDecision.action === 'audit') {
+    // Log audit event — continue execution
+    console.warn(`[Guard] Audit: ${guardDecision.reason}`)
+  }
+  // ─── End guard check ───
 
   // 解析 trigger message 里的附件（子 run / overridePrompt 场景不解析，避免子 agent 重复处理）
   const attachments: AdapterAttachment[] = []

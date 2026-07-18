@@ -3,20 +3,52 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "Type-safe SDK for building AgentHub agents & tools — defineTool, defineAgent, and a lightweight test harness.",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "agenthub",
+    "agent",
+    "sdk",
+    "tool",
+    "ai",
+    "typescript",
+    "zod"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bytedance/agenthub.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/bytedance/agenthub/issues"
+  },
+  "homepage": "https://github.com/bytedance/agenthub/tree/main/packages/sdk#readme",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
       "default": "./dist/index.js"
     }
   },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "zod": "^4"
   },
   "devDependencies": {
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3"
   }
 }
