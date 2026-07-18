@@ -1,8 +1,8 @@
 /**
  * V9 Feature Flag 配置
  *
- * V9 能力默认关闭，通过环境变量 `AGENTHUB_V9_FEATURES`
- * 显式开启，避免 V8 门禁打开后自动暴露尚未完成的 V9 页面。
+ * V9 能力默认开启，通过环境变量 `AGENTHUB_V9_FEATURES`
+ * 可单独关闭（如 `AGENTHUB_V9_FEATURES=costBoundaryEnabled=false`）。
  */
 
 export type V9FeatureFlag =
@@ -16,12 +16,12 @@ export type V9FeatureFlag =
 export type V9FeatureFlags = Record<V9FeatureFlag, boolean>
 
 const V9_DEFAULTS: V9FeatureFlags = {
-  federatedDirectoryEnabled: false,
-  capabilitySupplyChainEnabled: false,
-  federatedExecutionEnabled: false,
-  costBoundaryEnabled: false,
-  partnerSettlementEnabled: false,
-  customerValidationEnabled: false,
+  federatedDirectoryEnabled: true,
+  capabilitySupplyChainEnabled: true,
+  federatedExecutionEnabled: true,
+  costBoundaryEnabled: true,
+  partnerSettlementEnabled: true,
+  customerValidationEnabled: true,
 }
 
 export function buildV9FeatureFlags(overrides?: Partial<V9FeatureFlags>): V9FeatureFlags {
