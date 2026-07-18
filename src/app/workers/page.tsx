@@ -1,11 +1,7 @@
 'use client'
 
-import {
-  Heart,
-  Loader2,
-  RefreshCw,
-  Server,
-} from 'lucide-react'
+import { Heart, Loader2, RefreshCw, Server } from 'lucide-react'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -112,6 +108,11 @@ export default function WorkersPage() {
                   {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
                   Refresh
                 </Button>
+                <Link href="/" className="shrink-0">
+                  <Button variant="ghost" size="sm">
+                    Back to AgentHub
+                  </Button>
+                </Link>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">

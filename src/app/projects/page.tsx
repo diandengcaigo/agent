@@ -27,6 +27,9 @@ export default async function ProjectsPage() {
                   把项目作为一等入口来管理创建、执行、审批、产物和恢复。
                 </CardDescription>
               </div>
+              <Link href="/" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'shrink-0')}>
+                Back to AgentHub
+              </Link>
               <Link href="/projects/new" className={cn(buttonVariants({ variant: 'default', size: 'default' }), 'shrink-0')}>
                 <Plus className="size-4" />
                 New project

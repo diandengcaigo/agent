@@ -107,6 +107,11 @@ export default function ConsolePage() {
                     Workers
                   </Button>
                 </Link>
+                <Link href="/" className="shrink-0">
+                  <Button variant="ghost" size="sm">
+                    Back to AgentHub
+                  </Button>
+                </Link>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
