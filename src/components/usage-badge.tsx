@@ -1,7 +1,7 @@
 'use client'
 
 import { Archive, Coins } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { compactConversation } from '@/lib/api'
@@ -51,6 +51,21 @@ export function UsageBadge({ conversationId }: { conversationId: string }) {
       setCompacting(false)
     }
   }
+
+  // ═══ Auto-compact when context >90% ═══
+  const lastAutoCompact = useRef(0)
+  const pct = contextWindow > 0 && total.lastInputTokens > 0
+    ? Math.min(100, (total.lastInputTokens / contextWindow) * 100)
+    : 0
+
+  useEffect(() => {
+    if (pct < 90 || compacting) return
+    const now = Date.now()
+    if (now - lastAutoCompact.current < 300_000) return // once per 5 min
+    lastAutoCompact.current = now
+    console.log('[UsageBadge] auto-compacting at', pct.toFixed(0), '%')
+    void handleCompact()
+  }, [pct])
 
   return (
     <Popover>
