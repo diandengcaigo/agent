@@ -19,7 +19,7 @@ const CreateBody = z
       .string()
       .min(1)
       .max(64)
-      .regex(/^[a-z0-9_]+$/, '名称只能包含小写英文字母、数字、下划线'),
+      .regex(/^[a-zA-Z0-9_-]+$/, '名称只能包含字母、数字、下划线、连字符'),
     transport: z.enum(['stdio', 'sse']),
     command: z.string().nullable().optional(),
     args: z.array(z.string()).nullable().optional(),

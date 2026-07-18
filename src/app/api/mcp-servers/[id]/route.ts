@@ -14,7 +14,7 @@ const PatchBody = z
       .string()
       .min(1)
       .max(64)
-      .regex(/^[a-z0-9_]+$/, '名称只能包含小写英文字母、数字、下划线')
+      .regex(/^[a-zA-Z0-9_-]+$/, '名称只能包含字母、数字、下划线、连字符')
       .optional(),
     transport: z.enum(['stdio', 'sse']).optional(),
     command: z.string().nullable().optional(),
