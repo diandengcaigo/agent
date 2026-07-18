@@ -156,7 +156,7 @@
   <main>
     <section class="grid">
       <div class="card"><div class="metric-label">阶段数</div><div class="metric-value">P0-P14</div></div>
-      <div class="card"><div class="metric-label">推荐下一步</div><div class="metric-value">COMMIT READY</div></div>
+      <div class="card"><div class="metric-label">推荐下一步</div><div class="metric-value">NEXT GATED CHANGE</div></div>
       <div class="card"><div class="metric-label">同伴模式</div><div class="metric-value">已有P0</div></div>
       <div class="card"><div class="metric-label">电脑接管策略</div><div class="metric-value">分级</div></div>
     </section>
@@ -1325,7 +1325,8 @@
         <li><strong>已完成：</strong>Archive Readiness：deferred runtime 已确认是后续 gated 范围，不阻塞当前合同/首切片归档准备。</li>
         <li><strong>已完成：</strong>OpenSpec archive：通过 <code>npx -y @fission-ai/openspec@1.6.0</code> 完成 validate、spec sync 和 archive，归档到 <code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code>。</li>
         <li><strong>已完成：</strong>提交前评审：已归类 WP0-WP7 runtime/spec/docs/evidence 变更，明确无关脏文件边界；当前不需要再启动多 agent。</li>
-        <li><strong>下一步：</strong>由人工确认提交范围后执行窄提交；后续 Runner、Autopilot、Graph runtime、Nuwa 自动创建、Luban 工具生成、桌面自动化单独开 gated change。</li>
+        <li><strong>已完成：</strong>窄提交：WP0-WP7 闭环已提交为 <code>e2cee942</code>。</li>
+        <li><strong>下一步：</strong>选择下一个 gated change：Runner 调度、Autopilot 自愈、Graph runtime、Nuwa 自动创建、Luban 工具生成或桌面自动化。</li>
       </ol>
       <h3>当前落地状态</h3>
       <table>
@@ -1345,7 +1346,7 @@
           <tr><td>WP7 Companion Task Dashboard</td><td><span class="pill status-ready">DONE</span></td><td><code>src/server/mobile-service.ts</code> 已提供 <code>getMobileProjectTasks</code>；<code>/api/mobile/project-tasks</code> 已接移动端鉴权；<code>apps/mobile/src/screens/ProjectTasksScreen.tsx</code> 已在主页展示任务卡、审查摘要和阻塞摘要</td><td>WP0-WP7 集成复核；女娲/鲁班/Graph/电脑接管仍保持 gated</td></tr>
           <tr><td>WP0-WP7 Integration Review</td><td><span class="pill status-ready">DONE</span></td><td>页面、API、SSE resume、mobile token gate、聚焦测试、TypeScript 和 mobile build 均已复核通过；未启动新的实现型多 agent，避免扩大改动面</td><td>准备进入归档/提交前人工评审；后续高级 runtime 单独开 gated change</td></tr>
           <tr><td>Archive Readiness</td><td><span class="pill status-ready">ARCHIVED</span></td><td><code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts/tasks.md</code> 保留 Archive Readiness；deferred runtime 是有意 gated，不阻塞当前合同/首切片归档</td><td>进入提交前评审；确认无关脏文件边界后再提交</td></tr>
-          <tr><td>Commit Review</td><td><span class="pill status-ready">COMMIT READY</span></td><td>纳入范围：WP0-WP7 代码、测试、OpenSpec 主规格同步、<code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code>、路线图 HTML 和 Playwright 证据截图。排除范围：既有/旁路文件 <code>docs/nuwa-skill-integration.md</code>、<code>scripts/generate-kaiwu-function-analysis.mjs</code>、<code>scripts/next-dev-manager.mjs</code>、函数分析报告索引；<code>src/server/agent-runner-prompts.ts</code> 仅是子 agent 预算提示，可作为独立小改纳入或另提</td><td>等待人工确认是否提交；提交时应只 stage 本次 WP0-WP7 闭环文件，不自动包含排除项</td></tr>
+          <tr><td>Commit Review</td><td><span class="pill status-ready">COMMITTED</span></td><td>纳入范围：WP0-WP7 代码、测试、OpenSpec 主规格同步、<code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code>、路线图 HTML 和 Playwright 证据截图。排除范围：既有/旁路文件 <code>docs/nuwa-skill-integration.md</code>、<code>scripts/generate-kaiwu-function-analysis.mjs</code>、<code>scripts/next-dev-manager.mjs</code>、函数分析报告索引；<code>src/server/agent-runner-prompts.ts</code> 仅是子 agent 预算提示，未混入主提交</td><td>主提交 <code>e2cee942</code> 已完成；下一步从高级能力中选择一个 gated change 单独落地</td></tr>
         </tbody>
       </table>
       <h3>计划完整性判断</h3>
@@ -1353,7 +1354,7 @@
         <li>产品方向完整：P0-P14 已覆盖任务控制、Agent/Tool 生成、记忆、调度、自愈、路由、图编排、同伴模式、桌面自动化。</li>
         <li>工程门禁完整：D1-D8 已覆盖模型、API、权限、依赖、评测、发布、性能、实施切片。</li>
         <li>执行路径完整：WP0-WP7 定义了从契约到首个可交付版本再到高级能力开放的顺序。</li>
-        <li>当前不再继续扩展范围；WP0 Contract Pack、WP1 任务看板 UI、WP2 API projection/事件/evidence、WP3 Review And Evidence、WP4 Capability Index、WP5 Memory Graph、WP6 SSE Hardening、WP7 Companion Task Dashboard、WP0-WP7 集成复核、Archive Readiness、OpenSpec archive 和 Commit Review 已完成。</li>
+        <li>当前不再继续扩展范围；WP0 Contract Pack、WP1 任务看板 UI、WP2 API projection/事件/evidence、WP3 Review And Evidence、WP4 Capability Index、WP5 Memory Graph、WP6 SSE Hardening、WP7 Companion Task Dashboard、WP0-WP7 集成复核、Archive Readiness、OpenSpec archive、Commit Review 和窄提交已完成。</li>
         <li>落地建议：本次只做窄提交，不继续把 Nuwa、Luban、Runner Fleet、Autopilot、Graph runtime、电脑接管扩进同一个提交；这些能力已经在计划中定义为后续 gated change。</li>
       </ul>
     </section>
@@ -1392,6 +1393,7 @@
           <tr><td>2026-07-19</td><td>Archive Readiness 完成</td><td>主任务已完成；Nuwa、Luban、Graph、Autopilot、Remote Runner、Desktop Automation 明确作为后续 gated runtime，不阻塞当前切片归档准备</td><td><span class="pill status-ready">READY</span></td></tr>
           <tr><td>2026-07-19</td><td>OpenSpec archive 完成</td><td>通过 <code>npx -y @fission-ai/openspec@1.6.0</code> 修复 delta 格式、通过 strict validate、同步主 specs，并归档到 <code>openspec/changes/archive/2026-07-18-roadmap-domain-contracts</code>；CLI 报告 specsUpdated=true，added=20</td><td><span class="pill status-ready">ARCHIVED</span></td></tr>
           <tr><td>2026-07-19</td><td>提交前评审完成</td><td>已确认 WP0-WP7 的代码、测试、规格、路线图和证据截图构成本次可提交闭环；无关未跟踪文件和旁路脚本不纳入；当前阶段继续单线程推进比新增实现型多 agent 更稳</td><td><span class="pill status-ready">COMMIT READY</span></td></tr>
+          <tr><td>2026-07-19</td><td>WP0-WP7 落地提交完成</td><td>窄提交 <code>e2cee942</code> 已包含任务控制台、Review、Capability Index、Project Memory Graph、SSE resume/metrics、移动同伴任务页、OpenSpec archive、路线图和证据截图；排除项继续留在工作区等待单独处理</td><td><span class="pill status-ready">COMMITTED</span></td></tr>
         </tbody>
       </table>
     </section>
