@@ -123,7 +123,8 @@ export function ChatPanel() {
         if (!cancelled) setPendingDispatchPlansForConversation(conv.id, list)
       })
       .catch((err) => {
-        console.warn('[ChatPanel] fetch pending dispatch plans failed', err)
+        // 404 是预期的 — localStorage 中可能残留旧的会话 ID
+        if (!/HTTP 404/.test(String(err))) console.warn('[ChatPanel] fetch pending dispatch plans failed', err)
       })
     return () => {
       cancelled = true
@@ -148,7 +149,8 @@ export function ChatPanel() {
         }
       })
       .catch((err) => {
-        console.warn('[ChatPanel] fetch pending handoffs failed', err)
+        // 404 是预期的 — localStorage 中可能残留旧的会话 ID
+        if (!/HTTP 404/.test(String(err))) console.warn('[ChatPanel] fetch pending handoffs failed', err)
       })
 
     fetch(`/api/conversations/${conv.id}/task-events`)
@@ -165,7 +167,8 @@ export function ChatPanel() {
         }
       })
       .catch((err) => {
-        console.warn('[ChatPanel] fetch task events failed', err)
+        // 404 是预期的 — localStorage 中可能残留旧的会话 ID
+        if (!/HTTP 404/.test(String(err))) console.warn('[ChatPanel] fetch task events failed', err)
       })
 
     return () => {
