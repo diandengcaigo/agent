@@ -145,6 +145,8 @@ function McpServersSettings({
 }) {
   const commandRisk = assessMcpCommandRisk(form)
   const requiresRiskAcknowledgement = isMcpCommandRiskAcknowledgementRequired(commandRisk)
+  const canSubmit = form.name.trim().length > 0 &&
+    (form.transport === 'stdio' ? form.command.trim().length > 0 : form.url.trim().length > 0)
 
   return (
     <div className="grid min-h-0 gap-4 xl:grid-cols-[minmax(28rem,1.08fr)_minmax(28rem,0.92fr)]">
@@ -404,7 +406,7 @@ function McpServersSettings({
               type="button"
               size="sm"
               onClick={onSubmit}
-              disabled={busy || (requiresRiskAcknowledgement && !riskAcknowledged)}
+              disabled={!canSubmit || busy || (requiresRiskAcknowledgement && !riskAcknowledged)}
             >
               {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
               {editingId ? '保存 MCP server' : '添加 MCP server'}
