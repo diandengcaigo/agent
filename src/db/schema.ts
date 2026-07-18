@@ -499,6 +499,33 @@ export const agentSkills = sqliteTable(
   ],
 )
 
+// ─── Skill Versions (Phase 1: versioned prompt evolution) ───
+export const skillVersions = sqliteTable(
+  'skill_versions',
+  {
+    id: text('id').primaryKey(),
+    skillId: text('skill_id')
+      .notNull()
+      .references(() => agentSkills.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    promptContent: text('prompt_content').notNull(),
+    diff: text('diff'),
+    status: text('status', { enum: ['active', 'superseded', 'rolled_back'] })
+      .$type<'active' | 'superseded' | 'rolled_back'>()
+      .notNull(),
+    createdAt: integer('created_at').notNull(),
+    createdBy: text('created_by'),
+    approvalId: text('approval_id'),
+  },
+  (t) => [
+    index('idx_skill_versions_skill').on(t.skillId),
+    uniqueIndex('uq_skill_versions_skill_version').on(t.skillId, t.version),
+  ],
+)
+
+export type SkillVersionRow = typeof skillVersions.$inferSelect
+export type SkillVersionInsert = typeof skillVersions.$inferInsert
+
 // ─── PAAC Projects ───────────────────────────────────────────
 export const projects = sqliteTable(
   'projects',

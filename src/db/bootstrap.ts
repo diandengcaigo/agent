@@ -464,6 +464,21 @@ const DDL: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_agent_skills_agent ON agent_skills(agent_id)`,
   `CREATE INDEX IF NOT EXISTS idx_agent_skills_name ON agent_skills(name)`,
 
+  // ─── skill_versions ─────────────────────────────
+  `CREATE TABLE IF NOT EXISTS skill_versions (
+    id TEXT PRIMARY KEY,
+    skill_id TEXT NOT NULL REFERENCES agent_skills(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    prompt_content TEXT NOT NULL,
+    diff TEXT,
+    status TEXT NOT NULL CHECK(status IN ('active','superseded','rolled_back')),
+    created_at INTEGER NOT NULL,
+    created_by TEXT,
+    approval_id TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_skill_versions_skill ON skill_versions(skill_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_skill_versions_skill_version ON skill_versions(skill_id, version)`,
+
   // ─── project_memories ─────────────────────────
   `CREATE TABLE IF NOT EXISTS project_memories (
     id TEXT PRIMARY KEY,
