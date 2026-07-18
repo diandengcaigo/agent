@@ -10,14 +10,13 @@
  * 5. 签名并返回响应
  */
 
-import { createHash, sign, verify } from 'node:crypto'
-
 import { NextRequest, NextResponse } from 'next/server'
 
 import type { StreamEvent } from '@/shared/types'
 import { AgentRunner } from '@/server/agent-runner'
 import type { RunArgs } from '@/server/agent-runner-types'
 import { eventBus } from '@/server/event-bus'
+import { sign, verify } from '@/server/mesh/signer'
 
 import type { MeshResponseEnvelope, MeshTaskPayload, MeshWireEnvelope } from '@/server/mesh/mesh-types'
 
@@ -42,7 +41,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // 2. 验证签名
-  const valid = await verifyEd25519(envelope.payload, envelope.signature, envelope.publicKey)
+  const valid = verify(envelope)
   if (!valid) {
     return NextResponse.json({ error: 'Signature verification failed' }, { status: 401 })
   }
@@ -141,59 +140,13 @@ async function buildResponseEnvelope(
   events: StreamEvent[],
 ): Promise<MeshResponseEnvelope> {
   const payload = JSON.stringify(events)
-  const signature = await ed25519Sign(payload)
-  return {
+  return sign({
     peerId: process.env.MESH_PEER_ID ?? 'local',
     payload,
-    signature,
-    publicKey: process.env.MESH_PUBLIC_KEY ?? '',
+    signature: '',
+    publicKey: '',
     timestamp: Date.now(),
-  }
+  })
 }
 
-// ─── Ed25519 Signing ───────────────────────────────────────
-/**
- * 用本地私钥签名数据。
- * 私钥通过 MESH_PRIVATE_KEY 环境变量注入（base64 编码的 PKCS#8）。
- * 未配置时返回 SHA-256 占位签名（开发/测试用）。
- */
-async function ed25519Sign(data: string): Promise<string> {
-  const privateKeyBase64 = process.env.MESH_PRIVATE_KEY
-  if (!privateKeyBase64) {
-    return createHash('sha256').update(data).digest('base64')
-  }
 
-  const keyBuffer = Buffer.from(privateKeyBase64, 'base64')
-  const signature = sign(
-    null,
-    Buffer.from(data, 'utf-8'),
-    { key: keyBuffer, format: 'der', type: 'pkcs8' },
-  )
-  return signature.toString('base64')
-}
-
-/**
- * 验证 Ed25519 签名。
- * 先尝试标准验证，失败后降级为 SHA-256 hash 比较（适配无私钥的开发场景）。
- */
-async function verifyEd25519(
-  data: string,
-  signatureBase64: string,
-  publicKeyBase64: string,
-): Promise<boolean> {
-  try {
-    const keyBuffer = Buffer.from(publicKeyBase64, 'base64')
-    const sigBuffer = Buffer.from(signatureBase64, 'base64')
-    const isValid = verify(
-      null,
-      Buffer.from(data, 'utf-8'),
-      { key: keyBuffer, format: 'der', type: 'spki' },
-      sigBuffer,
-    )
-    return isValid
-  } catch {
-    // 降级：SHA-256 hash 比较（与无私钥签名的开发测试环境对齐）
-    const expected = createHash('sha256').update(data).digest('base64')
-    return signatureBase64 === expected
-  }
-}

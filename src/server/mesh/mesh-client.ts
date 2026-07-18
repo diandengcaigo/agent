@@ -8,10 +8,9 @@
  *  - 验证响应的 Ed25519 签名
  */
 
-import { createHash } from 'node:crypto'
-
 import type { StreamEvent } from '@/shared/types'
 
+import { sign, verify } from './signer'
 import type { MeshNodeConfig, MeshResponseEnvelope, MeshTaskPayload, MeshWireEnvelope } from './mesh-types'
 
 // ─── Defaults ──────────────────────────────────────────────
@@ -60,13 +59,13 @@ export class MeshClient {
     const maxRetries = options?.maxRetries ?? DEFAULT_MAX_RETRIES
 
     // 构建请求信封
-    const envelope = await this.buildEnvelope(config.peerId, config.publicKey, payload)
+    const envelope = this.buildEnvelope(config.peerId, config.publicKey, payload)
 
     let lastError: Error | null = null
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        return await this.sendRequest(config.baseUrl, envelope, timeoutMs)
+        return await this.sendRequest(config.baseUrl, envelope, timeoutMs, config.publicKey)
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err))
         if (attempt < maxRetries) {
@@ -80,26 +79,26 @@ export class MeshClient {
 
   // ── Private ─────────────────────────────────────────────
 
-  private async buildEnvelope(
+  private buildEnvelope(
     peerId: string,
     publicKey: string,
     payload: MeshTaskPayload,
-  ): Promise<MeshWireEnvelope> {
+  ): MeshWireEnvelope {
     const payloadJson = JSON.stringify(payload)
-    const signature = await ed25519Sign(payloadJson)
-    return {
+    return sign({
       peerId,
       payload: payloadJson,
-      signature,
-      publicKey,
+      signature: '',
+      publicKey: '',
       timestamp: Date.now(),
-    }
+    })
   }
 
   private async sendRequest(
     baseUrl: string,
     envelope: MeshWireEnvelope,
     timeoutMs: number,
+    expectedPublicKey: string,
   ): Promise<StreamEvent[]> {
     const url = `${baseUrl.replace(/\/+$/, '')}/api/mesh/invoke`
     const controller = new AbortController()
@@ -121,11 +120,7 @@ export class MeshClient {
       const responseEnvelope: MeshResponseEnvelope = await response.json()
 
       // 验证响应签名
-      const valid = await verifyEd25519Signature(
-        responseEnvelope.payload,
-        responseEnvelope.signature,
-        responseEnvelope.publicKey,
-      )
+      const valid = verify(responseEnvelope, expectedPublicKey)
       if (!valid) {
         throw new Error('MeshClient: response Ed25519 signature verification failed')
       }
@@ -137,76 +132,6 @@ export class MeshClient {
       clearTimeout(timer)
     }
   }
-}
-
-// ─── Ed25519 Helpers ───────────────────────────────────────
-// 使用 Node.js 内置 crypto 模块（Node >= 16）
-
-/**
- * 对 data 做 Ed25519 签名。
- * 注意：生产环境中签名应使用真正的私钥（通过环境变量或密钥管理服务注入）。
- * 此处的实现期望通过 MESH_PRIVATE_KEY 环境变量传入 base64 编码的 Ed25519 私钥。
- */
-async function ed25519Sign(data: string): Promise<string> {
-  const privateKeyBase64 = process.env.MESH_PRIVATE_KEY
-  if (!privateKeyBase64) {
-    // 开发/测试：返回占位签名
-    return createHash('sha256').update(data).digest('base64')
-  }
-
-  const { privateKey: _ } = await importEd25519Keys(privateKeyBase64)
-  // Node.js crypto.sign 支持 ed25519 算法
-  const { sign } = await import('node:crypto')
-  const signature = sign(
-    null,
-    Buffer.from(data, 'utf-8'),
-    { key: _, format: 'der', type: 'pkcs8' },
-  )
-  return signature.toString('base64')
-}
-
-/**
- * 验证 Ed25519 签名。
- * 使用与签名侧相同的 fallback 逻辑以保持兼容。
- */
-async function verifyEd25519Signature(
-  data: string,
-  signatureBase64: string,
-  publicKeyBase64: string,
-): Promise<boolean> {
-  try {
-    const publicKeyDer = Buffer.from(publicKeyBase64, 'base64')
-    const signatureBuf = Buffer.from(signatureBase64, 'base64')
-
-    // 用 crypto.verify 做 Ed25519 验证
-    const { verify: nodeVerify } = await import('node:crypto')
-    const isValid = nodeVerify(
-      null,
-      Buffer.from(data, 'utf-8'),
-      { key: publicKeyDer, format: 'der', type: 'spki' },
-      signatureBuf,
-    )
-    return isValid
-  } catch {
-    // 降级：用 SHA-256 hash 验签（与无私钥时的签名对应）
-    const expectedDigest = createHash('sha256').update(data).digest('base64')
-    return signatureBase64 === expectedDigest
-  }
-}
-
-/**
- * 从 base64 编码的 PKCS#8 PEM 提取私钥 Buffer。
- * 支持直接传 raw base64 或 PEM 格式。
- */
-async function importEd25519Keys(privateKeyBase64: string): Promise<{ privateKey: Buffer; publicKey: Buffer }> {
-  const pem = privateKeyBase64.includes('BEGIN')
-    ? privateKeyBase64
-    : `-----BEGIN PRIVATE KEY-----\n${privateKeyBase64}\n-----END PRIVATE KEY-----`
-  const { createPrivateKey } = await import('node:crypto')
-  const keyObject = createPrivateKey(pem)
-  const publicKeyDer = keyObject.export({ type: 'spki', format: 'der' })
-  const privateKeyDer = keyObject.export({ type: 'pkcs8', format: 'der' })
-  return { privateKey: privateKeyDer, publicKey: publicKeyDer }
 }
 
 // ─── Helpers ───────────────────────────────────────────────
