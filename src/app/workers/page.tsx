@@ -14,7 +14,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -255,13 +254,11 @@ export default function WorkersPage() {
                 </CardDescription>
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                <Button variant="default" size="sm" onClick={() => setRegOpen(true)}>
+                  <Plus className="mr-1 size-4" />
+                  Register Worker
+                </Button>
                 <Dialog open={regOpen} onOpenChange={setRegOpen}>
-                  <DialogTrigger>
-                    <Button variant="default" size="sm">
-                      <Plus className="mr-1 size-4" />
-                      Register Worker
-                    </Button>
-                  </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>Register Worker</DialogTitle>
