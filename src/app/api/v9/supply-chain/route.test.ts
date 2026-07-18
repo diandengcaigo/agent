@@ -22,11 +22,23 @@ describe('/api/v9/supply-chain route', () => {
     vi.clearAllMocks()
   })
 
-  it('returns 404 until both gates are enabled', async () => {
+  it('returns the supply-chain snapshot when V9 is enabled by default', async () => {
     process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
     process.env.AGENTHUB_V9_FEATURES = ''
     resetV8FeatureFlags()
     resetV9FeatureFlags()
+
+    supplyChainMocks.getCapabilitySupplyChainSnapshot.mockResolvedValue({
+      scope: { organizationId: 'org-disabled', role: 'admin' },
+      query: 'pack',
+      summary: { partners: 0, approvedPartners: 0, revokedPartners: 0, capabilities: 0, skills: 0, industryPacks: 0 },
+      partners: [],
+      capabilities: [],
+      selectedPartner: null,
+      selectedCapability: null,
+      facets: { partnerStatuses: [], capabilityTypes: [], lifecycleStatuses: [], visibilityBuckets: [] },
+      references: { partnerSources: [], capabilitySources: [] },
+    })
 
     const response = await getSupplyChain(
       new Request('http://localhost/api/v9/supply-chain?orgId=org-disabled&q=pack', {
@@ -34,8 +46,8 @@ describe('/api/v9/supply-chain route', () => {
       }),
     )
 
-    expect(response.status).toBe(404)
-    expect(supplyChainMocks.getCapabilitySupplyChainSnapshot).not.toHaveBeenCalled()
+    expect(response.status).toBe(200)
+    expect(supplyChainMocks.getCapabilitySupplyChainSnapshot).toHaveBeenCalled()
   })
 
   it('returns the supply-chain snapshot when both gates are enabled', async () => {

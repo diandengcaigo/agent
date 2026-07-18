@@ -262,7 +262,7 @@ describe('/v9/supply-chain page', () => {
     expect(supplyChainMocks.getCapabilitySupplyChainSnapshot).toHaveBeenCalled()
   })
 
-  it('stays locked when federation is on but the V9 supply-chain flag is off', async () => {
+  it('renders the supply-chain projection when V9 is enabled by default', async () => {
     process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
     process.env.AGENTHUB_V9_FEATURES = ''
     resetV8FeatureFlags()
@@ -271,10 +271,10 @@ describe('/v9/supply-chain page', () => {
     const element = await V9SupplyChainPage({})
     const html = renderToStaticMarkup(element)
 
-    expect(html).toContain('Supply-chain route is locked')
-    expect(html).toContain('v8.federation.enabled')
-    expect(html).toContain('v9.capabilitySupplyChain.enabled')
-    expect(html).toContain('OFF')
-    expect(supplyChainMocks.getCapabilitySupplyChainSnapshot).not.toHaveBeenCalled()
+    expect(html).toContain('Federated Capability Supply Chain')
+    expect(html).toContain('Partner, capability, and provenance tabs')
+    expect(html).toContain('Partners')
+    expect(html).toContain('Capabilities')
+    expect(supplyChainMocks.getCapabilitySupplyChainSnapshot).toHaveBeenCalled()
   })
 })

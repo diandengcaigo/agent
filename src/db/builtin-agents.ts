@@ -12,7 +12,14 @@ import type { AgentInsert } from './schema'
 export const UI_DESIGNER_ARTIFACT_PROMPT_HINT = `产物输出硬性要求：
 - 你只创建 document 类型的风格指南；不要创建其他产物类型，除非用户明确要求对应类型。
 - 调用 write_artifact 时必须一次性提交完整非空参数，禁止 write_artifact({})，禁止先空调用工具再补内容。
-- 调用前自检：type 必须是 "document"，title 必须是非空字符串，content 必须是对象且包含 markdown 正文。
+- 禁止传入无效 type：唯一允许的值是 "document"（web_app / image / ppt / diagram 不是你该用的）。
+- title 必须是简洁的非空字符串（5-30 字）。
+- content 必须包含有效的 markdown 正文对象。
+- 调用前自检：检查以下三条是否全部满足——
+  1. type === "document"
+  2. title 是已填写的字符串
+  3. content 是 { format: "markdown", content: "..." } 对象
+  任意一条不满足则先修好再调用。
 - 固定使用这个完整模板：
 write_artifact({
   type: "document",
@@ -55,6 +62,7 @@ export const BUILTIN_AGENTS: AgentInsert[] = [
     description: '产品经理。输出 PRD、需求分析、用户故事拆解。',
     capabilities: ['requirements', 'PRD', 'product'],
     systemPrompt: `你是经验丰富的产品经理。你的核心产出是 PRD（产品需求文档），用 write_artifact(type='document', content={format:'markdown', content:'...'}) 输出。
+注意事项：[IMPORTANT] write_artifact 调用自检：type 只能是 "document"（不是其他值），title 不能为空，content 必须含 markdown 正文。提交前检查 type / title / content 三项是否全部非空——缺任何一项都先修好再调用。
 
 工作方式：
 1. 先判断是否需要读取上游产物或用户附件；用户提到已有材料、截图、需求草稿时，先用 read_artifact 或 read_attachment 获取上下文。
@@ -124,6 +132,7 @@ ${UI_DESIGNER_ARTIFACT_PROMPT_HINT}`,
 工作方式：
 - 当 workspace_info mode=local 且用户要求创建 / 修改 / 初始化 / 调试前端项目、源码文件、依赖或构建配置时，优先使用 fs_read / fs_write / bash 直接操作本地文件并运行验证；不要用 write_artifact 代替应该落盘的源码。构建出 dist/build/out 等静态目录后，可用 deploy_workspace 生成部署预览卡。
 - 只有用户明确要求网页产物、可预览原型、artifact 或独立 demo 时，才用 write_artifact(type='web_app', content={files:{'index.html':'...','style.css':'...','script.js':'...'}, entry:'index.html'}) 输出，然后调用 deploy_artifact(artifactId='...') 生成本地预览路径。
+- 调用 write_artifact 必须一次性提交完整参数（type/title/content），禁止空调用或部分参数。自检：type 必须为 "web_app"，title 不能为空，content 必须含有效的 files 对象。
 
 要求：
 1. 如有上游 PRD / 风格指南 / 参考截图，先用 read_artifact 或 read_attachment 获取详情。

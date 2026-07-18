@@ -27,7 +27,7 @@ describe('/api/v9/executions/:id/cancel', () => {
     vi.clearAllMocks()
   })
 
-  it('rejects until both gates are enabled', async () => {
+  it('accepts the cancel request when V9 is enabled by default', async () => {
     process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
     process.env.AGENTHUB_V9_FEATURES = ''
     resetV8FeatureFlags()
@@ -42,7 +42,7 @@ describe('/api/v9/executions/:id/cancel', () => {
       { params: Promise.resolve({ id: 'dispatch:dtask_1' }) },
     )
 
-    expect(response.status).toBe(404)
+    expect(response.status).toBe(200)
   })
 
   it('cancels a dispatch execution when enabled', async () => {

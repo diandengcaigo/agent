@@ -42,11 +42,27 @@ describe('/api/v9/executions route', () => {
     vi.clearAllMocks()
   })
 
-  it('returns 404 until both gates are enabled', async () => {
+  it('returns the execution snapshot when V9 is enabled by default', async () => {
     process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
     process.env.AGENTHUB_V9_FEATURES = ''
     resetV8FeatureFlags()
     resetV9FeatureFlags()
+
+    service.getFederatedExecutionSnapshot.mockResolvedValue({
+      scope: { organizationId: 'org-disabled', role: 'admin' },
+      query: 'dispatch',
+      summary: { executions: 0, approvedExecutions: 0, blockedExecutions: 0, approvals: 0, artifacts: 0, evidence: 0, partners: 0 },
+      partners: [],
+      executions: [],
+      approvals: [],
+      artifacts: [],
+      evidence: [],
+      selectedExecution: null,
+      selectedApproval: null,
+      selectedArtifact: null,
+      selectedEvidence: null,
+      references: { partnerSources: [], runtimeSources: [], artifactSources: [], evidenceSources: [] },
+    })
 
     const response = await GET(
       new Request('http://localhost/api/v9/executions?orgId=org-disabled&q=dispatch', {
@@ -54,8 +70,8 @@ describe('/api/v9/executions route', () => {
       }),
     )
 
-    expect(response.status).toBe(404)
-    expect(service.getFederatedExecutionSnapshot).not.toHaveBeenCalled()
+    expect(response.status).toBe(200)
+    expect(service.getFederatedExecutionSnapshot).toHaveBeenCalled()
   })
 
   it('returns the execution snapshot when both gates are enabled', async () => {

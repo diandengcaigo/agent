@@ -22,11 +22,23 @@ describe('/api/v9/directory route', () => {
     vi.clearAllMocks()
   })
 
-  it('returns 404 until both gates are enabled', async () => {
+  it('returns the directory snapshot when V9 is enabled by default', async () => {
     process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
     process.env.AGENTHUB_V9_FEATURES = ''
     resetV8FeatureFlags()
     resetV9FeatureFlags()
+
+    directoryMocks.getFederatedDirectorySnapshot.mockResolvedValue({
+      scope: { organizationId: 'org-disabled', role: 'admin' },
+      query: 'partner',
+      summary: { partners: 0, approvedPartners: 0, revokedPartners: 0, capabilities: 0, skills: 0, industryPacks: 0 },
+      partners: [],
+      capabilities: [],
+      selectedPartner: null,
+      selectedCapability: null,
+      facets: { partnerStatuses: [], capabilityTypes: [], visibilityBuckets: [] },
+      references: { partnerSources: [], capabilitySources: [] },
+    })
 
     const response = await getDirectory(
       new Request('http://localhost/api/v9/directory?orgId=org-disabled&q=partner', {
@@ -34,8 +46,8 @@ describe('/api/v9/directory route', () => {
       }),
     )
 
-    expect(response.status).toBe(404)
-    expect(directoryMocks.getFederatedDirectorySnapshot).not.toHaveBeenCalled()
+    expect(response.status).toBe(200)
+    expect(directoryMocks.getFederatedDirectorySnapshot).toHaveBeenCalled()
   })
 
   it('returns the directory snapshot when both gates are enabled', async () => {

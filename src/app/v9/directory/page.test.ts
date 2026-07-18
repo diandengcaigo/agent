@@ -224,7 +224,7 @@ describe('/v9/directory page', () => {
     expect(directoryMocks.getFederatedDirectorySnapshot).toHaveBeenCalled()
   })
 
-  it('stays locked when federation is on but the V9 directory flag is off', async () => {
+  it('renders the directory projection when V9 is enabled by default', async () => {
     process.env.AGENTHUB_V8_FEATURES = 'federationEnabled=true'
     process.env.AGENTHUB_V9_FEATURES = ''
     resetV8FeatureFlags()
@@ -233,10 +233,10 @@ describe('/v9/directory page', () => {
     const element = await V9DirectoryPage({})
     const html = renderToStaticMarkup(element)
 
-    expect(html).toContain('Directory route is locked')
-    expect(html).toContain('v8.federation.enabled')
-    expect(html).toContain('v9.federatedDirectory.enabled')
-    expect(html).toContain('OFF')
-    expect(directoryMocks.getFederatedDirectorySnapshot).not.toHaveBeenCalled()
+    expect(html).toContain('Federated Partner and Capability Directory')
+    expect(html).toContain('Partner and capability tabs')
+    expect(html).toContain('Partners')
+    expect(html).toContain('Capabilities')
+    expect(directoryMocks.getFederatedDirectorySnapshot).toHaveBeenCalled()
   })
 })
