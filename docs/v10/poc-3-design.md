@@ -1147,3 +1147,54 @@ Buffer: 3 人天 (前端 waterfall 迭代、插桩调试、基准测试调优)
 | `src/server/run-service.ts` | Run 生命周期服务 (事件发布) |
 | `src/server/artifact-service.ts` | 工件服务 (artifact_write 插桩点) |
 | `scripts/trace-benchmark.ts` | 基准测试脚本 (新增) |
+| `src/server/trace-v2/trace-collector.ts` | TraceCollector v2 DB 持久化写入器 (新增) |
+| `src/server/trace-v2/index.ts` | TraceCollector 单例 + EventBus 订阅 (新增) |
+
+---
+
+## 13. 单元测试覆盖 — TraceCollector
+
+| 文件 | 位置 |
+|------|------|
+| 测试文件 | `src/server/trace-v2/__tests__/trace-collector.test.ts` |
+
+### 13.1 测试用例清单 (17 用例)
+
+| # | 测试分组 | 测试用例 | 说明 |
+|---|---------|---------|------|
+| 1 | `startTrace` | 创建 trace + root span 入队 | 验证 pendingCount 为 2，traceId 格式为 `trace_` 前缀 |
+| 2 | `startTrace` | 每次调用返回唯一的 traceId | 两次调用返回不同 ID |
+| 3 | `startSpan` | 创建 child span 并关联 parentSpanId | 验证 pending 增长 3 项，spanId 格式为 `span_` 前缀 |
+| 4 | `startSpan` | null parentSpanId (root span) | startTrace 生成 root span 验证 |
+| 5 | `endSpan` | 更新状态和 duration | 调用 endSpan 后 pending 增加 1 条更新记录 |
+| 6 | `endSpan` | 未知 spanId 的 warn 日志 | 调用 console.warn 并返回 |
+| 7 | `endSpan` | error 状态 + errorMessage | 传递 `'error'` 状态和错误消息 |
+| 8 | `endTrace` | 更新状态和 totalDurationMs | pending 增长 1 条 trace 更新 |
+| 9 | `endTrace` | 未知 traceId 的 warn 日志 | 调用 console.warn 并返回 |
+| 10 | `endTrace` | failed 状态 + duration | 验证 failed 状态更新 |
+| 11 | `flush` | 空队列不操作 DB | pending 为 0 时不调用 db.insert |
+| 12 | `flush` | 写入 pending 数据到 DB | 调用 startTrace 后 flush，验证 db.insert 被调用 |
+| 13 | `flush` | DB 失败时重新入队 | insert 抛出错误后 pending 恢复 |
+| 14 | auto-flush | 达到 50 条阈值触发自动写入 | 25 次 startTrace (50 items) 后自动触发 flush |
+| 15 | `pendingCount` | 新 collector 返回 0 | 验证初始状态 |
+| 16 | `start/stop` | 不重复启动 timer | 两次 start() 只创建一个 setInterval |
+| 17 | `start/stop` | stop 清除 timer | 验证 clearInterval 被调用 |
+
+### 13.2 Mock 策略
+
+- `@/db/client` 模块整体 mock：`db.insert` / `db.update` 返回可控的链式 mock
+- `vi.useFakeTimers()` 控制时间推进（测试 duration 计算）
+- `console.warn` spy 验证错误路径
+
+### 13.3 运行方式
+
+```bash
+cd E:\bitdance-agenthub
+pnpm test --run src/server/trace-v2/__tests__/trace-collector.test.ts
+```
+
+### 13.4 验证结果
+
+- `tsc --noEmit` ✅ 通过
+- 17/17 测试用例 ✅ 通过
+- 全量 198 个测试文件 (950 tests) 无回归 ✅
