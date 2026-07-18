@@ -81,8 +81,8 @@ export default function ConsolePage() {
   const offlineWorkers = health.offlineWorkers
 
   return (
-    <main className="min-h-screen overflow-y-auto bg-gradient-to-b from-background via-muted/5 to-background">
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
+    <main className="min-h-screen overflow-y-auto bg-gradient-to-b from-background via-muted/10 to-background">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         {/* Header */}
         <Card className="border-border/70 bg-card/95 shadow-sm">
           <CardHeader className="gap-3">
