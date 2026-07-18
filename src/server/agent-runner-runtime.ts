@@ -82,6 +82,18 @@ export async function buildAdapterInput(
     }
   }
 
+  // Inject taste-skill style knobs
+  try {
+    const tasteSettings = await getAppSettings()
+    if (tasteSettings.designVariance != null || tasteSettings.motionIntensity != null || tasteSettings.visualDensity != null) {
+      systemPromptWithWorkspace += '\n\n## Frontend Taste Controls\n\n' +
+        'When generating frontend code, respect these style preferences:\n' +
+        `- Design variance (0=strict tokens, 100=creative): ${tasteSettings.designVariance ?? 50}\n` +
+        `- Motion intensity (0=minimal, 100=expressive): ${tasteSettings.motionIntensity ?? 50}\n` +
+        `- Visual density (0=spacious, 100=compact): ${tasteSettings.visualDensity ?? 50}\n`
+    }
+  } catch { /* settings unavailable — skip taste injection */ }
+
   let effectiveApiKey = agent.apiKey
   let effectiveApiBaseUrl = agent.apiBaseUrl
   if (!effectiveApiKey || (!effectiveApiBaseUrl && agent.adapterName === 'claude-code')) {

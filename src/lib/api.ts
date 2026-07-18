@@ -862,6 +862,9 @@ export interface AppSettingsPatchBody {
   deploymentPublishEnabled?: boolean
   deploymentPublishDir?: string | null
   deploymentPublicBaseUrl?: string | null
+  designVariance?: number | null
+  motionIntensity?: number | null
+  visualDensity?: number | null
 }
 
 export async function updateAppSettings(patch: AppSettingsPatchBody): Promise<AppSettingsRow> {

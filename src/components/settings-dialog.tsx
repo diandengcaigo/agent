@@ -14,6 +14,7 @@ import {
   RotateCw,
   Server,
   Settings as SettingsIcon,
+  Sliders,
   Smartphone,
   Trash2,
 } from 'lucide-react'
@@ -58,6 +59,7 @@ import { isEnabled } from '@/config/features'
 import DeploymentPublishSettings from './settings/deployment-tab'
 import McpServersSettings, { type McpServerForm } from './settings/mcp-servers-tab'
 import KeyField, { hintIcon } from './settings/key-field'
+import TasteControls, { type TasteForm } from './settings/taste-controls-tab'
 
 interface SettingsForm {
   anthropicApiKey: string
@@ -70,6 +72,7 @@ interface SettingsForm {
   deploymentPublishEnabled: boolean
   deploymentPublishDir: string
   deploymentPublicBaseUrl: string
+  taste: TasteForm
 }
 
 const EMPTY_MCP_FORM: McpServerForm = {
@@ -634,6 +637,7 @@ export function SettingsDialog({
     deploymentPublishEnabled: false,
     deploymentPublishDir: '',
     deploymentPublicBaseUrl: '',
+    taste: { designVariance: 50, motionIntensity: 50, visualDensity: 50 },
   })
   const [reveal, setReveal] = useState<Record<keyof SettingsForm, boolean>>({
     anthropicApiKey: false,
@@ -646,6 +650,7 @@ export function SettingsDialog({
     deploymentPublishEnabled: true,
     deploymentPublishDir: true,
     deploymentPublicBaseUrl: true,
+    taste: true,
   })
 
   // Track whether we've already attempted auto-generation for this session
@@ -761,6 +766,9 @@ export function SettingsDialog({
         deploymentPublishEnabled: form.deploymentPublishEnabled,
         deploymentPublishDir: form.deploymentPublishDir.trim() || null,
         deploymentPublicBaseUrl: form.deploymentPublicBaseUrl.trim() || null,
+        designVariance: form.taste.designVariance,
+        motionIntensity: form.taste.motionIntensity,
+        visualDensity: form.taste.visualDensity,
       }
       await updateAppSettings(patch)
       onOpenChange(false)
@@ -1074,6 +1082,20 @@ export function SettingsDialog({
                       </span>
                     </TabsTrigger>
                   )}
+                  <TabsTrigger
+                    value="taste"
+                    className="group w-full justify-start rounded-2xl border border-slate-200/80 bg-white/70 px-3 py-3 text-left shadow-sm transition hover:border-slate-300 hover:bg-white data-[state=active]:border-sky-200 data-[state=active]:bg-white data-[state=active]:shadow-[0_10px_30px_rgba(59,130,246,0.12)]"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-xl bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 group-data-[state=active]:bg-sky-50 group-data-[state=active]:text-sky-700 group-data-[state=active]:ring-sky-100">
+                      <Sliders className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-900">Taste</span>
+                      <span className="mt-0.5 block text-[11px] leading-4 text-slate-500">
+                        前端品味、动效与密度
+                      </span>
+                    </span>
+                  </TabsTrigger>
                 </TabsList>
 
               </aside>
@@ -1223,6 +1245,14 @@ export function SettingsDialog({
                     onStartOAuth={(server: McpServerRow) => void handleStartBrowserOAuth(server)}
                     oauthBusyId={mcpOAuthBusyId}
                   />
+                </TabsContent>
+                <TabsContent value="taste" className="mt-0 h-full min-h-0">
+                  <section className="rounded-[24px] border border-slate-200/80 bg-white/80 p-4 shadow-sm">
+                    <TasteControls
+                      form={form.taste}
+                      onChange={(taste) => setForm((prev) => ({ ...prev, taste }))}
+                    />
+                  </section>
                 </TabsContent>
               </div>
             </div>
@@ -1571,6 +1601,11 @@ function rowToForm(row: AppSettingsRow): SettingsForm {
     deploymentPublishEnabled: row.deploymentPublishEnabled,
     deploymentPublishDir: row.deploymentPublishDir ?? '',
     deploymentPublicBaseUrl: row.deploymentPublicBaseUrl ?? '',
+    taste: {
+      designVariance: row.designVariance ?? 50,
+      motionIntensity: row.motionIntensity ?? 50,
+      visualDensity: row.visualDensity ?? 50,
+    },
   }
 }
 

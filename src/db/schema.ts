@@ -467,6 +467,9 @@ export const appSettings = sqliteTable('app_settings', {
     .default(false),
   deploymentPublishDir: text('deployment_publish_dir'),
   deploymentPublicBaseUrl: text('deployment_public_base_url'),
+  designVariance: integer('design_variance').default(50),
+  motionIntensity: integer('motion_intensity').default(50),
+  visualDensity: integer('visual_density').default(50),
   updatedAt: integer('updated_at').notNull(),
 })
 

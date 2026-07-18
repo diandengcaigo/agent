@@ -31,6 +31,9 @@ const EMPTY: AppSettingsRow = {
   deploymentPublishEnabled: false,
   deploymentPublishDir: null,
   deploymentPublicBaseUrl: null,
+  designVariance: 50,
+  motionIntensity: 50,
+  visualDensity: 50,
   updatedAt: 0,
 }
 
