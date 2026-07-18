@@ -10,7 +10,7 @@ export interface V6FeatureDefinition {
   state: V6FeatureState
 }
 
-function readV6Flag(name: string, defaultValue = false): boolean {
+function readV6Flag(name: string, defaultValue = true): boolean {
   const value = process.env[name]
 
   if (value == null || value.trim() === '') {

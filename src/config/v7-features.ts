@@ -11,7 +11,7 @@ export interface V7FeatureDefinition {
   state: V7FeatureState
 }
 
-function readV7Flag(name: string, defaultValue = false): boolean {
+function readV7Flag(name: string, defaultValue = true): boolean {
   const value = process.env[name]
 
   if (value == null || value.trim() === '') {

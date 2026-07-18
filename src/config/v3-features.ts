@@ -28,18 +28,18 @@ export type V3FeatureFlag =
 export type V3FeatureFlags = Record<V3FeatureFlag, boolean>
 
 // ─── 默认配置 ─────────────────────────────────────
-// 所有 V3 功能默认关闭，按灰度阶段逐步开启
+// 所有 V3 功能默认开启，通过环境变量可单独关闭
 const V3_DEFAULTS: V3FeatureFlags = {
-  postgresMode: false,
-  dockerDeployMode: false,
-  oidcAuth: false,
-  organizationModel: false,
-  rbacEnforcement: false,
-  postgresRls: false,
-  bullmqRuntime: false,
-  distributedWorker: false,
-  teamWorkspace: false,
-  orgAuditExport: false,
+  postgresMode: true,
+  dockerDeployMode: true,
+  oidcAuth: true,
+  organizationModel: true,
+  rbacEnforcement: true,
+  postgresRls: true,
+  bullmqRuntime: true,
+  distributedWorker: true,
+  teamWorkspace: true,
+  orgAuditExport: true,
 }
 
 // ─── 构建 Flags ────────────────────────────────────
