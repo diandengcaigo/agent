@@ -216,6 +216,101 @@ corepack pnpm install --force
 
 ---
 
+## Docker Deployment (10-Minute Local Setup)
+
+Run AgentHub in Docker for a production-like local environment. This uses SQLite for local data (no external PostgreSQL/Redis needed), perfect for evaluation and development testing.
+
+### Prerequisites
+
+- **Docker** 24.0+ and **Docker Compose** v2.20+
+- 4 GB RAM minimum, 8 GB recommended
+
+### Step 1: Clone and Configure
+
+```bash
+git clone <repo-url> agenthub
+cd agenthub
+
+# Copy environment template and configure API keys
+cp .env.example .env.local
+# Edit .env.local — add at least one AI provider key:
+#   ANTHROPIC_API_KEY=sk-ant-...
+#   or OPENAI_API_KEY=sk-...
+#   or DEEPSEEK_API_KEY=sk-...
+```
+
+### Step 2: Start the Container
+
+```bash
+docker compose up -d
+```
+
+Docker builds the image (multi-stage, ~2–3 minutes on first run) and starts the container:
+
+```
+[+] Building 65.7s (20/20) FINISHED
+[+] Running 2/2
+ ✔ Container agenthub-agenthub-1  Started
+```
+
+### Step 3: Verify It's Running
+
+```bash
+# Check container status
+docker compose ps
+
+# Expected:
+# NAME                   IMAGE              STATUS          PORTS
+# agenthub-agenthub-1    agenthub-agenthub  Up (healthy)    0.0.0.0:3000->3000/tcp
+
+# Health check endpoint
+curl -sf http://localhost:3000/api/console/health
+# {"status":"ok"}
+```
+
+### Step 4: Initialize the Application
+
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+On first startup, the app **auto-creates** the SQLite database at `/app/.agenthub-data/agenthub.db` inside the container and seeds 7 built-in agents (Orchestrator, PM, UI Designer, Frontend Engineer, Reviewer, ETF Analyst, FDS Engineer).
+
+### Step 5: Create Your First Organization & Run a Task
+
+1. **Register / Log in** — create an admin account on the welcome screen
+2. **Create an organization** — name it (e.g. "My Team") and set up your workspace
+3. **Start a new conversation** — click "New Conversation" in the sidebar
+4. **Select agents** — include the Orchestrator and any other agents
+5. **Run a demo task** — type a prompt like:
+   > *"Create a simple TODO app with HTML, CSS, and JavaScript"*
+6. **Watch the execution** — streaming responses, tool calls, and file writes appear in real time
+7. **Review artifacts** — approved files appear as Artifacts in the conversation; web apps render in a sandboxed iframe
+
+### Viewing Artifacts
+
+Once the task completes:
+- Artifacts appear inline in the conversation timeline
+- Click on an artifact to expand it — web apps open in a sandboxed iframe, documents render as markdown
+- File changes show a diff view with approve/reject buttons
+- All artifact versions are tracked with provenance chains
+
+### Stopping the Container
+
+```bash
+docker compose down
+```
+
+Data persists in the Docker volume. To start fresh:
+
+```bash
+docker compose down -v   # ⚠️ This deletes all data
+```
+
+### Production Deployment
+
+For production use (PostgreSQL, Redis, HTTPS, backup/restore), see the full **[Docker Deployment Guide](docker-deployment-guide.md)**.
+
+---
+
 ## What's Next?
 
 - Read the full **[V1 Feature Guide](v1-feature-guide.md)** for all available features

@@ -24,6 +24,8 @@ AgentHub V1 RC is a **local-first multi-agent project execution workbench**. Ins
 ## Table of Contents
 
 - [Product Positioning](#product-positioning)
+- [Screenshots & Demo](#screenshots--demo)
+- [Core Capabilities](#core-capabilities)
 - [V1 Scope & Boundaries](#v1-scope--boundaries)
 - [Quick Install](#quick-install)
 - [Core Pipeline](#core-pipeline)
@@ -49,6 +51,46 @@ AgentHub is a **local-first** developer tool for multi-agent collaboration:
 
 **Why local-first?**  
 Keep agent execution on your own machine. No hosted service, no data egress. Works with your existing API keys and local files.
+
+---
+
+## Screenshots & Demo
+
+> 🖼️ *Screenshots and demo video coming soon.*
+
+<p align="center">
+  <img alt="Conversation View" src="https://via.placeholder.com/800x450/1a1a2e/e0e0e0?text=AgentHub+-+Conversation+View" width="45%">
+  <img alt="Artifact Preview" src="https://via.placeholder.com/800x450/16213e/e0e0e0?text=AgentHub+-+Artifact+Preview" width="45%">
+</p>
+
+<p align="center">
+  <img alt="Orchestrator Task Graph" src="https://via.placeholder.com/800x450/0f3460/e0e0e0?text=AgentHub+-+Task+Graph" width="45%">
+  <img alt="Workspace & File Review" src="https://via.placeholder.com/800x450/1a1a2e/e0e0e0?text=AgentHub+-+Workspace+Review" width="45%">
+</p>
+
+<p align="center">
+  <a href="#"><img alt="Demo Video" src="https://img.shields.io/badge/📺-Watch%20Demo%20Video-blue?style=for-the-badge"></a>
+  <a href="#"><img alt="Live Demo" src="https://img.shields.io/badge/🚀-Try%20Live%20Demo-success?style=for-the-badge"></a>
+</p>
+
+---
+
+## Core Capabilities
+
+### 💬 IM-Style Conversations
+Multi-agent collaboration reimagined as an IM experience — agents are contacts, conversations are workspaces, and the Orchestrator acts as the project manager in the group chat. Supports single/group chat, @mentions, bookmarks, and pinning.
+
+### 🤖 Multi-Agent Orchestration
+Orchestrate multiple AI agents — Claude Code, Codex, Custom (OpenAI-compatible), Mock — with DAG-based task planning, conflict detection, and parallel dispatch. Each agent is a reusable skill in your toolbox.
+
+### 📦 Artifact System
+Agents produce structured artifacts: `web_app`, `document`, `image`, `ppt`, `code_file`, `diff`. Artifacts render inline — web apps in sandboxed iframes, documents as formatted markdown, slides as a viewer. Version tracking with provenance chains.
+
+### 🛡️ Workspace Sandbox
+Every conversation gets an isolated workspace. All file operations are constrained by path confinement, symlink-escape detection, and sensitive-directory protection. High-risk actions pause for user approval with inline diff review.
+
+### 🏗️ V7–V9 Capability Layers
+Progressive depth from **V7** (enterprise org & RBAC — multi-tenant organizations, role-based access control, team workspaces) through **V8** (marketplace & ecosystem — skill marketplace, plugin system, agent templates) to **V9** (production operations — queue workers, webhook subscriptions, cron schedules, notification channels). See the [docs/architecture](docs/) hierarchy for detailed coverage.
 
 ---
 
@@ -249,12 +291,16 @@ AGENTHUB_FEATURES="mcpExternalTools=true,githubPr=true"
 | Document | Description |
 |---|---|
 | [docs/quick-start.md](docs/quick-start.md) | 10-minute startup guide with installation steps, DB init, first project creation, and common error troubleshooting |
+| [docs/docker-deployment-guide.md](docs/docker-deployment-guide.md) | Docker Compose production deployment (PostgreSQL, Redis, health checks, backup/restore) |
 | [docs/security-and-approval.md](docs/security-and-approval.md) | Complete security model: ToolGateway, risk levels, file write review, bash approval, workspace sandbox, SecretStore, audit trail |
 | [docs/v1-feature-guide.md](docs/v1-feature-guide.md) | V1 Stable features list, P2 hidden features, and main pipeline flow |
 | [docs/known-issues.md](docs/known-issues.md) | Known limitations and workarounds |
 | [OVERVIEW.md](OVERVIEW.md) | Codebase map and current implementation status |
 | [CLAUDE.md](CLAUDE.md) | AI collaboration rules and conventions |
 | [specs/](specs/) | Detailed numbered specifications (core entities, events, tools, security) |
+| [docs/v7/](docs/v7/) | V7 — Enterprise Org & RBAC architecture |
+| [docs/v8/](docs/v8/) | V8 — Marketplace & Ecosystem design |
+| [docs/v9/](docs/v9/) | V9 — Production Operations & Queue Workers |
 
 ---
 
