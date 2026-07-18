@@ -49,8 +49,8 @@ export default function BillingPage() {
 
   useEffect(() => { void fetchData() }, [fetchData])
 
-  const totalCost = costs.reduce((s, c) => s + c.cost, 0)
-  const totalTokens = costs.reduce((s, c) => s + c.tokens, 0)
+  const totalCost = costs.reduce((s, c) => s + (c.cost ?? 0), 0)
+  const totalTokens = costs.reduce((s, c) => s + (c.tokens ?? 0), 0)
 
   return (
     <main className="h-screen overflow-y-auto bg-background">
@@ -76,7 +76,7 @@ export default function BillingPage() {
                   <DollarSign className="size-4" />
                   <span className="text-xs font-medium">Total Cost</span>
                 </div>
-                <div className="mt-1 text-2xl font-semibold tabular-nums">${totalCost.toFixed(4)}</div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums">${(totalCost ?? 0).toFixed(4)}</div>
               </div>
               <div className="rounded-xl border bg-card p-4 shadow-sm">
                 <div className="text-xs font-medium text-muted-foreground">Total Tokens</div>
@@ -106,7 +106,7 @@ export default function BillingPage() {
                             <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                               <div className={`h-full rounded-full transition-all ${pct > 90 ? 'bg-red-500' : pct > 70 ? 'bg-amber-500' : 'bg-green-500'}`} style={{ width: `${Math.min(pct, 100)}%` }} />
                             </div>
-                            <span className="text-xs tabular-nums text-muted-foreground">${b.spent.toFixed(2)} / ${b.budget.toFixed(2)}</span>
+                            <span className="text-xs tabular-nums text-muted-foreground">${(b.spent ?? 0).toFixed(2)} / ${(b.budget ?? 0).toFixed(2)}</span>
                           </div>
                         </div>
                       </div>
@@ -124,8 +124,8 @@ export default function BillingPage() {
                   {costs.map((c) => (
                     <div key={c.id} className="flex items-center gap-3 rounded-lg border px-3 py-2">
                       <code className="text-[11px] text-muted-foreground">{c.provider}/{c.model}</code>
-                      <span className="text-xs tabular-nums text-muted-foreground">{c.tokens.toLocaleString()} tokens</span>
-                      <span className="ml-auto text-xs font-medium tabular-nums">${c.cost.toFixed(6)}</span>
+                      <span className="text-xs tabular-nums text-muted-foreground">{(c.tokens ?? 0).toLocaleString()} tokens</span>
+                      <span className="ml-auto text-xs font-medium tabular-nums">${(c.cost ?? 0).toFixed(6)}</span>
                     </div>
                   ))}
                 </div>
