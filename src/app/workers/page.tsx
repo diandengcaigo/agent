@@ -115,41 +115,21 @@ export default function WorkersPage() {
   const [regBusy, setRegBusy] = useState(false)
 
   // Auto-refresh
-  const loadWorkers = useCallback(async () => {
+  const refreshAll = useCallback(async () => {
     setError(null)
     try {
-      const res = await fetch('/api/workers').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      setWorkers((res as { workers: Worker[] }).workers ?? [])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load workers')
+      const res = await fetch('/api/workers/overview').then((r) => (r.ok ? r.json() : []))
+      setWorkers((res as { workers: Worker[] } | null)?.workers ?? [])
+      setLeases((res as { leases: Lease[] } | null)?.leases ?? [])
+      setSummary((res as { summary: WorkerSummary } | null)?.summary ?? null)
+    } catch {
+      setWorkers([])
+      setLeases([])
+      setSummary(null)
     } finally {
       setLoading(false)
     }
   }, [])
-
-  const loadLeases = useCallback(async () => {
-    try {
-      const res = await fetch('/api/workers/leases', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => (r.ok ? r.json() : null))
-      if (res) setLeases((res as { leases: Lease[] }).leases ?? [])
-    } catch {
-      // silently fall back
-    }
-  }, [])
-
-  const loadSummary = useCallback(async () => {
-    try {
-      const res = await fetch('/api/workers/summary').then((r) => (r.ok ? r.json() : null))
-      if (res) setSummary((res as { summary: WorkerSummary }).summary ?? null)
-    } catch {
-      // silently fall back
-    }
-  }, [])
-
-  const refreshAll = useCallback(() => {
-    void loadWorkers()
-    void loadLeases()
-    void loadSummary()
-  }, [loadWorkers, loadLeases, loadSummary])
 
   useEffect(() => {
     refreshAll()
