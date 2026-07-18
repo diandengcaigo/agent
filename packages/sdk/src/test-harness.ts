@@ -109,14 +109,33 @@ function extractMockInput(
   userInput: string,
 ): unknown {
   // Best-effort: if the schema describes an object, populate
-  // unknown properties with the raw user input so the test
-  // at least exercises the handler.
+  // each property with a sensible default so the test at least
+  // exercises the handler.
   try {
-    if (tool.schema && typeof tool.schema === "object") {
-      // Zod v4 – try parsing the user input directly
-      const parsed = tool.schema.safeParse({ input: userInput });
-      if (parsed.success) return parsed.data;
+    // Infer shape keys via safeParse with a generous fallback
+    const mock: Record<string, unknown> = {};
+
+    // Try to introspect by parsing a deliberately empty input and
+    // reading error paths; if that fails, fall back to the raw input.
+    const emptyResult = tool.schema.safeParse({});
+    if (!emptyResult.success) {
+      const issues = emptyResult.error?.issues ?? [];
+      for (const issue of issues) {
+        const key =
+          issue.path?.[0] ?? (issue as any).keys?.[0] ?? undefined;
+        if (typeof key === "string" && !(key in mock)) {
+          mock[key] = userInput;
+        }
+      }
     }
+
+    // If inspection yielded nothing, use the user input as a single string field.
+    if (Object.keys(mock).length === 0) {
+      mock["input"] = userInput;
+    }
+
+    const parsed = tool.schema.safeParse(mock);
+    if (parsed.success) return parsed.data;
   } catch {
     // fall through
   }

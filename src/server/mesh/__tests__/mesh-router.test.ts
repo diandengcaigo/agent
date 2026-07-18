@@ -179,17 +179,16 @@ describe('MeshDiscoveryService', () => {
       heartbeatIntervalMs: 10, // 10ms heartbeat
     })
 
-    // Manually set lastSeen to long ago
+    // Manually set lastSeen to simulate a stale peer (10ms in the past)
     discovery.start()
     const peer = discovery.getPeer('node-z')!
-    // Override lastSeen to simulate stale peer
-    Object.defineProperty(peer, 'lastSeen', { value: 0 })
+    peer.lastSeen = Date.now() - 10
 
-    // Advance time past stale threshold (3 × 10ms = 30ms)
-    vi.advanceTimersByTime(100)
+    // Advance time past stale threshold (3 × 10ms = 30ms) but before removal (6 × 10 = 60ms)
+    // At t=40ms: elapsed = 40 + 10 = 50 (stale ✓, removal ✗)
+    vi.advanceTimersByTime(40)
 
-    // Run the heartbeat
-    // The timer should have fired; manually trigger getPeers to observe status
+    // The timer should have fired; status should now be unreachable
     const stalePeer = discovery.getPeer('node-z')
     expect(stalePeer?.status).toBe('unreachable')
 

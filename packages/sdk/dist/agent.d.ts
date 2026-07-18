@@ -6,7 +6,7 @@ export interface AgentConfig {
     name: string;
     description: string;
     systemPrompt: string;
-    tools: ToolDef[];
+    tools: ToolDef<any, any>[];
     /**
      * Optional model identifier. When omitted the runtime should
      * fall back to its default model.
@@ -20,7 +20,7 @@ export interface AgentDefinition {
     name: string;
     description: string;
     systemPrompt: string;
-    tools: ToolDef[];
+    tools: ToolDef<any, any>[];
     model?: string;
     /**
      * Convert this agent into the argument shape expected by

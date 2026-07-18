@@ -4,7 +4,9 @@
  * 测试 mesh 网络的基础集成场景：
  *   1. POST /api/mesh/invoke → 验证返回 MeshWireEnvelope 格式
  *   2. 无签名请求 → 401
- *   3. GET /api/mesh/health → 200（暂不存在，标记 skip）
+ *   3. GET /api/mesh/health → 200 + 返回体验证
+ *   4. GET /api/mesh/peers → 返回已知节点列表
+ *   5. 拓扑广播基本验证 — 健康检查与节点列表数据一致
  */
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
@@ -97,10 +99,64 @@ test.describe('Mesh POC E2E', () => {
     expect(body.error).toContain('Signature')
   })
 
-  test('GET /api/mesh/health returns 200', { tag: '@skip' }, async ({ request }) => {
-    // 此端点暂不存在，标记为 skip
-    // TODO: 当实现 /api/mesh/health 后移除 skip
+  test('GET /api/mesh/health returns 200 and valid health payload', async ({ request }) => {
     const response = await request.get(`${BASE}/api/mesh/health`)
     expect(response.status()).toBe(200)
+
+    const body = await response.json()
+    expect(body).toHaveProperty('status')
+    expect(body.status).toBe('ok')
+    expect(body).toHaveProperty('uptime')
+    expect(typeof body.uptime).toBe('number')
+    expect(body.uptime).toBeGreaterThanOrEqual(0)
+    expect(body).toHaveProperty('peers')
+    expect(typeof body.peers).toBe('number')
+    expect(body.peers).toBeGreaterThanOrEqual(0)
+    expect(body).toHaveProperty('topologySize')
+    expect(typeof body.topologySize).toBe('number')
+    expect(body.topologySize).toBe(body.peers) // topologySize 应与 peers 计数一致
+  })
+
+  test('GET /api/mesh/peers returns peer list', async ({ request }) => {
+    const response = await request.get(`${BASE}/api/mesh/peers`)
+    expect(response.status()).toBe(200)
+
+    const body = await response.json()
+    expect(body).toHaveProperty('peers')
+    expect(Array.isArray(body.peers)).toBe(true)
+
+    // peers 数组中每个元素应为 MeshNodeInfo 结构
+    for (const peer of body.peers) {
+      expect(peer).toHaveProperty('nodeId')
+      expect(typeof peer.nodeId).toBe('string')
+      expect(peer).toHaveProperty('host')
+      expect(typeof peer.host).toBe('string')
+      expect(peer).toHaveProperty('port')
+      expect(typeof peer.port).toBe('number')
+      expect(peer).toHaveProperty('status')
+      expect(typeof peer.status).toBe('string')
+      expect(peer).toHaveProperty('lastSeen')
+      expect(typeof peer.lastSeen).toBe('number')
+    }
+  })
+
+  test('topology broadcast consistency: health and peers agree on topology', async ({ request }) => {
+    // 验证 health 端点报告的 peers 计数与 peers 列表实际长度一致
+    const healthResp = await request.get(`${BASE}/api/mesh/health`)
+    expect(healthResp.status()).toBe(200)
+    const health = await healthResp.json()
+
+    const peersResp = await request.get(`${BASE}/api/mesh/peers`)
+    expect(peersResp.status()).toBe(200)
+    const peersData = await peersResp.json()
+
+    // 两个端点计数一致
+    expect(health.peers).toBe(peersData.peers.length)
+    expect(health.topologySize).toBe(peersData.peers.length)
+
+    // 连续两次 health 调用的 uptime 应递增（间隔至少 1ms）
+    const healthResp2 = await request.get(`${BASE}/api/mesh/health`)
+    const health2 = await healthResp2.json()
+    expect(health2.uptime).toBeGreaterThanOrEqual(health.uptime)
   })
 })

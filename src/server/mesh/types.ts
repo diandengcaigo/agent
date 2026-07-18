@@ -27,7 +27,7 @@ export type MeshPeerEvent =
 
 // ── Node Runtime Info ───────────────────────────────────────────────
 
-export type MeshNodeStatus = 'online' | 'offline' | 'unreachable'
+export type MeshNodeStatus = 'online' | 'offline' | 'degraded' | 'unreachable'
 
 export interface MeshNodeInfo {
   nodeId: string
