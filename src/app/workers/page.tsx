@@ -258,52 +258,54 @@ export default function WorkersPage() {
                   <Plus className="mr-1 size-4" />
                   Register Worker
                 </Button>
-                <Dialog open={regOpen} onOpenChange={setRegOpen}>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Register Worker</DialogTitle>
-                      <DialogDescription>
-                        Add a new worker node to the cluster.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="flex flex-col gap-4 py-2">
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-muted-foreground">Worker Name</label>
-                        <Input placeholder="my-agent" value={regName} onChange={(e) => setRegName(e.target.value)} />
+                {regOpen && (
+                  <Dialog open={true} onOpenChange={setRegOpen}>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Register Worker</DialogTitle>
+                        <DialogDescription>
+                          Add a new worker node to the cluster.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="flex flex-col gap-4 py-2">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Worker Name</label>
+                          <Input placeholder="my-agent" value={regName} onChange={(e) => setRegName(e.target.value)} />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Kind</label>
+                          <select
+                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            value={regKind}
+                            onChange={(e) => setRegKind(e.target.value as typeof regKind)}
+                          >
+                            <option value="local">local</option>
+                            <option value="cloud_vm">cloud_vm</option>
+                            <option value="team_machine">team_machine</option>
+                            <option value="home_server">home_server</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Capabilities (comma-separated)
+                          </label>
+                          <Textarea
+                            placeholder="code, review, debug"
+                            value={regCaps}
+                            onChange={(e) => setRegCaps(e.target.value)}
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-muted-foreground">Kind</label>
-                        <select
-                          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                          value={regKind}
-                          onChange={(e) => setRegKind(e.target.value as typeof regKind)}
-                        >
-                          <option value="local">local</option>
-                          <option value="cloud_vm">cloud_vm</option>
-                          <option value="team_machine">team_machine</option>
-                          <option value="home_server">home_server</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                          Capabilities (comma-separated)
-                        </label>
-                        <Textarea
-                          placeholder="code, review, debug"
-                          value={regCaps}
-                          onChange={(e) => setRegCaps(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => setRegOpen(false)}>Cancel</Button>
-                      <Button onClick={() => void handleRegister()} disabled={regBusy || !regName.trim()}>
-                        {regBusy ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}
-                        Register
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setRegOpen(false)}>Cancel</Button>
+                        <Button onClick={() => void handleRegister()} disabled={regBusy || !regName.trim()}>
+                          {regBusy ? <Loader2 className="mr-1 size-4 animate-spin" /> : null}
+                          Register
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
                 <Button variant="outline" size="sm" onClick={refreshAll} disabled={loading}>
                   {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
                   Refresh
