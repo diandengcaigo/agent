@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
+  Cloud,
   DollarSign,
   Download,
   FolderKanban,
@@ -770,6 +771,13 @@ function ManagementPageContent() {
             >
               <DollarSign className="size-3.5" />
               Billing
+            </Link>
+            <Link
+              href="/management/cloud"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <Cloud className="size-3.5" />
+              Cloud
             </Link>
             <Link href="/" className="inline-flex h-9 items-center rounded-md border px-3 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground">
               Back to AgentHub
