@@ -893,6 +893,58 @@ export const reviewResults = sqliteTable('review_results', {
   decidedBy: text('decided_by'),
 })
 
+// ─── Traces ─────────────────────────────────────────────────
+export const traces = sqliteTable(
+  'traces',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: 'cascade' }),
+    agentId: text('agent_id').notNull(),
+    status: text('status', { enum: ['running', 'completed', 'failed'] })
+      .$type<'running' | 'completed' | 'failed'>()
+      .notNull(),
+    startedAt: integer('started_at').notNull(),
+    endedAt: integer('ended_at'),
+    totalDurationMs: integer('total_duration_ms'),
+    rootSpanId: text('root_span_id'),
+  },
+  (t) => [index('idx_traces_run').on(t.runId)],
+)
+
+export const traceSpans = sqliteTable(
+  'trace_spans',
+  {
+    id: text('id').primaryKey(),
+    traceId: text('trace_id')
+      .notNull()
+      .references(() => traces.id, { onDelete: 'cascade' }),
+    parentSpanId: text('parent_span_id'),
+    name: text('name').notNull(),
+    spanType: text('span_type', {
+      enum: ['agent_run', 'adapter_call', 'tool_exec', 'llm_inference', 'artifact_write'],
+    })
+      .$type<'agent_run' | 'adapter_call' | 'tool_exec' | 'llm_inference' | 'artifact_write'>()
+      .notNull(),
+    status: text('status', { enum: ['ok', 'error'] }).$type<'ok' | 'error'>().notNull(),
+    startedAt: integer('started_at').notNull(),
+    endedAt: integer('ended_at'),
+    durationMs: integer('duration_ms'),
+    attributes: text('attributes', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+    errorMessage: text('error_message'),
+  },
+  (t) => [
+    index('idx_trace_spans_trace').on(t.traceId),
+    index('idx_trace_spans_parent').on(t.parentSpanId),
+  ],
+)
+
+export type TraceRow = typeof traces.$inferSelect
+export type TraceInsert = typeof traces.$inferInsert
+export type TraceSpanRow = typeof traceSpans.$inferSelect
+export type TraceSpanInsert = typeof traceSpans.$inferInsert
+
 // ─── 类型导出（推断行类型）─────────────────────────────────
 export type AgentRow = typeof agents.$inferSelect
 export type AgentInsert = typeof agents.$inferInsert
