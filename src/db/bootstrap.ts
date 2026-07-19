@@ -278,6 +278,34 @@ const DDL: string[] = [
     created_at INTEGER NOT NULL
   )`,
 
+  // ─── worker registry ───────────────────────────
+  `CREATE TABLE IF NOT EXISTS worker_nodes (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'local',
+    status TEXT NOT NULL DEFAULT 'offline',
+    endpoint TEXT,
+    cpu_percent INTEGER,
+    memory_used_mb INTEGER,
+    memory_total_mb INTEGER,
+    capabilities TEXT NOT NULL DEFAULT '[]',
+    current_task_id TEXT,
+    last_heartbeat_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS worker_leases (
+    id TEXT PRIMARY KEY,
+    worker_id TEXT NOT NULL REFERENCES worker_nodes(id),
+    task_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    acquired_at INTEGER NOT NULL,
+    expires_at INTEGER,
+    released_at INTEGER,
+    created_at INTEGER NOT NULL
+  )`,
+
   // ─── attachments ───────────────────────────────
   `CREATE TABLE IF NOT EXISTS attachments (
     id TEXT PRIMARY KEY,

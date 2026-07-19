@@ -407,4 +407,43 @@ describe('database bootstrap multi-agent fusion tables', () => {
       'idx_review_results_task_status',
     ]))
   })
+
+  it('creates worker registry tables', () => {
+    const sqlite = new Database(':memory:')
+    bootstrapDatabase(sqlite)
+
+    const workerColumns = sqlite.prepare('PRAGMA table_info(worker_nodes)').all() as {
+      name: string
+    }[]
+    const leaseColumns = sqlite.prepare('PRAGMA table_info(worker_leases)').all() as {
+      name: string
+    }[]
+
+    expect(workerColumns.map((column) => column.name)).toEqual([
+      'id',
+      'name',
+      'kind',
+      'status',
+      'endpoint',
+      'cpu_percent',
+      'memory_used_mb',
+      'memory_total_mb',
+      'capabilities',
+      'current_task_id',
+      'last_heartbeat_at',
+      'created_at',
+      'updated_at',
+    ])
+    expect(leaseColumns.map((column) => column.name)).toEqual([
+      'id',
+      'worker_id',
+      'task_id',
+      'project_id',
+      'status',
+      'acquired_at',
+      'expires_at',
+      'released_at',
+      'created_at',
+    ])
+  })
 })

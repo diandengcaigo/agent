@@ -234,6 +234,11 @@ export default function WorkersPage() {
                 </CardDescription>
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                <Link href="/workers/scheduler">
+                  <Button variant="outline" size="sm">
+                    Scheduler
+                  </Button>
+                </Link>
                 <Button variant="default" size="sm" onClick={() => setRegOpen(true)}>
                   <Plus className="mr-1 size-4" />
                   Register Worker

@@ -288,6 +288,45 @@ export const ToolManifestContractSchema = z.object({
   owner: z.string().min(1),
 })
 
+export const RunnerSchedulerCandidateSchema = z.object({
+  workerId: z.string().min(1),
+  workerName: z.string().min(1),
+  status: z.enum(['online', 'busy', 'standby', 'offline', 'private']),
+  score: z.number().int().min(0).max(100),
+  fit: z.enum(['strong', 'usable', 'blocked']),
+  reasons: z.array(z.string()).default([]),
+  activeLeaseCount: z.number().int().min(0),
+  currentTaskId: z.string().min(1).nullable(),
+  lastHeartbeatAt: z.number().int().nullable(),
+})
+
+export const RunnerSchedulerQueueItemSchema = z.object({
+  taskId: z.string().min(1),
+  projectId: z.string().min(1),
+  title: z.string().min(1),
+  status: RoadmapTaskStatusSchema,
+  requiredCapabilities: z.array(z.string()).default([]),
+  leaseOwner: z.string().min(1).nullable(),
+  leaseExpiresAt: z.number().int().nullable(),
+  candidates: z.array(RunnerSchedulerCandidateSchema).default([]),
+  recommendedWorkerId: z.string().min(1).nullable(),
+  schedulingState: z.enum(['ready', 'leased', 'blocked', 'no_capacity']),
+  nextAction: z.string().min(1),
+})
+
+export const RunnerSchedulerSnapshotSchema = z.object({
+  generatedAt: z.number().int(),
+  summary: z.object({
+    workers: z.number().int().min(0),
+    online: z.number().int().min(0),
+    busy: z.number().int().min(0),
+    activeLeases: z.number().int().min(0),
+    queuedTasks: z.number().int().min(0),
+    noCapacityTasks: z.number().int().min(0),
+  }),
+  queue: z.array(RunnerSchedulerQueueItemSchema),
+})
+
 export const GraphRunContractSchema = z.object({
   id: z.string().min(1),
   graphName: z.string().min(1),
@@ -801,5 +840,8 @@ export type ProjectMemoryNode = z.infer<typeof ProjectMemoryNodeSchema>
 export type CapabilityCard = z.infer<typeof CapabilityCardSchema>
 export type AgentDraftRecord = z.infer<typeof AgentDraftRecordSchema>
 export type ToolManifestContract = z.infer<typeof ToolManifestContractSchema>
+export type RunnerSchedulerCandidate = z.infer<typeof RunnerSchedulerCandidateSchema>
+export type RunnerSchedulerQueueItem = z.infer<typeof RunnerSchedulerQueueItemSchema>
+export type RunnerSchedulerSnapshot = z.infer<typeof RunnerSchedulerSnapshotSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>
