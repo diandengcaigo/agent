@@ -4,7 +4,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { getAutopilotActionGateSnapshot } from '@/server/autopilot-action-gate-service'
+import { getAutopilotApprovalGateSnapshot } from '@/server/autopilot-approval-gate-service'
 import { getAutopilotTriageSnapshot } from '@/server/autopilot-triage-service'
+
+import { AutopilotApprovalButton } from './autopilot-approval-actions'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +20,7 @@ const riskVariant = {
 export default async function AutopilotPage() {
   const autopilot = await getAutopilotTriageSnapshot()
   const actionGate = await getAutopilotActionGateSnapshot(autopilot)
+  const approvalGate = await getAutopilotApprovalGateSnapshot()
 
   return (
     <main className="min-h-screen overflow-y-auto bg-background">
@@ -86,6 +90,52 @@ export default async function AutopilotPage() {
                     <span>Side effect: {candidate.sideEffect}</span>
                     <span>Project: {candidate.projectId ?? 'not linked'}</span>
                     <span>Endpoint: {candidate.targetEndpoint ?? 'none'}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/70 bg-card shadow-sm">
+          <CardHeader className="gap-3">
+            <div>
+              <CardTitle className="text-lg">Approval Write Gate</CardTitle>
+              <CardDescription className="mt-1">
+                Creates pending project approvals for recovery candidates. It does not execute the recovery action.
+              </CardDescription>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <Metric label="Approval candidates" value={approvalGate.summary.candidates} />
+              <Metric label="Requested" value={approvalGate.summary.alreadyRequested} />
+              <Metric label="Creatable" value={approvalGate.summary.creatable} />
+              <Metric label="Blocked" value={approvalGate.summary.blocked} />
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-3 lg:grid-cols-2">
+            {approvalGate.items.length === 0 ? (
+              <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground lg:col-span-2">
+                No human-approval recovery candidates are currently visible.
+              </div>
+            ) : (
+              approvalGate.items.slice(0, 6).map((item) => (
+                <div key={item.candidate.id} className="rounded-md border border-border/60 bg-muted/20 p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{item.candidate.action}</Badge>
+                    <Badge variant={riskVariant[item.candidate.risk]}>{item.candidate.risk}</Badge>
+                    <Badge variant={item.canCreateApproval ? 'secondary' : 'outline'}>
+                      {item.approvalStatus ?? (item.canCreateApproval ? 'ready' : 'blocked')}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 font-medium">{item.candidate.reason}</div>
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    {item.approvalId ? `Approval: ${item.approvalId}` : item.blockedReason ?? item.candidate.nextStep}
+                  </div>
+                  <div className="mt-3">
+                    <AutopilotApprovalButton
+                      candidateId={item.candidate.id}
+                      disabled={!item.canCreateApproval}
+                    />
                   </div>
                 </div>
               ))

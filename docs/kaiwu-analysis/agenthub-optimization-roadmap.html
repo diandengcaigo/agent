@@ -156,7 +156,7 @@
   <main>
     <section class="grid">
       <div class="card"><div class="metric-label">阶段数</div><div class="metric-value">P0-P14</div></div>
-      <div class="card"><div class="metric-label">推荐下一步</div><div class="metric-value">GRAPH/APPROVAL GATE</div></div>
+      <div class="card"><div class="metric-label">推荐下一步</div><div class="metric-value">GRAPH/EXECUTION GATE</div></div>
       <div class="card"><div class="metric-label">同伴模式</div><div class="metric-value">已有P0</div></div>
       <div class="card"><div class="metric-label">电脑接管策略</div><div class="metric-value">分级</div></div>
     </section>
@@ -1332,7 +1332,9 @@
         <li><strong>已完成：</strong>Autopilot smoke：<code>/autopilot</code> HTTP 200 且包含页面标题；<code>/api/autopilot</code> HTTP 200，当前返回 10 个候选问题、10 个自动候选、4 个中风险。</li>
         <li><strong>已完成：</strong>Autopilot Action Gate Projection：本轮按用户要求启动 1 个侧翼任务做只读评估，结论与主线程一致：优先 Action Gate，不先做 Graph runtime；新增 <code>GET /api/autopilot/actions</code> 和页面 Action Gate 卡片。</li>
         <li><strong>已完成：</strong>Action Gate smoke：<code>/autopilot</code> HTTP 200 且包含 Action Gate；<code>/api/autopilot/actions</code> HTTP 200，当前返回 10 个候选、9 个 dry-run、1 个 blocked、0 个需审批候选。</li>
-        <li><strong>下一步：</strong>在 Graph runtime 与 Autopilot Approval Write Gate 中选择一个继续 gated 落地；本轮仍不启用自动 patch、自动 lease release、真实重试、BullMQ/Redis 或远程 runner。</li>
+        <li><strong>已完成：</strong>Autopilot Approval Write Gate：本轮按用户要求启动 1 个侧翼任务做只读评估，结论与主线程一致：优先 Approval Write Gate，不先做 Graph runtime；新增 <code>GET/POST /api/autopilot/approvals</code> 和页面 Approval Write Gate 控制区。</li>
+        <li><strong>已完成：</strong>Approval Gate smoke：<code>/autopilot</code> HTTP 200 且包含 Approval Write Gate；<code>/api/autopilot/approvals</code> HTTP 200，当前本地 DB 无需审批候选，因此返回 0 个 candidates；POST 写路径由 in-memory 测试验证，不污染本地 DB。</li>
+        <li><strong>下一步：</strong>在 Graph runtime 与 Autopilot Recovery Execution Gate 中选择一个继续 gated 落地；本轮仍不启用自动 patch、自动 lease release、真实重试、BullMQ/Redis 或远程 runner。</li>
       </ol>
       <h3>当前落地状态</h3>
       <table>
@@ -1356,6 +1358,7 @@
           <tr><td>Runner Scheduler Projection</td><td><span class="pill status-ready">DONE</span></td><td>新增 <code>RunnerSchedulerSnapshot</code> 契约、<code>src/server/runner-scheduler-service.ts</code>、<code>/api/workers/scheduler</code> 和 <code>/workers/scheduler</code>；复用 <code>worker_nodes</code>、<code>worker_leases</code>、<code>project_tasks</code>，只读计算 runner fit、score、recommendation 和 next action；同时补齐 bootstrap 中 worker registry 表初始化；本地 smoke 页面/API 均 HTTP 200</td><td>下一步进入 Autopilot 或 Graph runtime 的 gated 设计；不启用 BullMQ、Redis、远程 runner、自动抢占或 Autopilot patch</td></tr>
           <tr><td>Autopilot Triage Projection</td><td><span class="pill status-ready">DONE</span></td><td>新增 <code>AutopilotTriageSnapshot</code> 契约、<code>src/server/autopilot-triage-service.ts</code>、<code>/api/autopilot</code> 和 <code>/autopilot</code>；复用 <code>project_tasks</code>、<code>worker_leases</code>、<code>agent_runs</code>、<code>tool_invocations</code> 只读分类 recovery candidates；本地 smoke 页面/API 均 HTTP 200，API 当前返回 10 个候选问题</td><td>下一步进入 Graph runtime 或 Autopilot Action Gate；不自动修复、不自动释放 lease、不自动重试，不绕过人工审批</td></tr>
           <tr><td>Autopilot Action Gate Projection</td><td><span class="pill status-ready">DONE</span></td><td>新增 <code>AutopilotActionGateSnapshot</code> 契约、<code>src/server/autopilot-action-gate-service.ts</code>、<code>/api/autopilot/actions</code> 和 <code>/autopilot</code> Action Gate 区块；复用 triage snapshot 与现有 project recovery endpoint 边界，只生成 dry-run/approval/blocked 候选，不执行写动作；本地 smoke 页面/API 均 HTTP 200</td><td>下一步进入 Graph runtime 或 Approval Write Gate；真正 release/requeue/retry 仍需审批、幂等、回滚和 kill switch</td></tr>
+          <tr><td>Autopilot Approval Write Gate</td><td><span class="pill status-ready">DONE</span></td><td>新增 <code>AutopilotApprovalGateSnapshot</code> 契约、<code>src/server/autopilot-approval-gate-service.ts</code>、<code>/api/autopilot/approvals</code> 和 <code>/autopilot</code> Approval Write Gate 控制区；复用 <code>project_approvals</code> 和 <code>paac-approval-service</code>，只创建/返回 <code>REQUESTED</code> approval，不执行 recovery 写动作；本地 smoke 页面/API 均 HTTP 200</td><td>下一步进入 Graph runtime 或 Recovery Execution Gate；审批通过后仍不会自动执行 release/requeue/retry</td></tr>
         </tbody>
       </table>
       <h3>计划完整性判断</h3>
@@ -1365,7 +1368,7 @@
         <li>执行路径完整：WP0-WP7 定义了从契约到首个可交付版本再到高级能力开放的顺序。</li>
         <li>当前不再继续扩展范围；WP0 Contract Pack、WP1 任务看板 UI、WP2 API projection/事件/evidence、WP3 Review And Evidence、WP4 Capability Index、WP5 Memory Graph、WP6 SSE Hardening、WP7 Companion Task Dashboard、WP0-WP7 集成复核、Archive Readiness、OpenSpec archive、Commit Review 和窄提交已完成。</li>
         <li>落地建议：每次只推进一个 gated change，不继续把 Nuwa、Luban、Runner Fleet、Graph runtime、电脑接管扩进同一个提交；这些能力已经在计划中定义为后续独立切片。</li>
-        <li>当前已连续完成 Runner Scheduler Projection、Autopilot Triage Projection 与 Autopilot Action Gate Projection：先让调度、自愈候选和动作门禁可解释、可观察，再考虑真实动作执行、状态机和图编排。</li>
+        <li>当前已连续完成 Runner Scheduler Projection、Autopilot Triage Projection、Autopilot Action Gate Projection 与 Autopilot Approval Write Gate：先让调度、自愈候选、动作门禁和审批写入可解释、可观察，再考虑真实动作执行、状态机和图编排。</li>
       </ul>
     </section>
 
@@ -1407,6 +1410,7 @@
           <tr><td>2026-07-19</td><td>Runner Scheduler Projection 完成</td><td>选择 Runner 调度作为下一个 gated change，因为它是 Autopilot 和 Graph runtime 的前置基础；本切片只做只读投影和 UI/API，不新增队列依赖，不执行自动抢占；聚焦测试、typecheck、OpenSpec strict validate 和本地页面/API smoke 均通过</td><td><span class="pill status-ready">DONE</span></td></tr>
           <tr><td>2026-07-19</td><td>Autopilot Triage Projection 完成</td><td>选择 Autopilot 候选分类作为 Runner 之后的最小闭环，因为它能把失败任务、过期 lease、失败 run 和失败 tool 调用变成可审查候选；本切片只读，不执行自动修复或重试；聚焦测试、typecheck、OpenSpec strict validate、主规格 strict validate 和本地页面/API smoke 均通过</td><td><span class="pill status-ready">DONE</span></td></tr>
           <tr><td>2026-07-19</td><td>Autopilot Action Gate Projection 完成</td><td>按本轮要求启动 1 个侧翼任务做只读评估，并选择 Action Gate 作为最小落地任务；本切片只把 triage issue 映射成 dry-run、requires_human_approval 或 blocked 候选，不调用 recovery 写接口；聚焦测试、typecheck、eslint、OpenSpec strict validate 和本地页面/API smoke 均通过</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-19</td><td>Autopilot Approval Write Gate 完成</td><td>按本轮要求启动 1 个侧翼任务做只读评估，并选择 Approval Write Gate 作为最小落地任务；本切片只把 requires_human_approval 候选创建为 <code>REQUESTED</code> project approval，重复提交返回已有 approval，不执行 recovery POST；聚焦测试、typecheck、eslint、OpenSpec strict validate、主规格 strict validate 和本地页面/API smoke 均通过</td><td><span class="pill status-ready">DONE</span></td></tr>
         </tbody>
       </table>
     </section>

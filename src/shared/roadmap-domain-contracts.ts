@@ -386,6 +386,25 @@ export const AutopilotActionGateSnapshotSchema = z.object({
   candidates: z.array(AutopilotActionCandidateSchema),
 })
 
+export const AutopilotApprovalGateItemSchema = z.object({
+  candidate: AutopilotActionCandidateSchema,
+  approvalId: z.string().min(1).nullable(),
+  approvalStatus: z.enum(['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED']).nullable(),
+  canCreateApproval: z.boolean(),
+  blockedReason: z.string().min(1).nullable(),
+})
+
+export const AutopilotApprovalGateSnapshotSchema = z.object({
+  generatedAt: z.number().int(),
+  summary: z.object({
+    candidates: z.number().int().min(0),
+    alreadyRequested: z.number().int().min(0),
+    creatable: z.number().int().min(0),
+    blocked: z.number().int().min(0),
+  }),
+  items: z.array(AutopilotApprovalGateItemSchema),
+})
+
 export const GraphRunContractSchema = z.object({
   id: z.string().min(1),
   graphName: z.string().min(1),
@@ -906,5 +925,7 @@ export type AutopilotTriageIssue = z.infer<typeof AutopilotTriageIssueSchema>
 export type AutopilotTriageSnapshot = z.infer<typeof AutopilotTriageSnapshotSchema>
 export type AutopilotActionCandidate = z.infer<typeof AutopilotActionCandidateSchema>
 export type AutopilotActionGateSnapshot = z.infer<typeof AutopilotActionGateSnapshotSchema>
+export type AutopilotApprovalGateItem = z.infer<typeof AutopilotApprovalGateItemSchema>
+export type AutopilotApprovalGateSnapshot = z.infer<typeof AutopilotApprovalGateSnapshotSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>
