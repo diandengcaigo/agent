@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { getAutopilotActionGateSnapshot } from '@/server/autopilot-action-gate-service'
 import { getAutopilotTriageSnapshot } from '@/server/autopilot-triage-service'
 
 export const dynamic = 'force-dynamic'
@@ -15,6 +16,7 @@ const riskVariant = {
 
 export default async function AutopilotPage() {
   const autopilot = await getAutopilotTriageSnapshot()
+  const actionGate = await getAutopilotActionGateSnapshot(autopilot)
 
   return (
     <main className="min-h-screen overflow-y-auto bg-background">
@@ -46,6 +48,49 @@ export default async function AutopilotPage() {
               <Metric label="Eligible" value={autopilot.summary.automaticEligible} />
             </div>
           </CardHeader>
+        </Card>
+
+        <Card className="border-border/70 bg-card shadow-sm">
+          <CardHeader className="gap-3">
+            <div>
+              <CardTitle className="text-lg">Action Gate</CardTitle>
+              <CardDescription className="mt-1">
+                Dry-run gate for mapping triage issues to recovery actions. This view does not execute writes.
+              </CardDescription>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <Metric label="Candidates" value={actionGate.summary.candidates} />
+              <Metric label="Dry-run" value={actionGate.summary.dryRunOnly} />
+              <Metric label="Approval" value={actionGate.summary.requiresApproval} />
+              <Metric label="Blocked" value={actionGate.summary.blocked} />
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-3 lg:grid-cols-2">
+            {actionGate.candidates.length === 0 ? (
+              <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground lg:col-span-2">
+                No recovery action candidates are currently visible.
+              </div>
+            ) : (
+              actionGate.candidates.slice(0, 6).map((candidate) => (
+                <div key={candidate.id} className="rounded-md border border-border/60 bg-muted/20 p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{candidate.action}</Badge>
+                    <Badge variant={riskVariant[candidate.risk]}>{candidate.risk}</Badge>
+                    <Badge variant={candidate.gateDecision === 'blocked' ? 'destructive' : 'secondary'}>
+                      {candidate.gateDecision}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 font-medium">{candidate.reason}</div>
+                  <div className="mt-2 text-xs text-muted-foreground">{candidate.nextStep}</div>
+                  <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                    <span>Side effect: {candidate.sideEffect}</span>
+                    <span>Project: {candidate.projectId ?? 'not linked'}</span>
+                    <span>Endpoint: {candidate.targetEndpoint ?? 'none'}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
         </Card>
 
         <div className="grid gap-4">

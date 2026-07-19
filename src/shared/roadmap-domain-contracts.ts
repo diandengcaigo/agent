@@ -354,6 +354,38 @@ export const AutopilotTriageSnapshotSchema = z.object({
   issues: z.array(AutopilotTriageIssueSchema),
 })
 
+export const AutopilotActionCandidateSchema = z.object({
+  id: z.string().min(1),
+  issueId: z.string().min(1),
+  projectId: z.string().min(1).nullable(),
+  action: z.enum([
+    'open_recovery',
+    'release_expired_leases',
+    'requeue_failed_tasks',
+    'retry_run',
+    'collect_evidence',
+    'manual_review',
+  ]),
+  risk: RiskLevelSchema,
+  gateDecision: z.enum(['dry_run_only', 'requires_human_approval', 'blocked']),
+  reason: z.string().min(1),
+  targetEndpoint: z.string().min(1).nullable(),
+  sideEffect: z.enum(['none', 'project_recovery_write', 'run_retry', 'tool_retry']),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  nextStep: z.string().min(1),
+})
+
+export const AutopilotActionGateSnapshotSchema = z.object({
+  generatedAt: z.number().int(),
+  summary: z.object({
+    candidates: z.number().int().min(0),
+    dryRunOnly: z.number().int().min(0),
+    requiresApproval: z.number().int().min(0),
+    blocked: z.number().int().min(0),
+  }),
+  candidates: z.array(AutopilotActionCandidateSchema),
+})
+
 export const GraphRunContractSchema = z.object({
   id: z.string().min(1),
   graphName: z.string().min(1),
@@ -872,5 +904,7 @@ export type RunnerSchedulerQueueItem = z.infer<typeof RunnerSchedulerQueueItemSc
 export type RunnerSchedulerSnapshot = z.infer<typeof RunnerSchedulerSnapshotSchema>
 export type AutopilotTriageIssue = z.infer<typeof AutopilotTriageIssueSchema>
 export type AutopilotTriageSnapshot = z.infer<typeof AutopilotTriageSnapshotSchema>
+export type AutopilotActionCandidate = z.infer<typeof AutopilotActionCandidateSchema>
+export type AutopilotActionGateSnapshot = z.infer<typeof AutopilotActionGateSnapshotSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>
