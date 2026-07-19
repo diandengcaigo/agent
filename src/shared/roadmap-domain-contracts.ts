@@ -327,6 +327,33 @@ export const RunnerSchedulerSnapshotSchema = z.object({
   queue: z.array(RunnerSchedulerQueueItemSchema),
 })
 
+export const AutopilotTriageIssueSchema = z.object({
+  id: z.string().min(1),
+  source: z.enum(['project_task', 'worker_lease', 'agent_run', 'tool_invocation']),
+  sourceId: z.string().min(1),
+  projectId: z.string().min(1).nullable(),
+  title: z.string().min(1),
+  classification: z.enum(['failed_task', 'expired_lease', 'failed_run', 'failed_tool', 'blocked_task']),
+  risk: RiskLevelSchema,
+  strategy: z.enum(['manual_review', 'requeue_task', 'release_lease', 'retry_run', 'collect_evidence']),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  nextAction: z.string().min(1),
+  createdAt: z.number().int(),
+})
+
+export const AutopilotTriageSnapshotSchema = z.object({
+  generatedAt: z.number().int(),
+  summary: z.object({
+    issues: z.number().int().min(0),
+    lowRisk: z.number().int().min(0),
+    mediumRisk: z.number().int().min(0),
+    highRisk: z.number().int().min(0),
+    manualReview: z.number().int().min(0),
+    automaticEligible: z.number().int().min(0),
+  }),
+  issues: z.array(AutopilotTriageIssueSchema),
+})
+
 export const GraphRunContractSchema = z.object({
   id: z.string().min(1),
   graphName: z.string().min(1),
@@ -843,5 +870,7 @@ export type ToolManifestContract = z.infer<typeof ToolManifestContractSchema>
 export type RunnerSchedulerCandidate = z.infer<typeof RunnerSchedulerCandidateSchema>
 export type RunnerSchedulerQueueItem = z.infer<typeof RunnerSchedulerQueueItemSchema>
 export type RunnerSchedulerSnapshot = z.infer<typeof RunnerSchedulerSnapshotSchema>
+export type AutopilotTriageIssue = z.infer<typeof AutopilotTriageIssueSchema>
+export type AutopilotTriageSnapshot = z.infer<typeof AutopilotTriageSnapshotSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

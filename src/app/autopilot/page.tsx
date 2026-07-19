@@ -1,0 +1,111 @@
+import Link from 'next/link'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { getAutopilotTriageSnapshot } from '@/server/autopilot-triage-service'
+
+export const dynamic = 'force-dynamic'
+
+const riskVariant = {
+  low: 'outline',
+  medium: 'secondary',
+  high: 'destructive',
+} as const
+
+export default async function AutopilotPage() {
+  const autopilot = await getAutopilotTriageSnapshot()
+
+  return (
+    <main className="min-h-screen overflow-y-auto bg-background">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
+        <Card className="border-border/70 bg-card shadow-sm">
+          <CardHeader className="gap-3">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <CardTitle className="text-xl">Autopilot Triage</CardTitle>
+                <CardDescription className="mt-1">
+                  Read-only failure queue for classifying recovery candidates before any automated repair is enabled.
+                </CardDescription>
+              </div>
+              <div className="flex gap-2">
+                <Link href="/workers/scheduler">
+                  <Button variant="outline" size="sm">Runner Scheduler</Button>
+                </Link>
+                <Link href="/">
+                  <Button variant="ghost" size="sm">Back</Button>
+                </Link>
+              </div>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              <Metric label="Issues" value={autopilot.summary.issues} />
+              <Metric label="Low" value={autopilot.summary.lowRisk} />
+              <Metric label="Medium" value={autopilot.summary.mediumRisk} />
+              <Metric label="High" value={autopilot.summary.highRisk} />
+              <Metric label="Manual" value={autopilot.summary.manualReview} />
+              <Metric label="Eligible" value={autopilot.summary.automaticEligible} />
+            </div>
+          </CardHeader>
+        </Card>
+
+        <div className="grid gap-4">
+          {autopilot.issues.length === 0 ? (
+            <Card>
+              <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                No failed, blocked, expired, or aborted work is currently visible.
+              </CardContent>
+            </Card>
+          ) : (
+            autopilot.issues.map((issue) => (
+              <Card key={issue.id} className="border-border/70 bg-card shadow-sm">
+                <CardHeader className="gap-2">
+                  <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                    <div>
+                      <CardTitle className="text-base">{issue.title}</CardTitle>
+                      <CardDescription className="mt-1 font-mono text-[11px]">
+                        {issue.source} / {issue.sourceId}
+                      </CardDescription>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant="outline">{issue.classification}</Badge>
+                      <Badge variant={riskVariant[issue.risk]}>{issue.risk}</Badge>
+                      <Badge variant="secondary">{issue.strategy}</Badge>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="grid gap-3 lg:grid-cols-[1fr_280px]">
+                  <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-sm">
+                    <div className="text-[11px] uppercase text-muted-foreground">Next action</div>
+                    <div className="mt-1 font-medium">{issue.nextAction}</div>
+                    <div className="mt-3 text-[11px] text-muted-foreground">
+                      Project: {issue.projectId ?? 'not linked'}
+                    </div>
+                  </div>
+                  <div className="rounded-md border border-border/60 p-3 text-sm">
+                    <div className="text-[11px] uppercase text-muted-foreground">Evidence</div>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {issue.evidence.map((item) => (
+                        <Badge key={`${item.kind}:${item.id}`} variant="outline" className="text-[10px]">
+                          {item.label ?? item.id}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+      </div>
+    </main>
+  )
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-md border border-border/60 bg-muted/20 px-3 py-2">
+      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className="text-lg font-semibold tabular-nums">{value}</div>
+    </div>
+  )
+}
