@@ -455,6 +455,7 @@ export async function buildSubAgentPrompt(
     'Never report complete if tests are failing, implementation is partial, unresolved errors remain, or you could not find necessary files/dependencies.',
     'If acceptance_criteria are present, include acceptanceResults and copy each criterion string exactly with passed/evidence.',
     'Use status="failed" when the task was attempted but did not satisfy the assignment; use status="blocked" when external input or unavailable prerequisites prevent progress.',
+    '[BUDGET WARNING] Each tool call and output consumes context tokens. Large fs_write calls (HTML/CSS/JS files over 100 lines) consume significant context. If you are writing a large project, call report_task_result(status="complete") part-way to checkpoint progress, then the orchestrator can dispatch a follow-up task for remaining work. Do not let your output get truncated mid-operation — once truncated, the orchestrator counts the task as failed. Prioritize calling report_task_result while you still have room in context.',
     '',
     '执行任务，必要时通过 read_artifact 获取上游产物详情。',
   ]
