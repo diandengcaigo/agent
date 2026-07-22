@@ -25,7 +25,7 @@ describe('/api/agentops/graphs', () => {
   it('returns graph runtime gate snapshot', async () => {
     service.getGraphRuntimeGateSnapshot.mockResolvedValue({
       generatedAt: 1,
-      summary: { graphs: 1, nodes: 4, waitingHuman: 1, blocked: 0, checkpoints: 1, savedDrafts: 0 },
+      summary: { graphs: 1, nodes: 4, waitingHuman: 1, blocked: 0, checkpoints: 1, savedDrafts: 0, draftReviews: 0 },
       graphs: [
         {
           id: 'graph_prj_1',
@@ -42,6 +42,9 @@ describe('/api/agentops/graphs', () => {
           savedDraftCount: 0,
           latestSavedDraftEventId: null,
           latestSavedAt: null,
+          draftReviewCount: 0,
+          latestDraftReviewApprovalId: null,
+          latestDraftReviewStatus: null,
           nodes: [
             node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic'),
             node('graph:prj_1:task:ptsk_1', 'Task', 'executor', 'running', 'task', 'ptsk_1'),
@@ -96,6 +99,9 @@ describe('/api/agentops/graphs', () => {
         savedDraftCount: 0,
         latestSavedDraftEventId: null,
         latestSavedAt: null,
+        draftReviewCount: 0,
+        latestDraftReviewApprovalId: null,
+        latestDraftReviewStatus: null,
         nodes: [node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic')],
         edges: [],
         nextAction: 'Review draft.',

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { getGraphRuntimeGateSnapshot } from '@/server/graph-runtime-gate-service'
 
-import { SaveGraphDraftButton } from './graph-draft-actions'
+import { RequestGraphDraftReviewButton, SaveGraphDraftButton } from './graph-draft-actions'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,13 +51,14 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-7">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
               <Metric label="Blocked" value={snapshot.summary.blocked} />
               <Metric label="Checkpoints" value={snapshot.summary.checkpoints} />
               <Metric label="Saved drafts" value={snapshot.summary.savedDrafts} />
+              <Metric label="Draft reviews" value={snapshot.summary.draftReviews} />
             </div>
           </CardHeader>
         </Card>
@@ -86,9 +87,12 @@ export default async function AgentOpsGraphsPage() {
                     <Badge variant={graph.savedDraftCount > 0 ? 'secondary' : 'outline'}>
                       {graph.savedDraftCount} saved
                     </Badge>
+                    <Badge variant={graph.draftReviewCount > 0 ? 'secondary' : 'outline'}>
+                      {graph.draftReviewCount} reviews
+                    </Badge>
                   </div>
                 </div>
-                <div className="grid gap-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm lg:grid-cols-[1fr_150px] lg:items-start">
+                <div className="grid gap-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm lg:grid-cols-[1fr_260px] lg:items-start">
                   <div>
                     <div className="text-[11px] uppercase text-muted-foreground">Next action</div>
                     <div className="mt-1 font-medium">{graph.nextAction}</div>
@@ -97,11 +101,19 @@ export default async function AgentOpsGraphsPage() {
                         Latest saved: {new Date(graph.latestSavedAt).toLocaleString()} / {graph.latestSavedDraftEventId}
                       </div>
                     ) : null}
+                    {graph.latestDraftReviewApprovalId ? (
+                      <div className="mt-2 text-xs text-muted-foreground">
+                        Latest review: {graph.latestDraftReviewStatus} / {graph.latestDraftReviewApprovalId}
+                      </div>
+                    ) : null}
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>
                     ) : null}
                   </div>
-                  <SaveGraphDraftButton projectId={graph.projectId} />
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                    <SaveGraphDraftButton projectId={graph.projectId} />
+                    <RequestGraphDraftReviewButton projectId={graph.projectId} disabled={graph.savedDraftCount === 0} />
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="grid gap-3 lg:grid-cols-[1fr_320px]">

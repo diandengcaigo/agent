@@ -21,7 +21,7 @@ vi.mock('@/db/client', () => ({
   schema,
 }))
 
-import { getGraphRuntimeGateSnapshot, saveGraphDraft } from './graph-runtime-gate-service'
+import { getGraphRuntimeGateSnapshot, requestGraphDraftReview, saveGraphDraft } from './graph-runtime-gate-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -69,6 +69,7 @@ describe('graph-runtime-gate-service', () => {
       waitingHuman: 1,
       checkpoints: 1,
       savedDrafts: 0,
+      draftReviews: 0,
     })
 
     const graph = snapshot.graphs[0]
@@ -95,7 +96,15 @@ describe('graph-runtime-gate-service', () => {
   it('returns an empty snapshot when no projects exist', async () => {
     const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
 
-    expect(snapshot.summary).toEqual({ graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0, savedDrafts: 0 })
+    expect(snapshot.summary).toEqual({
+      graphs: 0,
+      nodes: 0,
+      waitingHuman: 0,
+      blocked: 0,
+      checkpoints: 0,
+      savedDrafts: 0,
+      draftReviews: 0,
+    })
     expect(snapshot.graphs).toEqual([])
   })
 
@@ -127,5 +136,62 @@ describe('graph-runtime-gate-service', () => {
       latestSavedDraftEventId: draft.sourceEventId,
       latestSavedAt: draft.savedAt,
     })
+  })
+
+  it('requests a human review approval for the latest saved graph draft', async () => {
+    const project = await createProject({ name: 'Review graph gate', goal: 'Review saved graph draft' })
+    await createProjectTask({ projectId: project.id, title: 'Draft review task', kind: 'planning' })
+    const draft = await saveGraphDraft({
+      projectId: project.id,
+      savedBy: 'operator',
+      reason: 'Freeze graph draft before review.',
+    })
+
+    const result = await requestGraphDraftReview({
+      projectId: project.id,
+      requestedBy: 'operator',
+      reason: 'Review saved graph draft.',
+    })
+
+    expect(result.created).toBe(true)
+    expect(result.review).toMatchObject({
+      projectId: project.id,
+      graphDraftEventId: draft.sourceEventId,
+      graphId: draft.graphId,
+      graphVersion: 1,
+      approvalStatus: 'REQUESTED',
+      requestedBy: 'operator',
+      reason: 'Review saved graph draft.',
+    })
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary.draftReviews).toBe(1)
+    expect(snapshot.graphs[0]).toMatchObject({
+      projectId: project.id,
+      draftReviewCount: 1,
+      latestDraftReviewApprovalId: result.review.approvalId,
+      latestDraftReviewStatus: 'REQUESTED',
+    })
+  })
+
+  it('returns an existing graph draft review approval for the same saved draft', async () => {
+    const project = await createProject({ name: 'Idempotent review gate', goal: 'Avoid duplicate draft reviews' })
+    await createProjectTask({ projectId: project.id, title: 'Draft task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+
+    const first = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    const second = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+
+    expect(first.created).toBe(true)
+    expect(second.created).toBe(false)
+    expect(second.review.approvalId).toBe(first.review.approvalId)
+  })
+
+  it('rejects draft review requests when no saved draft exists', async () => {
+    const project = await createProject({ name: 'Missing draft review gate', goal: 'Reject missing saved draft review' })
+    await createProjectTask({ projectId: project.id, title: 'Unsaved graph task', kind: 'planning' })
+
+    await expect(requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' }))
+      .rejects.toMatchObject({ code: 'GRAPH_RUNTIME_SAVED_DRAFT_NOT_FOUND' })
   })
 })

@@ -9,18 +9,22 @@ import type {
   ProjectTaskDependencyRow,
   ProjectTaskRow,
 } from '@/db/schema'
+import { createProjectApproval } from '@/server/paac-approval-service'
 import { appendProjectEvent } from '@/server/paac-event-service'
 import type {
   GraphDraftRecord,
+  GraphDraftReviewRecord,
   GraphRunEdge,
   GraphRunNode,
   GraphRunProjection,
   GraphRuntimeGateSnapshot,
 } from '@/shared/roadmap-domain-contracts'
-import { GraphDraftRecordSchema, GraphRuntimeGateSnapshotSchema } from '@/shared/roadmap-domain-contracts'
+import { GraphDraftRecordSchema, GraphDraftReviewRecordSchema, GraphRuntimeGateSnapshotSchema } from '@/shared/roadmap-domain-contracts'
 
 const MAX_PROJECTS = 10
 const GRAPH_DRAFT_SAVED_EVENT = 'graph.draft.saved'
+const GRAPH_DRAFT_REVIEW_REQUESTED_EVENT = 'graph.draft.review_requested'
+const GRAPH_DRAFT_REVIEW_KIND = 'graph_draft_review'
 
 export class GraphRuntimeGateServiceError extends Error {
   constructor(
@@ -28,6 +32,7 @@ export class GraphRuntimeGateServiceError extends Error {
     public readonly code:
       | 'GRAPH_RUNTIME_PROJECT_NOT_FOUND'
       | 'GRAPH_RUNTIME_DRAFT_NOT_FOUND'
+      | 'GRAPH_RUNTIME_SAVED_DRAFT_NOT_FOUND'
       | 'GRAPH_RUNTIME_INVALID_INPUT',
   ) {
     super(message)
@@ -38,6 +43,14 @@ export class GraphRuntimeGateServiceError extends Error {
 export interface SaveGraphDraftInput {
   projectId: string
   savedBy: string
+  reason?: string | null
+  idempotencyKey?: string | null
+}
+
+export interface RequestGraphDraftReviewInput {
+  projectId: string
+  requestedBy: string
+  sourceEventId?: string | null
   reason?: string | null
   idempotencyKey?: string | null
 }
@@ -99,6 +112,7 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       blocked: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.status === 'blocked' || node.status === 'failed').length, 0),
       checkpoints: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.nodeType === 'checkpoint').length, 0),
       savedDrafts: graphs.reduce((sum, graph) => sum + graph.savedDraftCount, 0),
+      draftReviews: graphs.reduce((sum, graph) => sum + graph.draftReviewCount, 0),
     },
     graphs,
   })
@@ -160,6 +174,85 @@ export async function listSavedDraftRecords(projectId: string): Promise<GraphDra
     .filter((record): record is GraphDraftRecord => record !== null)
 }
 
+export async function requestGraphDraftReview(
+  input: RequestGraphDraftReviewInput,
+): Promise<{ review: GraphDraftReviewRecord; created: boolean }> {
+  const projectId = input.projectId.trim()
+  const requestedBy = input.requestedBy.trim()
+  if (!projectId || !requestedBy) {
+    throw new GraphRuntimeGateServiceError('projectId and requestedBy are required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+
+  const savedDrafts = await listSavedDraftRecords(projectId)
+  const requestedSourceEventId = input.sourceEventId?.trim() || null
+  const selectedDraft = requestedSourceEventId
+    ? savedDrafts.find((draft) => draft.sourceEventId === requestedSourceEventId) ?? null
+    : savedDrafts.at(-1) ?? null
+  if (!selectedDraft) {
+    throw new GraphRuntimeGateServiceError(
+      `Saved graph draft not found for project: ${projectId}`,
+      'GRAPH_RUNTIME_SAVED_DRAFT_NOT_FOUND',
+    )
+  }
+
+  const existing = (await listGraphDraftReviewRecords(projectId))
+    .find((review) => review.graphDraftEventId === selectedDraft.sourceEventId)
+  if (existing) return { review: existing, created: false }
+
+  const reason = input.reason?.trim() || null
+  const approval = await createProjectApproval({
+    projectId,
+    taskId: null,
+    riskLevel: 'low',
+    request: {
+      kind: GRAPH_DRAFT_REVIEW_KIND,
+      graphDraftEventId: selectedDraft.sourceEventId,
+      graphId: selectedDraft.graphId,
+      graphVersion: selectedDraft.graphVersion,
+      requestedBy,
+      reason,
+      executionPolicy: 'review_only_no_execution',
+      forbiddenRuntimeActions: [
+        'langgraph_adapter',
+        'agentrunner_dispatch_replacement',
+        'node_retry',
+        'checkpoint_resume',
+        'remote_runner_execution',
+      ],
+    },
+  })
+
+  const event = await appendProjectEvent({
+    projectId,
+    taskId: null,
+    type: GRAPH_DRAFT_REVIEW_REQUESTED_EVENT,
+    actorType: 'user',
+    actorId: requestedBy,
+    idempotencyKey: `graph.draft.review_requested:${selectedDraft.sourceEventId}`,
+    payload: {
+      type: GRAPH_DRAFT_REVIEW_REQUESTED_EVENT,
+      approvalId: approval.id,
+      graphDraftEventId: selectedDraft.sourceEventId,
+      graphId: selectedDraft.graphId,
+      graphVersion: selectedDraft.graphVersion,
+      requestedBy,
+      reason,
+    },
+  })
+
+  return { review: approvalToDraftReviewRecord(approval, event.id)!, created: true }
+}
+
+export async function listGraphDraftReviewRecords(projectId: string): Promise<GraphDraftReviewRecord[]> {
+  const approvals = await db.query.projectApprovals.findMany({
+    where: eq(schema.projectApprovals.projectId, projectId),
+    orderBy: [asc(schema.projectApprovals.createdAt)],
+  })
+  return approvals
+    .map((approval) => approvalToDraftReviewRecord(approval, null))
+    .filter((record): record is GraphDraftReviewRecord => record !== null)
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -213,6 +306,11 @@ function projectToGraph(input: {
     routerNodeId,
   })
   const status = deriveGraphStatus(input.project, nodes)
+  const draftReviews = input.approvals
+    .map((approval) => approvalToDraftReviewRecord(approval, null))
+    .filter((record): record is GraphDraftReviewRecord => record !== null)
+    .sort((a, b) => a.requestedAt - b.requestedAt)
+  const latestDraftReview = draftReviews.at(-1) ?? null
 
   return {
     id: `graph_${input.project.id}`,
@@ -231,6 +329,9 @@ function projectToGraph(input: {
     savedDraftCount: input.savedDrafts.length,
     latestSavedDraftEventId: input.savedDrafts.at(-1)?.sourceEventId ?? null,
     latestSavedAt: input.savedDrafts.at(-1)?.savedAt ?? null,
+    draftReviewCount: draftReviews.length,
+    latestDraftReviewApprovalId: latestDraftReview?.approvalId ?? null,
+    latestDraftReviewStatus: latestDraftReview?.approvalStatus ?? null,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -457,7 +558,7 @@ function blockedReasonForNodes(nodes: GraphRunNode[]): string | null {
 function emptySnapshot(): GraphRuntimeGateSnapshot {
   return {
     generatedAt: Date.now(),
-    summary: { graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0, savedDrafts: 0 },
+    summary: { graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0, savedDrafts: 0, draftReviews: 0 },
     graphs: [],
   }
 }
@@ -488,6 +589,27 @@ function eventToDraftRecord(event: ProjectEventRow): GraphDraftRecord | null {
     sourceEventId: event.id,
     savedAt: event.createdAt,
     graph: event.payload.graphDraft,
+  })
+  return parsed.success ? parsed.data : null
+}
+
+function approvalToDraftReviewRecord(
+  approval: ProjectApprovalRow,
+  sourceEventId: string | null,
+): GraphDraftReviewRecord | null {
+  if (approval.request.kind !== GRAPH_DRAFT_REVIEW_KIND) return null
+  const parsed = GraphDraftReviewRecordSchema.safeParse({
+    id: `gdrv_${approval.id}`,
+    projectId: approval.projectId,
+    graphId: approval.request.graphId,
+    graphVersion: approval.request.graphVersion,
+    graphDraftEventId: approval.request.graphDraftEventId,
+    approvalId: approval.id,
+    approvalStatus: approval.status,
+    requestedBy: approval.request.requestedBy ?? approval.resolvedBy ?? 'unknown',
+    reason: approval.request.reason ?? null,
+    sourceEventId,
+    requestedAt: approval.createdAt,
   })
   return parsed.success ? parsed.data : null
 }

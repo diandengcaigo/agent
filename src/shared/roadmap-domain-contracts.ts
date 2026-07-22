@@ -486,6 +486,9 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   savedDraftCount: z.number().int().min(0).default(0),
   latestSavedDraftEventId: z.string().min(1).nullable().default(null),
   latestSavedAt: z.number().int().nullable().default(null),
+  draftReviewCount: z.number().int().min(0).default(0),
+  latestDraftReviewApprovalId: z.string().min(1).nullable().default(null),
+  latestDraftReviewStatus: z.enum(['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED']).nullable().default(null),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -500,6 +503,7 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     blocked: z.number().int().min(0),
     checkpoints: z.number().int().min(0),
     savedDrafts: z.number().int().min(0),
+    draftReviews: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -514,6 +518,20 @@ export const GraphDraftRecordSchema = z.object({
   sourceEventId: z.string().min(1),
   savedAt: z.number().int(),
   graph: GraphRunProjectionSchema,
+})
+
+export const GraphDraftReviewRecordSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  graphId: z.string().min(1),
+  graphVersion: z.number().int().positive(),
+  graphDraftEventId: z.string().min(1),
+  approvalId: z.string().min(1),
+  approvalStatus: z.enum(['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED']),
+  requestedBy: z.string().min(1),
+  reason: z.string().min(1).nullable(),
+  sourceEventId: z.string().min(1).nullable(),
+  requestedAt: z.number().int(),
 })
 
 export const CheckpointContractSchema = z.object({
@@ -1036,5 +1054,6 @@ export type GraphRunEdge = z.infer<typeof GraphRunEdgeSchema>
 export type GraphRunProjection = z.infer<typeof GraphRunProjectionSchema>
 export type GraphRuntimeGateSnapshot = z.infer<typeof GraphRuntimeGateSnapshotSchema>
 export type GraphDraftRecord = z.infer<typeof GraphDraftRecordSchema>
+export type GraphDraftReviewRecord = z.infer<typeof GraphDraftReviewRecordSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>
