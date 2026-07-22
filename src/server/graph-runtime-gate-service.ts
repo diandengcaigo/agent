@@ -1,22 +1,46 @@
-import { desc, inArray } from 'drizzle-orm'
+import { asc, desc, eq, inArray } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type {
   ProjectApprovalRow,
   ProjectCheckpointRow,
+  ProjectEventRow,
   ProjectRow,
   ProjectTaskDependencyRow,
   ProjectTaskRow,
 } from '@/db/schema'
+import { appendProjectEvent } from '@/server/paac-event-service'
 import type {
+  GraphDraftRecord,
   GraphRunEdge,
   GraphRunNode,
   GraphRunProjection,
   GraphRuntimeGateSnapshot,
 } from '@/shared/roadmap-domain-contracts'
-import { GraphRuntimeGateSnapshotSchema } from '@/shared/roadmap-domain-contracts'
+import { GraphDraftRecordSchema, GraphRuntimeGateSnapshotSchema } from '@/shared/roadmap-domain-contracts'
 
 const MAX_PROJECTS = 10
+const GRAPH_DRAFT_SAVED_EVENT = 'graph.draft.saved'
+
+export class GraphRuntimeGateServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | 'GRAPH_RUNTIME_PROJECT_NOT_FOUND'
+      | 'GRAPH_RUNTIME_DRAFT_NOT_FOUND'
+      | 'GRAPH_RUNTIME_INVALID_INPUT',
+  ) {
+    super(message)
+    this.name = 'GraphRuntimeGateServiceError'
+  }
+}
+
+export interface SaveGraphDraftInput {
+  projectId: string
+  savedBy: string
+  reason?: string | null
+  idempotencyKey?: string | null
+}
 
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
@@ -29,7 +53,7 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
     return GraphRuntimeGateSnapshotSchema.parse(emptySnapshot())
   }
 
-  const [tasks, approvals, checkpoints] = await Promise.all([
+  const [tasks, approvals, checkpoints, savedDraftEvents] = await Promise.all([
     db.query.projectTasks.findMany({
       where: inArray(schema.projectTasks.projectId, projectIds),
       orderBy: [desc(schema.projectTasks.updatedAt)],
@@ -42,7 +66,12 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       where: inArray(schema.projectCheckpoints.projectId, projectIds),
       orderBy: [desc(schema.projectCheckpoints.createdAt)],
     }),
+    db.query.projectEvents.findMany({
+      where: inArray(schema.projectEvents.projectId, projectIds),
+      orderBy: [desc(schema.projectEvents.createdAt)],
+    }),
   ])
+  const savedDraftsByProject = groupSavedDraftEvents(savedDraftEvents)
   const taskIds = tasks.map((task) => task.id)
   const dependencies = taskIds.length > 0
     ? await db.query.projectTaskDependencies.findMany({
@@ -57,6 +86,7 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       dependencies,
       approvals: approvals.filter((approval) => approval.projectId === project.id),
       checkpoints: checkpoints.filter((checkpoint) => checkpoint.projectId === project.id),
+      savedDrafts: savedDraftsByProject.get(project.id) ?? [],
     }))
     .filter((graph): graph is GraphRunProjection => graph !== null)
 
@@ -68,9 +98,66 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       waitingHuman: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.status === 'waiting_human').length, 0),
       blocked: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.status === 'blocked' || node.status === 'failed').length, 0),
       checkpoints: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.nodeType === 'checkpoint').length, 0),
+      savedDrafts: graphs.reduce((sum, graph) => sum + graph.savedDraftCount, 0),
     },
     graphs,
   })
+}
+
+export async function saveGraphDraft(input: SaveGraphDraftInput): Promise<GraphDraftRecord> {
+  const projectId = input.projectId.trim()
+  const savedBy = input.savedBy.trim()
+  if (!projectId || !savedBy) {
+    throw new GraphRuntimeGateServiceError('projectId and savedBy are required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+
+  const graph = await getGraphForProject(projectId)
+  if (!graph) {
+    throw new GraphRuntimeGateServiceError(`Graph draft not found for project: ${projectId}`, 'GRAPH_RUNTIME_DRAFT_NOT_FOUND')
+  }
+
+  const previousDrafts = await listSavedDraftRecords(projectId)
+  const graphVersion = previousDrafts.length + 1
+  const reason = input.reason?.trim() || null
+  const event = await appendProjectEvent({
+    projectId,
+    taskId: null,
+    type: GRAPH_DRAFT_SAVED_EVENT,
+    actorType: 'user',
+    actorId: savedBy,
+    idempotencyKey: input.idempotencyKey?.trim() || null,
+    payload: {
+      type: GRAPH_DRAFT_SAVED_EVENT,
+      graphId: graph.id,
+      graphVersion,
+      savedBy,
+      reason,
+      graphDraft: graph,
+    },
+  })
+
+  return eventToDraftRecord(event) ?? GraphDraftRecordSchema.parse({
+    id: `gdr_${event.id}`,
+    projectId,
+    graphId: graph.id,
+    graphVersion,
+    savedBy,
+    reason,
+    sourceEventId: event.id,
+    savedAt: event.createdAt,
+    graph,
+  })
+}
+
+export async function listSavedDraftRecords(projectId: string): Promise<GraphDraftRecord[]> {
+  const events = await db.query.projectEvents.findMany({
+    where: eq(schema.projectEvents.projectId, projectId),
+    orderBy: [asc(schema.projectEvents.eventOrdinal)],
+  })
+  return events
+    .filter((event) => event.type === GRAPH_DRAFT_SAVED_EVENT)
+    .map(eventToDraftRecord)
+    .filter((record): record is GraphDraftRecord => record !== null)
 }
 
 function projectToGraph(input: {
@@ -79,6 +166,7 @@ function projectToGraph(input: {
   dependencies: ProjectTaskDependencyRow[]
   approvals: ProjectApprovalRow[]
   checkpoints: ProjectCheckpointRow[]
+  savedDrafts: GraphDraftRecord[]
 }): GraphRunProjection | null {
   if (input.tasks.length === 0 && input.approvals.length === 0 && input.checkpoints.length === 0) return null
 
@@ -140,10 +228,44 @@ function projectToGraph(input: {
     rootTaskId: findRootTaskId(input.tasks, input.dependencies),
     nodes,
     edges,
+    savedDraftCount: input.savedDrafts.length,
+    latestSavedDraftEventId: input.savedDrafts.at(-1)?.sourceEventId ?? null,
+    latestSavedAt: input.savedDrafts.at(-1)?.savedAt ?? null,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
   }
+}
+
+async function getGraphForProject(projectId: string): Promise<GraphRunProjection | null> {
+  const project = await db.query.projects.findFirst({ where: eq(schema.projects.id, projectId) })
+  if (!project) {
+    throw new GraphRuntimeGateServiceError(`Project not found: ${projectId}`, 'GRAPH_RUNTIME_PROJECT_NOT_FOUND')
+  }
+
+  const [tasks, approvals, checkpoints, savedDrafts] = await Promise.all([
+    db.query.projectTasks.findMany({
+      where: eq(schema.projectTasks.projectId, projectId),
+      orderBy: [desc(schema.projectTasks.updatedAt)],
+    }),
+    db.query.projectApprovals.findMany({
+      where: eq(schema.projectApprovals.projectId, projectId),
+      orderBy: [desc(schema.projectApprovals.createdAt)],
+    }),
+    db.query.projectCheckpoints.findMany({
+      where: eq(schema.projectCheckpoints.projectId, projectId),
+      orderBy: [desc(schema.projectCheckpoints.createdAt)],
+    }),
+    listSavedDraftRecords(projectId),
+  ])
+  const taskIds = tasks.map((task) => task.id)
+  const dependencies = taskIds.length > 0
+    ? await db.query.projectTaskDependencies.findMany({
+        where: inArray(schema.projectTaskDependencies.taskId, taskIds),
+      })
+    : []
+
+  return projectToGraph({ project, tasks, dependencies, approvals, checkpoints, savedDrafts })
 }
 
 function taskToNode(projectId: string, task: ProjectTaskRow): GraphRunNode {
@@ -335,9 +457,39 @@ function blockedReasonForNodes(nodes: GraphRunNode[]): string | null {
 function emptySnapshot(): GraphRuntimeGateSnapshot {
   return {
     generatedAt: Date.now(),
-    summary: { graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0 },
+    summary: { graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0, savedDrafts: 0 },
     graphs: [],
   }
+}
+
+function groupSavedDraftEvents(events: ProjectEventRow[]): Map<string, GraphDraftRecord[]> {
+  const grouped = new Map<string, GraphDraftRecord[]>()
+  for (const event of events) {
+    if (event.type !== GRAPH_DRAFT_SAVED_EVENT) continue
+    const record = eventToDraftRecord(event)
+    if (!record) continue
+    grouped.set(event.projectId, [...(grouped.get(event.projectId) ?? []), record])
+  }
+  for (const [projectId, records] of grouped) {
+    grouped.set(projectId, records.sort((a, b) => a.savedAt - b.savedAt || a.graphVersion - b.graphVersion))
+  }
+  return grouped
+}
+
+function eventToDraftRecord(event: ProjectEventRow): GraphDraftRecord | null {
+  if (event.type !== GRAPH_DRAFT_SAVED_EVENT) return null
+  const parsed = GraphDraftRecordSchema.safeParse({
+    id: `gdr_${event.id}`,
+    projectId: event.projectId,
+    graphId: event.payload.graphId,
+    graphVersion: event.payload.graphVersion,
+    savedBy: event.payload.savedBy ?? event.actorId ?? 'unknown',
+    reason: event.payload.reason ?? null,
+    sourceEventId: event.id,
+    savedAt: event.createdAt,
+    graph: event.payload.graphDraft,
+  })
+  return parsed.success ? parsed.data : null
 }
 
 function nodeId(projectId: string, name: string): string {

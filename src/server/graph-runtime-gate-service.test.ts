@@ -21,7 +21,7 @@ vi.mock('@/db/client', () => ({
   schema,
 }))
 
-import { getGraphRuntimeGateSnapshot } from './graph-runtime-gate-service'
+import { getGraphRuntimeGateSnapshot, saveGraphDraft } from './graph-runtime-gate-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -68,6 +68,7 @@ describe('graph-runtime-gate-service', () => {
       graphs: 1,
       waitingHuman: 1,
       checkpoints: 1,
+      savedDrafts: 0,
     })
 
     const graph = snapshot.graphs[0]
@@ -94,7 +95,37 @@ describe('graph-runtime-gate-service', () => {
   it('returns an empty snapshot when no projects exist', async () => {
     const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
 
-    expect(snapshot.summary).toEqual({ graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0 })
+    expect(snapshot.summary).toEqual({ graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0, savedDrafts: 0 })
     expect(snapshot.graphs).toEqual([])
+  })
+
+  it('saves a graph draft as an append-only project event', async () => {
+    const project = await createProject({ name: 'Persistent graph gate', goal: 'Save graph draft as event evidence' })
+    await createProjectTask({ projectId: project.id, title: 'Draft graph task', kind: 'planning' })
+
+    const draft = await saveGraphDraft({
+      projectId: project.id,
+      savedBy: 'operator',
+      reason: 'Freeze graph draft before runtime work.',
+    })
+
+    expect(draft).toMatchObject({
+      projectId: project.id,
+      graphId: `graph_${project.id}`,
+      graphVersion: 1,
+      savedBy: 'operator',
+      reason: 'Freeze graph draft before runtime work.',
+    })
+    expect(draft.sourceEventId).toMatch(/^pevt_/)
+    expect(draft.graph.savedDraftCount).toBe(0)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary.savedDrafts).toBe(1)
+    expect(snapshot.graphs[0]).toMatchObject({
+      projectId: project.id,
+      savedDraftCount: 1,
+      latestSavedDraftEventId: draft.sourceEventId,
+      latestSavedAt: draft.savedAt,
+    })
   })
 })

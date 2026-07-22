@@ -2,13 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const service = vi.hoisted(() => ({
   getGraphRuntimeGateSnapshot: vi.fn(),
+  saveGraphDraft: vi.fn(),
+  GraphRuntimeGateServiceError: class GraphRuntimeGateServiceError extends Error {
+    constructor(message: string, public readonly code: string) {
+      super(message)
+      this.name = 'GraphRuntimeGateServiceError'
+    }
+  },
 }))
 
 vi.mock('@/server/graph-runtime-gate-service', () => service)
 
 import { GraphRuntimeGateSnapshotSchema } from '@/shared/roadmap-domain-contracts'
 
-import { GET } from './route'
+import { GET, POST } from './route'
 
 describe('/api/agentops/graphs', () => {
   beforeEach(() => {
@@ -18,7 +25,7 @@ describe('/api/agentops/graphs', () => {
   it('returns graph runtime gate snapshot', async () => {
     service.getGraphRuntimeGateSnapshot.mockResolvedValue({
       generatedAt: 1,
-      summary: { graphs: 1, nodes: 4, waitingHuman: 1, blocked: 0, checkpoints: 1 },
+      summary: { graphs: 1, nodes: 4, waitingHuman: 1, blocked: 0, checkpoints: 1, savedDrafts: 0 },
       graphs: [
         {
           id: 'graph_prj_1',
@@ -32,6 +39,9 @@ describe('/api/agentops/graphs', () => {
           projectId: 'prj_1',
           projectName: 'Graph project',
           rootTaskId: 'ptsk_1',
+          savedDraftCount: 0,
+          latestSavedDraftEventId: null,
+          latestSavedAt: null,
           nodes: [
             node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic'),
             node('graph:prj_1:task:ptsk_1', 'Task', 'executor', 'running', 'task', 'ptsk_1'),
@@ -60,7 +70,65 @@ describe('/api/agentops/graphs', () => {
     const body = await response.json()
     expect(GraphRuntimeGateSnapshotSchema.parse(body.graphRuntimeGate).summary.graphs).toBe(1)
   })
+
+  it('saves a graph draft', async () => {
+    service.saveGraphDraft.mockResolvedValue({
+      id: 'gdr_pevt_1',
+      projectId: 'prj_1',
+      graphId: 'graph_prj_1',
+      graphVersion: 1,
+      savedBy: 'operator',
+      reason: 'Freeze draft.',
+      sourceEventId: 'pevt_1',
+      savedAt: 2,
+      graph: {
+        id: 'graph_prj_1',
+        graphName: 'Graph project graph draft',
+        plannerNode: 'graph:prj_1:planner',
+        executorNodes: ['graph:prj_1:task:ptsk_1'],
+        routerNode: 'graph:prj_1:tool-router',
+        humanGateNodes: [],
+        status: 'ready',
+        checkpointId: null,
+        projectId: 'prj_1',
+        projectName: 'Graph project',
+        rootTaskId: 'ptsk_1',
+        savedDraftCount: 0,
+        latestSavedDraftEventId: null,
+        latestSavedAt: null,
+        nodes: [node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic')],
+        edges: [],
+        nextAction: 'Review draft.',
+        blockedReason: null,
+        generatedAt: 1,
+      },
+    })
+
+    const response = await POST(jsonRequest({
+      projectId: 'prj_1',
+      savedBy: 'operator',
+      reason: 'Freeze draft.',
+    }))
+
+    expect(response.status).toBe(201)
+    expect(service.saveGraphDraft).toHaveBeenCalledWith({
+      projectId: 'prj_1',
+      savedBy: 'operator',
+      reason: 'Freeze draft.',
+    })
+    await expect(response.json()).resolves.toMatchObject({
+      draft: { graphVersion: 1, sourceEventId: 'pevt_1' },
+    })
+  })
 })
+
+function jsonRequest(body: unknown) {
+  return new Request('http://localhost/api/agentops/graphs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
 
 function node(
   id: string,
