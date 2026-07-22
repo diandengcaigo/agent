@@ -1,0 +1,361 @@
+import { desc, inArray } from 'drizzle-orm'
+
+import { db, schema } from '@/db/client'
+import type {
+  ProjectApprovalRow,
+  ProjectCheckpointRow,
+  ProjectRow,
+  ProjectTaskDependencyRow,
+  ProjectTaskRow,
+} from '@/db/schema'
+import type {
+  GraphRunEdge,
+  GraphRunNode,
+  GraphRunProjection,
+  GraphRuntimeGateSnapshot,
+} from '@/shared/roadmap-domain-contracts'
+import { GraphRuntimeGateSnapshotSchema } from '@/shared/roadmap-domain-contracts'
+
+const MAX_PROJECTS = 10
+
+export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
+  const projects = await db.query.projects.findMany({
+    orderBy: [desc(schema.projects.updatedAt)],
+    limit: MAX_PROJECTS,
+  })
+  const projectIds = projects.map((project) => project.id)
+
+  if (projectIds.length === 0) {
+    return GraphRuntimeGateSnapshotSchema.parse(emptySnapshot())
+  }
+
+  const [tasks, approvals, checkpoints] = await Promise.all([
+    db.query.projectTasks.findMany({
+      where: inArray(schema.projectTasks.projectId, projectIds),
+      orderBy: [desc(schema.projectTasks.updatedAt)],
+    }),
+    db.query.projectApprovals.findMany({
+      where: inArray(schema.projectApprovals.projectId, projectIds),
+      orderBy: [desc(schema.projectApprovals.createdAt)],
+    }),
+    db.query.projectCheckpoints.findMany({
+      where: inArray(schema.projectCheckpoints.projectId, projectIds),
+      orderBy: [desc(schema.projectCheckpoints.createdAt)],
+    }),
+  ])
+  const taskIds = tasks.map((task) => task.id)
+  const dependencies = taskIds.length > 0
+    ? await db.query.projectTaskDependencies.findMany({
+        where: inArray(schema.projectTaskDependencies.taskId, taskIds),
+      })
+    : []
+
+  const graphs = projects
+    .map((project) => projectToGraph({
+      project,
+      tasks: tasks.filter((task) => task.projectId === project.id),
+      dependencies,
+      approvals: approvals.filter((approval) => approval.projectId === project.id),
+      checkpoints: checkpoints.filter((checkpoint) => checkpoint.projectId === project.id),
+    }))
+    .filter((graph): graph is GraphRunProjection => graph !== null)
+
+  return GraphRuntimeGateSnapshotSchema.parse({
+    generatedAt: Date.now(),
+    summary: {
+      graphs: graphs.length,
+      nodes: graphs.reduce((sum, graph) => sum + graph.nodes.length, 0),
+      waitingHuman: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.status === 'waiting_human').length, 0),
+      blocked: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.status === 'blocked' || node.status === 'failed').length, 0),
+      checkpoints: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.nodeType === 'checkpoint').length, 0),
+    },
+    graphs,
+  })
+}
+
+function projectToGraph(input: {
+  project: ProjectRow
+  tasks: ProjectTaskRow[]
+  dependencies: ProjectTaskDependencyRow[]
+  approvals: ProjectApprovalRow[]
+  checkpoints: ProjectCheckpointRow[]
+}): GraphRunProjection | null {
+  if (input.tasks.length === 0 && input.approvals.length === 0 && input.checkpoints.length === 0) return null
+
+  const generatedAt = Date.now()
+  const plannerNodeId = nodeId(input.project.id, 'planner')
+  const routerNodeId = nodeId(input.project.id, 'tool-router')
+  const taskNodes = input.tasks
+    .sort((a, b) => a.createdAt - b.createdAt || a.title.localeCompare(b.title))
+    .map((task) => taskToNode(input.project.id, task))
+  const approvalNodes = input.approvals.map((approval) => approvalToNode(input.project.id, approval))
+  const checkpointNodes = input.checkpoints.map((checkpoint) => checkpointToNode(input.project.id, checkpoint))
+  const nodes: GraphRunNode[] = [
+    {
+      id: plannerNodeId,
+      label: 'Planner',
+      nodeType: 'planner',
+      status: taskNodes.length > 0 ? 'complete' : 'pending',
+      source: 'synthetic',
+      sourceId: null,
+      detail: 'Synthetic planner node derived from the project plan and task list.',
+      evidence: [],
+    },
+    {
+      id: routerNodeId,
+      label: 'Tool Router',
+      nodeType: 'tool_router',
+      status: deriveRouterStatus(taskNodes),
+      source: 'synthetic',
+      sourceId: null,
+      detail: 'Synthetic tool-router node. This slice does not invoke tools or route execution.',
+      evidence: [],
+    },
+    ...taskNodes,
+    ...approvalNodes,
+    ...checkpointNodes,
+  ]
+  const edges = buildEdges({
+    projectId: input.project.id,
+    tasks: input.tasks,
+    dependencies: input.dependencies,
+    approvals: input.approvals,
+    checkpoints: input.checkpoints,
+    plannerNodeId,
+    routerNodeId,
+  })
+  const status = deriveGraphStatus(input.project, nodes)
+
+  return {
+    id: `graph_${input.project.id}`,
+    graphName: `${input.project.name} graph draft`,
+    plannerNode: plannerNodeId,
+    executorNodes: taskNodes.map((node) => node.id),
+    routerNode: routerNodeId,
+    humanGateNodes: approvalNodes.map((node) => node.id),
+    status,
+    checkpointId: input.checkpoints[0]?.id ?? null,
+    projectId: input.project.id,
+    projectName: input.project.name,
+    rootTaskId: findRootTaskId(input.tasks, input.dependencies),
+    nodes,
+    edges,
+    nextAction: nextActionForStatus(status),
+    blockedReason: blockedReasonForNodes(nodes),
+    generatedAt,
+  }
+}
+
+function taskToNode(projectId: string, task: ProjectTaskRow): GraphRunNode {
+  return {
+    id: taskNodeId(projectId, task.id),
+    label: task.title,
+    nodeType: 'executor',
+    status: taskStatusToNodeStatus(task.status),
+    source: 'task',
+    sourceId: task.id,
+    detail: `${task.role} / ${task.kind} / ${task.status}`,
+    evidence: [{ kind: 'event', id: task.id, label: 'Project task' }],
+  }
+}
+
+function approvalToNode(projectId: string, approval: ProjectApprovalRow): GraphRunNode {
+  return {
+    id: approvalNodeId(projectId, approval.id),
+    label: `Approval ${approval.status}`,
+    nodeType: 'human_gate',
+    status: approvalStatusToNodeStatus(approval.status),
+    source: 'approval',
+    sourceId: approval.id,
+    detail: `${approval.riskLevel} risk approval${approval.taskId ? ` for ${approval.taskId}` : ''}.`,
+    evidence: [{ kind: 'approval', id: approval.id, label: approval.status }],
+  }
+}
+
+function checkpointToNode(projectId: string, checkpoint: ProjectCheckpointRow): GraphRunNode {
+  return {
+    id: checkpointNodeId(projectId, checkpoint.id),
+    label: checkpoint.label,
+    nodeType: 'checkpoint',
+    status: 'complete',
+    source: 'checkpoint',
+    sourceId: checkpoint.id,
+    detail: checkpoint.summary ?? 'Project checkpoint is available for operator review.',
+    evidence: [{ kind: 'checkpoint', id: checkpoint.id, label: checkpoint.label }],
+  }
+}
+
+function buildEdges(input: {
+  projectId: string
+  tasks: ProjectTaskRow[]
+  dependencies: ProjectTaskDependencyRow[]
+  approvals: ProjectApprovalRow[]
+  checkpoints: ProjectCheckpointRow[]
+  plannerNodeId: string
+  routerNodeId: string
+}): GraphRunEdge[] {
+  const taskIds = new Set(input.tasks.map((task) => task.id))
+  const dependentTaskIds = new Set(input.dependencies.map((dependency) => dependency.taskId))
+  const rootTasks = input.tasks.filter((task) => !dependentTaskIds.has(task.id))
+  const edges: GraphRunEdge[] = []
+
+  for (const task of rootTasks) {
+    edges.push({
+      id: edgeId(input.projectId, 'planner', task.id),
+      fromNodeId: input.plannerNodeId,
+      toNodeId: taskNodeId(input.projectId, task.id),
+      edgeType: 'plan_to_task',
+      guard: 'Planner has a task draft.',
+    })
+  }
+
+  for (const dependency of input.dependencies) {
+    if (!taskIds.has(dependency.taskId) || !taskIds.has(dependency.dependsOnTaskId)) continue
+    edges.push({
+      id: edgeId(input.projectId, dependency.dependsOnTaskId, dependency.taskId),
+      fromNodeId: taskNodeId(input.projectId, dependency.dependsOnTaskId),
+      toNodeId: taskNodeId(input.projectId, dependency.taskId),
+      edgeType: 'dependency',
+      guard: 'Upstream task must complete before downstream execution.',
+    })
+  }
+
+  for (const task of input.tasks) {
+    edges.push({
+      id: edgeId(input.projectId, 'router', task.id),
+      fromNodeId: input.routerNodeId,
+      toNodeId: taskNodeId(input.projectId, task.id),
+      edgeType: 'router_to_task',
+      guard: 'Tool routing remains read-only in this gate.',
+    })
+  }
+
+  for (const approval of input.approvals) {
+    if (!approval.taskId || !taskIds.has(approval.taskId)) continue
+    edges.push({
+      id: edgeId(input.projectId, approval.taskId, approval.id),
+      fromNodeId: taskNodeId(input.projectId, approval.taskId),
+      toNodeId: approvalNodeId(input.projectId, approval.id),
+      edgeType: 'task_to_human_gate',
+      guard: 'Human approval must be resolved before risky action execution.',
+    })
+  }
+
+  for (const checkpoint of input.checkpoints) {
+    const sourceTask = input.tasks[0]
+    if (!sourceTask) continue
+    edges.push({
+      id: edgeId(input.projectId, sourceTask.id, checkpoint.id),
+      fromNodeId: taskNodeId(input.projectId, sourceTask.id),
+      toNodeId: checkpointNodeId(input.projectId, checkpoint.id),
+      edgeType: 'task_to_checkpoint',
+      guard: 'Checkpoint records recoverable graph state for review only.',
+    })
+  }
+
+  return edges
+}
+
+function deriveGraphStatus(project: ProjectRow, nodes: GraphRunNode[]): GraphRunProjection['status'] {
+  if (project.status === 'FAILED' || project.status === 'TERMINATED') return 'failed'
+  if (nodes.some((node) => node.status === 'failed')) return 'failed'
+  if (nodes.some((node) => node.status === 'waiting_human')) return 'waiting_human'
+  if (nodes.some((node) => node.status === 'running')) return 'running'
+  if (nodes.some((node) => node.status === 'blocked')) return 'waiting_human'
+  if (nodes.some((node) => node.status === 'pending')) return 'ready'
+  return 'complete'
+}
+
+function deriveRouterStatus(taskNodes: GraphRunNode[]): GraphRunNode['status'] {
+  if (taskNodes.some((node) => node.status === 'failed')) return 'failed'
+  if (taskNodes.some((node) => node.status === 'running')) return 'running'
+  if (taskNodes.some((node) => node.status === 'blocked')) return 'blocked'
+  return taskNodes.length > 0 ? 'complete' : 'pending'
+}
+
+function taskStatusToNodeStatus(status: ProjectTaskRow['status']): GraphRunNode['status'] {
+  switch (status) {
+    case 'RUNNING':
+      return 'running'
+    case 'WAITING_DEPENDENCY':
+    case 'BLOCKED':
+      return 'blocked'
+    case 'REVIEW_REQUIRED':
+      return 'waiting_human'
+    case 'COMPLETED':
+      return 'complete'
+    case 'FAILED':
+    case 'CANCELLED':
+      return 'failed'
+    default:
+      return 'pending'
+  }
+}
+
+function approvalStatusToNodeStatus(status: ProjectApprovalRow['status']): GraphRunNode['status'] {
+  switch (status) {
+    case 'REQUESTED':
+      return 'waiting_human'
+    case 'APPROVED':
+    case 'EXECUTED':
+      return 'complete'
+    case 'REJECTED':
+    case 'EXPIRED':
+    case 'CANCELLED':
+      return 'blocked'
+  }
+}
+
+function findRootTaskId(tasks: ProjectTaskRow[], dependencies: ProjectTaskDependencyRow[]): string | null {
+  const dependentTaskIds = new Set(dependencies.map((dependency) => dependency.taskId))
+  return tasks.find((task) => !dependentTaskIds.has(task.id))?.id ?? tasks[0]?.id ?? null
+}
+
+function nextActionForStatus(status: GraphRunProjection['status']): string {
+  switch (status) {
+    case 'draft':
+    case 'ready':
+      return 'Review graph draft and confirm node/edge semantics before enabling runtime execution.'
+    case 'running':
+      return 'Inspect active task nodes and keep execution in existing AgentRunner paths.'
+    case 'waiting_human':
+      return 'Resolve human gates before considering graph execution resume.'
+    case 'failed':
+      return 'Use Autopilot and recovery gates before retrying graph execution.'
+    case 'complete':
+      return 'Archive graph evidence and consider checkpoint replay design next.'
+  }
+}
+
+function blockedReasonForNodes(nodes: GraphRunNode[]): string | null {
+  const blocked = nodes.find((node) => node.status === 'blocked' || node.status === 'failed')
+  return blocked ? `${blocked.label}: ${blocked.detail}` : null
+}
+
+function emptySnapshot(): GraphRuntimeGateSnapshot {
+  return {
+    generatedAt: Date.now(),
+    summary: { graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0 },
+    graphs: [],
+  }
+}
+
+function nodeId(projectId: string, name: string): string {
+  return `graph:${projectId}:${name}`
+}
+
+function taskNodeId(projectId: string, taskId: string): string {
+  return `graph:${projectId}:task:${taskId}`
+}
+
+function approvalNodeId(projectId: string, approvalId: string): string {
+  return `graph:${projectId}:approval:${approvalId}`
+}
+
+function checkpointNodeId(projectId: string, checkpointId: string): string {
+  return `graph:${projectId}:checkpoint:${checkpointId}`
+}
+
+function edgeId(projectId: string, from: string, to: string): string {
+  return `edge:${projectId}:${from}:${to}`
+}

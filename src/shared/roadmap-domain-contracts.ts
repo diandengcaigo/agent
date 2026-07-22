@@ -458,6 +458,48 @@ export const GraphRunContractSchema = z.object({
   checkpointId: z.string().min(1).nullable(),
 })
 
+export const GraphRunNodeSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  nodeType: z.enum(['planner', 'executor', 'tool_router', 'human_gate', 'checkpoint']),
+  status: z.enum(['pending', 'running', 'waiting_human', 'blocked', 'complete', 'failed']),
+  source: z.enum(['project', 'task', 'approval', 'checkpoint', 'synthetic']),
+  sourceId: z.string().min(1).nullable(),
+  detail: z.string().min(1),
+  evidence: z.array(EvidenceRefSchema).default([]),
+})
+
+export const GraphRunEdgeSchema = z.object({
+  id: z.string().min(1),
+  fromNodeId: z.string().min(1),
+  toNodeId: z.string().min(1),
+  edgeType: z.enum(['plan_to_task', 'dependency', 'task_to_human_gate', 'task_to_checkpoint', 'router_to_task']),
+  guard: z.string().min(1),
+})
+
+export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
+  projectId: z.string().min(1),
+  projectName: z.string().min(1),
+  rootTaskId: z.string().min(1).nullable(),
+  nodes: z.array(GraphRunNodeSchema),
+  edges: z.array(GraphRunEdgeSchema),
+  nextAction: z.string().min(1),
+  blockedReason: z.string().min(1).nullable(),
+  generatedAt: z.number().int(),
+})
+
+export const GraphRuntimeGateSnapshotSchema = z.object({
+  generatedAt: z.number().int(),
+  summary: z.object({
+    graphs: z.number().int().min(0),
+    nodes: z.number().int().min(0),
+    waitingHuman: z.number().int().min(0),
+    blocked: z.number().int().min(0),
+    checkpoints: z.number().int().min(0),
+  }),
+  graphs: z.array(GraphRunProjectionSchema),
+})
+
 export const CheckpointContractSchema = z.object({
   id: z.string().min(1),
   runId: z.string().min(1),
@@ -973,5 +1015,9 @@ export type AutopilotApprovalGateSnapshot = z.infer<typeof AutopilotApprovalGate
 export type AutopilotRecoveryExecutionCandidate = z.infer<typeof AutopilotRecoveryExecutionCandidateSchema>
 export type AutopilotRecoveryExecutionSnapshot = z.infer<typeof AutopilotRecoveryExecutionSnapshotSchema>
 export type AutopilotRecoveryExecutionResult = z.infer<typeof AutopilotRecoveryExecutionResultSchema>
+export type GraphRunNode = z.infer<typeof GraphRunNodeSchema>
+export type GraphRunEdge = z.infer<typeof GraphRunEdgeSchema>
+export type GraphRunProjection = z.infer<typeof GraphRunProjectionSchema>
+export type GraphRuntimeGateSnapshot = z.infer<typeof GraphRuntimeGateSnapshotSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>
