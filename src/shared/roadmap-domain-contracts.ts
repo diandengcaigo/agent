@@ -405,6 +405,48 @@ export const AutopilotApprovalGateSnapshotSchema = z.object({
   items: z.array(AutopilotApprovalGateItemSchema),
 })
 
+export const AutopilotRecoveryExecutionCandidateSchema = z.object({
+  approvalId: z.string().min(1),
+  projectId: z.string().min(1),
+  taskId: z.string().min(1).nullable(),
+  approvalStatus: z.enum(['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED']),
+  approvalVersion: z.number().int().positive(),
+  action: z.enum(['release_expired_leases', 'requeue_failed_tasks', 'retry_run', 'collect_evidence', 'manual_review', 'unsupported']),
+  risk: RiskLevelSchema,
+  canExecute: z.boolean(),
+  blockedReason: z.string().min(1).nullable(),
+  reason: z.string().min(1),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  createdAt: z.number().int(),
+  targetEndpoint: z.string().min(1).nullable(),
+})
+
+export const AutopilotRecoveryExecutionSnapshotSchema = z.object({
+  generatedAt: z.number().int(),
+  summary: z.object({
+    approvals: z.number().int().min(0),
+    executable: z.number().int().min(0),
+    blocked: z.number().int().min(0),
+    alreadyExecuted: z.number().int().min(0),
+  }),
+  candidates: z.array(AutopilotRecoveryExecutionCandidateSchema),
+})
+
+export const AutopilotRecoveryExecutionResultSchema = z.object({
+  candidate: AutopilotRecoveryExecutionCandidateSchema,
+  approval: z.object({
+    id: z.string().min(1),
+    status: z.enum(['EXECUTED']),
+    version: z.number().int().positive(),
+  }),
+  decision: z.object({
+    id: z.string().min(1),
+    action: z.enum(['release_expired_leases', 'requeue_failed_tasks']),
+    status: z.enum(['applied', 'noop', 'failed']),
+  }),
+  affectedTaskIds: z.array(z.string()).default([]),
+})
+
 export const GraphRunContractSchema = z.object({
   id: z.string().min(1),
   graphName: z.string().min(1),
@@ -913,6 +955,7 @@ export type ReviewQueueItem = z.infer<typeof ReviewQueueItemSchema>
 export type EndpointContract = z.infer<typeof EndpointContractSchema>
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>
 export type ApiErrorEnvelope = z.infer<typeof ApiErrorEnvelopeSchema>
+export type EvidenceRef = z.infer<typeof EvidenceRefSchema>
 export type PolicyDecision = z.infer<typeof PolicyDecisionSchema>
 export type ProjectMemoryNode = z.infer<typeof ProjectMemoryNodeSchema>
 export type CapabilityCard = z.infer<typeof CapabilityCardSchema>
@@ -927,5 +970,8 @@ export type AutopilotActionCandidate = z.infer<typeof AutopilotActionCandidateSc
 export type AutopilotActionGateSnapshot = z.infer<typeof AutopilotActionGateSnapshotSchema>
 export type AutopilotApprovalGateItem = z.infer<typeof AutopilotApprovalGateItemSchema>
 export type AutopilotApprovalGateSnapshot = z.infer<typeof AutopilotApprovalGateSnapshotSchema>
+export type AutopilotRecoveryExecutionCandidate = z.infer<typeof AutopilotRecoveryExecutionCandidateSchema>
+export type AutopilotRecoveryExecutionSnapshot = z.infer<typeof AutopilotRecoveryExecutionSnapshotSchema>
+export type AutopilotRecoveryExecutionResult = z.infer<typeof AutopilotRecoveryExecutionResultSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { getAutopilotActionGateSnapshot } from '@/server/autopilot-action-gate-service'
 import { getAutopilotApprovalGateSnapshot } from '@/server/autopilot-approval-gate-service'
+import { getAutopilotRecoveryExecutionSnapshot } from '@/server/autopilot-recovery-execution-service'
 import { getAutopilotTriageSnapshot } from '@/server/autopilot-triage-service'
 
 import { AutopilotApprovalButton } from './autopilot-approval-actions'
+import { AutopilotRecoveryExecutionButton } from './autopilot-recovery-execution-actions'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,6 +23,7 @@ export default async function AutopilotPage() {
   const autopilot = await getAutopilotTriageSnapshot()
   const actionGate = await getAutopilotActionGateSnapshot(autopilot)
   const approvalGate = await getAutopilotApprovalGateSnapshot()
+  const recoveryExecution = await getAutopilotRecoveryExecutionSnapshot()
 
   return (
     <main className="min-h-screen overflow-y-auto bg-background">
@@ -135,6 +138,60 @@ export default async function AutopilotPage() {
                     <AutopilotApprovalButton
                       candidateId={item.candidate.id}
                       disabled={!item.canCreateApproval}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/70 bg-card shadow-sm">
+          <CardHeader className="gap-3">
+            <div>
+              <CardTitle className="text-lg">Recovery Execution Gate</CardTitle>
+              <CardDescription className="mt-1">
+                Manually executes approved Autopilot recovery approvals through the existing project recovery service.
+              </CardDescription>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <Metric label="Recovery approvals" value={recoveryExecution.summary.approvals} />
+              <Metric label="Executable" value={recoveryExecution.summary.executable} />
+              <Metric label="Blocked" value={recoveryExecution.summary.blocked} />
+              <Metric label="Executed" value={recoveryExecution.summary.alreadyExecuted} />
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-3 lg:grid-cols-2">
+            {recoveryExecution.candidates.length === 0 ? (
+              <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground lg:col-span-2">
+                No Autopilot recovery approvals are currently visible.
+              </div>
+            ) : (
+              recoveryExecution.candidates.slice(0, 6).map((candidate) => (
+                <div key={candidate.approvalId} className="rounded-md border border-border/60 bg-muted/20 p-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{candidate.action}</Badge>
+                    <Badge variant={riskVariant[candidate.risk]}>{candidate.risk}</Badge>
+                    <Badge variant={candidate.canExecute ? 'secondary' : candidate.approvalStatus === 'EXECUTED' ? 'outline' : 'destructive'}>
+                      {candidate.approvalStatus}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 font-medium">{candidate.reason}</div>
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    {candidate.canExecute
+                      ? `Approval ${candidate.approvalId} is approved and ready for manual execution.`
+                      : candidate.blockedReason}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                    <span>Project: {candidate.projectId}</span>
+                    <span>Task: {candidate.taskId ?? 'project-wide'}</span>
+                    <span>Version: {candidate.approvalVersion}</span>
+                  </div>
+                  <div className="mt-3">
+                    <AutopilotRecoveryExecutionButton
+                      approvalId={candidate.approvalId}
+                      expectedVersion={candidate.approvalVersion}
+                      disabled={!candidate.canExecute}
                     />
                   </div>
                 </div>
