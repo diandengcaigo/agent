@@ -29,6 +29,7 @@ import {
   getCheckpointResumeAdapterSpike,
   getCheckpointResumeExecutionDryRun,
   getCheckpointResumePostMutationVerification,
+  getCheckpointResumeRestoreReadiness,
   getCheckpointResumeWritePlan,
   getCheckpointReplayExecutionCandidate,
   getCheckpointReplayResumeExecutionGate,
@@ -165,6 +166,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointResumeMutationExecuted: 0,
       checkpointResumePostMutationVerifyReady: 0,
       checkpointResumePostMutationVerifyBlocked: 0,
+      checkpointResumeRestoreReadinessReady: 0,
+      checkpointResumeRestoreReadinessBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -1396,12 +1399,156 @@ describe('graph-runtime-gate-service', () => {
     expect(snapshot.summary).toMatchObject({
       checkpointResumePostMutationVerifyReady: 1,
       checkpointResumePostMutationVerifyBlocked: 0,
+      checkpointResumeRestoreReadinessReady: 1,
+      checkpointResumeRestoreReadinessBlocked: 0,
     })
     expect(snapshot.graphs[0]).toMatchObject({
       checkpointResumePostMutationVerifyStatus: 'ready',
       checkpointResumePostMutationVerifyIssueCount: 0,
       checkpointResumePostMutationVerifyAuditEventId: mutation.auditEventId,
+      checkpointResumeRestoreReadinessStatus: 'ready',
+      checkpointResumeRestoreReadinessIssueCount: 0,
+      checkpointResumeRestoreReadinessCheckpointId: mutation.checkpointId,
     })
+  })
+
+  it('reports checkpoint resume restore readiness after verified mutation without mutating state', async () => {
+    const { project, checkpoint, resumeApproval } = await createReadyCheckpointResumeChain('Checkpoint resume restore readiness')
+    const mutation = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const readiness = await getCheckpointResumeRestoreReadiness({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(readiness).toMatchObject({
+      projectId: project.id,
+      status: 'ready',
+      issueCount: 0,
+      postMutationVerificationStatus: 'ready',
+      recoveryDecisionId: mutation.recoveryDecisionId,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      checkpointId: checkpoint.id,
+      checkpointSnapshotAvailable: true,
+      checkpointProjectVersion: 1,
+      currentProjectVersion: 1,
+      activeLeaseTaskIds: [],
+      preResumeCheckpointId: checkpoint.id,
+      executionPolicy: 'restore_readiness_only_no_runtime_resume',
+    })
+    expect(readiness.cursorDelta).not.toBeNull()
+    expect(readiness.checks.every((check) => check.status === 'pass')).toBe(true)
+    expect(readiness.forbiddenRuntimeActions).toEqual(expect.arrayContaining([
+      'checkpoint_restore',
+      'agentrunner_dispatch',
+      'remote_runner_execution',
+    ]))
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume restore readiness before mutation evidence exists', async () => {
+    const { project, resumeApproval } = await createReadyCheckpointResumeChain('Blocked checkpoint resume restore readiness')
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const readiness = await getCheckpointResumeRestoreReadiness({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(readiness).toMatchObject({
+      projectId: project.id,
+      status: 'blocked',
+      postMutationVerificationStatus: 'blocked',
+      recoveryDecisionId: null,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      checkpointId: null,
+      checkpointSnapshotAvailable: false,
+      preResumeCheckpointId: null,
+    })
+    expect(readiness.blockedReasons).toEqual(expect.arrayContaining([
+      expect.stringContaining('Post-mutation verification'),
+      'Referenced checkpoint is required before restore readiness.',
+      'A pre-resume checkpoint must be available before runtime restore.',
+    ]))
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume restore readiness when project version changed after checkpoint', async () => {
+    const { project, resumeApproval } = await createReadyCheckpointResumeChain('Stale checkpoint resume restore readiness')
+    await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    ;(globalThis as TestGlobal).__testDb!.update(schema.projects)
+      .set({ version: 2, updatedAt: Date.now() })
+      .where(eq(schema.projects.id, project.id))
+      .run()
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const readiness = await getCheckpointResumeRestoreReadiness({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(readiness).toMatchObject({
+      status: 'blocked',
+      checkpointProjectVersion: 1,
+      currentProjectVersion: 2,
+    })
+    expect(readiness.checks.find((check) => check.id === 'project-version-compatible')).toMatchObject({ status: 'fail' })
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume restore readiness when an active runner lease exists', async () => {
+    const { project, task, resumeApproval } = await createReadyCheckpointResumeChain('Active lease checkpoint resume restore readiness')
+    await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    ;(globalThis as TestGlobal).__testDb!.update(schema.projectTasks)
+      .set({
+        status: 'RUNNING',
+        leaseOwner: 'runner-active',
+        leaseExpiresAt: Date.now() + 60_000,
+        updatedAt: Date.now(),
+      })
+      .where(eq(schema.projectTasks.id, task.id))
+      .run()
+    const beforeEvents = countRows('project_events')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const readiness = await getCheckpointResumeRestoreReadiness({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(readiness).toMatchObject({
+      status: 'blocked',
+      activeLeaseTaskIds: [task.id],
+    })
+    expect(readiness.checks.find((check) => check.id === 'runner-idle-or-paused')).toMatchObject({ status: 'fail' })
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
   })
 
   it('blocks checkpoint resume post-mutation verification before mutation exists', async () => {
@@ -1602,7 +1749,7 @@ describe('graph-runtime-gate-service', () => {
 
 async function createReadyCheckpointResumeChain(name: string) {
   const project = await createProject({ name, goal: 'Create ready checkpoint resume chain' })
-  await createProjectTask({ projectId: project.id, title: `${name} task`, kind: 'planning' })
+  const task = await createProjectTask({ projectId: project.id, title: `${name} task`, kind: 'planning' })
   await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
   const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
   await resolveProjectApproval(review.review.approvalId, {
@@ -1637,7 +1784,7 @@ async function createReadyCheckpointResumeChain(name: string) {
     decisionReason: 'Resume approval approved for checkpoint resume chain.',
   })
 
-  return { project, checkpoint, resumeApproval }
+  return { project, task, checkpoint, resumeApproval }
 }
 
 function countRows(table: 'project_events' | 'project_approvals' | 'project_checkpoints' | 'project_recovery_decisions'): number {

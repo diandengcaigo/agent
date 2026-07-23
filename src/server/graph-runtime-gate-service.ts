@@ -31,6 +31,7 @@ import type {
   CheckpointResumeExecutionDryRun,
   CheckpointResumeMutationResult,
   CheckpointResumePostMutationVerification,
+  CheckpointResumeRestoreReadiness,
   CheckpointResumeWritePlan,
   GraphDraftRecord,
   GraphDraftReviewRecord,
@@ -52,6 +53,7 @@ import {
   CheckpointResumeExecutionDryRunSchema,
   CheckpointResumeMutationResultSchema,
   CheckpointResumePostMutationVerificationSchema,
+  CheckpointResumeRestoreReadinessSchema,
   CheckpointResumeWritePlanSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
@@ -174,6 +176,11 @@ export interface GetCheckpointResumePostMutationVerificationInput {
   approvalId?: string | null
 }
 
+export interface GetCheckpointResumeRestoreReadinessInput {
+  projectId: string
+  approvalId?: string | null
+}
+
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
     orderBy: [desc(schema.projects.updatedAt)],
@@ -272,6 +279,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointResumeMutationExecuted: graphs.filter((graph) => graph.checkpointResumeMutationStatus === 'executed').length,
       checkpointResumePostMutationVerifyReady: graphs.filter((graph) => graph.checkpointResumePostMutationVerifyStatus === 'ready').length,
       checkpointResumePostMutationVerifyBlocked: graphs.filter((graph) => graph.checkpointResumePostMutationVerifyStatus === 'blocked').length,
+      checkpointResumeRestoreReadinessReady: graphs.filter((graph) => graph.checkpointResumeRestoreReadinessStatus === 'ready').length,
+      checkpointResumeRestoreReadinessBlocked: graphs.filter((graph) => graph.checkpointResumeRestoreReadinessStatus === 'blocked').length,
     },
     graphs,
   })
@@ -1076,6 +1085,41 @@ export async function getCheckpointResumePostMutationVerification(
   })
 }
 
+export async function getCheckpointResumeRestoreReadiness(
+  input: GetCheckpointResumeRestoreReadinessInput,
+): Promise<CheckpointResumeRestoreReadiness> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const approvalId = input.approvalId?.trim() || null
+  const verification = await getCheckpointResumePostMutationVerification({ projectId, approvalId })
+  const [project, tasks, checkpoint, currentSnapshot] = await Promise.all([
+    db.query.projects.findFirst({ where: eq(schema.projects.id, projectId) }).then((row) => row ?? null),
+    db.query.projectTasks.findMany({ where: eq(schema.projectTasks.projectId, projectId) }),
+    verification.checkpointId
+      ? db.query.projectCheckpoints.findFirst({ where: eq(schema.projectCheckpoints.id, verification.checkpointId) }).then((row) => row ?? null)
+      : Promise.resolve(null),
+    getProjectRecoverySnapshot(projectId),
+  ])
+  if (!project) {
+    throw new GraphRuntimeGateServiceError(`Project not found: ${projectId}`, 'GRAPH_RUNTIME_PROJECT_NOT_FOUND')
+  }
+
+  const decision = verification.recoveryDecisionId
+    ? await db.query.projectRecoveryDecisions.findFirst({ where: eq(schema.projectRecoveryDecisions.id, verification.recoveryDecisionId) }).then((row) => row ?? null)
+    : null
+  return buildCheckpointResumeRestoreReadiness({
+    projectId,
+    project,
+    tasks,
+    checkpoint,
+    decision,
+    verification,
+    currentSnapshot,
+  })
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -1161,6 +1205,15 @@ function projectToGraph(input: {
     projectOutbox: input.projectOutbox,
     graphProjectionStatus: checkpointResumeMutation.status,
   })
+  const checkpointResumeRestoreReadiness = checkpointResumeRestoreReadinessProjection({
+    project: input.project,
+    tasks: input.tasks,
+    checkpoints: input.checkpoints,
+    recoveryDecisions: input.recoveryDecisions,
+    postMutationVerifyStatus: checkpointResumePostMutationVerify.status,
+    postMutationVerifyIssueCount: checkpointResumePostMutationVerify.issueCount,
+    currentEventOrdinal: latestEventOrdinal(input.projectEvents),
+  })
 
   return {
     id: `graph_${input.project.id}`,
@@ -1213,6 +1266,9 @@ function projectToGraph(input: {
     checkpointResumePostMutationVerifyStatus: checkpointResumePostMutationVerify.status,
     checkpointResumePostMutationVerifyIssueCount: checkpointResumePostMutationVerify.issueCount,
     checkpointResumePostMutationVerifyAuditEventId: checkpointResumePostMutationVerify.auditEventId,
+    checkpointResumeRestoreReadinessStatus: checkpointResumeRestoreReadiness.status,
+    checkpointResumeRestoreReadinessIssueCount: checkpointResumeRestoreReadiness.issueCount,
+    checkpointResumeRestoreReadinessCheckpointId: checkpointResumeRestoreReadiness.checkpointId,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -1488,6 +1544,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointResumeMutationExecuted: 0,
       checkpointResumePostMutationVerifyReady: 0,
       checkpointResumePostMutationVerifyBlocked: 0,
+      checkpointResumeRestoreReadinessReady: 0,
+      checkpointResumeRestoreReadinessBlocked: 0,
     },
     graphs: [],
   }
@@ -2481,6 +2539,156 @@ function buildCheckpointResumePostMutationVerification(input: {
     ],
     generatedAt: Date.now(),
   })
+}
+
+function checkpointResumeRestoreReadinessProjection(input: {
+  project: ProjectRow
+  tasks: ProjectTaskRow[]
+  checkpoints: ProjectCheckpointRow[]
+  recoveryDecisions: ProjectRecoveryDecisionRow[]
+  postMutationVerifyStatus: GraphRunProjection['checkpointResumePostMutationVerifyStatus']
+  postMutationVerifyIssueCount: number
+  currentEventOrdinal: number | null
+}): { status: GraphRunProjection['checkpointResumeRestoreReadinessStatus']; issueCount: number; checkpointId: string | null } {
+  const decision = input.recoveryDecisions.find((entry) => entry.action === 'checkpoint_resume') ?? null
+  const checkpoint = decision?.checkpointId
+    ? input.checkpoints.find((entry) => entry.id === decision.checkpointId) ?? null
+    : null
+  const checkpointEventOrdinal = readSnapshotNumber(checkpoint?.snapshot, 'latestEventOrdinal')
+  const checkpointProjectVersion = readSnapshotNumber(checkpoint?.snapshot, 'projectVersion')
+  const activeLeaseTaskIds = activeRunnerLeaseTaskIds(input.tasks, Date.now())
+  const preResumeCheckpointId = decision && checkpoint && checkpoint.createdAt <= decision.createdAt ? checkpoint.id : null
+  const issueCount = [
+    input.postMutationVerifyStatus === 'ready' && input.postMutationVerifyIssueCount === 0 ? null : 'verification',
+    checkpoint && checkpointEventOrdinal !== null ? null : 'checkpoint',
+    checkpointEventOrdinal !== null && input.currentEventOrdinal !== null && input.currentEventOrdinal >= checkpointEventOrdinal ? null : 'event-cursor',
+    checkpointProjectVersion !== null && checkpointProjectVersion === input.project.version ? null : 'project-version',
+    activeLeaseTaskIds.length === 0 ? null : 'runner-lease',
+    preResumeCheckpointId ? null : 'pre-resume-checkpoint',
+  ].filter(Boolean).length
+  return {
+    status: issueCount === 0 ? 'ready' : 'blocked',
+    issueCount,
+    checkpointId: checkpoint?.id ?? null,
+  }
+}
+
+function buildCheckpointResumeRestoreReadiness(input: {
+  projectId: string
+  project: ProjectRow
+  tasks: ProjectTaskRow[]
+  checkpoint: ProjectCheckpointRow | null
+  decision: ProjectRecoveryDecisionRow | null
+  verification: CheckpointResumePostMutationVerification
+  currentSnapshot: ProjectRecoverySnapshot
+}): CheckpointResumeRestoreReadiness {
+  const checkpointEventOrdinal = readSnapshotNumber(input.checkpoint?.snapshot, 'latestEventOrdinal')
+  const checkpointProjectVersion = readSnapshotNumber(input.checkpoint?.snapshot, 'projectVersion')
+  const currentEventOrdinal = input.currentSnapshot.latestEventOrdinal
+  const cursorDelta = checkpointEventOrdinal !== null && currentEventOrdinal !== null
+    ? currentEventOrdinal - checkpointEventOrdinal
+    : null
+  const activeLeaseTaskIds = activeRunnerLeaseTaskIds(input.tasks, Date.now())
+  const preResumeCheckpointId = input.decision && input.checkpoint && input.checkpoint.createdAt <= input.decision.createdAt
+    ? input.checkpoint.id
+    : null
+  const checks: CheckpointResumeRestoreReadiness['checks'] = [
+    {
+      id: 'post-mutation-verification-ready',
+      status: input.verification.status === 'ready' && input.verification.issueCount === 0 ? 'pass' : 'fail',
+      detail: input.verification.status === 'ready' && input.verification.issueCount === 0
+        ? `Post-mutation verification ${input.verification.id} is ready.`
+        : `Post-mutation verification ${input.verification.id} is ${input.verification.status} with ${input.verification.issueCount} issues.`,
+      evidenceId: input.verification.id,
+    },
+    {
+      id: 'checkpoint-snapshot-present',
+      status: input.checkpoint && checkpointEventOrdinal !== null ? 'pass' : 'fail',
+      detail: input.checkpoint
+        ? `Checkpoint ${input.checkpoint.id} snapshot is ${checkpointEventOrdinal !== null ? 'available' : 'missing latestEventOrdinal'}.`
+        : 'Referenced checkpoint is required before restore readiness.',
+      evidenceId: input.checkpoint?.id ?? null,
+    },
+    {
+      id: 'event-cursor-not-regressed',
+      status: checkpointEventOrdinal !== null && currentEventOrdinal !== null && currentEventOrdinal >= checkpointEventOrdinal ? 'pass' : 'fail',
+      detail: checkpointEventOrdinal !== null && currentEventOrdinal !== null
+        ? `Current event cursor ${currentEventOrdinal} vs checkpoint cursor ${checkpointEventOrdinal}.`
+        : 'Current and checkpoint event cursors are required.',
+      evidenceId: input.checkpoint?.id ?? null,
+    },
+    {
+      id: 'project-version-compatible',
+      status: checkpointProjectVersion !== null && checkpointProjectVersion === input.project.version ? 'pass' : 'fail',
+      detail: checkpointProjectVersion !== null
+        ? `Checkpoint project version ${checkpointProjectVersion}; current project version ${input.project.version}.`
+        : 'Checkpoint snapshot projectVersion is required.',
+      evidenceId: input.checkpoint?.id ?? null,
+    },
+    {
+      id: 'runner-idle-or-paused',
+      status: activeLeaseTaskIds.length === 0 ? 'pass' : 'fail',
+      detail: activeLeaseTaskIds.length === 0
+        ? 'No active task leases are present for this project.'
+        : `Active task leases block restore readiness: ${activeLeaseTaskIds.join(', ')}.`,
+      evidenceId: activeLeaseTaskIds[0] ?? null,
+    },
+    {
+      id: 'pre-resume-checkpoint-present',
+      status: preResumeCheckpointId ? 'pass' : 'fail',
+      detail: preResumeCheckpointId
+        ? `Pre-resume checkpoint ${preResumeCheckpointId} is available before the resume decision.`
+        : 'A pre-resume checkpoint must be available before runtime restore.',
+      evidenceId: preResumeCheckpointId,
+    },
+    {
+      id: 'runtime-still-gated',
+      status: 'pass',
+      detail: 'Restore readiness does not restore checkpoints, mutate tasks, dispatch runners, retry nodes, mutate queues, or call LangGraph.',
+      evidenceId: null,
+    },
+  ]
+  const blockedReasons = checks.filter((check) => check.status === 'fail').map((check) => check.detail)
+  return CheckpointResumeRestoreReadinessSchema.parse({
+    id: `crrr_${input.verification.recoveryDecisionId ?? input.verification.resumeApprovalId ?? input.projectId}`,
+    projectId: input.projectId,
+    status: blockedReasons.length === 0 ? 'ready' : 'blocked',
+    issueCount: blockedReasons.length,
+    blockedReasons,
+    postMutationVerificationId: input.verification.id,
+    postMutationVerificationStatus: input.verification.status,
+    recoveryDecisionId: input.verification.recoveryDecisionId,
+    resumeApprovalId: input.verification.resumeApprovalId,
+    checkpointId: input.checkpoint?.id ?? input.verification.checkpointId,
+    checkpointSnapshotAvailable: Boolean(input.checkpoint && checkpointEventOrdinal !== null),
+    checkpointEventOrdinal,
+    currentEventOrdinal,
+    cursorDelta,
+    checkpointProjectVersion,
+    currentProjectVersion: input.project.version,
+    activeLeaseTaskIds,
+    preResumeCheckpointId,
+    checks,
+    forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+    executionPolicy: 'restore_readiness_only_no_runtime_resume',
+    evidence: [
+      ...input.verification.evidence,
+      ...(input.checkpoint ? [{ kind: 'checkpoint' as const, id: input.checkpoint.id, label: input.checkpoint.label }] : []),
+    ],
+    generatedAt: Date.now(),
+  })
+}
+
+function activeRunnerLeaseTaskIds(tasks: ProjectTaskRow[], now: number): string[] {
+  return tasks
+    .filter((task) => task.leaseOwner && task.leaseExpiresAt !== null && task.leaseExpiresAt > now)
+    .map((task) => task.id)
+}
+
+function latestEventOrdinal(events: ProjectEventRow[]): number | null {
+  return events.reduce<number | null>((latest, event) => (
+    latest === null || event.eventOrdinal > latest ? event.eventOrdinal : latest
+  ), null)
 }
 
 async function findMatchingCheckpointResumeDecision(

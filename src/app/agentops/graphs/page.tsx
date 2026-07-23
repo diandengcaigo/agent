@@ -56,7 +56,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(29,minmax(0,1fr))]">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(31,minmax(0,1fr))]">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -90,6 +90,8 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Mutation done" value={snapshot.summary.checkpointResumeMutationExecuted} />
               <Metric label="Verify ready" value={snapshot.summary.checkpointResumePostMutationVerifyReady} />
               <Metric label="Verify blocked" value={snapshot.summary.checkpointResumePostMutationVerifyBlocked} />
+              <Metric label="Restore ready" value={snapshot.summary.checkpointResumeRestoreReadinessReady} />
+              <Metric label="Restore blocked" value={snapshot.summary.checkpointResumeRestoreReadinessBlocked} />
             </div>
           </CardHeader>
         </Card>
@@ -159,6 +161,9 @@ export default async function AgentOpsGraphsPage() {
                     </Badge>
                     <Badge variant={graph.checkpointResumePostMutationVerifyStatus === 'ready' ? 'secondary' : 'outline'}>
                       verify {graph.checkpointResumePostMutationVerifyStatus}
+                    </Badge>
+                    <Badge variant={graph.checkpointResumeRestoreReadinessStatus === 'ready' ? 'secondary' : 'outline'}>
+                      restore {graph.checkpointResumeRestoreReadinessStatus}
                     </Badge>
                   </div>
                 </div>
@@ -232,6 +237,11 @@ export default async function AgentOpsGraphsPage() {
                       Checkpoint resume post-mutation verify: {graph.checkpointResumePostMutationVerifyStatus}
                       {graph.checkpointResumePostMutationVerifyIssueCount > 0 ? ` / ${graph.checkpointResumePostMutationVerifyIssueCount} issues` : ''}
                       {graph.checkpointResumePostMutationVerifyAuditEventId ? ` / ${graph.checkpointResumePostMutationVerifyAuditEventId}` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint resume restore readiness: {graph.checkpointResumeRestoreReadinessStatus}
+                      {graph.checkpointResumeRestoreReadinessIssueCount > 0 ? ` / ${graph.checkpointResumeRestoreReadinessIssueCount} issues` : ''}
+                      {graph.checkpointResumeRestoreReadinessCheckpointId ? ` / ${graph.checkpointResumeRestoreReadinessCheckpointId}` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>

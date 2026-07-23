@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint resume restore readiness schemas to the roadmap domain contracts.
+- [x] 2. Add read-only service logic that verifies post-mutation verification, checkpoint snapshot, event cursor, project version, runner lease, and pre-resume checkpoint readiness.
+- [x] 3. Add the GET API route and focused route tests.
+- [x] 4. Project restore readiness state into the graph snapshot and page.
+- [x] 5. Add service tests proving ready, blocked, stale version, active lease, and no-mutation behavior.
+- [x] 6. Update the HTML roadmap with the completed restore readiness gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.
