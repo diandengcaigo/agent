@@ -18,6 +18,7 @@ import {
 } from '@/server/project-recovery-service'
 import type {
   CheckpointReplayApprovalRecord,
+  CheckpointReplayDryRun,
   CheckpointReplayExecutionCandidate,
   CheckpointReplayPreviewResult,
   GraphDraftRecord,
@@ -30,6 +31,7 @@ import type {
 } from '@/shared/roadmap-domain-contracts'
 import {
   CheckpointReplayApprovalRecordSchema,
+  CheckpointReplayDryRunSchema,
   CheckpointReplayExecutionCandidateSchema,
   CheckpointReplayPreviewResultSchema,
   GraphDraftRecordSchema,
@@ -93,6 +95,11 @@ export interface RequestCheckpointReplayApprovalInput {
 }
 
 export interface GetCheckpointReplayExecutionCandidateInput {
+  projectId: string
+  approvalId?: string | null
+}
+
+export interface PreviewCheckpointReplayDryRunInput {
   projectId: string
   approvalId?: string | null
 }
@@ -164,6 +171,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointReplayApprovalBlocked: graphs.filter((graph) => graph.checkpointReplayApprovalStatus === 'blocked').length,
       checkpointReplayExecutionCandidateReady: graphs.filter((graph) => graph.checkpointReplayExecutionCandidateStatus === 'ready').length,
       checkpointReplayExecutionCandidateBlocked: graphs.filter((graph) => graph.checkpointReplayExecutionCandidateStatus === 'blocked').length,
+      checkpointReplayDryRunReady: graphs.filter((graph) => graph.checkpointReplayDryRunStatus === 'ready').length,
+      checkpointReplayDryRunBlocked: graphs.filter((graph) => graph.checkpointReplayDryRunStatus === 'blocked').length,
     },
     graphs,
   })
@@ -506,6 +515,24 @@ export async function getCheckpointReplayExecutionCandidate(
   return buildReplayExecutionCandidate(projectId, selected)
 }
 
+export async function previewCheckpointReplayDryRun(
+  input: PreviewCheckpointReplayDryRunInput,
+): Promise<CheckpointReplayDryRun> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const [candidate, checkpoints, currentSnapshot] = await Promise.all([
+    getCheckpointReplayExecutionCandidate({ projectId, approvalId: input.approvalId }),
+    listProjectRecoveryCheckpoints(projectId),
+    getProjectRecoverySnapshot(projectId),
+  ])
+  const checkpoint = candidate.checkpointId
+    ? checkpoints.find((entry) => entry.id === candidate.checkpointId) ?? null
+    : null
+  return buildReplayDryRun({ projectId, candidate, checkpoint, currentSnapshot })
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -568,6 +595,12 @@ function projectToGraph(input: {
   const replayPreview = previewCheckpointReplayProjection(input.project.id, input.checkpoints, runtimePlanCompile)
   const replayApproval = latestReplayApprovalForPreview(input.approvals, replayPreview.id)
   const replayExecutionCandidate = buildReplayExecutionCandidate(input.project.id, replayApproval)
+  const replayDryRun = buildReplayDryRun({
+    projectId: input.project.id,
+    candidate: replayExecutionCandidate,
+    checkpoint: input.checkpoints.find((checkpoint) => checkpoint.id === replayExecutionCandidate.checkpointId) ?? null,
+    currentSnapshot: null,
+  })
 
   return {
     id: `graph_${input.project.id}`,
@@ -599,6 +632,9 @@ function projectToGraph(input: {
     checkpointReplayApprovalId: replayApproval?.approvalId ?? null,
     checkpointReplayExecutionCandidateStatus: replayExecutionCandidate.status,
     checkpointReplayExecutionCandidateApprovalId: replayExecutionCandidate.approvalId,
+    checkpointReplayDryRunStatus: replayDryRun.status,
+    checkpointReplayDryRunIssueCount: replayDryRun.issueCount,
+    checkpointReplayDryRunApprovalId: replayDryRun.approvalId,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -842,6 +878,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointReplayApprovalBlocked: 0,
       checkpointReplayExecutionCandidateReady: 0,
       checkpointReplayExecutionCandidateBlocked: 0,
+      checkpointReplayDryRunReady: 0,
+      checkpointReplayDryRunBlocked: 0,
     },
     graphs: [],
   }
@@ -1181,6 +1219,88 @@ function buildReplayExecutionCandidate(
         ]
       : [],
     createdAt: replayApproval?.requestedAt ?? null,
+    generatedAt: Date.now(),
+  })
+}
+
+function buildReplayDryRun(input: {
+  projectId: string
+  candidate: CheckpointReplayExecutionCandidate
+  checkpoint: ProjectCheckpointRow | null
+  currentSnapshot: ProjectRecoverySnapshot | null
+}): CheckpointReplayDryRun {
+  const blockedReasons: string[] = []
+  const checkpointEventOrdinal = readSnapshotNumber(input.checkpoint?.snapshot, 'latestEventOrdinal')
+  const currentEventOrdinal = input.currentSnapshot?.latestEventOrdinal ?? null
+
+  if (input.candidate.status !== 'ready') {
+    blockedReasons.push(input.candidate.blockedReason ?? 'Replay execution candidate is not ready.')
+  }
+  if (!input.checkpoint) {
+    blockedReasons.push('Replay dry-run requires the checkpoint referenced by the ready candidate.')
+  }
+
+  const cursorDelta = checkpointEventOrdinal !== null && currentEventOrdinal !== null
+    ? currentEventOrdinal - checkpointEventOrdinal
+    : null
+  const status = blockedReasons.length === 0 ? 'ready' : 'blocked'
+
+  return CheckpointReplayDryRunSchema.parse({
+    id: `cpdr_${input.candidate.approvalId ?? input.projectId}`,
+    projectId: input.projectId,
+    candidateId: input.candidate.id,
+    approvalId: input.candidate.approvalId,
+    checkpointId: input.candidate.checkpointId,
+    status,
+    issueCount: blockedReasons.length,
+    blockedReasons,
+    checkpointEventOrdinal,
+    currentEventOrdinal,
+    cursorDelta,
+    impacts: [
+      {
+        id: 'checkpoint-snapshot',
+        domain: 'checkpoint',
+        status: input.checkpoint ? 'simulated' : 'blocked',
+        detail: input.checkpoint
+          ? `Checkpoint ${input.checkpoint.id} would be inspected for a future resume gate.`
+          : 'No checkpoint is available for simulation.',
+        expectedWrites: 0,
+      },
+      {
+        id: 'event-cursor-delta',
+        domain: 'event_cursor',
+        status: cursorDelta === null ? 'unchanged' : 'simulated',
+        detail: `checkpoint=${checkpointEventOrdinal ?? 'unknown'} current=${currentEventOrdinal ?? 'unknown'} delta=${cursorDelta ?? 'unknown'}.`,
+        expectedWrites: 0,
+      },
+      {
+        id: 'runtime-plan-reference',
+        domain: 'runtime_plan',
+        status: input.candidate.compileApprovalId ? 'simulated' : 'blocked',
+        detail: input.candidate.compileApprovalId
+          ? `Compile approval ${input.candidate.compileApprovalId} would remain the runtime plan reference.`
+          : 'No compile approval evidence is available.',
+        expectedWrites: 0,
+      },
+      {
+        id: 'approval-evidence',
+        domain: 'approval',
+        status: input.candidate.approvalStatus === 'APPROVED' ? 'simulated' : 'blocked',
+        detail: input.candidate.approvalId
+          ? `Replay approval ${input.candidate.approvalId} is ${input.candidate.approvalStatus ?? 'unknown'}.`
+          : 'No replay approval evidence is available.',
+        expectedWrites: 0,
+      },
+      {
+        id: 'runner-state-policy',
+        domain: 'runner_state',
+        status: 'unchanged',
+        detail: 'Dry-run does not dispatch AgentRunner, retry nodes, release leases, mutate queues, or resume checkpoints.',
+        expectedWrites: 0,
+      },
+    ],
+    executionPolicy: 'dry_run_only_no_execution',
     generatedAt: Date.now(),
   })
 }

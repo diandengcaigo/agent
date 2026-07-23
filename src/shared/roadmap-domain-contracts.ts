@@ -499,6 +499,9 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   checkpointReplayApprovalId: z.string().min(1).nullable().default(null),
   checkpointReplayExecutionCandidateStatus: z.enum(['none', 'ready', 'blocked']).default('none'),
   checkpointReplayExecutionCandidateApprovalId: z.string().min(1).nullable().default(null),
+  checkpointReplayDryRunStatus: z.enum(['ready', 'blocked']).default('blocked'),
+  checkpointReplayDryRunIssueCount: z.number().int().min(0).default(0),
+  checkpointReplayDryRunApprovalId: z.string().min(1).nullable().default(null),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -523,6 +526,8 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     checkpointReplayApprovalBlocked: z.number().int().min(0),
     checkpointReplayExecutionCandidateReady: z.number().int().min(0),
     checkpointReplayExecutionCandidateBlocked: z.number().int().min(0),
+    checkpointReplayDryRunReady: z.number().int().min(0),
+    checkpointReplayDryRunBlocked: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -642,6 +647,31 @@ export const CheckpointReplayExecutionCandidateSchema = z.object({
   executionPolicy: z.literal('candidate_only_no_execution'),
   evidence: z.array(EvidenceRefSchema).default([]),
   createdAt: z.number().int().nullable(),
+  generatedAt: z.number().int(),
+})
+
+export const CheckpointReplayDryRunImpactSchema = z.object({
+  id: z.string().min(1),
+  domain: z.enum(['checkpoint', 'event_cursor', 'runtime_plan', 'approval', 'runner_state']),
+  status: z.enum(['simulated', 'blocked', 'unchanged']),
+  detail: z.string().min(1),
+  expectedWrites: z.number().int().min(0),
+})
+
+export const CheckpointReplayDryRunSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  candidateId: z.string().min(1),
+  approvalId: z.string().min(1).nullable(),
+  checkpointId: z.string().min(1).nullable(),
+  status: z.enum(['ready', 'blocked']),
+  issueCount: z.number().int().min(0),
+  blockedReasons: z.array(z.string().min(1)).default([]),
+  checkpointEventOrdinal: z.number().int().nullable(),
+  currentEventOrdinal: z.number().int().nullable(),
+  cursorDelta: z.number().int().nullable(),
+  impacts: z.array(CheckpointReplayDryRunImpactSchema),
+  executionPolicy: z.literal('dry_run_only_no_execution'),
   generatedAt: z.number().int(),
 })
 
@@ -1170,5 +1200,6 @@ export type RuntimePlanCompileResult = z.infer<typeof RuntimePlanCompileResultSc
 export type CheckpointReplayPreviewResult = z.infer<typeof CheckpointReplayPreviewResultSchema>
 export type CheckpointReplayApprovalRecord = z.infer<typeof CheckpointReplayApprovalRecordSchema>
 export type CheckpointReplayExecutionCandidate = z.infer<typeof CheckpointReplayExecutionCandidateSchema>
+export type CheckpointReplayDryRun = z.infer<typeof CheckpointReplayDryRunSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

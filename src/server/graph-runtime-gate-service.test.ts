@@ -26,6 +26,7 @@ import {
   getCheckpointReplayExecutionCandidate,
   getGraphRuntimeGateSnapshot,
   previewCheckpointReplay,
+  previewCheckpointReplayDryRun,
   requestCheckpointReplayApproval,
   requestGraphDraftReview,
   saveGraphDraft,
@@ -87,6 +88,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointReplayApprovalBlocked: 1,
       checkpointReplayExecutionCandidateReady: 0,
       checkpointReplayExecutionCandidateBlocked: 0,
+      checkpointReplayDryRunReady: 0,
+      checkpointReplayDryRunBlocked: 1,
     })
 
     const graph = snapshot.graphs[0]
@@ -130,6 +133,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointReplayApprovalBlocked: 0,
       checkpointReplayExecutionCandidateReady: 0,
       checkpointReplayExecutionCandidateBlocked: 0,
+      checkpointReplayDryRunReady: 0,
+      checkpointReplayDryRunBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -331,6 +336,9 @@ describe('graph-runtime-gate-service', () => {
       checkpointReplayApprovalId: null,
       checkpointReplayExecutionCandidateStatus: 'none',
       checkpointReplayExecutionCandidateApprovalId: null,
+      checkpointReplayDryRunStatus: 'blocked',
+      checkpointReplayDryRunIssueCount: 2,
+      checkpointReplayDryRunApprovalId: null,
     })
   })
 
@@ -389,12 +397,16 @@ describe('graph-runtime-gate-service', () => {
       checkpointReplayApprovalBlocked: 0,
       checkpointReplayExecutionCandidateReady: 0,
       checkpointReplayExecutionCandidateBlocked: 1,
+      checkpointReplayDryRunReady: 0,
+      checkpointReplayDryRunBlocked: 1,
     })
     expect(snapshot.graphs[0]).toMatchObject({
       checkpointReplayApprovalStatus: 'requested',
       checkpointReplayApprovalId: first.approval.approvalId,
       checkpointReplayExecutionCandidateStatus: 'blocked',
       checkpointReplayExecutionCandidateApprovalId: first.approval.approvalId,
+      checkpointReplayDryRunStatus: 'blocked',
+      checkpointReplayDryRunApprovalId: first.approval.approvalId,
     })
   })
 
@@ -452,11 +464,86 @@ describe('graph-runtime-gate-service', () => {
     expect(snapshot.summary).toMatchObject({
       checkpointReplayExecutionCandidateReady: 1,
       checkpointReplayExecutionCandidateBlocked: 0,
+      checkpointReplayDryRunReady: 1,
+      checkpointReplayDryRunBlocked: 0,
     })
     expect(snapshot.graphs[0]).toMatchObject({
       checkpointReplayExecutionCandidateStatus: 'ready',
       checkpointReplayExecutionCandidateApprovalId: replayApproval.approval.approvalId,
+      checkpointReplayDryRunStatus: 'ready',
+      checkpointReplayDryRunIssueCount: 0,
+      checkpointReplayDryRunApprovalId: replayApproval.approval.approvalId,
     })
+  })
+
+  it('previews replay dry-run from ready candidate without writing project records', async () => {
+    const project = await createProject({ name: 'Replay dry-run gate', goal: 'Simulate replay impact only' })
+    await createProjectTask({ projectId: project.id, title: 'Replay dry-run task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Graph draft approved for dry-run.',
+    })
+    const checkpoint = await createProjectCheckpoint({
+      projectId: project.id,
+      label: 'Replay dry-run checkpoint',
+      summary: 'Checkpoint for dry-run.',
+      createdBy: 'operator',
+    })
+    const replayApproval = await requestCheckpointReplayApproval({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(replayApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Replay approval approved for dry-run.',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const dryRun = await previewCheckpointReplayDryRun({ projectId: project.id })
+
+    expect(dryRun).toMatchObject({
+      projectId: project.id,
+      approvalId: replayApproval.approval.approvalId,
+      checkpointId: checkpoint.id,
+      status: 'ready',
+      issueCount: 0,
+      executionPolicy: 'dry_run_only_no_execution',
+    })
+    expect(dryRun.impacts.every((impact) => impact.expectedWrites === 0)).toBe(true)
+    expect(dryRun.impacts.map((impact) => impact.id)).toEqual([
+      'checkpoint-snapshot',
+      'event-cursor-delta',
+      'runtime-plan-reference',
+      'approval-evidence',
+      'runner-state-policy',
+    ])
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks replay dry-run when execution candidate is not ready', async () => {
+    const project = await createProject({ name: 'Blocked replay dry-run', goal: 'Require ready candidate for dry-run' })
+    await createProjectTask({ projectId: project.id, title: 'Blocked dry-run task', kind: 'planning' })
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const dryRun = await previewCheckpointReplayDryRun({ projectId: project.id })
+
+    expect(dryRun).toMatchObject({
+      projectId: project.id,
+      approvalId: null,
+      checkpointId: null,
+      status: 'blocked',
+    })
+    expect(dryRun.blockedReasons).toContain('Replay execution candidate is not ready.')
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
   })
 
   it('blocks replay execution candidate until replay approval is approved', async () => {
