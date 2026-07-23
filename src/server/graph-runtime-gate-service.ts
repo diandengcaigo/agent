@@ -23,6 +23,7 @@ import type {
   CheckpointReplayPreviewResult,
   CheckpointReplayResumeApprovalRecord,
   CheckpointReplayResumeExecutionGate,
+  CheckpointResumeAdapterSpike,
   GraphDraftRecord,
   GraphDraftReviewRecord,
   GraphRunEdge,
@@ -38,6 +39,7 @@ import {
   CheckpointReplayPreviewResultSchema,
   CheckpointReplayResumeApprovalRecordSchema,
   CheckpointReplayResumeExecutionGateSchema,
+  CheckpointResumeAdapterSpikeSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
   GraphRuntimeGateSnapshotSchema,
@@ -122,6 +124,11 @@ export interface GetCheckpointReplayResumeExecutionGateInput {
   approvalId?: string | null
 }
 
+export interface GetCheckpointResumeAdapterSpikeInput {
+  projectId: string
+  approvalId?: string | null
+}
+
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
     orderBy: [desc(schema.projects.updatedAt)],
@@ -196,6 +203,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointReplayResumeApprovalBlocked: graphs.filter((graph) => graph.checkpointReplayResumeApprovalStatus === 'blocked').length,
       checkpointReplayResumeExecutionGateReady: graphs.filter((graph) => graph.checkpointReplayResumeExecutionGateStatus === 'ready').length,
       checkpointReplayResumeExecutionGateBlocked: graphs.filter((graph) => graph.checkpointReplayResumeExecutionGateStatus === 'blocked').length,
+      checkpointResumeAdapterSpikeReady: graphs.filter((graph) => graph.checkpointResumeAdapterSpikeStatus === 'ready').length,
+      checkpointResumeAdapterSpikeBlocked: graphs.filter((graph) => graph.checkpointResumeAdapterSpikeStatus === 'blocked').length,
     },
     graphs,
   })
@@ -634,6 +643,17 @@ export async function getCheckpointReplayResumeExecutionGate(
   return buildReplayResumeExecutionGate(projectId, selected)
 }
 
+export async function getCheckpointResumeAdapterSpike(
+  input: GetCheckpointResumeAdapterSpikeInput,
+): Promise<CheckpointResumeAdapterSpike> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const gate = await getCheckpointReplayResumeExecutionGate({ projectId, approvalId: input.approvalId })
+  return buildCheckpointResumeAdapterSpike(projectId, gate)
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -704,6 +724,7 @@ function projectToGraph(input: {
   })
   const replayResumeApproval = latestReplayResumeApprovalForDryRun(input.approvals, replayDryRun.id)
   const replayResumeExecutionGate = buildReplayResumeExecutionGate(input.project.id, replayResumeApproval)
+  const checkpointResumeAdapterSpike = buildCheckpointResumeAdapterSpike(input.project.id, replayResumeExecutionGate)
 
   return {
     id: `graph_${input.project.id}`,
@@ -742,6 +763,8 @@ function projectToGraph(input: {
     checkpointReplayResumeApprovalId: replayResumeApproval?.approvalId ?? null,
     checkpointReplayResumeExecutionGateStatus: replayResumeExecutionGate.status,
     checkpointReplayResumeExecutionApprovalId: replayResumeExecutionGate.resumeApprovalId,
+    checkpointResumeAdapterSpikeStatus: checkpointResumeAdapterSpike.status,
+    checkpointResumeAdapterSpikeIssueCount: checkpointResumeAdapterSpike.issueCount,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -992,6 +1015,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointReplayResumeApprovalBlocked: 0,
       checkpointReplayResumeExecutionGateReady: 0,
       checkpointReplayResumeExecutionGateBlocked: 0,
+      checkpointResumeAdapterSpikeReady: 0,
+      checkpointResumeAdapterSpikeBlocked: 0,
     },
     graphs: [],
   }
@@ -1505,6 +1530,64 @@ function buildReplayResumeExecutionGate(
           { kind: 'approval', id: resumeApproval.candidateApprovalId, label: 'Replay approval' },
         ]
       : [],
+    generatedAt: Date.now(),
+  })
+}
+
+function buildCheckpointResumeAdapterSpike(
+  projectId: string,
+  gate: CheckpointReplayResumeExecutionGate,
+): CheckpointResumeAdapterSpike {
+  const blockedReasons: string[] = []
+  if (gate.status !== 'ready') {
+    blockedReasons.push(gate.status === 'none'
+      ? 'Checkpoint resume adapter spike requires an APPROVED replay resume execution gate.'
+      : gate.blockedReasons[0] ?? 'Replay resume execution gate is blocked.')
+  }
+  if (!gate.resumeApprovalId) {
+    blockedReasons.push('Resume approval id is required before adapter implementation.')
+  }
+  if (!gate.checkpointId) {
+    blockedReasons.push('Checkpoint id is required before adapter implementation.')
+  }
+
+  const status = blockedReasons.length === 0 ? 'ready' : 'blocked'
+  return CheckpointResumeAdapterSpikeSchema.parse({
+    id: `cras_${gate.resumeApprovalId ?? projectId}`,
+    projectId,
+    status,
+    issueCount: blockedReasons.length,
+    blockedReasons,
+    resumeExecutionGateId: gate.id,
+    resumeApprovalId: gate.resumeApprovalId,
+    expectedApprovalVersion: gate.expectedApprovalVersion,
+    checkpointId: gate.checkpointId,
+    targetAction: 'checkpoint_resume',
+    schemaDecision: {
+      targetTable: 'project_recovery_decisions',
+      requiredAction: 'checkpoint_resume',
+      migrationRequired: true,
+      reason: 'Current recovery decision actions do not include checkpoint_resume; real mutation needs an explicit action and reducer contract.',
+    },
+    versionGuard: {
+      approvalExpectedVersion: gate.expectedApprovalVersion,
+      singleProject: true,
+      singleCheckpoint: true,
+      staleVersionBehavior: 'reject',
+    },
+    auditPlan: [
+      'Record resume approval id, expected approval version, checkpoint id, actor, and reason.',
+      'Mark approval EXECUTED only in the future mutating adapter after the checkpoint resume decision is durably recorded.',
+      'Keep an append-only event or decision trail that links back to replay dry-run and resume execution gate evidence.',
+    ],
+    rollbackPlan: [
+      'Keep the pre-resume checkpoint id before any future mutation.',
+      'Reject stale approval versions and repeated execution attempts.',
+      'If future adapter fails verification, block further resume attempts and require a fresh dry-run plus approval.',
+    ],
+    forbiddenRuntimeActions: gate.forbiddenRuntimeActions,
+    executionPolicy: 'adapter_spike_only_no_mutation',
+    evidence: gate.evidence,
     generatedAt: Date.now(),
   })
 }

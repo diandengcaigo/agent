@@ -506,6 +506,8 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   checkpointReplayResumeApprovalId: z.string().min(1).nullable().default(null),
   checkpointReplayResumeExecutionGateStatus: z.enum(['none', 'ready', 'blocked']).default('blocked'),
   checkpointReplayResumeExecutionApprovalId: z.string().min(1).nullable().default(null),
+  checkpointResumeAdapterSpikeStatus: z.enum(['ready', 'blocked']).default('blocked'),
+  checkpointResumeAdapterSpikeIssueCount: z.number().int().min(0).default(0),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -537,6 +539,8 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     checkpointReplayResumeApprovalBlocked: z.number().int().min(0),
     checkpointReplayResumeExecutionGateReady: z.number().int().min(0),
     checkpointReplayResumeExecutionGateBlocked: z.number().int().min(0),
+    checkpointResumeAdapterSpikeReady: z.number().int().min(0),
+    checkpointResumeAdapterSpikeBlocked: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -717,6 +721,37 @@ export const CheckpointReplayResumeExecutionGateSchema = z.object({
   allowedRuntimeActions: z.array(z.enum(['operator_review_resume_gate'])).default(['operator_review_resume_gate']),
   forbiddenRuntimeActions: z.array(z.string().min(1)).default([]),
   executionPolicy: z.literal('approved_resume_gate_no_runner_execution'),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  generatedAt: z.number().int(),
+})
+
+export const CheckpointResumeAdapterSpikeSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  status: z.enum(['ready', 'blocked']),
+  issueCount: z.number().int().min(0),
+  blockedReasons: z.array(z.string().min(1)).default([]),
+  resumeExecutionGateId: z.string().min(1),
+  resumeApprovalId: z.string().min(1).nullable(),
+  expectedApprovalVersion: z.number().int().positive().nullable(),
+  checkpointId: z.string().min(1).nullable(),
+  targetAction: z.literal('checkpoint_resume'),
+  schemaDecision: z.object({
+    targetTable: z.literal('project_recovery_decisions'),
+    requiredAction: z.literal('checkpoint_resume'),
+    migrationRequired: z.boolean(),
+    reason: z.string().min(1),
+  }),
+  versionGuard: z.object({
+    approvalExpectedVersion: z.number().int().positive().nullable(),
+    singleProject: z.boolean(),
+    singleCheckpoint: z.boolean(),
+    staleVersionBehavior: z.literal('reject'),
+  }),
+  auditPlan: z.array(z.string().min(1)).min(1),
+  rollbackPlan: z.array(z.string().min(1)).min(1),
+  forbiddenRuntimeActions: z.array(z.string().min(1)).default([]),
+  executionPolicy: z.literal('adapter_spike_only_no_mutation'),
   evidence: z.array(EvidenceRefSchema).default([]),
   generatedAt: z.number().int(),
 })
@@ -1249,5 +1284,6 @@ export type CheckpointReplayExecutionCandidate = z.infer<typeof CheckpointReplay
 export type CheckpointReplayDryRun = z.infer<typeof CheckpointReplayDryRunSchema>
 export type CheckpointReplayResumeApprovalRecord = z.infer<typeof CheckpointReplayResumeApprovalRecordSchema>
 export type CheckpointReplayResumeExecutionGate = z.infer<typeof CheckpointReplayResumeExecutionGateSchema>
+export type CheckpointResumeAdapterSpike = z.infer<typeof CheckpointResumeAdapterSpikeSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>
