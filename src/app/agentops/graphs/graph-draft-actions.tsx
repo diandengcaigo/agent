@@ -137,3 +137,50 @@ export function RequestCheckpointReplayApprovalButton({
     </div>
   )
 }
+
+export function RequestCheckpointReplayResumeApprovalButton({
+  projectId,
+  approvalId,
+  disabled,
+}: {
+  projectId: string
+  approvalId: string | null
+  disabled?: boolean
+}) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function requestApproval() {
+    setBusy(true)
+    setError(null)
+    try {
+      const response = await fetch('/api/agentops/graphs/replay/resume-approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId,
+          approvalId,
+          requestedBy: 'operator',
+          reason: 'Manual Replay Resume Approval Gate request.',
+        }),
+      })
+      const payload = await response.json().catch(() => ({})) as { error?: string }
+      if (!response.ok) throw new Error(payload.error ?? response.statusText)
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="grid gap-1">
+      <Button type="button" size="sm" variant="outline" disabled={busy || disabled} onClick={() => void requestApproval()}>
+        {busy ? 'Requesting...' : 'Request resume approval'}
+      </Button>
+      {error ? <div className="text-[11px] text-destructive">{error}</div> : null}
+    </div>
+  )
+}

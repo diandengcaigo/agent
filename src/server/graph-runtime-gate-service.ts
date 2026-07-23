@@ -21,6 +21,7 @@ import type {
   CheckpointReplayDryRun,
   CheckpointReplayExecutionCandidate,
   CheckpointReplayPreviewResult,
+  CheckpointReplayResumeApprovalRecord,
   GraphDraftRecord,
   GraphDraftReviewRecord,
   GraphRunEdge,
@@ -34,6 +35,7 @@ import {
   CheckpointReplayDryRunSchema,
   CheckpointReplayExecutionCandidateSchema,
   CheckpointReplayPreviewResultSchema,
+  CheckpointReplayResumeApprovalRecordSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
   GraphRuntimeGateSnapshotSchema,
@@ -45,6 +47,7 @@ const GRAPH_DRAFT_SAVED_EVENT = 'graph.draft.saved'
 const GRAPH_DRAFT_REVIEW_REQUESTED_EVENT = 'graph.draft.review_requested'
 const GRAPH_DRAFT_REVIEW_KIND = 'graph_draft_review'
 const CHECKPOINT_REPLAY_APPROVAL_KIND = 'checkpoint_replay_approval'
+const CHECKPOINT_REPLAY_RESUME_APPROVAL_KIND = 'checkpoint_replay_resume_approval'
 
 export class GraphRuntimeGateServiceError extends Error {
   constructor(
@@ -55,6 +58,7 @@ export class GraphRuntimeGateServiceError extends Error {
       | 'GRAPH_RUNTIME_SAVED_DRAFT_NOT_FOUND'
       | 'GRAPH_RUNTIME_REVIEW_NOT_APPROVED'
       | 'GRAPH_RUNTIME_REPLAY_PREVIEW_BLOCKED'
+      | 'GRAPH_RUNTIME_REPLAY_DRY_RUN_BLOCKED'
       | 'GRAPH_RUNTIME_INVALID_INPUT',
   ) {
     super(message)
@@ -102,6 +106,13 @@ export interface GetCheckpointReplayExecutionCandidateInput {
 export interface PreviewCheckpointReplayDryRunInput {
   projectId: string
   approvalId?: string | null
+}
+
+export interface RequestCheckpointReplayResumeApprovalInput {
+  projectId: string
+  requestedBy: string
+  approvalId?: string | null
+  reason?: string | null
 }
 
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
@@ -173,6 +184,9 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointReplayExecutionCandidateBlocked: graphs.filter((graph) => graph.checkpointReplayExecutionCandidateStatus === 'blocked').length,
       checkpointReplayDryRunReady: graphs.filter((graph) => graph.checkpointReplayDryRunStatus === 'ready').length,
       checkpointReplayDryRunBlocked: graphs.filter((graph) => graph.checkpointReplayDryRunStatus === 'blocked').length,
+      checkpointReplayResumeApprovalRequested: graphs.filter((graph) => graph.checkpointReplayResumeApprovalStatus === 'requested').length,
+      checkpointReplayResumeApprovalApproved: graphs.filter((graph) => graph.checkpointReplayResumeApprovalStatus === 'approved').length,
+      checkpointReplayResumeApprovalBlocked: graphs.filter((graph) => graph.checkpointReplayResumeApprovalStatus === 'blocked').length,
     },
     graphs,
   })
@@ -533,6 +547,69 @@ export async function previewCheckpointReplayDryRun(
   return buildReplayDryRun({ projectId, candidate, checkpoint, currentSnapshot })
 }
 
+export async function requestCheckpointReplayResumeApproval(
+  input: RequestCheckpointReplayResumeApprovalInput,
+): Promise<{ approval: CheckpointReplayResumeApprovalRecord; created: boolean }> {
+  const projectId = input.projectId.trim()
+  const requestedBy = input.requestedBy.trim()
+  if (!projectId || !requestedBy) {
+    throw new GraphRuntimeGateServiceError('projectId and requestedBy are required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+
+  const dryRun = await previewCheckpointReplayDryRun({ projectId, approvalId: input.approvalId })
+  if (dryRun.status !== 'ready' || !dryRun.approvalId || !dryRun.checkpointId) {
+    throw new GraphRuntimeGateServiceError(
+      'Checkpoint replay resume approval requires a ready replay dry-run.',
+      'GRAPH_RUNTIME_REPLAY_DRY_RUN_BLOCKED',
+    )
+  }
+
+  const existing = (await listCheckpointReplayResumeApprovalRecords(projectId))
+    .find((record) => record.checkpointReplayDryRunId === dryRun.id)
+  if (existing) return { approval: existing, created: false }
+
+  const reason = input.reason?.trim() || null
+  const approval = await createProjectApproval({
+    projectId,
+    taskId: null,
+    riskLevel: 'high',
+    request: {
+      kind: CHECKPOINT_REPLAY_RESUME_APPROVAL_KIND,
+      checkpointReplayDryRunId: dryRun.id,
+      checkpointReplayCandidateId: dryRun.candidateId,
+      checkpointId: dryRun.checkpointId,
+      candidateApprovalId: dryRun.approvalId,
+      requestedBy,
+      reason,
+      executionPolicy: 'resume_approval_only_no_execution',
+      forbiddenRuntimeActions: [
+        'checkpoint_restore',
+        'checkpoint_resume',
+        'langgraph_adapter',
+        'agentrunner_dispatch',
+        'node_retry',
+        'lease_release',
+        'queue_mutation',
+        'task_mutation',
+        'recovery_decision_write',
+        'remote_runner_execution',
+      ],
+    },
+  })
+
+  return { approval: approvalToReplayResumeApprovalRecord(approval)!, created: true }
+}
+
+export async function listCheckpointReplayResumeApprovalRecords(projectId: string): Promise<CheckpointReplayResumeApprovalRecord[]> {
+  const approvals = await db.query.projectApprovals.findMany({
+    where: eq(schema.projectApprovals.projectId, projectId),
+    orderBy: [asc(schema.projectApprovals.createdAt)],
+  })
+  return approvals
+    .map(approvalToReplayResumeApprovalRecord)
+    .filter((record): record is CheckpointReplayResumeApprovalRecord => record !== null)
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -601,6 +678,7 @@ function projectToGraph(input: {
     checkpoint: input.checkpoints.find((checkpoint) => checkpoint.id === replayExecutionCandidate.checkpointId) ?? null,
     currentSnapshot: null,
   })
+  const replayResumeApproval = latestReplayResumeApprovalForDryRun(input.approvals, replayDryRun.id)
 
   return {
     id: `graph_${input.project.id}`,
@@ -635,6 +713,8 @@ function projectToGraph(input: {
     checkpointReplayDryRunStatus: replayDryRun.status,
     checkpointReplayDryRunIssueCount: replayDryRun.issueCount,
     checkpointReplayDryRunApprovalId: replayDryRun.approvalId,
+    checkpointReplayResumeApprovalStatus: replayResumeApprovalStatus(replayDryRun, replayResumeApproval),
+    checkpointReplayResumeApprovalId: replayResumeApproval?.approvalId ?? null,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -880,6 +960,9 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointReplayExecutionCandidateBlocked: 0,
       checkpointReplayDryRunReady: 0,
       checkpointReplayDryRunBlocked: 0,
+      checkpointReplayResumeApprovalRequested: 0,
+      checkpointReplayResumeApprovalApproved: 0,
+      checkpointReplayResumeApprovalBlocked: 0,
     },
     graphs: [],
   }
@@ -1303,6 +1386,46 @@ function buildReplayDryRun(input: {
     executionPolicy: 'dry_run_only_no_execution',
     generatedAt: Date.now(),
   })
+}
+
+function latestReplayResumeApprovalForDryRun(
+  approvals: ProjectApprovalRow[],
+  checkpointReplayDryRunId: string,
+): CheckpointReplayResumeApprovalRecord | null {
+  const records = approvals
+    .map(approvalToReplayResumeApprovalRecord)
+    .filter((record): record is CheckpointReplayResumeApprovalRecord => record !== null)
+    .filter((record) => record.checkpointReplayDryRunId === checkpointReplayDryRunId)
+    .sort((a, b) => a.requestedAt - b.requestedAt)
+  return records.at(-1) ?? null
+}
+
+function replayResumeApprovalStatus(
+  dryRun: CheckpointReplayDryRun,
+  resumeApproval: CheckpointReplayResumeApprovalRecord | null,
+): GraphRunProjection['checkpointReplayResumeApprovalStatus'] {
+  if (resumeApproval?.approvalStatus === 'APPROVED') return 'approved'
+  if (resumeApproval?.approvalStatus === 'REQUESTED') return 'requested'
+  return dryRun.status === 'ready' ? 'none' : 'blocked'
+}
+
+function approvalToReplayResumeApprovalRecord(approval: ProjectApprovalRow): CheckpointReplayResumeApprovalRecord | null {
+  if (approval.request.kind !== CHECKPOINT_REPLAY_RESUME_APPROVAL_KIND) return null
+  const parsed = CheckpointReplayResumeApprovalRecordSchema.safeParse({
+    id: `cpra_resume_${approval.id}`,
+    projectId: approval.projectId,
+    approvalId: approval.id,
+    approvalStatus: approval.status,
+    approvalVersion: approval.version,
+    checkpointReplayDryRunId: approval.request.checkpointReplayDryRunId,
+    checkpointReplayCandidateId: approval.request.checkpointReplayCandidateId,
+    candidateApprovalId: approval.request.candidateApprovalId,
+    checkpointId: approval.request.checkpointId,
+    requestedBy: approval.request.requestedBy ?? approval.resolvedBy ?? 'unknown',
+    reason: approval.request.reason ?? null,
+    requestedAt: approval.createdAt,
+  })
+  return parsed.success ? parsed.data : null
 }
 
 function nodeId(projectId: string, name: string): string {

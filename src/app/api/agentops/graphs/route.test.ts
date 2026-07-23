@@ -44,6 +44,9 @@ describe('/api/agentops/graphs', () => {
         checkpointReplayExecutionCandidateBlocked: 0,
         checkpointReplayDryRunReady: 0,
         checkpointReplayDryRunBlocked: 1,
+        checkpointReplayResumeApprovalRequested: 0,
+        checkpointReplayResumeApprovalApproved: 0,
+        checkpointReplayResumeApprovalBlocked: 1,
       },
       graphs: [
         {
@@ -77,6 +80,8 @@ describe('/api/agentops/graphs', () => {
           checkpointReplayDryRunStatus: 'blocked',
           checkpointReplayDryRunIssueCount: 2,
           checkpointReplayDryRunApprovalId: null,
+          checkpointReplayResumeApprovalStatus: 'blocked',
+          checkpointReplayResumeApprovalId: null,
           nodes: [
             node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic'),
             node('graph:prj_1:task:ptsk_1', 'Task', 'executor', 'running', 'task', 'ptsk_1'),
@@ -147,6 +152,8 @@ describe('/api/agentops/graphs', () => {
         checkpointReplayDryRunStatus: 'blocked',
         checkpointReplayDryRunIssueCount: 2,
         checkpointReplayDryRunApprovalId: null,
+        checkpointReplayResumeApprovalStatus: 'blocked',
+        checkpointReplayResumeApprovalId: null,
         nodes: [node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic')],
         edges: [],
         nextAction: 'Review draft.',

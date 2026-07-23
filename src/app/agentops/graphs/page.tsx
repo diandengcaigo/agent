@@ -7,6 +7,7 @@ import { getGraphRuntimeGateSnapshot } from '@/server/graph-runtime-gate-service
 
 import {
   RequestCheckpointReplayApprovalButton,
+  RequestCheckpointReplayResumeApprovalButton,
   RequestGraphDraftReviewButton,
   SaveGraphDraftButton,
 } from './graph-draft-actions'
@@ -55,7 +56,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(16,minmax(0,1fr))]">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(19,minmax(0,1fr))]">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -72,6 +73,9 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Exec blocked" value={snapshot.summary.checkpointReplayExecutionCandidateBlocked} />
               <Metric label="Dry-run ready" value={snapshot.summary.checkpointReplayDryRunReady} />
               <Metric label="Dry-run blocked" value={snapshot.summary.checkpointReplayDryRunBlocked} />
+              <Metric label="Resume requested" value={snapshot.summary.checkpointReplayResumeApprovalRequested} />
+              <Metric label="Resume approved" value={snapshot.summary.checkpointReplayResumeApprovalApproved} />
+              <Metric label="Resume blocked" value={snapshot.summary.checkpointReplayResumeApprovalBlocked} />
             </div>
           </CardHeader>
         </Card>
@@ -118,6 +122,9 @@ export default async function AgentOpsGraphsPage() {
                     <Badge variant={graph.checkpointReplayDryRunStatus === 'ready' ? 'secondary' : 'outline'}>
                       dry-run {graph.checkpointReplayDryRunStatus}
                     </Badge>
+                    <Badge variant={graph.checkpointReplayResumeApprovalStatus === 'approved' ? 'secondary' : graph.checkpointReplayResumeApprovalStatus === 'blocked' ? 'outline' : 'default'}>
+                      resume approval {graph.checkpointReplayResumeApprovalStatus}
+                    </Badge>
                   </div>
                 </div>
                 <div className="grid gap-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm lg:grid-cols-[1fr_260px] lg:items-start">
@@ -157,6 +164,10 @@ export default async function AgentOpsGraphsPage() {
                       {graph.checkpointReplayDryRunIssueCount > 0 ? ` / ${graph.checkpointReplayDryRunIssueCount} issues` : ''}
                       {graph.checkpointReplayDryRunApprovalId ? ` / ${graph.checkpointReplayDryRunApprovalId}` : ''}
                     </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Replay resume approval: {graph.checkpointReplayResumeApprovalStatus}
+                      {graph.checkpointReplayResumeApprovalId ? ` / ${graph.checkpointReplayResumeApprovalId}` : ''}
+                    </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>
                     ) : null}
@@ -168,6 +179,11 @@ export default async function AgentOpsGraphsPage() {
                       projectId={graph.projectId}
                       checkpointId={graph.checkpointReplayPreviewCheckpointId}
                       disabled={graph.checkpointReplayPreviewStatus !== 'ready' || graph.checkpointReplayApprovalStatus === 'requested' || graph.checkpointReplayApprovalStatus === 'approved'}
+                    />
+                    <RequestCheckpointReplayResumeApprovalButton
+                      projectId={graph.projectId}
+                      approvalId={graph.checkpointReplayDryRunApprovalId}
+                      disabled={graph.checkpointReplayDryRunStatus !== 'ready' || graph.checkpointReplayResumeApprovalStatus === 'requested' || graph.checkpointReplayResumeApprovalStatus === 'approved'}
                     />
                   </div>
                 </div>

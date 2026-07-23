@@ -1,0 +1,7 @@
+- [x] 1. Add replay resume approval schemas to the roadmap domain contracts.
+- [x] 2. Add service logic that creates or reuses `checkpoint_replay_resume_approval` only when dry-run is ready.
+- [x] 3. Add the POST API route and focused route tests.
+- [x] 4. Project resume approval state into the graph snapshot and page.
+- [x] 5. Add service tests proving blocked dry-runs do not write approvals and ready dry-runs only write approval evidence.
+- [x] 6. Update the HTML roadmap with the completed gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.
