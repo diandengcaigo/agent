@@ -22,6 +22,7 @@ import type {
   CheckpointReplayExecutionCandidate,
   CheckpointReplayPreviewResult,
   CheckpointReplayResumeApprovalRecord,
+  CheckpointReplayResumeExecutionGate,
   GraphDraftRecord,
   GraphDraftReviewRecord,
   GraphRunEdge,
@@ -36,6 +37,7 @@ import {
   CheckpointReplayExecutionCandidateSchema,
   CheckpointReplayPreviewResultSchema,
   CheckpointReplayResumeApprovalRecordSchema,
+  CheckpointReplayResumeExecutionGateSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
   GraphRuntimeGateSnapshotSchema,
@@ -115,6 +117,11 @@ export interface RequestCheckpointReplayResumeApprovalInput {
   reason?: string | null
 }
 
+export interface GetCheckpointReplayResumeExecutionGateInput {
+  projectId: string
+  approvalId?: string | null
+}
+
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
     orderBy: [desc(schema.projects.updatedAt)],
@@ -187,6 +194,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointReplayResumeApprovalRequested: graphs.filter((graph) => graph.checkpointReplayResumeApprovalStatus === 'requested').length,
       checkpointReplayResumeApprovalApproved: graphs.filter((graph) => graph.checkpointReplayResumeApprovalStatus === 'approved').length,
       checkpointReplayResumeApprovalBlocked: graphs.filter((graph) => graph.checkpointReplayResumeApprovalStatus === 'blocked').length,
+      checkpointReplayResumeExecutionGateReady: graphs.filter((graph) => graph.checkpointReplayResumeExecutionGateStatus === 'ready').length,
+      checkpointReplayResumeExecutionGateBlocked: graphs.filter((graph) => graph.checkpointReplayResumeExecutionGateStatus === 'blocked').length,
     },
     graphs,
   })
@@ -610,6 +619,21 @@ export async function listCheckpointReplayResumeApprovalRecords(projectId: strin
     .filter((record): record is CheckpointReplayResumeApprovalRecord => record !== null)
 }
 
+export async function getCheckpointReplayResumeExecutionGate(
+  input: GetCheckpointReplayResumeExecutionGateInput,
+): Promise<CheckpointReplayResumeExecutionGate> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const records = await listCheckpointReplayResumeApprovalRecords(projectId)
+  const requestedApprovalId = input.approvalId?.trim() || null
+  const selected = requestedApprovalId
+    ? records.find((record) => record.approvalId === requestedApprovalId) ?? null
+    : [...records].reverse().find((record) => record.approvalStatus === 'APPROVED') ?? records.at(-1) ?? null
+  return buildReplayResumeExecutionGate(projectId, selected)
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -679,6 +703,7 @@ function projectToGraph(input: {
     currentSnapshot: null,
   })
   const replayResumeApproval = latestReplayResumeApprovalForDryRun(input.approvals, replayDryRun.id)
+  const replayResumeExecutionGate = buildReplayResumeExecutionGate(input.project.id, replayResumeApproval)
 
   return {
     id: `graph_${input.project.id}`,
@@ -715,6 +740,8 @@ function projectToGraph(input: {
     checkpointReplayDryRunApprovalId: replayDryRun.approvalId,
     checkpointReplayResumeApprovalStatus: replayResumeApprovalStatus(replayDryRun, replayResumeApproval),
     checkpointReplayResumeApprovalId: replayResumeApproval?.approvalId ?? null,
+    checkpointReplayResumeExecutionGateStatus: replayResumeExecutionGate.status,
+    checkpointReplayResumeExecutionApprovalId: replayResumeExecutionGate.resumeApprovalId,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -963,6 +990,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointReplayResumeApprovalRequested: 0,
       checkpointReplayResumeApprovalApproved: 0,
       checkpointReplayResumeApprovalBlocked: 0,
+      checkpointReplayResumeExecutionGateReady: 0,
+      checkpointReplayResumeExecutionGateBlocked: 0,
     },
     graphs: [],
   }
@@ -1426,6 +1455,58 @@ function approvalToReplayResumeApprovalRecord(approval: ProjectApprovalRow): Che
     requestedAt: approval.createdAt,
   })
   return parsed.success ? parsed.data : null
+}
+
+function buildReplayResumeExecutionGate(
+  projectId: string,
+  resumeApproval: CheckpointReplayResumeApprovalRecord | null,
+): CheckpointReplayResumeExecutionGate {
+  const blockedReasons: string[] = []
+  if (resumeApproval && resumeApproval.approvalStatus !== 'APPROVED') {
+    blockedReasons.push(`Replay resume approval is ${resumeApproval.approvalStatus}, not APPROVED.`)
+  }
+  const status = resumeApproval
+    ? blockedReasons.length === 0 ? 'ready' : 'blocked'
+    : 'none'
+
+  return CheckpointReplayResumeExecutionGateSchema.parse({
+    id: `cprx_${resumeApproval?.approvalId ?? projectId}`,
+    projectId,
+    status,
+    canEnterExecutionGate: status === 'ready',
+    blockedReasons,
+    resumeApprovalId: resumeApproval?.approvalId ?? null,
+    resumeApprovalStatus: resumeApproval?.approvalStatus ?? null,
+    expectedApprovalVersion: resumeApproval?.approvalVersion ?? null,
+    checkpointReplayDryRunId: resumeApproval?.checkpointReplayDryRunId ?? null,
+    checkpointReplayCandidateId: resumeApproval?.checkpointReplayCandidateId ?? null,
+    candidateApprovalId: resumeApproval?.candidateApprovalId ?? null,
+    checkpointId: resumeApproval?.checkpointId ?? null,
+    targetAction: 'checkpoint_resume',
+    targetEndpoint: null,
+    allowedRuntimeActions: ['operator_review_resume_gate'],
+    forbiddenRuntimeActions: [
+      'checkpoint_restore',
+      'checkpoint_resume',
+      'langgraph_adapter',
+      'agentrunner_dispatch',
+      'node_retry',
+      'lease_release',
+      'queue_mutation',
+      'task_mutation',
+      'recovery_decision_write',
+      'remote_runner_execution',
+    ],
+    executionPolicy: 'approved_resume_gate_no_runner_execution',
+    evidence: resumeApproval
+      ? [
+          { kind: 'approval', id: resumeApproval.approvalId, label: resumeApproval.approvalStatus },
+          { kind: 'checkpoint', id: resumeApproval.checkpointId, label: 'Resume checkpoint' },
+          { kind: 'approval', id: resumeApproval.candidateApprovalId, label: 'Replay approval' },
+        ]
+      : [],
+    generatedAt: Date.now(),
+  })
 }
 
 function nodeId(projectId: string, name: string): string {

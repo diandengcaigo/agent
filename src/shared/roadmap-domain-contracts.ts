@@ -504,6 +504,8 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   checkpointReplayDryRunApprovalId: z.string().min(1).nullable().default(null),
   checkpointReplayResumeApprovalStatus: z.enum(['none', 'requested', 'approved', 'blocked']).default('blocked'),
   checkpointReplayResumeApprovalId: z.string().min(1).nullable().default(null),
+  checkpointReplayResumeExecutionGateStatus: z.enum(['none', 'ready', 'blocked']).default('blocked'),
+  checkpointReplayResumeExecutionApprovalId: z.string().min(1).nullable().default(null),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -533,6 +535,8 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     checkpointReplayResumeApprovalRequested: z.number().int().min(0),
     checkpointReplayResumeApprovalApproved: z.number().int().min(0),
     checkpointReplayResumeApprovalBlocked: z.number().int().min(0),
+    checkpointReplayResumeExecutionGateReady: z.number().int().min(0),
+    checkpointReplayResumeExecutionGateBlocked: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -693,6 +697,28 @@ export const CheckpointReplayResumeApprovalRecordSchema = z.object({
   requestedBy: z.string().min(1),
   reason: z.string().min(1).nullable(),
   requestedAt: z.number().int(),
+})
+
+export const CheckpointReplayResumeExecutionGateSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  status: z.enum(['none', 'ready', 'blocked']),
+  canEnterExecutionGate: z.boolean(),
+  blockedReasons: z.array(z.string().min(1)).default([]),
+  resumeApprovalId: z.string().min(1).nullable(),
+  resumeApprovalStatus: z.enum(['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED']).nullable(),
+  expectedApprovalVersion: z.number().int().positive().nullable(),
+  checkpointReplayDryRunId: z.string().min(1).nullable(),
+  checkpointReplayCandidateId: z.string().min(1).nullable(),
+  candidateApprovalId: z.string().min(1).nullable(),
+  checkpointId: z.string().min(1).nullable(),
+  targetAction: z.literal('checkpoint_resume'),
+  targetEndpoint: z.string().min(1).nullable(),
+  allowedRuntimeActions: z.array(z.enum(['operator_review_resume_gate'])).default(['operator_review_resume_gate']),
+  forbiddenRuntimeActions: z.array(z.string().min(1)).default([]),
+  executionPolicy: z.literal('approved_resume_gate_no_runner_execution'),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  generatedAt: z.number().int(),
 })
 
 export const CheckpointContractSchema = z.object({
@@ -1222,5 +1248,6 @@ export type CheckpointReplayApprovalRecord = z.infer<typeof CheckpointReplayAppr
 export type CheckpointReplayExecutionCandidate = z.infer<typeof CheckpointReplayExecutionCandidateSchema>
 export type CheckpointReplayDryRun = z.infer<typeof CheckpointReplayDryRunSchema>
 export type CheckpointReplayResumeApprovalRecord = z.infer<typeof CheckpointReplayResumeApprovalRecordSchema>
+export type CheckpointReplayResumeExecutionGate = z.infer<typeof CheckpointReplayResumeExecutionGateSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

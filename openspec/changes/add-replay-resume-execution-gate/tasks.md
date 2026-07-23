@@ -1,0 +1,7 @@
+- [x] 1. Add replay resume execution gate schemas to the roadmap domain contracts.
+- [x] 2. Add service logic that derives the execution gate from approved resume approvals without writing runtime state.
+- [x] 3. Add the GET API route and focused route tests.
+- [x] 4. Project resume execution gate state into the graph snapshot and page.
+- [x] 5. Add service tests for approved, requested, and missing resume approval cases.
+- [x] 6. Update the HTML roadmap with the completed gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.

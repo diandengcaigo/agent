@@ -56,7 +56,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(19,minmax(0,1fr))]">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(21,minmax(0,1fr))]">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -76,6 +76,8 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Resume requested" value={snapshot.summary.checkpointReplayResumeApprovalRequested} />
               <Metric label="Resume approved" value={snapshot.summary.checkpointReplayResumeApprovalApproved} />
               <Metric label="Resume blocked" value={snapshot.summary.checkpointReplayResumeApprovalBlocked} />
+              <Metric label="Resume gate" value={snapshot.summary.checkpointReplayResumeExecutionGateReady} />
+              <Metric label="Gate blocked" value={snapshot.summary.checkpointReplayResumeExecutionGateBlocked} />
             </div>
           </CardHeader>
         </Card>
@@ -125,6 +127,9 @@ export default async function AgentOpsGraphsPage() {
                     <Badge variant={graph.checkpointReplayResumeApprovalStatus === 'approved' ? 'secondary' : graph.checkpointReplayResumeApprovalStatus === 'blocked' ? 'outline' : 'default'}>
                       resume approval {graph.checkpointReplayResumeApprovalStatus}
                     </Badge>
+                    <Badge variant={graph.checkpointReplayResumeExecutionGateStatus === 'ready' ? 'secondary' : 'outline'}>
+                      resume gate {graph.checkpointReplayResumeExecutionGateStatus}
+                    </Badge>
                   </div>
                 </div>
                 <div className="grid gap-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm lg:grid-cols-[1fr_260px] lg:items-start">
@@ -167,6 +172,10 @@ export default async function AgentOpsGraphsPage() {
                     <div className="mt-2 text-xs text-muted-foreground">
                       Replay resume approval: {graph.checkpointReplayResumeApprovalStatus}
                       {graph.checkpointReplayResumeApprovalId ? ` / ${graph.checkpointReplayResumeApprovalId}` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Replay resume execution gate: {graph.checkpointReplayResumeExecutionGateStatus}
+                      {graph.checkpointReplayResumeExecutionApprovalId ? ` / ${graph.checkpointReplayResumeExecutionApprovalId}` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>

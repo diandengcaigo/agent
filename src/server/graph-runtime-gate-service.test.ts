@@ -24,6 +24,7 @@ vi.mock('@/db/client', () => ({
 import {
   compileApprovedGraphDraft,
   getCheckpointReplayExecutionCandidate,
+  getCheckpointReplayResumeExecutionGate,
   getGraphRuntimeGateSnapshot,
   previewCheckpointReplay,
   previewCheckpointReplayDryRun,
@@ -142,6 +143,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointReplayResumeApprovalRequested: 0,
       checkpointReplayResumeApprovalApproved: 0,
       checkpointReplayResumeApprovalBlocked: 0,
+      checkpointReplayResumeExecutionGateReady: 0,
+      checkpointReplayResumeExecutionGateBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -575,6 +578,110 @@ describe('graph-runtime-gate-service', () => {
       .rejects.toMatchObject({ code: 'GRAPH_RUNTIME_REPLAY_DRY_RUN_BLOCKED' })
 
     expect(countRows('project_approvals')).toBe(beforeApprovals)
+  })
+
+  it('opens replay resume execution gate only after resume approval is approved', async () => {
+    const project = await createProject({ name: 'Replay resume execution gate', goal: 'Gate real resume before execution' })
+    await createProjectTask({ projectId: project.id, title: 'Replay resume execution task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Graph draft approved for resume execution gate.',
+    })
+    const checkpoint = await createProjectCheckpoint({
+      projectId: project.id,
+      label: 'Replay resume execution checkpoint',
+      summary: 'Checkpoint for resume execution gate.',
+      createdBy: 'operator',
+    })
+    const replayApproval = await requestCheckpointReplayApproval({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(replayApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Replay approval approved for resume execution gate.',
+    })
+    const dryRun = await previewCheckpointReplayDryRun({ projectId: project.id })
+    const resumeApproval = await requestCheckpointReplayResumeApproval({
+      projectId: project.id,
+      requestedBy: 'operator',
+      reason: 'Authorize execution gate review.',
+    })
+    const requestedGate = await getCheckpointReplayResumeExecutionGate({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+    await resolveProjectApproval(resumeApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Resume approval approved for execution gate.',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const gate = await getCheckpointReplayResumeExecutionGate({ projectId: project.id })
+
+    expect(requestedGate).toMatchObject({
+      status: 'blocked',
+      canEnterExecutionGate: false,
+      blockedReasons: ['Replay resume approval is REQUESTED, not APPROVED.'],
+    })
+    expect(gate).toMatchObject({
+      projectId: project.id,
+      status: 'ready',
+      canEnterExecutionGate: true,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      resumeApprovalStatus: 'APPROVED',
+      expectedApprovalVersion: 2,
+      checkpointReplayDryRunId: dryRun.id,
+      checkpointReplayCandidateId: dryRun.candidateId,
+      candidateApprovalId: replayApproval.approval.approvalId,
+      checkpointId: checkpoint.id,
+      targetAction: 'checkpoint_resume',
+      targetEndpoint: null,
+      executionPolicy: 'approved_resume_gate_no_runner_execution',
+    })
+    expect(gate.allowedRuntimeActions).toEqual(['operator_review_resume_gate'])
+    expect(gate.forbiddenRuntimeActions).toContain('agentrunner_dispatch')
+    expect(gate.forbiddenRuntimeActions).toContain('recovery_decision_write')
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary).toMatchObject({
+      checkpointReplayResumeApprovalApproved: 1,
+      checkpointReplayResumeExecutionGateReady: 1,
+      checkpointReplayResumeExecutionGateBlocked: 0,
+    })
+    expect(snapshot.graphs[0]).toMatchObject({
+      checkpointReplayResumeApprovalStatus: 'approved',
+      checkpointReplayResumeExecutionGateStatus: 'ready',
+      checkpointReplayResumeExecutionApprovalId: resumeApproval.approval.approvalId,
+    })
+  })
+
+  it('returns no replay resume execution gate when resume approval is missing', async () => {
+    const project = await createProject({ name: 'Missing resume execution gate', goal: 'No gate without resume approval' })
+    await createProjectTask({ projectId: project.id, title: 'Missing resume gate task', kind: 'planning' })
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const gate = await getCheckpointReplayResumeExecutionGate({ projectId: project.id })
+
+    expect(gate).toMatchObject({
+      projectId: project.id,
+      status: 'none',
+      canEnterExecutionGate: false,
+      resumeApprovalId: null,
+      targetEndpoint: null,
+      executionPolicy: 'approved_resume_gate_no_runner_execution',
+    })
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
   })
 
   it('previews replay dry-run from ready candidate without writing project records', async () => {
