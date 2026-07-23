@@ -526,6 +526,9 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   checkpointResumeRestoreExecutionPlanStatus: z.enum(['ready', 'blocked']).default('blocked'),
   checkpointResumeRestoreExecutionPlanIssueCount: z.number().int().min(0).default(0),
   checkpointResumeRestoreExecutionPlanIdempotencyKey: z.string().min(1).nullable().default(null),
+  checkpointResumeRestoreMutationDryRunStatus: z.enum(['ready', 'blocked']).default('blocked'),
+  checkpointResumeRestoreMutationDryRunIssueCount: z.number().int().min(0).default(0),
+  checkpointResumeRestoreMutationDryRunIdempotencyKey: z.string().min(1).nullable().default(null),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -574,6 +577,8 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     checkpointResumeRestoreReadinessBlocked: z.number().int().min(0),
     checkpointResumeRestoreExecutionPlanReady: z.number().int().min(0),
     checkpointResumeRestoreExecutionPlanBlocked: z.number().int().min(0),
+    checkpointResumeRestoreMutationDryRunReady: z.number().int().min(0),
+    checkpointResumeRestoreMutationDryRunBlocked: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -1029,6 +1034,53 @@ export const CheckpointResumeRestoreExecutionPlanSchema = z.object({
   humanConfirmationPoints: z.array(z.string().min(1)).min(1),
   forbiddenRuntimeActions: z.array(z.string().min(1)).default([]),
   executionPolicy: z.literal('restore_execution_plan_only_no_mutation'),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  generatedAt: z.number().int(),
+})
+
+export const CheckpointResumeRestoreMutationDryRunSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  status: z.enum(['ready', 'blocked']),
+  issueCount: z.number().int().min(0),
+  blockedReasons: z.array(z.string().min(1)).default([]),
+  restoreExecutionPlanId: z.string().min(1),
+  restoreExecutionPlanStatus: z.enum(['ready', 'blocked']),
+  recoveryDecisionId: z.string().min(1).nullable(),
+  resumeApprovalId: z.string().min(1).nullable(),
+  checkpointId: z.string().min(1).nullable(),
+  idempotencyKey: z.string().min(1).nullable(),
+  duplicateEventId: z.string().min(1).nullable(),
+  cursorDelta: z.number().int().nullable(),
+  validationChecks: z.array(z.object({
+    id: z.enum([
+      'restore-execution-plan-ready',
+      'idempotency-key-available',
+      'duplicate-idempotency-absent',
+      'event-cursor-not-regressed',
+      'rollback-coverage-present',
+      'runner-state-unchanged',
+    ]),
+    status: z.enum(['pass', 'fail']),
+    detail: z.string().min(1),
+    evidenceId: z.string().min(1).nullable(),
+  })),
+  impacts: z.array(z.object({
+    id: z.enum([
+      'checkpoint-snapshot-apply',
+      'project-event-cursor',
+      'project-status-version',
+      'audit-evidence',
+      'rollback-coverage',
+      'runner-state',
+    ]),
+    domain: z.enum(['checkpoint', 'event_cursor', 'project_state', 'audit_event', 'rollback', 'runner_state']),
+    status: z.enum(['simulated', 'blocked', 'unchanged']),
+    detail: z.string().min(1),
+    expectedWrites: z.number().int().min(0),
+  })),
+  forbiddenRuntimeActions: z.array(z.string().min(1)).default([]),
+  executionPolicy: z.literal('restore_mutation_dry_run_only_no_mutation'),
   evidence: z.array(EvidenceRefSchema).default([]),
   generatedAt: z.number().int(),
 })
@@ -1569,5 +1621,6 @@ export type CheckpointResumeMutationResult = z.infer<typeof CheckpointResumeMuta
 export type CheckpointResumePostMutationVerification = z.infer<typeof CheckpointResumePostMutationVerificationSchema>
 export type CheckpointResumeRestoreReadiness = z.infer<typeof CheckpointResumeRestoreReadinessSchema>
 export type CheckpointResumeRestoreExecutionPlan = z.infer<typeof CheckpointResumeRestoreExecutionPlanSchema>
+export type CheckpointResumeRestoreMutationDryRun = z.infer<typeof CheckpointResumeRestoreMutationDryRunSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

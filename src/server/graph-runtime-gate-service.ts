@@ -33,6 +33,7 @@ import type {
   CheckpointResumePostMutationVerification,
   CheckpointResumeRestoreReadiness,
   CheckpointResumeRestoreExecutionPlan,
+  CheckpointResumeRestoreMutationDryRun,
   CheckpointResumeWritePlan,
   GraphDraftRecord,
   GraphDraftReviewRecord,
@@ -56,6 +57,7 @@ import {
   CheckpointResumePostMutationVerificationSchema,
   CheckpointResumeRestoreReadinessSchema,
   CheckpointResumeRestoreExecutionPlanSchema,
+  CheckpointResumeRestoreMutationDryRunSchema,
   CheckpointResumeWritePlanSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
@@ -188,6 +190,11 @@ export interface GetCheckpointResumeRestoreExecutionPlanInput {
   approvalId?: string | null
 }
 
+export interface GetCheckpointResumeRestoreMutationDryRunInput {
+  projectId: string
+  approvalId?: string | null
+}
+
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
     orderBy: [desc(schema.projects.updatedAt)],
@@ -290,6 +297,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointResumeRestoreReadinessBlocked: graphs.filter((graph) => graph.checkpointResumeRestoreReadinessStatus === 'blocked').length,
       checkpointResumeRestoreExecutionPlanReady: graphs.filter((graph) => graph.checkpointResumeRestoreExecutionPlanStatus === 'ready').length,
       checkpointResumeRestoreExecutionPlanBlocked: graphs.filter((graph) => graph.checkpointResumeRestoreExecutionPlanStatus === 'blocked').length,
+      checkpointResumeRestoreMutationDryRunReady: graphs.filter((graph) => graph.checkpointResumeRestoreMutationDryRunStatus === 'ready').length,
+      checkpointResumeRestoreMutationDryRunBlocked: graphs.filter((graph) => graph.checkpointResumeRestoreMutationDryRunStatus === 'blocked').length,
     },
     graphs,
   })
@@ -1143,6 +1152,28 @@ export async function getCheckpointResumeRestoreExecutionPlan(
   return buildCheckpointResumeRestoreExecutionPlan(readiness)
 }
 
+export async function getCheckpointResumeRestoreMutationDryRun(
+  input: GetCheckpointResumeRestoreMutationDryRunInput,
+): Promise<CheckpointResumeRestoreMutationDryRun> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const plan = await getCheckpointResumeRestoreExecutionPlan({
+    projectId,
+    approvalId: input.approvalId?.trim() || null,
+  })
+  const duplicateEvent = plan.idempotencyKey
+    ? await db.query.projectEvents.findFirst({
+        where: and(
+          eq(schema.projectEvents.projectId, projectId),
+          eq(schema.projectEvents.idempotencyKey, `checkpoint.resume.restore:${plan.idempotencyKey}`),
+        ),
+      }).then((row) => row ?? null)
+    : null
+  return buildCheckpointResumeRestoreMutationDryRun({ plan, duplicateEvent })
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -1238,6 +1269,7 @@ function projectToGraph(input: {
     currentEventOrdinal: latestEventOrdinal(input.projectEvents),
   })
   const checkpointResumeRestoreExecutionPlan = checkpointResumeRestoreExecutionPlanProjection(checkpointResumeRestoreReadiness)
+  const checkpointResumeRestoreMutationDryRun = checkpointResumeRestoreMutationDryRunProjection(checkpointResumeRestoreExecutionPlan)
 
   return {
     id: `graph_${input.project.id}`,
@@ -1296,6 +1328,9 @@ function projectToGraph(input: {
     checkpointResumeRestoreExecutionPlanStatus: checkpointResumeRestoreExecutionPlan.status,
     checkpointResumeRestoreExecutionPlanIssueCount: checkpointResumeRestoreExecutionPlan.issueCount,
     checkpointResumeRestoreExecutionPlanIdempotencyKey: checkpointResumeRestoreExecutionPlan.idempotencyKey,
+    checkpointResumeRestoreMutationDryRunStatus: checkpointResumeRestoreMutationDryRun.status,
+    checkpointResumeRestoreMutationDryRunIssueCount: checkpointResumeRestoreMutationDryRun.issueCount,
+    checkpointResumeRestoreMutationDryRunIdempotencyKey: checkpointResumeRestoreMutationDryRun.idempotencyKey,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -1575,6 +1610,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointResumeRestoreReadinessBlocked: 0,
       checkpointResumeRestoreExecutionPlanReady: 0,
       checkpointResumeRestoreExecutionPlanBlocked: 0,
+      checkpointResumeRestoreMutationDryRunReady: 0,
+      checkpointResumeRestoreMutationDryRunBlocked: 0,
     },
     graphs: [],
   }
@@ -2806,6 +2843,154 @@ function buildCheckpointResumeRestoreExecutionPlan(
     evidence: readiness.evidence,
     generatedAt: Date.now(),
   })
+}
+
+function checkpointResumeRestoreMutationDryRunProjection(
+  plan: { status: GraphRunProjection['checkpointResumeRestoreExecutionPlanStatus']; issueCount: number; idempotencyKey: string | null },
+): { status: GraphRunProjection['checkpointResumeRestoreMutationDryRunStatus']; issueCount: number; idempotencyKey: string | null } {
+  return {
+    status: plan.status === 'ready' && plan.issueCount === 0 ? 'ready' : 'blocked',
+    issueCount: plan.status === 'ready' ? 0 : Math.max(1, plan.issueCount),
+    idempotencyKey: plan.status === 'ready' ? plan.idempotencyKey : null,
+  }
+}
+
+function buildCheckpointResumeRestoreMutationDryRun(input: {
+  plan: CheckpointResumeRestoreExecutionPlan
+  duplicateEvent: ProjectEventRow | null
+}): CheckpointResumeRestoreMutationDryRun {
+  const cursorDomain = input.plan.touchedDomains.find((domain) => domain.id === 'project_event_cursor') ?? null
+  const cursorRegression = input.plan.touchedDomains.some((domain) => (
+    domain.id === 'project_event_cursor' && domain.detail.includes('delta -')
+  ))
+  const rollbackCovered = input.plan.rollbackPrerequisites.length > 0 && input.plan.humanConfirmationPoints.length > 0
+  const validationChecks: CheckpointResumeRestoreMutationDryRun['validationChecks'] = [
+    {
+      id: 'restore-execution-plan-ready',
+      status: input.plan.status === 'ready' && input.plan.issueCount === 0 ? 'pass' : 'fail',
+      detail: input.plan.status === 'ready' && input.plan.issueCount === 0
+        ? `Restore execution plan ${input.plan.id} is ready.`
+        : `Restore execution plan ${input.plan.id} is ${input.plan.status} with ${input.plan.issueCount} issues.`,
+      evidenceId: input.plan.id,
+    },
+    {
+      id: 'idempotency-key-available',
+      status: input.plan.idempotencyKey ? 'pass' : 'fail',
+      detail: input.plan.idempotencyKey
+        ? `Restore idempotency key ${input.plan.idempotencyKey} is available for simulation.`
+        : 'Restore mutation dry-run requires a deterministic idempotency key.',
+      evidenceId: input.plan.idempotencyKey,
+    },
+    {
+      id: 'duplicate-idempotency-absent',
+      status: input.duplicateEvent ? 'fail' : 'pass',
+      detail: input.duplicateEvent
+        ? `Restore idempotency key already appears in event ${input.duplicateEvent.id}.`
+        : 'No existing restore event uses this idempotency key.',
+      evidenceId: input.duplicateEvent?.id ?? null,
+    },
+    {
+      id: 'event-cursor-not-regressed',
+      status: cursorRegression ? 'fail' : 'pass',
+      detail: cursorDomain?.detail ?? 'No cursor domain is available in the restore execution plan.',
+      evidenceId: input.plan.checkpointId,
+    },
+    {
+      id: 'rollback-coverage-present',
+      status: rollbackCovered ? 'pass' : 'fail',
+      detail: rollbackCovered
+        ? 'Rollback prerequisites and human confirmation points are present.'
+        : 'Rollback prerequisites and human confirmation points are required.',
+      evidenceId: input.plan.restoreReadinessId,
+    },
+    {
+      id: 'runner-state-unchanged',
+      status: 'pass',
+      detail: 'Dry-run does not mutate runner leases, queues, retries, or AgentRunner dispatch.',
+      evidenceId: null,
+    },
+  ]
+  const blockedReasons = [
+    ...input.plan.blockedReasons,
+    ...validationChecks.filter((check) => check.status === 'fail').map((check) => check.detail),
+  ]
+  const status = blockedReasons.length === 0 ? 'ready' : 'blocked'
+
+  return CheckpointResumeRestoreMutationDryRunSchema.parse({
+    id: `crrmd_${input.plan.recoveryDecisionId ?? input.plan.resumeApprovalId ?? input.plan.projectId}`,
+    projectId: input.plan.projectId,
+    status,
+    issueCount: blockedReasons.length,
+    blockedReasons,
+    restoreExecutionPlanId: input.plan.id,
+    restoreExecutionPlanStatus: input.plan.status,
+    recoveryDecisionId: input.plan.recoveryDecisionId,
+    resumeApprovalId: input.plan.resumeApprovalId,
+    checkpointId: input.plan.checkpointId,
+    idempotencyKey: input.plan.idempotencyKey,
+    duplicateEventId: input.duplicateEvent?.id ?? null,
+    cursorDelta: readCursorDeltaFromPlan(input.plan),
+    validationChecks,
+    impacts: [
+      {
+        id: 'checkpoint-snapshot-apply',
+        domain: 'checkpoint',
+        status: status === 'ready' ? 'simulated' : 'blocked',
+        detail: input.plan.checkpointId
+          ? `Would apply checkpoint snapshot ${input.plan.checkpointId}.`
+          : 'Checkpoint snapshot cannot be applied because the plan is incomplete.',
+        expectedWrites: status === 'ready' ? 1 : 0,
+      },
+      {
+        id: 'project-event-cursor',
+        domain: 'event_cursor',
+        status: status === 'ready' ? 'simulated' : 'blocked',
+        detail: cursorDomain?.detail ?? 'Would verify project event cursor before restore mutation.',
+        expectedWrites: status === 'ready' ? 1 : 0,
+      },
+      {
+        id: 'project-status-version',
+        domain: 'project_state',
+        status: status === 'ready' ? 'simulated' : 'blocked',
+        detail: 'Would verify project status/version and apply restored projection in a future mutation gate.',
+        expectedWrites: status === 'ready' ? 1 : 0,
+      },
+      {
+        id: 'audit-evidence',
+        domain: 'audit_event',
+        status: status === 'ready' ? 'simulated' : 'blocked',
+        detail: 'Would append restore audit evidence in a future mutation gate.',
+        expectedWrites: status === 'ready' ? 1 : 0,
+      },
+      {
+        id: 'rollback-coverage',
+        domain: 'rollback',
+        status: rollbackCovered ? 'simulated' : 'blocked',
+        detail: rollbackCovered
+          ? 'Rollback coverage is sufficient for dry-run planning.'
+          : 'Rollback coverage is incomplete.',
+        expectedWrites: 0,
+      },
+      {
+        id: 'runner-state',
+        domain: 'runner_state',
+        status: 'unchanged',
+        detail: 'Runner state remains unchanged; dispatch must stay in a later approval gate.',
+        expectedWrites: 0,
+      },
+    ],
+    forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+    executionPolicy: 'restore_mutation_dry_run_only_no_mutation',
+    evidence: input.plan.evidence,
+    generatedAt: Date.now(),
+  })
+}
+
+function readCursorDeltaFromPlan(plan: CheckpointResumeRestoreExecutionPlan): number | null {
+  const cursorDomain = plan.touchedDomains.find((domain) => domain.id === 'project_event_cursor')
+  if (!cursorDomain) return null
+  const match = cursorDomain.detail.match(/delta (-?\d+)/)
+  return match ? Number.parseInt(match[1]!, 10) : null
 }
 
 function activeRunnerLeaseTaskIds(tasks: ProjectTaskRow[], now: number): string[] {

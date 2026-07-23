@@ -56,7 +56,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(33,minmax(0,1fr))]">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(35,minmax(0,1fr))]">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -94,6 +94,8 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Restore blocked" value={snapshot.summary.checkpointResumeRestoreReadinessBlocked} />
               <Metric label="Plan ready" value={snapshot.summary.checkpointResumeRestoreExecutionPlanReady} />
               <Metric label="Plan blocked" value={snapshot.summary.checkpointResumeRestoreExecutionPlanBlocked} />
+              <Metric label="Restore dry-run" value={snapshot.summary.checkpointResumeRestoreMutationDryRunReady} />
+              <Metric label="Dry-run blocked" value={snapshot.summary.checkpointResumeRestoreMutationDryRunBlocked} />
             </div>
           </CardHeader>
         </Card>
@@ -169,6 +171,9 @@ export default async function AgentOpsGraphsPage() {
                     </Badge>
                     <Badge variant={graph.checkpointResumeRestoreExecutionPlanStatus === 'ready' ? 'secondary' : 'outline'}>
                       restore plan {graph.checkpointResumeRestoreExecutionPlanStatus}
+                    </Badge>
+                    <Badge variant={graph.checkpointResumeRestoreMutationDryRunStatus === 'ready' ? 'secondary' : 'outline'}>
+                      restore dry-run {graph.checkpointResumeRestoreMutationDryRunStatus}
                     </Badge>
                   </div>
                 </div>
@@ -252,6 +257,11 @@ export default async function AgentOpsGraphsPage() {
                       Checkpoint resume restore execution plan: {graph.checkpointResumeRestoreExecutionPlanStatus}
                       {graph.checkpointResumeRestoreExecutionPlanIssueCount > 0 ? ` / ${graph.checkpointResumeRestoreExecutionPlanIssueCount} issues` : ''}
                       {graph.checkpointResumeRestoreExecutionPlanIdempotencyKey ? ` / ${graph.checkpointResumeRestoreExecutionPlanIdempotencyKey}` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint resume restore mutation dry-run: {graph.checkpointResumeRestoreMutationDryRunStatus}
+                      {graph.checkpointResumeRestoreMutationDryRunIssueCount > 0 ? ` / ${graph.checkpointResumeRestoreMutationDryRunIssueCount} issues` : ''}
+                      {graph.checkpointResumeRestoreMutationDryRunIdempotencyKey ? ` / ${graph.checkpointResumeRestoreMutationDryRunIdempotencyKey}` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>

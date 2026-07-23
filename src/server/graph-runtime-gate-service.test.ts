@@ -31,6 +31,7 @@ import {
   getCheckpointResumePostMutationVerification,
   getCheckpointResumeRestoreReadiness,
   getCheckpointResumeRestoreExecutionPlan,
+  getCheckpointResumeRestoreMutationDryRun,
   getCheckpointResumeWritePlan,
   getCheckpointReplayExecutionCandidate,
   getCheckpointReplayResumeExecutionGate,
@@ -171,6 +172,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointResumeRestoreReadinessBlocked: 0,
       checkpointResumeRestoreExecutionPlanReady: 0,
       checkpointResumeRestoreExecutionPlanBlocked: 0,
+      checkpointResumeRestoreMutationDryRunReady: 0,
+      checkpointResumeRestoreMutationDryRunBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -1406,6 +1409,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointResumeRestoreReadinessBlocked: 0,
       checkpointResumeRestoreExecutionPlanReady: 1,
       checkpointResumeRestoreExecutionPlanBlocked: 0,
+      checkpointResumeRestoreMutationDryRunReady: 1,
+      checkpointResumeRestoreMutationDryRunBlocked: 0,
     })
     expect(snapshot.graphs[0]).toMatchObject({
       checkpointResumePostMutationVerifyStatus: 'ready',
@@ -1416,7 +1421,159 @@ describe('graph-runtime-gate-service', () => {
       checkpointResumeRestoreReadinessCheckpointId: mutation.checkpointId,
       checkpointResumeRestoreExecutionPlanStatus: 'ready',
       checkpointResumeRestoreExecutionPlanIssueCount: 0,
+      checkpointResumeRestoreMutationDryRunStatus: 'ready',
+      checkpointResumeRestoreMutationDryRunIssueCount: 0,
     })
+  })
+
+  it('simulates checkpoint resume restore mutation dry-run without mutating state', async () => {
+    const { project, checkpoint, resumeApproval } = await createReadyCheckpointResumeChain('Checkpoint resume restore mutation dry-run')
+    const mutation = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const dryRun = await getCheckpointResumeRestoreMutationDryRun({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(dryRun).toMatchObject({
+      projectId: project.id,
+      status: 'ready',
+      issueCount: 0,
+      restoreExecutionPlanStatus: 'ready',
+      recoveryDecisionId: mutation.recoveryDecisionId,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      checkpointId: checkpoint.id,
+      idempotencyKey: `checkpoint_restore:${project.id}:${checkpoint.id}:${mutation.recoveryDecisionId}:${resumeApproval.approval.approvalId}`,
+      duplicateEventId: null,
+      executionPolicy: 'restore_mutation_dry_run_only_no_mutation',
+    })
+    expect(dryRun.validationChecks.every((check) => check.status === 'pass')).toBe(true)
+    expect(dryRun.impacts.map((impact) => impact.id)).toEqual([
+      'checkpoint-snapshot-apply',
+      'project-event-cursor',
+      'project-status-version',
+      'audit-evidence',
+      'rollback-coverage',
+      'runner-state',
+    ])
+    expect(dryRun.impacts.find((impact) => impact.id === 'runner-state')).toMatchObject({
+      status: 'unchanged',
+      expectedWrites: 0,
+    })
+    expect(dryRun.forbiddenRuntimeActions).toEqual(expect.arrayContaining([
+      'checkpoint_restore',
+      'agentrunner_dispatch',
+      'remote_runner_execution',
+    ]))
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume restore mutation dry-run when execution plan is blocked', async () => {
+    const { project, resumeApproval } = await createReadyCheckpointResumeChain('Blocked checkpoint resume restore mutation dry-run')
+    const beforeEvents = countRows('project_events')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const dryRun = await getCheckpointResumeRestoreMutationDryRun({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(dryRun).toMatchObject({
+      projectId: project.id,
+      status: 'blocked',
+      restoreExecutionPlanStatus: 'blocked',
+      recoveryDecisionId: null,
+      checkpointId: null,
+      idempotencyKey: null,
+      executionPolicy: 'restore_mutation_dry_run_only_no_mutation',
+    })
+    expect(dryRun.blockedReasons).toEqual(expect.arrayContaining([
+      expect.stringContaining('Restore execution plan'),
+      'Restore mutation dry-run requires a deterministic idempotency key.',
+    ]))
+    expect(dryRun.impacts.every((impact) => impact.expectedWrites === 0)).toBe(true)
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume restore mutation dry-run when idempotency was already used', async () => {
+    const { project, checkpoint, resumeApproval } = await createReadyCheckpointResumeChain('Duplicate checkpoint resume restore mutation dry-run')
+    const mutation = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    const key = `checkpoint_restore:${project.id}:${checkpoint.id}:${mutation.recoveryDecisionId}:${resumeApproval.approval.approvalId}`
+    ;(globalThis as TestGlobal).__testDb!.insert(schema.projectEvents).values({
+      id: 'pevt_duplicate_restore',
+      projectId: project.id,
+      taskId: null,
+      type: 'checkpoint.resume.restore',
+      actorType: 'system',
+      actorId: 'operator',
+      idempotencyKey: `checkpoint.resume.restore:${key}`,
+      payload: { checkpointId: checkpoint.id },
+      createdAt: Date.now(),
+    }).run()
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const dryRun = await getCheckpointResumeRestoreMutationDryRun({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(dryRun).toMatchObject({
+      status: 'blocked',
+      duplicateEventId: 'pevt_duplicate_restore',
+    })
+    expect(dryRun.validationChecks.find((check) => check.id === 'duplicate-idempotency-absent')).toMatchObject({ status: 'fail' })
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume restore mutation dry-run when cursor regression is simulated', async () => {
+    const { project, checkpoint, resumeApproval } = await createReadyCheckpointResumeChain('Cursor regression checkpoint resume restore mutation dry-run')
+    await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    ;(globalThis as TestGlobal).__testDb!.update(schema.projectCheckpoints)
+      .set({
+        snapshot: {
+          ...checkpoint.snapshot,
+          latestEventOrdinal: 999,
+        },
+      })
+      .where(eq(schema.projectCheckpoints.id, checkpoint.id))
+      .run()
+    const beforeEvents = countRows('project_events')
+
+    const dryRun = await getCheckpointResumeRestoreMutationDryRun({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(dryRun).toMatchObject({
+      status: 'blocked',
+      cursorDelta: expect.any(Number),
+    })
+    expect(dryRun.cursorDelta).toBeLessThan(0)
+    expect(dryRun.validationChecks.find((check) => check.id === 'event-cursor-not-regressed')).toMatchObject({ status: 'fail' })
+    expect(countRows('project_events')).toBe(beforeEvents)
   })
 
   it('builds checkpoint resume restore execution plan from ready restore readiness without mutating state', async () => {
