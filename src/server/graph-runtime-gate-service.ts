@@ -4,6 +4,7 @@ import { db, schema } from '@/db/client'
 import type {
   ProjectApprovalRow,
   ProjectCheckpointRow,
+  ProjectEventOutboxRow,
   ProjectEventRow,
   ProjectRow,
   ProjectRecoveryDecisionRow,
@@ -29,6 +30,7 @@ import type {
   CheckpointResumeDecisionSchemaGate,
   CheckpointResumeExecutionDryRun,
   CheckpointResumeMutationResult,
+  CheckpointResumePostMutationVerification,
   CheckpointResumeWritePlan,
   GraphDraftRecord,
   GraphDraftReviewRecord,
@@ -49,6 +51,7 @@ import {
   CheckpointResumeDecisionSchemaGateSchema,
   CheckpointResumeExecutionDryRunSchema,
   CheckpointResumeMutationResultSchema,
+  CheckpointResumePostMutationVerificationSchema,
   CheckpointResumeWritePlanSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
@@ -166,6 +169,11 @@ export interface ExecuteCheckpointResumeMutationInput {
   reason?: string | null
 }
 
+export interface GetCheckpointResumePostMutationVerificationInput {
+  projectId: string
+  approvalId?: string | null
+}
+
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
     orderBy: [desc(schema.projects.updatedAt)],
@@ -177,7 +185,7 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
     return GraphRuntimeGateSnapshotSchema.parse(emptySnapshot())
   }
 
-  const [tasks, approvals, checkpoints, savedDraftEvents, recoveryDecisions] = await Promise.all([
+  const [tasks, approvals, checkpoints, projectEvents, projectOutbox, recoveryDecisions] = await Promise.all([
     db.query.projectTasks.findMany({
       where: inArray(schema.projectTasks.projectId, projectIds),
       orderBy: [desc(schema.projectTasks.updatedAt)],
@@ -194,12 +202,16 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       where: inArray(schema.projectEvents.projectId, projectIds),
       orderBy: [desc(schema.projectEvents.createdAt)],
     }),
+    db.query.projectEventOutbox.findMany({
+      where: inArray(schema.projectEventOutbox.projectId, projectIds),
+      orderBy: [desc(schema.projectEventOutbox.createdAt)],
+    }),
     db.query.projectRecoveryDecisions.findMany({
       where: inArray(schema.projectRecoveryDecisions.projectId, projectIds),
       orderBy: [desc(schema.projectRecoveryDecisions.createdAt)],
     }),
   ])
-  const savedDraftsByProject = groupSavedDraftEvents(savedDraftEvents)
+  const savedDraftsByProject = groupSavedDraftEvents(projectEvents)
   const taskIds = tasks.map((task) => task.id)
   const dependencies = taskIds.length > 0
     ? await db.query.projectTaskDependencies.findMany({
@@ -215,6 +227,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       approvals: approvals.filter((approval) => approval.projectId === project.id),
       checkpoints: checkpoints.filter((checkpoint) => checkpoint.projectId === project.id),
       recoveryDecisions: recoveryDecisions.filter((decision) => decision.projectId === project.id),
+      projectEvents: projectEvents.filter((event) => event.projectId === project.id),
+      projectOutbox: projectOutbox.filter((outbox) => outbox.projectId === project.id),
       savedDrafts: savedDraftsByProject.get(project.id) ?? [],
     }))
     .filter((graph): graph is GraphRunProjection => graph !== null)
@@ -256,6 +270,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointResumeMutationReady: graphs.filter((graph) => graph.checkpointResumeMutationStatus === 'ready').length,
       checkpointResumeMutationBlocked: graphs.filter((graph) => graph.checkpointResumeMutationStatus === 'blocked').length,
       checkpointResumeMutationExecuted: graphs.filter((graph) => graph.checkpointResumeMutationStatus === 'executed').length,
+      checkpointResumePostMutationVerifyReady: graphs.filter((graph) => graph.checkpointResumePostMutationVerifyStatus === 'ready').length,
+      checkpointResumePostMutationVerifyBlocked: graphs.filter((graph) => graph.checkpointResumePostMutationVerifyStatus === 'blocked').length,
     },
     graphs,
   })
@@ -1023,6 +1039,43 @@ export async function executeCheckpointResumeMutation(
   })
 }
 
+export async function getCheckpointResumePostMutationVerification(
+  input: GetCheckpointResumePostMutationVerificationInput,
+): Promise<CheckpointResumePostMutationVerification> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const approvalId = input.approvalId?.trim() || null
+  const decisions = await db.query.projectRecoveryDecisions.findMany({
+    where: eq(schema.projectRecoveryDecisions.projectId, projectId),
+    orderBy: [desc(schema.projectRecoveryDecisions.createdAt)],
+  })
+  const decision = findCheckpointResumeDecisionForVerification(decisions, approvalId)
+  const resumeApprovalId = typeof decision?.payload.resumeApprovalId === 'string'
+    ? decision.payload.resumeApprovalId
+    : approvalId
+  const [approval, auditEvent, graph] = await Promise.all([
+    resumeApprovalId
+      ? db.query.projectApprovals.findFirst({ where: eq(schema.projectApprovals.id, resumeApprovalId) }).then((row) => row ?? null)
+      : Promise.resolve(null),
+    decision ? findCheckpointResumeAuditEvent(projectId, decision.payload.idempotencyKey) : Promise.resolve(null),
+    getGraphForProject(projectId),
+  ])
+  const outbox = auditEvent
+    ? await db.query.projectEventOutbox.findFirst({ where: eq(schema.projectEventOutbox.eventId, auditEvent.id) }).then((row) => row ?? null)
+    : null
+  const graphProjectionStatus = graph?.checkpointResumeMutationStatus ?? null
+  return buildCheckpointResumePostMutationVerification({
+    projectId,
+    decision,
+    approval,
+    auditEvent,
+    outbox,
+    graphProjectionStatus,
+  })
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -1030,6 +1083,8 @@ function projectToGraph(input: {
   approvals: ProjectApprovalRow[]
   checkpoints: ProjectCheckpointRow[]
   recoveryDecisions: ProjectRecoveryDecisionRow[]
+  projectEvents: ProjectEventRow[]
+  projectOutbox: ProjectEventOutboxRow[]
   savedDrafts: GraphDraftRecord[]
 }): GraphRunProjection | null {
   if (input.tasks.length === 0 && input.approvals.length === 0 && input.checkpoints.length === 0) return null
@@ -1099,6 +1154,13 @@ function projectToGraph(input: {
   const checkpointResumeWritePlan = buildCheckpointResumeWritePlan(input.project.id, checkpointResumeDecisionSchemaGate)
   const checkpointResumeExecutionDryRun = buildCheckpointResumeExecutionDryRun(input.project.id, checkpointResumeWritePlan, input.recoveryDecisions)
   const checkpointResumeMutation = checkpointResumeMutationProjection(checkpointResumeExecutionDryRun, input.recoveryDecisions)
+  const checkpointResumePostMutationVerify = checkpointResumePostMutationVerifyProjection({
+    recoveryDecisions: input.recoveryDecisions,
+    approvals: input.approvals,
+    projectEvents: input.projectEvents,
+    projectOutbox: input.projectOutbox,
+    graphProjectionStatus: checkpointResumeMutation.status,
+  })
 
   return {
     id: `graph_${input.project.id}`,
@@ -1148,6 +1210,9 @@ function projectToGraph(input: {
     checkpointResumeMutationStatus: checkpointResumeMutation.status,
     checkpointResumeMutationIssueCount: checkpointResumeMutation.issueCount,
     checkpointResumeMutationDecisionId: checkpointResumeMutation.decisionId,
+    checkpointResumePostMutationVerifyStatus: checkpointResumePostMutationVerify.status,
+    checkpointResumePostMutationVerifyIssueCount: checkpointResumePostMutationVerify.issueCount,
+    checkpointResumePostMutationVerifyAuditEventId: checkpointResumePostMutationVerify.auditEventId,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -1160,7 +1225,7 @@ async function getGraphForProject(projectId: string): Promise<GraphRunProjection
     throw new GraphRuntimeGateServiceError(`Project not found: ${projectId}`, 'GRAPH_RUNTIME_PROJECT_NOT_FOUND')
   }
 
-  const [tasks, approvals, checkpoints, recoveryDecisions, savedDrafts] = await Promise.all([
+  const [tasks, approvals, checkpoints, recoveryDecisions, projectEvents, projectOutbox] = await Promise.all([
     db.query.projectTasks.findMany({
       where: eq(schema.projectTasks.projectId, projectId),
       orderBy: [desc(schema.projectTasks.updatedAt)],
@@ -1177,8 +1242,16 @@ async function getGraphForProject(projectId: string): Promise<GraphRunProjection
       where: eq(schema.projectRecoveryDecisions.projectId, projectId),
       orderBy: [desc(schema.projectRecoveryDecisions.createdAt)],
     }),
-    listSavedDraftRecords(projectId),
+    db.query.projectEvents.findMany({
+      where: eq(schema.projectEvents.projectId, projectId),
+      orderBy: [desc(schema.projectEvents.createdAt)],
+    }),
+    db.query.projectEventOutbox.findMany({
+      where: eq(schema.projectEventOutbox.projectId, projectId),
+      orderBy: [desc(schema.projectEventOutbox.createdAt)],
+    }),
   ])
+  const savedDrafts = groupSavedDraftEvents(projectEvents).get(projectId) ?? []
   const taskIds = tasks.map((task) => task.id)
   const dependencies = taskIds.length > 0
     ? await db.query.projectTaskDependencies.findMany({
@@ -1186,7 +1259,7 @@ async function getGraphForProject(projectId: string): Promise<GraphRunProjection
       })
     : []
 
-  return projectToGraph({ project, tasks, dependencies, approvals, checkpoints, recoveryDecisions, savedDrafts })
+  return projectToGraph({ project, tasks, dependencies, approvals, checkpoints, recoveryDecisions, projectEvents, projectOutbox, savedDrafts })
 }
 
 function taskToNode(projectId: string, task: ProjectTaskRow): GraphRunNode {
@@ -1413,6 +1486,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointResumeMutationReady: 0,
       checkpointResumeMutationBlocked: 0,
       checkpointResumeMutationExecuted: 0,
+      checkpointResumePostMutationVerifyReady: 0,
+      checkpointResumePostMutationVerifyBlocked: 0,
     },
     graphs: [],
   }
@@ -2274,6 +2349,138 @@ function checkpointResumeMutationProjection(
   if (decision) return { status: 'executed', issueCount: 0, decisionId: decision.id }
   if (dryRun.status === 'ready') return { status: 'ready', issueCount: 0, decisionId: null }
   return { status: 'blocked', issueCount: dryRun.issueCount, decisionId: null }
+}
+
+function checkpointResumePostMutationVerifyProjection(input: {
+  recoveryDecisions: ProjectRecoveryDecisionRow[]
+  approvals: ProjectApprovalRow[]
+  projectEvents: ProjectEventRow[]
+  projectOutbox: ProjectEventOutboxRow[]
+  graphProjectionStatus: GraphRunProjection['checkpointResumeMutationStatus']
+}): { status: GraphRunProjection['checkpointResumePostMutationVerifyStatus']; issueCount: number; auditEventId: string | null } {
+  const decision = input.recoveryDecisions.find((entry) => entry.action === 'checkpoint_resume') ?? null
+  const resumeApprovalId = typeof decision?.payload.resumeApprovalId === 'string' ? decision.payload.resumeApprovalId : null
+  const idempotencyKey = typeof decision?.payload.idempotencyKey === 'string' ? decision.payload.idempotencyKey : null
+  const approval = resumeApprovalId
+    ? input.approvals.find((entry) => entry.id === resumeApprovalId) ?? null
+    : null
+  const auditEvent = idempotencyKey
+    ? input.projectEvents.find((event) => event.idempotencyKey === `checkpoint.resume.executed:${idempotencyKey}`) ?? null
+    : null
+  const outbox = auditEvent
+    ? input.projectOutbox.find((entry) => entry.eventId === auditEvent.id) ?? null
+    : null
+  const issueCount = [
+    decision ? null : 'decision',
+    approval?.status === 'EXECUTED' ? null : 'approval',
+    auditEvent ? null : 'audit',
+    outbox ? null : 'outbox',
+    input.graphProjectionStatus === 'executed' ? null : 'projection',
+  ].filter(Boolean).length
+  return {
+    status: issueCount === 0 ? 'ready' : 'blocked',
+    issueCount,
+    auditEventId: auditEvent?.id ?? null,
+  }
+}
+
+function findCheckpointResumeDecisionForVerification(
+  decisions: ProjectRecoveryDecisionRow[],
+  approvalId: string | null,
+): ProjectRecoveryDecisionRow | null {
+  const resumeDecisions = decisions.filter((decision) => decision.action === 'checkpoint_resume')
+  if (!approvalId) return resumeDecisions[0] ?? null
+  return resumeDecisions.find((decision) => decision.payload.resumeApprovalId === approvalId) ?? null
+}
+
+function buildCheckpointResumePostMutationVerification(input: {
+  projectId: string
+  decision: ProjectRecoveryDecisionRow | null
+  approval: ProjectApprovalRow | null
+  auditEvent: ProjectEventRow | null
+  outbox: ProjectEventOutboxRow | null
+  graphProjectionStatus: GraphRunProjection['checkpointResumeMutationStatus'] | null
+}): CheckpointResumePostMutationVerification {
+  const resumeApprovalId = typeof input.decision?.payload.resumeApprovalId === 'string'
+    ? input.decision.payload.resumeApprovalId
+    : input.approval?.id ?? null
+  const expectedApprovalVersion = typeof input.decision?.payload.expectedApprovalVersion === 'number'
+    ? input.decision.payload.expectedApprovalVersion
+    : null
+  const checks: CheckpointResumePostMutationVerification['checks'] = [
+    {
+      id: 'checkpoint-resume-decision-present',
+      status: input.decision ? 'pass' : 'fail',
+      detail: input.decision
+        ? `checkpoint_resume decision ${input.decision.id} exists.`
+        : 'checkpoint_resume recovery decision is required.',
+      evidenceId: input.decision?.id ?? null,
+    },
+    {
+      id: 'resume-approval-executed',
+      status: input.approval?.status === 'EXECUTED' ? 'pass' : 'fail',
+      detail: input.approval
+        ? `Resume approval ${input.approval.id} is ${input.approval.status} at version ${input.approval.version}.`
+        : 'Resume approval evidence is required.',
+      evidenceId: input.approval?.id ?? null,
+    },
+    {
+      id: 'audit-event-present',
+      status: input.auditEvent?.type === CHECKPOINT_RESUME_EXECUTED_EVENT ? 'pass' : 'fail',
+      detail: input.auditEvent
+        ? `Audit event ${input.auditEvent.id} exists for ${CHECKPOINT_RESUME_EXECUTED_EVENT}.`
+        : `Audit event ${CHECKPOINT_RESUME_EXECUTED_EVENT} is required.`,
+      evidenceId: input.auditEvent?.id ?? null,
+    },
+    {
+      id: 'outbox-present',
+      status: input.outbox ? 'pass' : 'fail',
+      detail: input.outbox
+        ? `Outbox ${input.outbox.id} exists for audit event ${input.outbox.eventId}.`
+        : 'Project replay outbox entry is required for the audit event.',
+      evidenceId: input.outbox?.id ?? null,
+    },
+    {
+      id: 'graph-projection-executed',
+      status: input.graphProjectionStatus === 'executed' ? 'pass' : 'fail',
+      detail: input.graphProjectionStatus
+        ? `Graph projection reports mutation ${input.graphProjectionStatus}.`
+        : 'Graph projection is unavailable.',
+      evidenceId: input.decision?.id ?? null,
+    },
+    {
+      id: 'runtime-still-gated',
+      status: 'pass',
+      detail: 'Verification does not restore checkpoints, dispatch runners, retry nodes, mutate queues, release leases, or call LangGraph.',
+      evidenceId: null,
+    },
+  ]
+  const blockedReasons = checks.filter((check) => check.status === 'fail').map((check) => check.detail)
+
+  return CheckpointResumePostMutationVerificationSchema.parse({
+    id: `crpv_${input.decision?.id ?? resumeApprovalId ?? input.projectId}`,
+    projectId: input.projectId,
+    status: blockedReasons.length === 0 ? 'ready' : 'blocked',
+    issueCount: blockedReasons.length,
+    blockedReasons,
+    recoveryDecisionId: input.decision?.id ?? null,
+    resumeApprovalId,
+    approvalStatus: input.approval?.status ?? null,
+    approvalVersion: input.approval?.version ?? expectedApprovalVersion,
+    checkpointId: input.decision?.checkpointId ?? null,
+    auditEventId: input.auditEvent?.id ?? null,
+    outboxId: input.outbox?.id ?? null,
+    graphProjectionStatus: input.graphProjectionStatus,
+    checks,
+    forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+    executionPolicy: 'post_mutation_verify_only_no_runtime_resume',
+    evidence: [
+      ...(input.decision ? [{ kind: 'checkpoint' as const, id: input.decision.id, label: 'checkpoint_resume decision' }] : []),
+      ...(input.approval ? [{ kind: 'approval' as const, id: input.approval.id, label: input.approval.status }] : []),
+      ...(input.auditEvent ? [{ kind: 'event' as const, id: input.auditEvent.id, label: CHECKPOINT_RESUME_EXECUTED_EVENT }] : []),
+    ],
+    generatedAt: Date.now(),
+  })
 }
 
 async function findMatchingCheckpointResumeDecision(

@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint resume post-mutation verification schemas to the roadmap domain contracts.
+- [x] 2. Add read-only service logic that verifies decision, approval, audit event, outbox, and graph projection consistency.
+- [x] 3. Add the GET API route and focused route tests.
+- [x] 4. Project verification state into the graph snapshot and page.
+- [x] 5. Add service tests proving ready, blocked, inconsistent, and no-mutation behavior.
+- [x] 6. Update the HTML roadmap with the completed verification gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.

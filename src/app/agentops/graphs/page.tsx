@@ -88,6 +88,8 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Dry-run blocked" value={snapshot.summary.checkpointResumeExecutionDryRunBlocked} />
               <Metric label="Mutation ready" value={snapshot.summary.checkpointResumeMutationReady} />
               <Metric label="Mutation done" value={snapshot.summary.checkpointResumeMutationExecuted} />
+              <Metric label="Verify ready" value={snapshot.summary.checkpointResumePostMutationVerifyReady} />
+              <Metric label="Verify blocked" value={snapshot.summary.checkpointResumePostMutationVerifyBlocked} />
             </div>
           </CardHeader>
         </Card>
@@ -154,6 +156,9 @@ export default async function AgentOpsGraphsPage() {
                     </Badge>
                     <Badge variant={graph.checkpointResumeMutationStatus === 'executed' ? 'secondary' : 'outline'}>
                       mutation {graph.checkpointResumeMutationStatus}
+                    </Badge>
+                    <Badge variant={graph.checkpointResumePostMutationVerifyStatus === 'ready' ? 'secondary' : 'outline'}>
+                      verify {graph.checkpointResumePostMutationVerifyStatus}
                     </Badge>
                   </div>
                 </div>
@@ -222,6 +227,11 @@ export default async function AgentOpsGraphsPage() {
                       Checkpoint resume mutation adapter: {graph.checkpointResumeMutationStatus}
                       {graph.checkpointResumeMutationIssueCount > 0 ? ` / ${graph.checkpointResumeMutationIssueCount} issues` : ''}
                       {graph.checkpointResumeMutationDecisionId ? ` / ${graph.checkpointResumeMutationDecisionId}` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint resume post-mutation verify: {graph.checkpointResumePostMutationVerifyStatus}
+                      {graph.checkpointResumePostMutationVerifyIssueCount > 0 ? ` / ${graph.checkpointResumePostMutationVerifyIssueCount} issues` : ''}
+                      {graph.checkpointResumePostMutationVerifyAuditEventId ? ` / ${graph.checkpointResumePostMutationVerifyAuditEventId}` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>
