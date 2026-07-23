@@ -32,6 +32,7 @@ import type {
   CheckpointResumeMutationResult,
   CheckpointResumePostMutationVerification,
   CheckpointResumeRestoreReadiness,
+  CheckpointResumeRestoreExecutionPlan,
   CheckpointResumeWritePlan,
   GraphDraftRecord,
   GraphDraftReviewRecord,
@@ -54,6 +55,7 @@ import {
   CheckpointResumeMutationResultSchema,
   CheckpointResumePostMutationVerificationSchema,
   CheckpointResumeRestoreReadinessSchema,
+  CheckpointResumeRestoreExecutionPlanSchema,
   CheckpointResumeWritePlanSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
@@ -181,6 +183,11 @@ export interface GetCheckpointResumeRestoreReadinessInput {
   approvalId?: string | null
 }
 
+export interface GetCheckpointResumeRestoreExecutionPlanInput {
+  projectId: string
+  approvalId?: string | null
+}
+
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
     orderBy: [desc(schema.projects.updatedAt)],
@@ -281,6 +288,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointResumePostMutationVerifyBlocked: graphs.filter((graph) => graph.checkpointResumePostMutationVerifyStatus === 'blocked').length,
       checkpointResumeRestoreReadinessReady: graphs.filter((graph) => graph.checkpointResumeRestoreReadinessStatus === 'ready').length,
       checkpointResumeRestoreReadinessBlocked: graphs.filter((graph) => graph.checkpointResumeRestoreReadinessStatus === 'blocked').length,
+      checkpointResumeRestoreExecutionPlanReady: graphs.filter((graph) => graph.checkpointResumeRestoreExecutionPlanStatus === 'ready').length,
+      checkpointResumeRestoreExecutionPlanBlocked: graphs.filter((graph) => graph.checkpointResumeRestoreExecutionPlanStatus === 'blocked').length,
     },
     graphs,
   })
@@ -1120,6 +1129,20 @@ export async function getCheckpointResumeRestoreReadiness(
   })
 }
 
+export async function getCheckpointResumeRestoreExecutionPlan(
+  input: GetCheckpointResumeRestoreExecutionPlanInput,
+): Promise<CheckpointResumeRestoreExecutionPlan> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const readiness = await getCheckpointResumeRestoreReadiness({
+    projectId,
+    approvalId: input.approvalId?.trim() || null,
+  })
+  return buildCheckpointResumeRestoreExecutionPlan(readiness)
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -1214,6 +1237,7 @@ function projectToGraph(input: {
     postMutationVerifyIssueCount: checkpointResumePostMutationVerify.issueCount,
     currentEventOrdinal: latestEventOrdinal(input.projectEvents),
   })
+  const checkpointResumeRestoreExecutionPlan = checkpointResumeRestoreExecutionPlanProjection(checkpointResumeRestoreReadiness)
 
   return {
     id: `graph_${input.project.id}`,
@@ -1269,6 +1293,9 @@ function projectToGraph(input: {
     checkpointResumeRestoreReadinessStatus: checkpointResumeRestoreReadiness.status,
     checkpointResumeRestoreReadinessIssueCount: checkpointResumeRestoreReadiness.issueCount,
     checkpointResumeRestoreReadinessCheckpointId: checkpointResumeRestoreReadiness.checkpointId,
+    checkpointResumeRestoreExecutionPlanStatus: checkpointResumeRestoreExecutionPlan.status,
+    checkpointResumeRestoreExecutionPlanIssueCount: checkpointResumeRestoreExecutionPlan.issueCount,
+    checkpointResumeRestoreExecutionPlanIdempotencyKey: checkpointResumeRestoreExecutionPlan.idempotencyKey,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -1546,6 +1573,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointResumePostMutationVerifyBlocked: 0,
       checkpointResumeRestoreReadinessReady: 0,
       checkpointResumeRestoreReadinessBlocked: 0,
+      checkpointResumeRestoreExecutionPlanReady: 0,
+      checkpointResumeRestoreExecutionPlanBlocked: 0,
     },
     graphs: [],
   }
@@ -2675,6 +2704,106 @@ function buildCheckpointResumeRestoreReadiness(input: {
       ...input.verification.evidence,
       ...(input.checkpoint ? [{ kind: 'checkpoint' as const, id: input.checkpoint.id, label: input.checkpoint.label }] : []),
     ],
+    generatedAt: Date.now(),
+  })
+}
+
+function checkpointResumeRestoreExecutionPlanProjection(
+  readiness: { status: GraphRunProjection['checkpointResumeRestoreReadinessStatus']; issueCount: number; checkpointId: string | null },
+): { status: GraphRunProjection['checkpointResumeRestoreExecutionPlanStatus']; issueCount: number; idempotencyKey: string | null } {
+  return {
+    status: readiness.status === 'ready' && readiness.issueCount === 0 ? 'ready' : 'blocked',
+    issueCount: readiness.status === 'ready' ? 0 : Math.max(1, readiness.issueCount),
+    idempotencyKey: readiness.status === 'ready' && readiness.checkpointId
+      ? `checkpoint_restore:${readiness.checkpointId}`
+      : null,
+  }
+}
+
+function buildCheckpointResumeRestoreExecutionPlan(
+  readiness: CheckpointResumeRestoreReadiness,
+): CheckpointResumeRestoreExecutionPlan {
+  const status = readiness.status === 'ready' && readiness.issueCount === 0 ? 'ready' : 'blocked'
+  const blockedReasons = status === 'ready'
+    ? []
+    : [
+        `Restore readiness ${readiness.id} is ${readiness.status} with ${readiness.issueCount} issues.`,
+        ...readiness.blockedReasons,
+      ]
+  const idempotencyKey = status === 'ready' && readiness.checkpointId && readiness.recoveryDecisionId && readiness.resumeApprovalId
+    ? `checkpoint_restore:${readiness.projectId}:${readiness.checkpointId}:${readiness.recoveryDecisionId}:${readiness.resumeApprovalId}`
+    : null
+
+  return CheckpointResumeRestoreExecutionPlanSchema.parse({
+    id: `crrep_${readiness.recoveryDecisionId ?? readiness.resumeApprovalId ?? readiness.projectId}`,
+    projectId: readiness.projectId,
+    status,
+    issueCount: blockedReasons.length,
+    blockedReasons,
+    restoreReadinessId: readiness.id,
+    restoreReadinessStatus: readiness.status,
+    recoveryDecisionId: readiness.recoveryDecisionId,
+    resumeApprovalId: readiness.resumeApprovalId,
+    checkpointId: readiness.checkpointId,
+    idempotencyKey,
+    touchedDomains: [
+      {
+        id: 'checkpoint_snapshot',
+        mode: status === 'ready' ? 'future_write' : 'read',
+        detail: readiness.checkpointId
+          ? `Would apply checkpoint snapshot ${readiness.checkpointId} after final operator confirmation.`
+          : 'Checkpoint snapshot is unavailable.',
+        expectedWrites: status === 'ready' ? 1 : 0,
+      },
+      {
+        id: 'project_event_cursor',
+        mode: status === 'ready' ? 'future_write' : 'read',
+        detail: readiness.cursorDelta !== null
+          ? `Would reconcile event cursor from checkpoint delta ${readiness.cursorDelta}.`
+          : 'Event cursor delta is unavailable.',
+        expectedWrites: status === 'ready' ? 1 : 0,
+      },
+      {
+        id: 'project_status_version',
+        mode: status === 'ready' ? 'future_write' : 'read',
+        detail: `Would verify project version ${readiness.currentProjectVersion ?? 'unknown'} before applying restored projection.`,
+        expectedWrites: status === 'ready' ? 1 : 0,
+      },
+      {
+        id: 'runner_state',
+        mode: 'unchanged',
+        detail: 'Runner queues, task leases, retries, and AgentRunner dispatch remain unchanged by this plan.',
+        expectedWrites: 0,
+      },
+      {
+        id: 'audit_evidence',
+        mode: status === 'ready' ? 'future_write' : 'read',
+        detail: 'Would append checkpoint.resume.restore_planned / restored audit evidence in a future mutation gate.',
+        expectedWrites: status === 'ready' ? 1 : 0,
+      },
+    ],
+    writeOrder: [
+      'verify_restore_readiness',
+      'capture_pre_restore_snapshot',
+      'apply_checkpoint_snapshot',
+      'advance_project_event_cursor',
+      'append_restore_audit_event',
+      'mark_restore_decision_applied',
+      'verify_restored_projection',
+    ],
+    rollbackPrerequisites: [
+      'A fresh pre-restore checkpoint must be captured immediately before any future restore mutation.',
+      'The restore mutation must be idempotent by project, checkpoint, recovery decision, and resume approval.',
+      'Audit evidence must be appended after restore and before any runner dispatch is reconsidered.',
+    ],
+    humanConfirmationPoints: [
+      'Operator must review checkpoint snapshot, cursor delta, and project version before mutation.',
+      'Operator must confirm no active runner lease exists at execution time.',
+      'Operator must approve any later AgentRunner dispatch in a separate gate.',
+    ],
+    forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+    executionPolicy: 'restore_execution_plan_only_no_mutation',
+    evidence: readiness.evidence,
     generatedAt: Date.now(),
   })
 }

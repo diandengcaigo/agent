@@ -56,7 +56,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(31,minmax(0,1fr))]">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(33,minmax(0,1fr))]">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -92,6 +92,8 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Verify blocked" value={snapshot.summary.checkpointResumePostMutationVerifyBlocked} />
               <Metric label="Restore ready" value={snapshot.summary.checkpointResumeRestoreReadinessReady} />
               <Metric label="Restore blocked" value={snapshot.summary.checkpointResumeRestoreReadinessBlocked} />
+              <Metric label="Plan ready" value={snapshot.summary.checkpointResumeRestoreExecutionPlanReady} />
+              <Metric label="Plan blocked" value={snapshot.summary.checkpointResumeRestoreExecutionPlanBlocked} />
             </div>
           </CardHeader>
         </Card>
@@ -164,6 +166,9 @@ export default async function AgentOpsGraphsPage() {
                     </Badge>
                     <Badge variant={graph.checkpointResumeRestoreReadinessStatus === 'ready' ? 'secondary' : 'outline'}>
                       restore {graph.checkpointResumeRestoreReadinessStatus}
+                    </Badge>
+                    <Badge variant={graph.checkpointResumeRestoreExecutionPlanStatus === 'ready' ? 'secondary' : 'outline'}>
+                      restore plan {graph.checkpointResumeRestoreExecutionPlanStatus}
                     </Badge>
                   </div>
                 </div>
@@ -242,6 +247,11 @@ export default async function AgentOpsGraphsPage() {
                       Checkpoint resume restore readiness: {graph.checkpointResumeRestoreReadinessStatus}
                       {graph.checkpointResumeRestoreReadinessIssueCount > 0 ? ` / ${graph.checkpointResumeRestoreReadinessIssueCount} issues` : ''}
                       {graph.checkpointResumeRestoreReadinessCheckpointId ? ` / ${graph.checkpointResumeRestoreReadinessCheckpointId}` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint resume restore execution plan: {graph.checkpointResumeRestoreExecutionPlanStatus}
+                      {graph.checkpointResumeRestoreExecutionPlanIssueCount > 0 ? ` / ${graph.checkpointResumeRestoreExecutionPlanIssueCount} issues` : ''}
+                      {graph.checkpointResumeRestoreExecutionPlanIdempotencyKey ? ` / ${graph.checkpointResumeRestoreExecutionPlanIdempotencyKey}` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>
