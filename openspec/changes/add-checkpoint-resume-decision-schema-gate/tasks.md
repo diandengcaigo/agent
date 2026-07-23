@@ -1,0 +1,8 @@
+- [x] 1. Add `checkpoint_resume` to the recovery decision action type boundary.
+- [x] 2. Add checkpoint resume decision schema gate schemas to the roadmap domain contracts.
+- [x] 3. Add service logic that derives the schema gate from the adapter spike without writes.
+- [x] 4. Add the GET API route and focused route tests.
+- [x] 5. Project schema gate state into the graph snapshot and page.
+- [x] 6. Add service tests proving ready/blocked gate behavior and no runtime mutations.
+- [x] 7. Update the HTML roadmap with the completed schema gate and next recommended slice.
+- [x] 8. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.

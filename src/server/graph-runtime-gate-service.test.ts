@@ -23,6 +23,7 @@ vi.mock('@/db/client', () => ({
 
 import {
   compileApprovedGraphDraft,
+  getCheckpointResumeDecisionSchemaGate,
   getCheckpointResumeAdapterSpike,
   getCheckpointReplayExecutionCandidate,
   getCheckpointReplayResumeExecutionGate,
@@ -148,6 +149,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointReplayResumeExecutionGateBlocked: 0,
       checkpointResumeAdapterSpikeReady: 0,
       checkpointResumeAdapterSpikeBlocked: 0,
+      checkpointResumeDecisionSchemaGateReady: 0,
+      checkpointResumeDecisionSchemaGateBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -786,6 +789,103 @@ describe('graph-runtime-gate-service', () => {
     })
     expect(spike.blockedReasons).toContain('Checkpoint resume adapter spike requires an APPROVED replay resume execution gate.')
     expect(spike.issueCount).toBeGreaterThan(0)
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('opens checkpoint resume decision schema gate after adapter spike is ready without writing decisions', async () => {
+    const project = await createProject({ name: 'Checkpoint resume decision schema gate', goal: 'Validate future resume decision schema' })
+    await createProjectTask({ projectId: project.id, title: 'Checkpoint resume schema task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Graph draft approved for decision schema gate.',
+    })
+    const checkpoint = await createProjectCheckpoint({
+      projectId: project.id,
+      label: 'Checkpoint resume decision schema checkpoint',
+      summary: 'Checkpoint for decision schema gate.',
+      createdBy: 'operator',
+    })
+    const replayApproval = await requestCheckpointReplayApproval({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(replayApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Replay approval approved for decision schema gate.',
+    })
+    await previewCheckpointReplayDryRun({ projectId: project.id })
+    const resumeApproval = await requestCheckpointReplayResumeApproval({
+      projectId: project.id,
+      requestedBy: 'operator',
+      reason: 'Authorize schema gate.',
+    })
+    await resolveProjectApproval(resumeApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Resume approval approved for decision schema gate.',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const gate = await getCheckpointResumeDecisionSchemaGate({ projectId: project.id })
+
+    expect(gate).toMatchObject({
+      projectId: project.id,
+      status: 'ready',
+      issueCount: 0,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      expectedApprovalVersion: 2,
+      checkpointId: checkpoint.id,
+      targetTable: 'project_recovery_decisions',
+      targetAction: 'checkpoint_resume',
+      actionSupported: true,
+      executionPolicy: 'schema_gate_only_no_mutation',
+    })
+    expect(gate.futureWriteContract).toMatchObject({
+      idempotency: 'approval_version_plus_checkpoint',
+    })
+    expect(gate.validationChecks.every((check) => check.status === 'pass')).toBe(true)
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary).toMatchObject({
+      checkpointResumeDecisionSchemaGateReady: 1,
+      checkpointResumeDecisionSchemaGateBlocked: 0,
+    })
+    expect(snapshot.graphs[0]).toMatchObject({
+      checkpointResumeDecisionSchemaGateStatus: 'ready',
+      checkpointResumeDecisionSchemaGateIssueCount: 0,
+    })
+  })
+
+  it('blocks checkpoint resume decision schema gate when adapter spike is blocked', async () => {
+    const project = await createProject({ name: 'Blocked checkpoint resume schema gate', goal: 'Require adapter spike first' })
+    await createProjectTask({ projectId: project.id, title: 'Blocked schema gate task', kind: 'planning' })
+    const beforeEvents = countRows('project_events')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const gate = await getCheckpointResumeDecisionSchemaGate({ projectId: project.id })
+
+    expect(gate).toMatchObject({
+      projectId: project.id,
+      status: 'blocked',
+      targetTable: 'project_recovery_decisions',
+      targetAction: 'checkpoint_resume',
+      actionSupported: true,
+      executionPolicy: 'schema_gate_only_no_mutation',
+    })
+    expect(gate.blockedReasons).toContain('Checkpoint resume adapter spike requires an APPROVED replay resume execution gate.')
+    expect(gate.validationChecks.find((check) => check.id === 'adapter-spike-ready')).toMatchObject({ status: 'fail' })
     expect(countRows('project_events')).toBe(beforeEvents)
     expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
   })

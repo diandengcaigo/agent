@@ -717,9 +717,9 @@ export const projectRecoveryDecisions = sqliteTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     checkpointId: text('checkpoint_id').references(() => projectCheckpoints.id, { onDelete: 'set null' }),
-    action: text('action', {
-      enum: ['create_checkpoint', 'release_expired_leases', 'requeue_failed_tasks'],
-    }).notNull(),
+      action: text('action', {
+        enum: ['create_checkpoint', 'release_expired_leases', 'requeue_failed_tasks', 'checkpoint_resume'],
+      }).notNull(),
     status: text('status', { enum: ['applied', 'noop', 'failed'] }).notNull(),
     actorId: text('actor_id').notNull(),
     reason: text('reason'),

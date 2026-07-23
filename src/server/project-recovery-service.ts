@@ -265,7 +265,7 @@ function insertDecisionTx(
   input: {
     projectId: string
     checkpointId: string | null
-    action: 'create_checkpoint' | 'release_expired_leases' | 'requeue_failed_tasks'
+    action: 'create_checkpoint' | 'release_expired_leases' | 'requeue_failed_tasks' | 'checkpoint_resume'
     status: 'applied' | 'noop' | 'failed'
     actorId: string
     reason: string | null

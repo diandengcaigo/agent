@@ -56,7 +56,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(23,minmax(0,1fr))]">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(25,minmax(0,1fr))]">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -80,6 +80,8 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Gate blocked" value={snapshot.summary.checkpointReplayResumeExecutionGateBlocked} />
               <Metric label="Adapter spike" value={snapshot.summary.checkpointResumeAdapterSpikeReady} />
               <Metric label="Spike blocked" value={snapshot.summary.checkpointResumeAdapterSpikeBlocked} />
+              <Metric label="Schema gate" value={snapshot.summary.checkpointResumeDecisionSchemaGateReady} />
+              <Metric label="Schema blocked" value={snapshot.summary.checkpointResumeDecisionSchemaGateBlocked} />
             </div>
           </CardHeader>
         </Card>
@@ -135,6 +137,9 @@ export default async function AgentOpsGraphsPage() {
                     <Badge variant={graph.checkpointResumeAdapterSpikeStatus === 'ready' ? 'secondary' : 'outline'}>
                       adapter spike {graph.checkpointResumeAdapterSpikeStatus}
                     </Badge>
+                    <Badge variant={graph.checkpointResumeDecisionSchemaGateStatus === 'ready' ? 'secondary' : 'outline'}>
+                      schema gate {graph.checkpointResumeDecisionSchemaGateStatus}
+                    </Badge>
                   </div>
                 </div>
                 <div className="grid gap-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm lg:grid-cols-[1fr_260px] lg:items-start">
@@ -185,6 +190,10 @@ export default async function AgentOpsGraphsPage() {
                     <div className="mt-2 text-xs text-muted-foreground">
                       Checkpoint resume adapter spike: {graph.checkpointResumeAdapterSpikeStatus}
                       {graph.checkpointResumeAdapterSpikeIssueCount > 0 ? ` / ${graph.checkpointResumeAdapterSpikeIssueCount} issues` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint resume decision schema gate: {graph.checkpointResumeDecisionSchemaGateStatus}
+                      {graph.checkpointResumeDecisionSchemaGateIssueCount > 0 ? ` / ${graph.checkpointResumeDecisionSchemaGateIssueCount} issues` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>
