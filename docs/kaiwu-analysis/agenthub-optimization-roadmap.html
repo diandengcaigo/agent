@@ -156,7 +156,7 @@
   <main>
     <section class="grid">
       <div class="card"><div class="metric-label">阶段数</div><div class="metric-value">P0-P14</div></div>
-        <div class="card"><div class="metric-label">推荐下一步</div><div class="metric-value">REPLAY APPROVAL GATE</div></div>
+        <div class="card"><div class="metric-label">推荐下一步</div><div class="metric-value">REPLAY EXECUTION CANDIDATE GATE</div></div>
       <div class="card"><div class="metric-label">同伴模式</div><div class="metric-value">已有P0</div></div>
       <div class="card"><div class="metric-label">电脑接管策略</div><div class="metric-value">分级</div></div>
     </section>
@@ -1347,7 +1347,9 @@
         <li><strong>已完成：</strong>Runtime Plan Compile tests：approved <code>graph_draft_review</code> 才返回 ready；REQUESTED/无 approved review 返回 blocked；compile 前后 <code>project_events</code> 和 <code>project_approvals</code> 行数不变；校验项覆盖 node id、edge endpoint、entry node、executor node 和 edge guard；聚焦测试、typecheck、eslint、OpenSpec strict validate 和本地页面/API smoke 已通过。</li>
         <li><strong>已完成：</strong>Checkpoint Replay Preview Gate：按用户要求只做 checkpoint / saved draft / compile result 的只读恢复路径预览；新增 <code>GET /api/agentops/graphs/replay</code>、<code>CheckpointReplayPreviewResult</code> 契约和页面 replay readiness 展示；不创建 checkpoint、不写 recovery decision、不写 project event、不恢复执行、不改 runner state。</li>
         <li><strong>已完成：</strong>Checkpoint Replay Preview tests：latest checkpoint 可生成 ready preview；无 checkpoint 或 compile blocked 时返回 blocked；preview 前后 <code>project_events</code>、<code>project_approvals</code>、<code>project_checkpoints</code> 行数不变；聚焦测试、typecheck、eslint、OpenSpec strict validate 和本地页面/API smoke 已通过。</li>
-        <li><strong>下一步：</strong>进入 Replay Approval Gate：只给 replay preview 绑定人工审批，不执行 resume；继续禁止 LangGraph 执行、AgentRunner dispatch 替换、node retry、checkpoint resume、BullMQ/Redis 强依赖、远程 runner 自动抢占、React Flow 图编辑器和无审批桌面接管。</li>
+        <li><strong>已完成：</strong>Replay Approval Gate：按第一性原理把 replay 从“可预览”推进到“可人工审批”，但审批本身仍只是 control-plane evidence；新增 <code>CheckpointReplayApprovalRecord</code> 契约、<code>requestCheckpointReplayApproval()</code> 服务、<code>POST /api/agentops/graphs/replay/approvals</code> 和页面 replay approval readiness 展示。</li>
+        <li><strong>已完成：</strong>Replay Approval tests：ready replay preview 才能创建 <code>checkpoint_replay_approval</code>；重复请求复用已有 approval；blocked preview 不写 <code>project_approvals</code>；approval 创建前后不写 <code>project_events</code>、不创建 checkpoint、不恢复执行、不改 runner state；聚焦测试已通过。</li>
+        <li><strong>下一步：</strong>进入 Replay Execution Candidate Gate：只把 APPROVED replay approval 投影成“可执行候选/阻塞原因”，仍不执行 resume；继续禁止 LangGraph 执行、AgentRunner dispatch 替换、node retry、checkpoint resume、BullMQ/Redis 强依赖、远程 runner 自动抢占、React Flow 图编辑器和无审批桌面接管。</li>
       </ol>
       <h3>当前落地状态</h3>
       <table>
@@ -1378,6 +1380,7 @@
           <tr><td>Draft Review Gate</td><td><span class="pill status-ready">DONE</span></td><td>新增 <code>GraphDraftReviewRecord</code> 契约、<code>requestGraphDraftReview()</code> 服务、<code>POST /api/agentops/graphs/reviews</code> 和页面 Request review 操作；复用 <code>project_approvals</code> 承载 <code>graph_draft_review</code> human gate，同时追加 <code>graph.draft.review_requested</code> evidence event；未使用 <code>review_results</code>，未新增 DB 表或 graph runtime</td><td>下一步进入 Runtime Plan Compile Gate：只对 approved saved draft 做只读 DAG/edge guard 静态校验，不执行节点</td></tr>
           <tr><td>Runtime Plan Compile Gate</td><td><span class="pill status-ready">DONE</span></td><td>新增 <code>RuntimePlanCompileResult</code> 契约、<code>compileApprovedGraphDraft()</code> 纯读服务、<code>GET /api/agentops/graphs/compile</code> 和页面 compile readiness；复用 <code>graph.draft.saved</code> event 与 APPROVED <code>graph_draft_review</code> approval 派生静态 DAG/edge guard 校验；不写 <code>project_events</code>、不新增表、不执行节点</td><td>下一步进入 Checkpoint Replay Preview Gate：只做 replay preview，不恢复执行</td></tr>
           <tr><td>Checkpoint Replay Preview Gate</td><td><span class="pill status-ready">DONE</span></td><td>新增 <code>CheckpointReplayPreviewResult</code> 契约、<code>previewCheckpointReplay()</code> 纯读服务、<code>GET /api/agentops/graphs/replay</code> 和页面 replay readiness；复用 <code>project_checkpoints</code>、当前 recovery snapshot 和 runtime plan compile DTO 生成恢复路径预览；不写 checkpoint/recovery/project event，不改 runner state</td><td>下一步进入 Replay Approval Gate：只审批 replay preview，不恢复执行</td></tr>
+          <tr><td>Replay Approval Gate</td><td><span class="pill status-ready">DONE</span></td><td>新增 <code>CheckpointReplayApprovalRecord</code> 契约、<code>requestCheckpointReplayApproval()</code> 服务、<code>POST /api/agentops/graphs/replay/approvals</code> 和页面 replay approval 状态；复用 <code>project_approvals</code> 写入 <code>checkpoint_replay_approval</code> human gate；只允许 ready preview 创建审批，blocked preview 不写记录</td><td>下一步进入 Replay Execution Candidate Gate：只做 approved replay approval 的可执行候选投影，不执行 resume</td></tr>
           <tr><td>旁路任务闭环</td><td><span class="pill status-ready">DONE</span></td><td>纳入 <code>docs/kaiwu-analysis/function-analysis-report.html</code>、<code>function-analysis-report.md</code>、<code>function-index.csv</code>、<code>function-index.jsonl</code>、<code>docs/nuwa-skill-integration.md</code>、<code>scripts/generate-kaiwu-function-analysis.mjs</code>、<code>scripts/next-dev-manager.mjs</code> 和 <code>src/server/agent-runner-prompts.ts</code> budget warning；生成器刷新后当前扫描 1130 个源码文件、4194 个函数/类/方法、330 个 API handler</td><td>这些作为 docs/tooling/supporting runtime assets 闭环；后续 Nuwa runtime 集成仍需单独 gated change</td></tr>
         </tbody>
       </table>
@@ -1388,7 +1391,7 @@
         <li>执行路径完整：WP0-WP7 定义了从契约到首个可交付版本再到高级能力开放的顺序。</li>
         <li>当前不再继续扩展范围；WP0 Contract Pack、WP1 任务看板 UI、WP2 API projection/事件/evidence、WP3 Review And Evidence、WP4 Capability Index、WP5 Memory Graph、WP6 SSE Hardening、WP7 Companion Task Dashboard、WP0-WP7 集成复核、Archive Readiness、OpenSpec archive、Commit Review 和窄提交已完成。</li>
         <li>落地建议：每次只推进一个 gated change，不继续把 Nuwa、Luban、Runner Fleet、Graph runtime、电脑接管扩进同一个提交；这些能力已经在计划中定义为后续独立切片。</li>
-        <li>当前已连续完成 Runner Scheduler Projection、Autopilot Triage Projection、Autopilot Action Gate Projection、Autopilot Approval Write Gate、Autopilot Recovery Execution Gate、Graph Runtime Gate Projection、Graph Draft Persistence Gate、Draft Review Gate、Runtime Plan Compile Gate 与 Checkpoint Replay Preview Gate：Graph 已先成为可审查、可保存、可版本化、可人工审批、可只读静态编译、可只读恢复预览的 evidence draft，真实执行仍作为后续 gated runtime。</li>
+        <li>当前已连续完成 Runner Scheduler Projection、Autopilot Triage Projection、Autopilot Action Gate Projection、Autopilot Approval Write Gate、Autopilot Recovery Execution Gate、Graph Runtime Gate Projection、Graph Draft Persistence Gate、Draft Review Gate、Runtime Plan Compile Gate、Checkpoint Replay Preview Gate 与 Replay Approval Gate：Graph 已先成为可审查、可保存、可版本化、可人工审批、可只读静态编译、可只读恢复预览、可人工批准 replay preview 的 evidence draft，真实执行仍作为后续 gated runtime。</li>
         <li>旁路任务已闭环为可复用资产：函数分析用于项目级索引和审查入口，女娲文档用于后续 Agent/Skill 创建方向，dev manager 和 prompt budget warning 用于本地工程稳定性与子任务可靠性。</li>
       </ul>
     </section>
@@ -1439,6 +1442,7 @@
           <tr><td>2026-07-23</td><td>Draft Review Gate 完成</td><td>按本轮要求启动 1 个长线侧翼任务做 review 绑定边界评估，结论确认 saved graph draft 的 human gate 复用 <code>project_approvals</code>，并用 <code>graph.draft.review_requested</code> 记录 evidence；<code>review_results</code>、graph runtime 表、runtime compile、LangGraph adapter 和 React Flow 编辑器继续后置</td><td><span class="pill status-ready">DONE</span></td></tr>
           <tr><td>2026-07-23</td><td>Runtime Plan Compile Gate 完成</td><td>按本轮要求启动 1 个长线侧翼任务做 compile 边界评估，最终采用只读派生 DTO：approved saved draft 可返回 DAG/edge guard 静态校验结果；不写 <code>graph.runtime_plan.compiled</code> event，不新增 runtime 表，不提供 POST 写接口</td><td><span class="pill status-ready">DONE</span></td></tr>
           <tr><td>2026-07-23</td><td>Checkpoint Replay Preview Gate 完成</td><td>按用户要求只读预览 checkpoint / saved draft / compile result 的恢复路径；新增 replay preview DTO 和 GET API；不创建 checkpoint、不写 recovery decision、不恢复执行、不改 runner state</td><td><span class="pill status-ready">DONE</span></td></tr>
+          <tr><td>2026-07-23</td><td>Replay Approval Gate 完成</td><td>按第一性原理只把 ready replay preview 固化为人工审批证据；新增 replay approval DTO、POST API 和页面状态；复用 <code>project_approvals</code>，不新增表、不写 recovery decision、不恢复 checkpoint、不改 runner state</td><td><span class="pill status-ready">DONE</span></td></tr>
         </tbody>
       </table>
     </section>

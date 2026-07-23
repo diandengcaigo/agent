@@ -1,0 +1,7 @@
+- [x] 1. Add replay approval schemas to the roadmap domain contracts.
+- [x] 2. Add replay approval service logic that creates or reuses `checkpoint_replay_approval` records only when replay preview is ready.
+- [x] 3. Add the POST API route and focused route tests.
+- [x] 4. Project replay approval state into the graph snapshot and page.
+- [x] 5. Add service tests proving blocked previews do not write approvals and ready previews only write approval evidence.
+- [x] 6. Update the HTML roadmap with the completed gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.

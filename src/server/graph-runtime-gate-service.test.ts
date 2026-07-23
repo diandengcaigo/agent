@@ -25,6 +25,7 @@ import {
   compileApprovedGraphDraft,
   getGraphRuntimeGateSnapshot,
   previewCheckpointReplay,
+  requestCheckpointReplayApproval,
   requestGraphDraftReview,
   saveGraphDraft,
 } from './graph-runtime-gate-service'
@@ -80,6 +81,9 @@ describe('graph-runtime-gate-service', () => {
       runtimePlanCompileBlocked: 1,
       checkpointReplayPreviewReady: 0,
       checkpointReplayPreviewBlocked: 1,
+      checkpointReplayApprovalRequested: 0,
+      checkpointReplayApprovalApproved: 0,
+      checkpointReplayApprovalBlocked: 1,
     })
 
     const graph = snapshot.graphs[0]
@@ -118,6 +122,9 @@ describe('graph-runtime-gate-service', () => {
       runtimePlanCompileBlocked: 0,
       checkpointReplayPreviewReady: 0,
       checkpointReplayPreviewBlocked: 0,
+      checkpointReplayApprovalRequested: 0,
+      checkpointReplayApprovalApproved: 0,
+      checkpointReplayApprovalBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -296,6 +303,7 @@ describe('graph-runtime-gate-service', () => {
       checkpointLabel: 'Replay checkpoint',
       status: 'ready',
       compileStatus: 'ready',
+      compileApprovalId: review.review.approvalId,
       issueCount: 0,
     })
     expect(replay.steps.map((step) => step.id)).toEqual([
@@ -314,7 +322,79 @@ describe('graph-runtime-gate-service', () => {
       checkpointReplayPreviewStatus: 'ready',
       checkpointReplayPreviewIssueCount: 0,
       checkpointReplayPreviewCheckpointId: checkpoint.id,
+      checkpointReplayApprovalStatus: 'none',
+      checkpointReplayApprovalId: null,
     })
+  })
+
+  it('requests checkpoint replay approval without mutating runtime records', async () => {
+    const project = await createProject({ name: 'Replay approval gate', goal: 'Approve replay preview only' })
+    await createProjectTask({ projectId: project.id, title: 'Replay approval task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Graph draft approved for replay approval gate.',
+    })
+    const checkpoint = await createProjectCheckpoint({
+      projectId: project.id,
+      label: 'Replay approval checkpoint',
+      summary: 'Checkpoint for replay approval.',
+      createdBy: 'operator',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeCheckpoints = countRows('project_checkpoints')
+
+    const first = await requestCheckpointReplayApproval({
+      projectId: project.id,
+      requestedBy: 'operator',
+      reason: 'Approve preview before any future replay execution.',
+    })
+    const second = await requestCheckpointReplayApproval({
+      projectId: project.id,
+      requestedBy: 'operator',
+      checkpointId: checkpoint.id,
+    })
+
+    expect(first.created).toBe(true)
+    expect(second.created).toBe(false)
+    expect(second.approval.approvalId).toBe(first.approval.approvalId)
+    expect(first.approval).toMatchObject({
+      projectId: project.id,
+      approvalStatus: 'REQUESTED',
+      checkpointId: checkpoint.id,
+      checkpointReplayPreviewId: `cpr_${checkpoint.id}`,
+      compileApprovalId: review.review.approvalId,
+      requestedBy: 'operator',
+      reason: 'Approve preview before any future replay execution.',
+    })
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_approvals')).toBe(2)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary).toMatchObject({
+      checkpointReplayApprovalRequested: 1,
+      checkpointReplayApprovalApproved: 0,
+      checkpointReplayApprovalBlocked: 0,
+    })
+    expect(snapshot.graphs[0]).toMatchObject({
+      checkpointReplayApprovalStatus: 'requested',
+      checkpointReplayApprovalId: first.approval.approvalId,
+    })
+  })
+
+  it('does not create checkpoint replay approval for a blocked preview', async () => {
+    const project = await createProject({ name: 'Blocked replay approval', goal: 'Block approval when replay is not ready' })
+    await createProjectTask({ projectId: project.id, title: 'Blocked replay approval task', kind: 'planning' })
+    const beforeApprovals = countRows('project_approvals')
+
+    await expect(requestCheckpointReplayApproval({ projectId: project.id, requestedBy: 'operator' }))
+      .rejects.toMatchObject({ code: 'GRAPH_RUNTIME_REPLAY_PREVIEW_BLOCKED' })
+
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
   })
 
   it('blocks checkpoint replay preview when no checkpoint exists', async () => {

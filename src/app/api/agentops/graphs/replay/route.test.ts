@@ -50,6 +50,7 @@ function replayPreview() {
     currentEventOrdinal: 12,
     status: 'ready',
     compileStatus: 'ready',
+    compileApprovalId: 'papr_compile',
     issueCount: 0,
     issues: [],
     steps: [
