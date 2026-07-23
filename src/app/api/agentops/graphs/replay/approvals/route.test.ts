@@ -89,6 +89,7 @@ function replayApproval() {
     projectId: 'prj_1',
     approvalId: 'papr_1',
     approvalStatus: 'REQUESTED',
+    approvalVersion: 1,
     checkpointReplayPreviewId: 'cpr_pchk_1',
     checkpointId: 'pchk_1',
     compileApprovalId: 'papr_compile',

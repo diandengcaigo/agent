@@ -1,0 +1,7 @@
+- [x] 1. Add replay execution candidate schemas to the roadmap domain contracts.
+- [x] 2. Add read-only service logic that derives candidates from `checkpoint_replay_approval` rows.
+- [x] 3. Add the GET API route and focused route tests.
+- [x] 4. Project candidate state into the graph snapshot and page.
+- [x] 5. Add service tests proving approved approvals become ready candidates and reads do not write project records.
+- [x] 6. Update the HTML roadmap with the completed gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.
