@@ -57,6 +57,9 @@ describe('/api/agentops/graphs', () => {
         checkpointResumeWritePlanBlocked: 1,
         checkpointResumeExecutionDryRunReady: 0,
         checkpointResumeExecutionDryRunBlocked: 1,
+        checkpointResumeMutationReady: 0,
+        checkpointResumeMutationBlocked: 1,
+        checkpointResumeMutationExecuted: 0,
       },
       graphs: [
         {
@@ -102,6 +105,9 @@ describe('/api/agentops/graphs', () => {
           checkpointResumeWritePlanIssueCount: 10,
           checkpointResumeExecutionDryRunStatus: 'blocked',
           checkpointResumeExecutionDryRunIssueCount: 14,
+          checkpointResumeMutationStatus: 'blocked',
+          checkpointResumeMutationIssueCount: 14,
+          checkpointResumeMutationDecisionId: null,
           nodes: [
             node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic'),
             node('graph:prj_1:task:ptsk_1', 'Task', 'executor', 'running', 'task', 'ptsk_1'),
@@ -184,6 +190,9 @@ describe('/api/agentops/graphs', () => {
         checkpointResumeWritePlanIssueCount: 10,
         checkpointResumeExecutionDryRunStatus: 'blocked',
         checkpointResumeExecutionDryRunIssueCount: 14,
+        checkpointResumeMutationStatus: 'blocked',
+        checkpointResumeMutationIssueCount: 14,
+        checkpointResumeMutationDecisionId: null,
         nodes: [node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic')],
         edges: [],
         nextAction: 'Review draft.',

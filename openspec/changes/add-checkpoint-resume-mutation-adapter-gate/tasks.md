@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint resume mutation result schemas to the roadmap domain contracts.
+- [x] 2. Add transactional service logic that executes only ready dry-runs with idempotency and version guards.
+- [x] 3. Add the POST API route and focused route tests.
+- [x] 4. Project mutation adapter state into the graph snapshot and page.
+- [x] 5. Add service tests proving success, duplicate, stale-version, and blocked behavior.
+- [x] 6. Update the HTML roadmap with the completed mutation adapter gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.

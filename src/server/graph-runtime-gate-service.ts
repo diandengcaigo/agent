@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 
 import { db, schema } from '@/db/client'
 import type {
@@ -11,6 +11,7 @@ import type {
   ProjectTaskRow,
 } from '@/db/schema'
 import { createProjectApproval } from '@/server/paac-approval-service'
+import { newProjectEventId, newProjectEventOutboxId, newProjectRecoveryDecisionId } from '@/server/ids'
 import { appendProjectEvent } from '@/server/paac-event-service'
 import {
   getProjectRecoverySnapshot,
@@ -27,6 +28,7 @@ import type {
   CheckpointResumeAdapterSpike,
   CheckpointResumeDecisionSchemaGate,
   CheckpointResumeExecutionDryRun,
+  CheckpointResumeMutationResult,
   CheckpointResumeWritePlan,
   GraphDraftRecord,
   GraphDraftReviewRecord,
@@ -46,6 +48,7 @@ import {
   CheckpointResumeAdapterSpikeSchema,
   CheckpointResumeDecisionSchemaGateSchema,
   CheckpointResumeExecutionDryRunSchema,
+  CheckpointResumeMutationResultSchema,
   CheckpointResumeWritePlanSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
@@ -59,6 +62,7 @@ const GRAPH_DRAFT_REVIEW_REQUESTED_EVENT = 'graph.draft.review_requested'
 const GRAPH_DRAFT_REVIEW_KIND = 'graph_draft_review'
 const CHECKPOINT_REPLAY_APPROVAL_KIND = 'checkpoint_replay_approval'
 const CHECKPOINT_REPLAY_RESUME_APPROVAL_KIND = 'checkpoint_replay_resume_approval'
+const CHECKPOINT_RESUME_EXECUTED_EVENT = 'checkpoint.resume.executed'
 const RECOVERY_DECISION_ACTIONS = ['create_checkpoint', 'release_expired_leases', 'requeue_failed_tasks', 'checkpoint_resume'] as const
 
 export class GraphRuntimeGateServiceError extends Error {
@@ -71,6 +75,8 @@ export class GraphRuntimeGateServiceError extends Error {
       | 'GRAPH_RUNTIME_REVIEW_NOT_APPROVED'
       | 'GRAPH_RUNTIME_REPLAY_PREVIEW_BLOCKED'
       | 'GRAPH_RUNTIME_REPLAY_DRY_RUN_BLOCKED'
+      | 'GRAPH_RUNTIME_RESUME_MUTATION_NOT_EXECUTABLE'
+      | 'GRAPH_RUNTIME_RESUME_MUTATION_VERSION_CONFLICT'
       | 'GRAPH_RUNTIME_INVALID_INPUT',
   ) {
     super(message)
@@ -150,6 +156,14 @@ export interface GetCheckpointResumeWritePlanInput {
 export interface GetCheckpointResumeExecutionDryRunInput {
   projectId: string
   approvalId?: string | null
+}
+
+export interface ExecuteCheckpointResumeMutationInput {
+  projectId: string
+  approvalId?: string | null
+  expectedVersion: number
+  executedBy: string
+  reason?: string | null
 }
 
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
@@ -239,6 +253,9 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointResumeWritePlanBlocked: graphs.filter((graph) => graph.checkpointResumeWritePlanStatus === 'blocked').length,
       checkpointResumeExecutionDryRunReady: graphs.filter((graph) => graph.checkpointResumeExecutionDryRunStatus === 'ready').length,
       checkpointResumeExecutionDryRunBlocked: graphs.filter((graph) => graph.checkpointResumeExecutionDryRunStatus === 'blocked').length,
+      checkpointResumeMutationReady: graphs.filter((graph) => graph.checkpointResumeMutationStatus === 'ready').length,
+      checkpointResumeMutationBlocked: graphs.filter((graph) => graph.checkpointResumeMutationStatus === 'blocked').length,
+      checkpointResumeMutationExecuted: graphs.filter((graph) => graph.checkpointResumeMutationStatus === 'executed').length,
     },
     graphs,
   })
@@ -727,6 +744,285 @@ export async function getCheckpointResumeExecutionDryRun(
   return buildCheckpointResumeExecutionDryRun(projectId, plan, recoveryDecisions)
 }
 
+export async function executeCheckpointResumeMutation(
+  input: ExecuteCheckpointResumeMutationInput,
+): Promise<CheckpointResumeMutationResult> {
+  const projectId = input.projectId.trim()
+  const executedBy = input.executedBy.trim()
+  if (!projectId || !executedBy || !Number.isInteger(input.expectedVersion)) {
+    throw new GraphRuntimeGateServiceError(
+      'projectId, expectedVersion, and executedBy are required',
+      'GRAPH_RUNTIME_INVALID_INPUT',
+    )
+  }
+
+  const requestedApprovalId = input.approvalId?.trim() || null
+  const existingApplied = requestedApprovalId
+    ? await findMatchingCheckpointResumeDecision(projectId, requestedApprovalId, input.expectedVersion)
+    : null
+  if (existingApplied) {
+    const approval = await db.query.projectApprovals.findFirst({ where: eq(schema.projectApprovals.id, requestedApprovalId!) })
+    const auditEvent = await findCheckpointResumeAuditEvent(projectId, existingApplied.payload.idempotencyKey)
+    return CheckpointResumeMutationResultSchema.parse({
+      id: `crma_${existingApplied.id}`,
+      projectId,
+      status: 'already_applied',
+      executionDryRunId: typeof existingApplied.payload.executionDryRunId === 'string' ? existingApplied.payload.executionDryRunId : `cred_${requestedApprovalId}`,
+      writePlanId: typeof existingApplied.payload.writePlanId === 'string' ? existingApplied.payload.writePlanId : `crwp_${requestedApprovalId}`,
+      idempotencyKey: typeof existingApplied.payload.idempotencyKey === 'string'
+        ? existingApplied.payload.idempotencyKey
+        : `checkpoint_resume:${projectId}:${existingApplied.checkpointId ?? 'unknown'}:${requestedApprovalId}:v${input.expectedVersion}`,
+      recoveryDecisionId: existingApplied.id,
+      resumeApprovalId: requestedApprovalId,
+      approvalStatus: approval?.status === 'EXECUTED' ? 'EXECUTED' : 'APPROVED',
+      approvalVersion: approval?.version ?? input.expectedVersion,
+      checkpointId: existingApplied.checkpointId ?? 'unknown',
+      auditEventId: auditEvent?.id ?? null,
+      executedWrites: 0,
+      writeOrder: [
+        'verify_approval_version',
+        'insert_checkpoint_resume_decision',
+        'mark_resume_approval_executed',
+        'append_audit_evidence',
+        'verify_resume_result',
+      ],
+      forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+      executionPolicy: 'mutation_adapter_no_runtime_resume',
+      evidence: [{ kind: 'approval', id: requestedApprovalId, label: approval?.status ?? 'APPROVED' }],
+      executedAt: Date.now(),
+    })
+  }
+
+  const dryRun = await getCheckpointResumeExecutionDryRun({ projectId, approvalId: input.approvalId })
+  if (dryRun.duplicateDecisionId) {
+    const approval = dryRun.resumeApprovalId
+      ? await db.query.projectApprovals.findFirst({ where: eq(schema.projectApprovals.id, dryRun.resumeApprovalId) })
+      : null
+    return CheckpointResumeMutationResultSchema.parse({
+      id: `crma_${dryRun.duplicateDecisionId}`,
+      projectId,
+      status: 'already_applied',
+      executionDryRunId: dryRun.id,
+      writePlanId: dryRun.writePlanId,
+      idempotencyKey: dryRun.idempotencyKey ?? `checkpoint_resume:${projectId}:${dryRun.checkpointId ?? 'unknown'}:${dryRun.resumeApprovalId ?? 'unknown'}:v${dryRun.expectedApprovalVersion ?? 'unknown'}`,
+      recoveryDecisionId: dryRun.duplicateDecisionId,
+      resumeApprovalId: dryRun.resumeApprovalId ?? 'unknown',
+      approvalStatus: approval?.status === 'EXECUTED' ? 'EXECUTED' : 'APPROVED',
+      approvalVersion: approval?.version ?? dryRun.expectedApprovalVersion ?? 1,
+      checkpointId: dryRun.checkpointId ?? 'unknown',
+      auditEventId: null,
+      executedWrites: 0,
+      writeOrder: [
+        'verify_approval_version',
+        'insert_checkpoint_resume_decision',
+        'mark_resume_approval_executed',
+        'append_audit_evidence',
+        'verify_resume_result',
+      ],
+      forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+      executionPolicy: 'mutation_adapter_no_runtime_resume',
+      evidence: dryRun.evidence,
+      executedAt: Date.now(),
+    })
+  }
+  if (dryRun.status !== 'ready') {
+    throw new GraphRuntimeGateServiceError(
+      dryRun.blockedReasons[0] ?? 'Checkpoint resume execution dry-run is not ready',
+      'GRAPH_RUNTIME_RESUME_MUTATION_NOT_EXECUTABLE',
+    )
+  }
+  if (!dryRun.resumeApprovalId || !dryRun.checkpointId || !dryRun.idempotencyKey || dryRun.expectedApprovalVersion === null) {
+    throw new GraphRuntimeGateServiceError(
+      'Checkpoint resume execution dry-run is missing required mutation fields',
+      'GRAPH_RUNTIME_RESUME_MUTATION_NOT_EXECUTABLE',
+    )
+  }
+  if (input.expectedVersion !== dryRun.expectedApprovalVersion) {
+    throw new GraphRuntimeGateServiceError(
+      'GRAPH_RUNTIME_RESUME_MUTATION_VERSION_CONFLICT',
+      'GRAPH_RUNTIME_RESUME_MUTATION_VERSION_CONFLICT',
+    )
+  }
+
+  return db.transaction((tx) => {
+    const duplicate = findMatchingCheckpointResumeDecisionTx(tx, {
+      projectId,
+      checkpointId: dryRun.checkpointId!,
+      resumeApprovalId: dryRun.resumeApprovalId!,
+      expectedApprovalVersion: dryRun.expectedApprovalVersion!,
+    })
+    if (duplicate) {
+      const approval = tx.select().from(schema.projectApprovals).where(eq(schema.projectApprovals.id, dryRun.resumeApprovalId!)).get()
+      return CheckpointResumeMutationResultSchema.parse({
+        id: `crma_${duplicate.id}`,
+        projectId,
+        status: 'already_applied',
+        executionDryRunId: dryRun.id,
+        writePlanId: dryRun.writePlanId,
+        idempotencyKey: dryRun.idempotencyKey!,
+        recoveryDecisionId: duplicate.id,
+        resumeApprovalId: dryRun.resumeApprovalId!,
+        approvalStatus: approval?.status === 'EXECUTED' ? 'EXECUTED' : 'APPROVED',
+        approvalVersion: approval?.version ?? dryRun.expectedApprovalVersion!,
+        checkpointId: dryRun.checkpointId!,
+        auditEventId: null,
+        executedWrites: 0,
+        writeOrder: [
+          'verify_approval_version',
+          'insert_checkpoint_resume_decision',
+          'mark_resume_approval_executed',
+          'append_audit_evidence',
+          'verify_resume_result',
+        ],
+        forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+        executionPolicy: 'mutation_adapter_no_runtime_resume',
+        evidence: dryRun.evidence,
+        executedAt: Date.now(),
+      })
+    }
+
+    const approval = tx.select().from(schema.projectApprovals).where(eq(schema.projectApprovals.id, dryRun.resumeApprovalId!)).get()
+    if (!approval || approval.projectId !== projectId || approval.status !== 'APPROVED') {
+      throw new GraphRuntimeGateServiceError(
+        'Resume approval is not APPROVED for this project',
+        'GRAPH_RUNTIME_RESUME_MUTATION_NOT_EXECUTABLE',
+      )
+    }
+    if (approval.version !== input.expectedVersion) {
+      throw new GraphRuntimeGateServiceError(
+        'GRAPH_RUNTIME_RESUME_MUTATION_VERSION_CONFLICT',
+        'GRAPH_RUNTIME_RESUME_MUTATION_VERSION_CONFLICT',
+      )
+    }
+
+    const now = Date.now()
+    const recoveryDecisionId = newProjectRecoveryDecisionId()
+    const reason = input.reason?.trim() || `Checkpoint resume mutation via approval ${dryRun.resumeApprovalId}.`
+    tx.insert(schema.projectRecoveryDecisions).values({
+      id: recoveryDecisionId,
+      projectId,
+      checkpointId: dryRun.checkpointId!,
+      action: 'checkpoint_resume',
+      status: 'applied',
+      actorId: executedBy,
+      reason,
+      payload: {
+        resumeApprovalId: dryRun.resumeApprovalId!,
+        expectedApprovalVersion: dryRun.expectedApprovalVersion!,
+        checkpointId: dryRun.checkpointId!,
+        executionDryRunId: dryRun.id,
+        writePlanId: dryRun.writePlanId,
+        idempotencyKey: dryRun.idempotencyKey!,
+      },
+      createdAt: now,
+    }).run()
+
+    tx.update(schema.projectApprovals)
+      .set({
+        status: 'EXECUTED',
+        resolvedBy: executedBy,
+        version: approval.version + 1,
+        resolvedAt: now,
+      })
+      .where(and(eq(schema.projectApprovals.id, approval.id), eq(schema.projectApprovals.version, approval.version)))
+      .run()
+
+    const executedApproval = tx.select().from(schema.projectApprovals).where(eq(schema.projectApprovals.id, approval.id)).get()
+    if (!executedApproval || executedApproval.status !== 'EXECUTED') {
+      throw new GraphRuntimeGateServiceError(
+        'Resume approval execution failed',
+        'GRAPH_RUNTIME_RESUME_MUTATION_VERSION_CONFLICT',
+      )
+    }
+
+    const auditEventId = newProjectEventId()
+    const outboxId = newProjectEventOutboxId()
+    const auditPayload = {
+      type: CHECKPOINT_RESUME_EXECUTED_EVENT,
+      recoveryDecisionId,
+      resumeApprovalId: dryRun.resumeApprovalId!,
+      expectedApprovalVersion: dryRun.expectedApprovalVersion!,
+      checkpointId: dryRun.checkpointId!,
+      executionDryRunId: dryRun.id,
+      writePlanId: dryRun.writePlanId,
+      idempotencyKey: dryRun.idempotencyKey!,
+      reason,
+      forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+    }
+    tx.insert(schema.projectEvents).values({
+      id: auditEventId,
+      projectId,
+      taskId: null,
+      type: CHECKPOINT_RESUME_EXECUTED_EVENT,
+      actorType: 'user',
+      actorId: executedBy,
+      idempotencyKey: `checkpoint.resume.executed:${dryRun.idempotencyKey!}`,
+      payload: auditPayload,
+      createdAt: now,
+    }).run()
+    const auditEvent = tx.select().from(schema.projectEvents).where(eq(schema.projectEvents.id, auditEventId)).get()
+    if (!auditEvent) {
+      throw new GraphRuntimeGateServiceError(
+        'Checkpoint resume audit event was not created',
+        'GRAPH_RUNTIME_RESUME_MUTATION_NOT_EXECUTABLE',
+      )
+    }
+    tx.insert(schema.projectEventOutbox).values({
+      id: outboxId,
+      projectId,
+      eventId: auditEvent.id,
+      eventOrdinal: auditEvent.eventOrdinal,
+      consumerKey: 'project_replay',
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      payload: {
+        projectId,
+        eventId: auditEvent.id,
+        eventOrdinal: auditEvent.eventOrdinal,
+        type: auditEvent.type,
+        actorType: auditEvent.actorType,
+        actorId: auditEvent.actorId,
+        payload: auditEvent.payload,
+      },
+      lastError: null,
+      createdAt: now,
+      dispatchedAt: null,
+      updatedAt: now,
+    }).run()
+
+    return CheckpointResumeMutationResultSchema.parse({
+      id: `crma_${recoveryDecisionId}`,
+      projectId,
+      status: 'executed',
+      executionDryRunId: dryRun.id,
+      writePlanId: dryRun.writePlanId,
+      idempotencyKey: dryRun.idempotencyKey!,
+      recoveryDecisionId,
+      resumeApprovalId: dryRun.resumeApprovalId!,
+      approvalStatus: 'EXECUTED',
+      approvalVersion: executedApproval.version,
+      checkpointId: dryRun.checkpointId!,
+      auditEventId: auditEvent.id,
+      executedWrites: 3,
+      writeOrder: [
+        'verify_approval_version',
+        'insert_checkpoint_resume_decision',
+        'mark_resume_approval_executed',
+        'append_audit_evidence',
+        'verify_resume_result',
+      ],
+      forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+      executionPolicy: 'mutation_adapter_no_runtime_resume',
+      evidence: [
+        ...dryRun.evidence,
+        { kind: 'handoff', id: auditEvent.id, label: CHECKPOINT_RESUME_EXECUTED_EVENT },
+      ],
+      executedAt: now,
+    })
+  })
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -802,6 +1098,7 @@ function projectToGraph(input: {
   const checkpointResumeDecisionSchemaGate = buildCheckpointResumeDecisionSchemaGate(input.project.id, checkpointResumeAdapterSpike)
   const checkpointResumeWritePlan = buildCheckpointResumeWritePlan(input.project.id, checkpointResumeDecisionSchemaGate)
   const checkpointResumeExecutionDryRun = buildCheckpointResumeExecutionDryRun(input.project.id, checkpointResumeWritePlan, input.recoveryDecisions)
+  const checkpointResumeMutation = checkpointResumeMutationProjection(checkpointResumeExecutionDryRun, input.recoveryDecisions)
 
   return {
     id: `graph_${input.project.id}`,
@@ -848,6 +1145,9 @@ function projectToGraph(input: {
     checkpointResumeWritePlanIssueCount: checkpointResumeWritePlan.issueCount,
     checkpointResumeExecutionDryRunStatus: checkpointResumeExecutionDryRun.status,
     checkpointResumeExecutionDryRunIssueCount: checkpointResumeExecutionDryRun.issueCount,
+    checkpointResumeMutationStatus: checkpointResumeMutation.status,
+    checkpointResumeMutationIssueCount: checkpointResumeMutation.issueCount,
+    checkpointResumeMutationDecisionId: checkpointResumeMutation.decisionId,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -1110,6 +1410,9 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointResumeWritePlanBlocked: 0,
       checkpointResumeExecutionDryRunReady: 0,
       checkpointResumeExecutionDryRunBlocked: 0,
+      checkpointResumeMutationReady: 0,
+      checkpointResumeMutationBlocked: 0,
+      checkpointResumeMutationExecuted: 0,
     },
     graphs: [],
   }
@@ -1955,6 +2258,89 @@ function buildCheckpointResumeExecutionDryRun(
     evidence: plan.evidence,
     generatedAt: Date.now(),
   })
+}
+
+function checkpointResumeMutationProjection(
+  dryRun: CheckpointResumeExecutionDryRun,
+  recoveryDecisions: ProjectRecoveryDecisionRow[],
+): { status: GraphRunProjection['checkpointResumeMutationStatus']; issueCount: number; decisionId: string | null } {
+  const resumeDecisions = recoveryDecisions.filter((entry) => entry.action === 'checkpoint_resume')
+  const decision = resumeDecisions.find((entry) => {
+    if (entry.action !== 'checkpoint_resume') return false
+    return entry.checkpointId === dryRun.checkpointId
+      && entry.payload.resumeApprovalId === dryRun.resumeApprovalId
+      && entry.payload.expectedApprovalVersion === dryRun.expectedApprovalVersion
+  }) ?? resumeDecisions[0] ?? null
+  if (decision) return { status: 'executed', issueCount: 0, decisionId: decision.id }
+  if (dryRun.status === 'ready') return { status: 'ready', issueCount: 0, decisionId: null }
+  return { status: 'blocked', issueCount: dryRun.issueCount, decisionId: null }
+}
+
+async function findMatchingCheckpointResumeDecision(
+  projectId: string,
+  resumeApprovalId: string,
+  expectedApprovalVersion: number,
+): Promise<ProjectRecoveryDecisionRow | null> {
+  const decisions = await db.query.projectRecoveryDecisions.findMany({
+    where: eq(schema.projectRecoveryDecisions.projectId, projectId),
+    orderBy: [desc(schema.projectRecoveryDecisions.createdAt)],
+  })
+  return decisions.find((decision) => (
+    decision.action === 'checkpoint_resume'
+    && decision.payload.resumeApprovalId === resumeApprovalId
+    && decision.payload.expectedApprovalVersion === expectedApprovalVersion
+  )) ?? null
+}
+
+async function findCheckpointResumeAuditEvent(
+  projectId: string,
+  idempotencyKey: unknown,
+): Promise<ProjectEventRow | null> {
+  if (typeof idempotencyKey !== 'string' || !idempotencyKey) return null
+  return (await db.query.projectEvents.findFirst({
+    where: and(
+      eq(schema.projectEvents.projectId, projectId),
+      eq(schema.projectEvents.idempotencyKey, `checkpoint.resume.executed:${idempotencyKey}`),
+    ),
+  })) ?? null
+}
+
+function findMatchingCheckpointResumeDecisionTx(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  input: {
+    projectId: string
+    checkpointId: string
+    resumeApprovalId: string
+    expectedApprovalVersion: number
+  },
+): ProjectRecoveryDecisionRow | null {
+  const decisions = tx
+    .select()
+    .from(schema.projectRecoveryDecisions)
+    .where(and(
+      eq(schema.projectRecoveryDecisions.projectId, input.projectId),
+      eq(schema.projectRecoveryDecisions.action, 'checkpoint_resume'),
+      eq(schema.projectRecoveryDecisions.checkpointId, input.checkpointId),
+    ))
+    .all()
+  return decisions.find((decision) => (
+    decision.payload.resumeApprovalId === input.resumeApprovalId
+    && decision.payload.expectedApprovalVersion === input.expectedApprovalVersion
+  )) ?? null
+}
+
+function mutationForbiddenRuntimeActions(): string[] {
+  return [
+    'checkpoint_restore',
+    'langgraph_adapter',
+    'agentrunner_dispatch',
+    'node_retry',
+    'lease_release',
+    'queue_mutation',
+    'task_mutation',
+    'remote_runner_execution',
+    'desktop_automation',
+  ]
 }
 
 function nodeId(projectId: string, name: string): string {

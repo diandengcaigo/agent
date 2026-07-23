@@ -514,6 +514,9 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   checkpointResumeWritePlanIssueCount: z.number().int().min(0).default(0),
   checkpointResumeExecutionDryRunStatus: z.enum(['ready', 'blocked']).default('blocked'),
   checkpointResumeExecutionDryRunIssueCount: z.number().int().min(0).default(0),
+  checkpointResumeMutationStatus: z.enum(['ready', 'blocked', 'executed']).default('blocked'),
+  checkpointResumeMutationIssueCount: z.number().int().min(0).default(0),
+  checkpointResumeMutationDecisionId: z.string().min(1).nullable().default(null),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -553,6 +556,9 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     checkpointResumeWritePlanBlocked: z.number().int().min(0),
     checkpointResumeExecutionDryRunReady: z.number().int().min(0),
     checkpointResumeExecutionDryRunBlocked: z.number().int().min(0),
+    checkpointResumeMutationReady: z.number().int().min(0),
+    checkpointResumeMutationBlocked: z.number().int().min(0),
+    checkpointResumeMutationExecuted: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -876,6 +882,33 @@ export const CheckpointResumeExecutionDryRunSchema = z.object({
   executionPolicy: z.literal('execution_dry_run_only_no_mutation'),
   evidence: z.array(EvidenceRefSchema).default([]),
   generatedAt: z.number().int(),
+})
+
+export const CheckpointResumeMutationResultSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  status: z.enum(['executed', 'already_applied']),
+  executionDryRunId: z.string().min(1),
+  writePlanId: z.string().min(1),
+  idempotencyKey: z.string().min(1),
+  recoveryDecisionId: z.string().min(1),
+  resumeApprovalId: z.string().min(1),
+  approvalStatus: z.enum(['APPROVED', 'EXECUTED']),
+  approvalVersion: z.number().int().positive(),
+  checkpointId: z.string().min(1),
+  auditEventId: z.string().min(1).nullable(),
+  executedWrites: z.number().int().min(0),
+  writeOrder: z.array(z.enum([
+    'verify_approval_version',
+    'insert_checkpoint_resume_decision',
+    'mark_resume_approval_executed',
+    'append_audit_evidence',
+    'verify_resume_result',
+  ])).min(1),
+  forbiddenRuntimeActions: z.array(z.string().min(1)).default([]),
+  executionPolicy: z.literal('mutation_adapter_no_runtime_resume'),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  executedAt: z.number().int(),
 })
 
 export const CheckpointContractSchema = z.object({
@@ -1410,5 +1443,6 @@ export type CheckpointResumeAdapterSpike = z.infer<typeof CheckpointResumeAdapte
 export type CheckpointResumeDecisionSchemaGate = z.infer<typeof CheckpointResumeDecisionSchemaGateSchema>
 export type CheckpointResumeWritePlan = z.infer<typeof CheckpointResumeWritePlanSchema>
 export type CheckpointResumeExecutionDryRun = z.infer<typeof CheckpointResumeExecutionDryRunSchema>
+export type CheckpointResumeMutationResult = z.infer<typeof CheckpointResumeMutationResultSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

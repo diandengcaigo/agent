@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
@@ -23,6 +24,7 @@ vi.mock('@/db/client', () => ({
 
 import {
   compileApprovedGraphDraft,
+  executeCheckpointResumeMutation,
   getCheckpointResumeDecisionSchemaGate,
   getCheckpointResumeAdapterSpike,
   getCheckpointResumeExecutionDryRun,
@@ -157,6 +159,9 @@ describe('graph-runtime-gate-service', () => {
       checkpointResumeWritePlanBlocked: 0,
       checkpointResumeExecutionDryRunReady: 0,
       checkpointResumeExecutionDryRunBlocked: 0,
+      checkpointResumeMutationReady: 0,
+      checkpointResumeMutationBlocked: 0,
+      checkpointResumeMutationExecuted: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -1190,6 +1195,158 @@ describe('graph-runtime-gate-service', () => {
     expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
   })
 
+  it('executes checkpoint resume mutation with decision, approval execution, and audit event only', async () => {
+    const { project, checkpoint, resumeApproval } = await createReadyCheckpointResumeChain('Checkpoint resume mutation adapter')
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const result = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+      reason: 'Execute approved checkpoint resume intent.',
+    })
+
+    expect(result).toMatchObject({
+      projectId: project.id,
+      status: 'executed',
+      writePlanId: `crwp_${resumeApproval.approval.approvalId}`,
+      idempotencyKey: `checkpoint_resume:${project.id}:${checkpoint.id}:${resumeApproval.approval.approvalId}:v2`,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      approvalStatus: 'EXECUTED',
+      approvalVersion: 3,
+      checkpointId: checkpoint.id,
+      executedWrites: 3,
+      executionPolicy: 'mutation_adapter_no_runtime_resume',
+    })
+    expect(result.recoveryDecisionId).toMatch(/^prdv_/)
+    expect(result.auditEventId).toMatch(/^pevt_/)
+    expect(result.forbiddenRuntimeActions).toEqual(expect.arrayContaining([
+      'checkpoint_restore',
+      'agentrunner_dispatch',
+      'queue_mutation',
+      'remote_runner_execution',
+    ]))
+    expect(countRows('project_events')).toBe(beforeEvents + 1)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions + 1)
+
+    const decision = await (globalThis as TestGlobal).__testDb!.query.projectRecoveryDecisions.findFirst({
+      where: eq(schema.projectRecoveryDecisions.id, result.recoveryDecisionId),
+    })
+    const executedApproval = await (globalThis as TestGlobal).__testDb!.query.projectApprovals.findFirst({
+      where: eq(schema.projectApprovals.id, resumeApproval.approval.approvalId),
+    })
+    const auditEvent = await (globalThis as TestGlobal).__testDb!.query.projectEvents.findFirst({
+      where: eq(schema.projectEvents.id, result.auditEventId!),
+    })
+    expect(decision).toMatchObject({
+      projectId: project.id,
+      checkpointId: checkpoint.id,
+      action: 'checkpoint_resume',
+      status: 'applied',
+      actorId: 'operator',
+    })
+    expect(decision?.payload).toMatchObject({
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      expectedApprovalVersion: 2,
+      checkpointId: checkpoint.id,
+      executionDryRunId: `cred_${resumeApproval.approval.approvalId}`,
+      writePlanId: `crwp_${resumeApproval.approval.approvalId}`,
+    })
+    expect(executedApproval).toMatchObject({ status: 'EXECUTED', version: 3, resolvedBy: 'operator' })
+    expect(auditEvent).toMatchObject({
+      projectId: project.id,
+      type: 'checkpoint.resume.executed',
+      actorType: 'user',
+      actorId: 'operator',
+      idempotencyKey: `checkpoint.resume.executed:${result.idempotencyKey}`,
+    })
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary).toMatchObject({
+      checkpointResumeMutationReady: 0,
+      checkpointResumeMutationBlocked: 0,
+      checkpointResumeMutationExecuted: 1,
+    })
+    expect(snapshot.graphs[0]).toMatchObject({
+      checkpointResumeMutationStatus: 'executed',
+      checkpointResumeMutationIssueCount: 0,
+      checkpointResumeMutationDecisionId: result.recoveryDecisionId,
+    })
+  })
+
+  it('returns already applied checkpoint resume mutation without duplicate writes', async () => {
+    const { project, resumeApproval } = await createReadyCheckpointResumeChain('Checkpoint resume mutation duplicate')
+    const first = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const second = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+
+    expect(second).toMatchObject({
+      status: 'already_applied',
+      recoveryDecisionId: first.recoveryDecisionId,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      auditEventId: first.auditEventId,
+      executedWrites: 0,
+    })
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('rejects checkpoint resume mutation on stale approval version without writes', async () => {
+    const { project, resumeApproval } = await createReadyCheckpointResumeChain('Checkpoint resume mutation stale version')
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    await expect(executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 1,
+      executedBy: 'operator',
+    })).rejects.toMatchObject({ code: 'GRAPH_RUNTIME_RESUME_MUTATION_VERSION_CONFLICT' })
+
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume mutation when execution dry-run is blocked', async () => {
+    const project = await createProject({ name: 'Blocked checkpoint resume mutation', goal: 'Require dry-run first' })
+    await createProjectTask({ projectId: project.id, title: 'Blocked mutation task', kind: 'planning' })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    await expect(executeCheckpointResumeMutation({
+      projectId: project.id,
+      expectedVersion: 1,
+      executedBy: 'operator',
+    })).rejects.toMatchObject({ code: 'GRAPH_RUNTIME_RESUME_MUTATION_NOT_EXECUTABLE' })
+
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
   it('previews replay dry-run from ready candidate without writing project records', async () => {
     const project = await createProject({ name: 'Replay dry-run gate', goal: 'Simulate replay impact only' })
     await createProjectTask({ projectId: project.id, title: 'Replay dry-run task', kind: 'planning' })
@@ -1321,6 +1478,46 @@ describe('graph-runtime-gate-service', () => {
     ]))
   })
 })
+
+async function createReadyCheckpointResumeChain(name: string) {
+  const project = await createProject({ name, goal: 'Create ready checkpoint resume chain' })
+  await createProjectTask({ projectId: project.id, title: `${name} task`, kind: 'planning' })
+  await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+  const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+  await resolveProjectApproval(review.review.approvalId, {
+    expectedVersion: 1,
+    status: 'APPROVED',
+    resolvedBy: 'operator',
+    decisionReason: 'Graph draft approved for checkpoint resume chain.',
+  })
+  const checkpoint = await createProjectCheckpoint({
+    projectId: project.id,
+    label: `${name} checkpoint`,
+    summary: 'Checkpoint for ready resume chain.',
+    createdBy: 'operator',
+  })
+  const replayApproval = await requestCheckpointReplayApproval({ projectId: project.id, requestedBy: 'operator' })
+  await resolveProjectApproval(replayApproval.approval.approvalId, {
+    expectedVersion: 1,
+    status: 'APPROVED',
+    resolvedBy: 'operator',
+    decisionReason: 'Replay approval approved for checkpoint resume chain.',
+  })
+  await previewCheckpointReplayDryRun({ projectId: project.id })
+  const resumeApproval = await requestCheckpointReplayResumeApproval({
+    projectId: project.id,
+    requestedBy: 'operator',
+    reason: 'Authorize checkpoint resume chain.',
+  })
+  await resolveProjectApproval(resumeApproval.approval.approvalId, {
+    expectedVersion: 1,
+    status: 'APPROVED',
+    resolvedBy: 'operator',
+    decisionReason: 'Resume approval approved for checkpoint resume chain.',
+  })
+
+  return { project, checkpoint, resumeApproval }
+}
 
 function countRows(table: 'project_events' | 'project_approvals' | 'project_checkpoints' | 'project_recovery_decisions'): number {
   return (sqliteMem.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count

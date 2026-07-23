@@ -86,6 +86,8 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Plan blocked" value={snapshot.summary.checkpointResumeWritePlanBlocked} />
               <Metric label="Exec dry-run" value={snapshot.summary.checkpointResumeExecutionDryRunReady} />
               <Metric label="Dry-run blocked" value={snapshot.summary.checkpointResumeExecutionDryRunBlocked} />
+              <Metric label="Mutation ready" value={snapshot.summary.checkpointResumeMutationReady} />
+              <Metric label="Mutation done" value={snapshot.summary.checkpointResumeMutationExecuted} />
             </div>
           </CardHeader>
         </Card>
@@ -150,6 +152,9 @@ export default async function AgentOpsGraphsPage() {
                     <Badge variant={graph.checkpointResumeExecutionDryRunStatus === 'ready' ? 'secondary' : 'outline'}>
                       exec dry-run {graph.checkpointResumeExecutionDryRunStatus}
                     </Badge>
+                    <Badge variant={graph.checkpointResumeMutationStatus === 'executed' ? 'secondary' : 'outline'}>
+                      mutation {graph.checkpointResumeMutationStatus}
+                    </Badge>
                   </div>
                 </div>
                 <div className="grid gap-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm lg:grid-cols-[1fr_260px] lg:items-start">
@@ -212,6 +217,11 @@ export default async function AgentOpsGraphsPage() {
                     <div className="mt-2 text-xs text-muted-foreground">
                       Checkpoint resume execution dry-run: {graph.checkpointResumeExecutionDryRunStatus}
                       {graph.checkpointResumeExecutionDryRunIssueCount > 0 ? ` / ${graph.checkpointResumeExecutionDryRunIssueCount} issues` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint resume mutation adapter: {graph.checkpointResumeMutationStatus}
+                      {graph.checkpointResumeMutationIssueCount > 0 ? ` / ${graph.checkpointResumeMutationIssueCount} issues` : ''}
+                      {graph.checkpointResumeMutationDecisionId ? ` / ${graph.checkpointResumeMutationDecisionId}` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>
