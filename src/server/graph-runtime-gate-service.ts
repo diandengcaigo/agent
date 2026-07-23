@@ -25,6 +25,7 @@ import type {
   CheckpointReplayResumeExecutionGate,
   CheckpointResumeAdapterSpike,
   CheckpointResumeDecisionSchemaGate,
+  CheckpointResumeWritePlan,
   GraphDraftRecord,
   GraphDraftReviewRecord,
   GraphRunEdge,
@@ -42,6 +43,7 @@ import {
   CheckpointReplayResumeExecutionGateSchema,
   CheckpointResumeAdapterSpikeSchema,
   CheckpointResumeDecisionSchemaGateSchema,
+  CheckpointResumeWritePlanSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
   GraphRuntimeGateSnapshotSchema,
@@ -137,6 +139,11 @@ export interface GetCheckpointResumeDecisionSchemaGateInput {
   approvalId?: string | null
 }
 
+export interface GetCheckpointResumeWritePlanInput {
+  projectId: string
+  approvalId?: string | null
+}
+
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
     orderBy: [desc(schema.projects.updatedAt)],
@@ -215,6 +222,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointResumeAdapterSpikeBlocked: graphs.filter((graph) => graph.checkpointResumeAdapterSpikeStatus === 'blocked').length,
       checkpointResumeDecisionSchemaGateReady: graphs.filter((graph) => graph.checkpointResumeDecisionSchemaGateStatus === 'ready').length,
       checkpointResumeDecisionSchemaGateBlocked: graphs.filter((graph) => graph.checkpointResumeDecisionSchemaGateStatus === 'blocked').length,
+      checkpointResumeWritePlanReady: graphs.filter((graph) => graph.checkpointResumeWritePlanStatus === 'ready').length,
+      checkpointResumeWritePlanBlocked: graphs.filter((graph) => graph.checkpointResumeWritePlanStatus === 'blocked').length,
     },
     graphs,
   })
@@ -675,6 +684,17 @@ export async function getCheckpointResumeDecisionSchemaGate(
   return buildCheckpointResumeDecisionSchemaGate(projectId, spike)
 }
 
+export async function getCheckpointResumeWritePlan(
+  input: GetCheckpointResumeWritePlanInput,
+): Promise<CheckpointResumeWritePlan> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const gate = await getCheckpointResumeDecisionSchemaGate({ projectId, approvalId: input.approvalId })
+  return buildCheckpointResumeWritePlan(projectId, gate)
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -747,6 +767,7 @@ function projectToGraph(input: {
   const replayResumeExecutionGate = buildReplayResumeExecutionGate(input.project.id, replayResumeApproval)
   const checkpointResumeAdapterSpike = buildCheckpointResumeAdapterSpike(input.project.id, replayResumeExecutionGate)
   const checkpointResumeDecisionSchemaGate = buildCheckpointResumeDecisionSchemaGate(input.project.id, checkpointResumeAdapterSpike)
+  const checkpointResumeWritePlan = buildCheckpointResumeWritePlan(input.project.id, checkpointResumeDecisionSchemaGate)
 
   return {
     id: `graph_${input.project.id}`,
@@ -789,6 +810,8 @@ function projectToGraph(input: {
     checkpointResumeAdapterSpikeIssueCount: checkpointResumeAdapterSpike.issueCount,
     checkpointResumeDecisionSchemaGateStatus: checkpointResumeDecisionSchemaGate.status,
     checkpointResumeDecisionSchemaGateIssueCount: checkpointResumeDecisionSchemaGate.issueCount,
+    checkpointResumeWritePlanStatus: checkpointResumeWritePlan.status,
+    checkpointResumeWritePlanIssueCount: checkpointResumeWritePlan.issueCount,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -1043,6 +1066,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointResumeAdapterSpikeBlocked: 0,
       checkpointResumeDecisionSchemaGateReady: 0,
       checkpointResumeDecisionSchemaGateBlocked: 0,
+      checkpointResumeWritePlanReady: 0,
+      checkpointResumeWritePlanBlocked: 0,
     },
     graphs: [],
   }
@@ -1681,6 +1706,102 @@ function buildCheckpointResumeDecisionSchemaGate(
     validationChecks,
     executionPolicy: 'schema_gate_only_no_mutation',
     evidence: spike.evidence,
+    generatedAt: Date.now(),
+  })
+}
+
+function buildCheckpointResumeWritePlan(
+  projectId: string,
+  gate: CheckpointResumeDecisionSchemaGate,
+): CheckpointResumeWritePlan {
+  const validationChecks: CheckpointResumeWritePlan['validationChecks'] = [
+    {
+      id: 'schema-gate-ready',
+      status: gate.status === 'ready' ? 'pass' : 'fail',
+      detail: gate.status === 'ready' ? `Schema gate ${gate.id} is ready.` : `Schema gate ${gate.id} is ${gate.status}.`,
+    },
+    {
+      id: 'resume-approval-present',
+      status: gate.resumeApprovalId ? 'pass' : 'fail',
+      detail: gate.resumeApprovalId ? `Resume approval ${gate.resumeApprovalId} is available.` : 'Resume approval id is required.',
+    },
+    {
+      id: 'expected-version-present',
+      status: gate.expectedApprovalVersion !== null ? 'pass' : 'fail',
+      detail: gate.expectedApprovalVersion !== null
+        ? `Expected approval version ${gate.expectedApprovalVersion} is available.`
+        : 'Expected approval version is required.',
+    },
+    {
+      id: 'checkpoint-id-present',
+      status: gate.checkpointId ? 'pass' : 'fail',
+      detail: gate.checkpointId ? `Checkpoint ${gate.checkpointId} is available.` : 'Checkpoint id is required.',
+    },
+  ]
+  const blockedReasons = [
+    ...gate.blockedReasons,
+    ...validationChecks.filter((check) => check.status === 'fail').map((check) => check.detail),
+  ]
+  const status = blockedReasons.length === 0 ? 'ready' : 'blocked'
+  const idempotencyKey = gate.resumeApprovalId && gate.expectedApprovalVersion !== null && gate.checkpointId
+    ? `checkpoint_resume:${projectId}:${gate.checkpointId}:${gate.resumeApprovalId}:v${gate.expectedApprovalVersion}`
+    : null
+
+  return CheckpointResumeWritePlanSchema.parse({
+    id: `crwp_${gate.resumeApprovalId ?? projectId}`,
+    projectId,
+    status,
+    issueCount: blockedReasons.length,
+    blockedReasons,
+    schemaGateId: gate.id,
+    resumeApprovalId: gate.resumeApprovalId,
+    expectedApprovalVersion: gate.expectedApprovalVersion,
+    checkpointId: gate.checkpointId,
+    targetAction: 'checkpoint_resume',
+    idempotencyKey,
+    decisionPlan: {
+      table: 'project_recovery_decisions',
+      action: 'checkpoint_resume',
+      status: 'applied',
+      checkpointId: gate.checkpointId,
+      payload: {
+        resumeApprovalId: gate.resumeApprovalId,
+        expectedApprovalVersion: gate.expectedApprovalVersion,
+        checkpointId: gate.checkpointId,
+        schemaGateId: gate.id,
+      },
+    },
+    approvalExecutionPlan: {
+      approvalId: gate.resumeApprovalId,
+      expectedVersion: gate.expectedApprovalVersion,
+      nextStatus: 'EXECUTED',
+      executeAfterDecisionWrite: true,
+    },
+    writeOrder: [
+      'verify_approval_version',
+      'insert_checkpoint_resume_decision',
+      'mark_resume_approval_executed',
+      'append_audit_evidence',
+      'verify_resume_result',
+    ],
+    rollbackPrerequisites: [
+      'Capture pre-resume checkpoint id before any future mutation.',
+      'Reject stale approval versions before writing the recovery decision.',
+      'Require a fresh dry-run and resume approval after any failed future resume attempt.',
+    ],
+    validationChecks,
+    forbiddenRuntimeActions: [
+      'checkpoint_restore',
+      'langgraph_adapter',
+      'agentrunner_dispatch',
+      'node_retry',
+      'lease_release',
+      'queue_mutation',
+      'task_mutation',
+      'remote_runner_execution',
+    ],
+    executionPolicy: 'write_plan_only_no_mutation',
+    evidence: gate.evidence,
     generatedAt: Date.now(),
   })
 }

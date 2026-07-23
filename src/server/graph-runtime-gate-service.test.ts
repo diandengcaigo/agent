@@ -25,6 +25,7 @@ import {
   compileApprovedGraphDraft,
   getCheckpointResumeDecisionSchemaGate,
   getCheckpointResumeAdapterSpike,
+  getCheckpointResumeWritePlan,
   getCheckpointReplayExecutionCandidate,
   getCheckpointReplayResumeExecutionGate,
   getGraphRuntimeGateSnapshot,
@@ -151,6 +152,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointResumeAdapterSpikeBlocked: 0,
       checkpointResumeDecisionSchemaGateReady: 0,
       checkpointResumeDecisionSchemaGateBlocked: 0,
+      checkpointResumeWritePlanReady: 0,
+      checkpointResumeWritePlanBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -887,6 +890,119 @@ describe('graph-runtime-gate-service', () => {
     expect(gate.blockedReasons).toContain('Checkpoint resume adapter spike requires an APPROVED replay resume execution gate.')
     expect(gate.validationChecks.find((check) => check.id === 'adapter-spike-ready')).toMatchObject({ status: 'fail' })
     expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('builds checkpoint resume write plan from ready schema gate without writing runtime state', async () => {
+    const project = await createProject({ name: 'Checkpoint resume write plan gate', goal: 'Plan future resume writes' })
+    await createProjectTask({ projectId: project.id, title: 'Checkpoint resume write plan task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Graph draft approved for write plan.',
+    })
+    const checkpoint = await createProjectCheckpoint({
+      projectId: project.id,
+      label: 'Checkpoint resume write plan checkpoint',
+      summary: 'Checkpoint for write plan gate.',
+      createdBy: 'operator',
+    })
+    const replayApproval = await requestCheckpointReplayApproval({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(replayApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Replay approval approved for write plan.',
+    })
+    await previewCheckpointReplayDryRun({ projectId: project.id })
+    const resumeApproval = await requestCheckpointReplayResumeApproval({
+      projectId: project.id,
+      requestedBy: 'operator',
+      reason: 'Authorize write plan.',
+    })
+    await resolveProjectApproval(resumeApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Resume approval approved for write plan.',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const plan = await getCheckpointResumeWritePlan({ projectId: project.id })
+
+    expect(plan).toMatchObject({
+      projectId: project.id,
+      status: 'ready',
+      issueCount: 0,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      expectedApprovalVersion: 2,
+      checkpointId: checkpoint.id,
+      targetAction: 'checkpoint_resume',
+      idempotencyKey: `checkpoint_resume:${project.id}:${checkpoint.id}:${resumeApproval.approval.approvalId}:v2`,
+      decisionPlan: {
+        table: 'project_recovery_decisions',
+        action: 'checkpoint_resume',
+        status: 'applied',
+        checkpointId: checkpoint.id,
+      },
+      approvalExecutionPlan: {
+        approvalId: resumeApproval.approval.approvalId,
+        expectedVersion: 2,
+        nextStatus: 'EXECUTED',
+        executeAfterDecisionWrite: true,
+      },
+      executionPolicy: 'write_plan_only_no_mutation',
+    })
+    expect(plan.writeOrder).toEqual([
+      'verify_approval_version',
+      'insert_checkpoint_resume_decision',
+      'mark_resume_approval_executed',
+      'append_audit_evidence',
+      'verify_resume_result',
+    ])
+    expect(plan.validationChecks.every((check) => check.status === 'pass')).toBe(true)
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary).toMatchObject({
+      checkpointResumeWritePlanReady: 1,
+      checkpointResumeWritePlanBlocked: 0,
+    })
+    expect(snapshot.graphs[0]).toMatchObject({
+      checkpointResumeWritePlanStatus: 'ready',
+      checkpointResumeWritePlanIssueCount: 0,
+    })
+  })
+
+  it('blocks checkpoint resume write plan when schema gate is blocked', async () => {
+    const project = await createProject({ name: 'Blocked checkpoint resume write plan', goal: 'Require schema gate first' })
+    await createProjectTask({ projectId: project.id, title: 'Blocked write plan task', kind: 'planning' })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const plan = await getCheckpointResumeWritePlan({ projectId: project.id })
+
+    expect(plan).toMatchObject({
+      projectId: project.id,
+      status: 'blocked',
+      targetAction: 'checkpoint_resume',
+      idempotencyKey: null,
+      executionPolicy: 'write_plan_only_no_mutation',
+    })
+    expect(plan.blockedReasons).toContain('Checkpoint resume adapter spike requires an APPROVED replay resume execution gate.')
+    expect(plan.validationChecks.find((check) => check.id === 'schema-gate-ready')).toMatchObject({ status: 'fail' })
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
     expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
   })
 

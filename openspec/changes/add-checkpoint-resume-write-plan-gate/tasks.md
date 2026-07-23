@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint resume write plan schemas to the roadmap domain contracts.
+- [x] 2. Add service logic that derives the write plan from the ready schema gate without writes.
+- [x] 3. Add the GET API route and focused route tests.
+- [x] 4. Project write plan state into the graph snapshot and page.
+- [x] 5. Add service tests proving ready/blocked write plan behavior and no runtime mutations.
+- [x] 6. Update the HTML roadmap with the completed write plan gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.
