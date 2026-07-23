@@ -492,6 +492,9 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   runtimePlanCompileStatus: z.enum(['ready', 'blocked']).default('blocked'),
   runtimePlanCompileIssueCount: z.number().int().min(0).default(0),
   runtimePlanCompileApprovalId: z.string().min(1).nullable().default(null),
+  checkpointReplayPreviewStatus: z.enum(['ready', 'blocked']).default('blocked'),
+  checkpointReplayPreviewIssueCount: z.number().int().min(0).default(0),
+  checkpointReplayPreviewCheckpointId: z.string().min(1).nullable().default(null),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -509,6 +512,8 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     draftReviews: z.number().int().min(0),
     runtimePlanCompileReady: z.number().int().min(0),
     runtimePlanCompileBlocked: z.number().int().min(0),
+    checkpointReplayPreviewReady: z.number().int().min(0),
+    checkpointReplayPreviewBlocked: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -567,6 +572,34 @@ export const RuntimePlanCompileResultSchema = z.object({
   edgeCount: z.number().int().min(0),
   checks: z.array(RuntimePlanCompileCheckSchema),
   plan: RuntimePlanShapeSchema.nullable(),
+})
+
+export const CheckpointReplayPreviewIssueSchema = z.object({
+  id: z.string().min(1),
+  severity: z.enum(['info', 'warning', 'blocker']),
+  detail: z.string().min(1),
+})
+
+export const CheckpointReplayPreviewStepSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  status: z.enum(['ready', 'blocked']),
+  detail: z.string().min(1),
+})
+
+export const CheckpointReplayPreviewResultSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  checkpointId: z.string().min(1).nullable(),
+  checkpointLabel: z.string().min(1).nullable(),
+  checkpointEventOrdinal: z.number().int().nullable(),
+  currentEventOrdinal: z.number().int().nullable(),
+  status: z.enum(['ready', 'blocked']),
+  compileStatus: z.enum(['ready', 'blocked']),
+  issueCount: z.number().int().min(0),
+  issues: z.array(CheckpointReplayPreviewIssueSchema),
+  steps: z.array(CheckpointReplayPreviewStepSchema),
+  generatedAt: z.number().int(),
 })
 
 export const CheckpointContractSchema = z.object({
@@ -1091,5 +1124,6 @@ export type GraphRuntimeGateSnapshot = z.infer<typeof GraphRuntimeGateSnapshotSc
 export type GraphDraftRecord = z.infer<typeof GraphDraftRecordSchema>
 export type GraphDraftReviewRecord = z.infer<typeof GraphDraftReviewRecordSchema>
 export type RuntimePlanCompileResult = z.infer<typeof RuntimePlanCompileResultSchema>
+export type CheckpointReplayPreviewResult = z.infer<typeof CheckpointReplayPreviewResultSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

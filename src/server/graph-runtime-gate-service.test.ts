@@ -21,7 +21,13 @@ vi.mock('@/db/client', () => ({
   schema,
 }))
 
-import { compileApprovedGraphDraft, getGraphRuntimeGateSnapshot, requestGraphDraftReview, saveGraphDraft } from './graph-runtime-gate-service'
+import {
+  compileApprovedGraphDraft,
+  getGraphRuntimeGateSnapshot,
+  previewCheckpointReplay,
+  requestGraphDraftReview,
+  saveGraphDraft,
+} from './graph-runtime-gate-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -72,6 +78,8 @@ describe('graph-runtime-gate-service', () => {
       draftReviews: 0,
       runtimePlanCompileReady: 0,
       runtimePlanCompileBlocked: 1,
+      checkpointReplayPreviewReady: 0,
+      checkpointReplayPreviewBlocked: 1,
     })
 
     const graph = snapshot.graphs[0]
@@ -108,6 +116,8 @@ describe('graph-runtime-gate-service', () => {
       draftReviews: 0,
       runtimePlanCompileReady: 0,
       runtimePlanCompileBlocked: 0,
+      checkpointReplayPreviewReady: 0,
+      checkpointReplayPreviewBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -256,8 +266,76 @@ describe('graph-runtime-gate-service', () => {
     })
     expect(compile.checks).toContainEqual(expect.objectContaining({ id: 'approved-review-required', status: 'fail' }))
   })
+
+  it('previews checkpoint replay without mutating project records', async () => {
+    const project = await createProject({ name: 'Replay preview gate', goal: 'Preview checkpoint replay path' })
+    await createProjectTask({ projectId: project.id, title: 'Replay plan task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Replay preview can inspect this draft.',
+    })
+    const checkpoint = await createProjectCheckpoint({
+      projectId: project.id,
+      label: 'Replay checkpoint',
+      summary: 'Checkpoint for replay preview.',
+      createdBy: 'operator',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+
+    const replay = await previewCheckpointReplay({ projectId: project.id })
+
+    expect(replay).toMatchObject({
+      projectId: project.id,
+      checkpointId: checkpoint.id,
+      checkpointLabel: 'Replay checkpoint',
+      status: 'ready',
+      compileStatus: 'ready',
+      issueCount: 0,
+    })
+    expect(replay.steps.map((step) => step.id)).toEqual([
+      'load-checkpoint',
+      'verify-event-cursor',
+      'verify-runtime-plan',
+      'no-state-mutation',
+    ])
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary.checkpointReplayPreviewReady).toBe(1)
+    expect(snapshot.graphs[0]).toMatchObject({
+      checkpointReplayPreviewStatus: 'ready',
+      checkpointReplayPreviewIssueCount: 0,
+      checkpointReplayPreviewCheckpointId: checkpoint.id,
+    })
+  })
+
+  it('blocks checkpoint replay preview when no checkpoint exists', async () => {
+    const project = await createProject({ name: 'Missing replay checkpoint', goal: 'Require checkpoint for preview' })
+    await createProjectTask({ projectId: project.id, title: 'No checkpoint task', kind: 'planning' })
+
+    const replay = await previewCheckpointReplay({ projectId: project.id })
+
+    expect(replay).toMatchObject({
+      projectId: project.id,
+      checkpointId: null,
+      status: 'blocked',
+      compileStatus: 'blocked',
+    })
+    expect(replay.issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'checkpoint-required', severity: 'blocker' }),
+      expect.objectContaining({ id: 'compile-ready-required', severity: 'blocker' }),
+    ]))
+  })
 })
 
-function countRows(table: 'project_events' | 'project_approvals'): number {
+function countRows(table: 'project_events' | 'project_approvals' | 'project_checkpoints'): number {
   return (sqliteMem.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count
 }

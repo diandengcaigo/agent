@@ -51,7 +51,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-8">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-9">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -60,6 +60,7 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Saved drafts" value={snapshot.summary.savedDrafts} />
               <Metric label="Draft reviews" value={snapshot.summary.draftReviews} />
               <Metric label="Compile ready" value={snapshot.summary.runtimePlanCompileReady} />
+              <Metric label="Replay ready" value={snapshot.summary.checkpointReplayPreviewReady} />
             </div>
           </CardHeader>
         </Card>
@@ -94,6 +95,9 @@ export default async function AgentOpsGraphsPage() {
                     <Badge variant={graph.runtimePlanCompileStatus === 'ready' ? 'secondary' : 'outline'}>
                       compile {graph.runtimePlanCompileStatus}
                     </Badge>
+                    <Badge variant={graph.checkpointReplayPreviewStatus === 'ready' ? 'secondary' : 'outline'}>
+                      replay {graph.checkpointReplayPreviewStatus}
+                    </Badge>
                   </div>
                 </div>
                 <div className="grid gap-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm lg:grid-cols-[1fr_260px] lg:items-start">
@@ -114,6 +118,11 @@ export default async function AgentOpsGraphsPage() {
                       Runtime plan compile: {graph.runtimePlanCompileStatus}
                       {graph.runtimePlanCompileIssueCount > 0 ? ` / ${graph.runtimePlanCompileIssueCount} issues` : ''}
                       {graph.runtimePlanCompileApprovalId ? ` / ${graph.runtimePlanCompileApprovalId}` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint replay preview: {graph.checkpointReplayPreviewStatus}
+                      {graph.checkpointReplayPreviewIssueCount > 0 ? ` / ${graph.checkpointReplayPreviewIssueCount} issues` : ''}
+                      {graph.checkpointReplayPreviewCheckpointId ? ` / ${graph.checkpointReplayPreviewCheckpointId}` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>

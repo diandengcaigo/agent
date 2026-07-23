@@ -11,7 +11,13 @@ import type {
 } from '@/db/schema'
 import { createProjectApproval } from '@/server/paac-approval-service'
 import { appendProjectEvent } from '@/server/paac-event-service'
+import {
+  getProjectRecoverySnapshot,
+  listProjectRecoveryCheckpoints,
+  type ProjectRecoverySnapshot,
+} from '@/server/project-recovery-service'
 import type {
+  CheckpointReplayPreviewResult,
   GraphDraftRecord,
   GraphDraftReviewRecord,
   GraphRunEdge,
@@ -21,6 +27,7 @@ import type {
   RuntimePlanCompileResult,
 } from '@/shared/roadmap-domain-contracts'
 import {
+  CheckpointReplayPreviewResultSchema,
   GraphDraftRecordSchema,
   GraphDraftReviewRecordSchema,
   GraphRuntimeGateSnapshotSchema,
@@ -65,6 +72,11 @@ export interface RequestGraphDraftReviewInput {
 export interface CompileRuntimePlanInput {
   projectId: string
   approvalId?: string | null
+}
+
+export interface PreviewCheckpointReplayInput {
+  projectId: string
+  checkpointId?: string | null
 }
 
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
@@ -127,6 +139,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       draftReviews: graphs.reduce((sum, graph) => sum + graph.draftReviewCount, 0),
       runtimePlanCompileReady: graphs.filter((graph) => graph.runtimePlanCompileStatus === 'ready').length,
       runtimePlanCompileBlocked: graphs.filter((graph) => graph.runtimePlanCompileStatus === 'blocked').length,
+      checkpointReplayPreviewReady: graphs.filter((graph) => graph.checkpointReplayPreviewStatus === 'ready').length,
+      checkpointReplayPreviewBlocked: graphs.filter((graph) => graph.checkpointReplayPreviewStatus === 'blocked').length,
     },
     graphs,
   })
@@ -350,6 +364,29 @@ export async function compileApprovedGraphDraft(input: CompileRuntimePlanInput):
   })
 }
 
+export async function previewCheckpointReplay(input: PreviewCheckpointReplayInput): Promise<CheckpointReplayPreviewResult> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+
+  const [checkpoints, currentSnapshot, compile] = await Promise.all([
+    listProjectRecoveryCheckpoints(projectId),
+    getProjectRecoverySnapshot(projectId),
+    compileApprovedGraphDraft({ projectId }),
+  ])
+  const checkpointId = input.checkpointId?.trim() || null
+  const checkpoint = checkpointId
+    ? checkpoints.find((entry) => entry.id === checkpointId) ?? null
+    : checkpoints[0] ?? null
+  return buildCheckpointReplayPreview({
+    projectId,
+    checkpoint,
+    currentSnapshot,
+    compile,
+  })
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -409,6 +446,7 @@ function projectToGraph(input: {
     .sort((a, b) => a.requestedAt - b.requestedAt)
   const latestDraftReview = draftReviews.at(-1) ?? null
   const runtimePlanCompile = compileRuntimePlanProjection(input.project.id, input.savedDrafts, draftReviews)
+  const replayPreview = previewCheckpointReplayProjection(input.project.id, input.checkpoints, runtimePlanCompile)
 
   return {
     id: `graph_${input.project.id}`,
@@ -433,6 +471,9 @@ function projectToGraph(input: {
     runtimePlanCompileStatus: runtimePlanCompile.status,
     runtimePlanCompileIssueCount: runtimePlanCompile.checks.filter((check) => check.status === 'fail').length,
     runtimePlanCompileApprovalId: runtimePlanCompile.approvalId,
+    checkpointReplayPreviewStatus: replayPreview.status,
+    checkpointReplayPreviewIssueCount: replayPreview.issueCount,
+    checkpointReplayPreviewCheckpointId: replayPreview.checkpointId,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -669,9 +710,105 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       draftReviews: 0,
       runtimePlanCompileReady: 0,
       runtimePlanCompileBlocked: 0,
+      checkpointReplayPreviewReady: 0,
+      checkpointReplayPreviewBlocked: 0,
     },
     graphs: [],
   }
+}
+
+function previewCheckpointReplayProjection(
+  projectId: string,
+  checkpoints: ProjectCheckpointRow[],
+  compile: RuntimePlanCompileResult,
+): CheckpointReplayPreviewResult {
+  return buildCheckpointReplayPreview({
+    projectId,
+    checkpoint: checkpoints[0] ?? null,
+    currentSnapshot: null,
+    compile,
+  })
+}
+
+function buildCheckpointReplayPreview(input: {
+  projectId: string
+  checkpoint: ProjectCheckpointRow | null
+  currentSnapshot: ProjectRecoverySnapshot | null
+  compile: RuntimePlanCompileResult
+}): CheckpointReplayPreviewResult {
+  const issues: CheckpointReplayPreviewResult['issues'] = []
+  const checkpointEventOrdinal = readSnapshotNumber(input.checkpoint?.snapshot, 'latestEventOrdinal')
+  const currentEventOrdinal = input.currentSnapshot?.latestEventOrdinal ?? null
+
+  if (!input.checkpoint) {
+    issues.push({
+      id: 'checkpoint-required',
+      severity: 'blocker',
+      detail: 'Checkpoint replay preview requires at least one project checkpoint.',
+    })
+  }
+  if (input.compile.status !== 'ready') {
+    issues.push({
+      id: 'compile-ready-required',
+      severity: 'blocker',
+      detail: 'Replay preview requires a ready runtime plan compile result.',
+    })
+  }
+  if (checkpointEventOrdinal !== null && currentEventOrdinal !== null && currentEventOrdinal < checkpointEventOrdinal) {
+    issues.push({
+      id: 'event-cursor-regression',
+      severity: 'blocker',
+      detail: `Current event cursor ${currentEventOrdinal} is behind checkpoint cursor ${checkpointEventOrdinal}.`,
+    })
+  }
+
+  const status = issues.some((issue) => issue.severity === 'blocker') ? 'blocked' : 'ready'
+  const steps: CheckpointReplayPreviewResult['steps'] = [
+    {
+      id: 'load-checkpoint',
+      label: 'Load checkpoint snapshot',
+      status: input.checkpoint ? 'ready' : 'blocked',
+      detail: input.checkpoint ? `Checkpoint ${input.checkpoint.id} is available for preview.` : 'No checkpoint is available.',
+    },
+    {
+      id: 'verify-event-cursor',
+      label: 'Verify event cursor',
+      status: checkpointEventOrdinal === null || currentEventOrdinal === null || currentEventOrdinal >= checkpointEventOrdinal ? 'ready' : 'blocked',
+      detail: `checkpoint=${checkpointEventOrdinal ?? 'unknown'} current=${currentEventOrdinal ?? 'unknown'}.`,
+    },
+    {
+      id: 'verify-runtime-plan',
+      label: 'Verify runtime plan compile result',
+      status: input.compile.status === 'ready' ? 'ready' : 'blocked',
+      detail: `Compile status is ${input.compile.status}; ${input.compile.checks.filter((check) => check.status === 'fail').length} compile issues.`,
+    },
+    {
+      id: 'no-state-mutation',
+      label: 'Confirm preview-only execution policy',
+      status: 'ready',
+      detail: 'Preview does not restore checkpoint state, update tasks, release leases, retry nodes, or dispatch runners.',
+    },
+  ]
+
+  return CheckpointReplayPreviewResultSchema.parse({
+    id: `cpr_${input.checkpoint?.id ?? input.projectId}`,
+    projectId: input.projectId,
+    checkpointId: input.checkpoint?.id ?? null,
+    checkpointLabel: input.checkpoint?.label ?? null,
+    checkpointEventOrdinal,
+    currentEventOrdinal,
+    status,
+    compileStatus: input.compile.status,
+    issueCount: issues.length,
+    issues,
+    steps,
+    generatedAt: Date.now(),
+  })
+}
+
+function readSnapshotNumber(snapshot: Record<string, unknown> | undefined, key: string): number | null {
+  const value = snapshot?.[key]
+  return typeof value === 'number' && Number.isInteger(value) ? value : null
 }
 
 function compileRuntimePlanProjection(
