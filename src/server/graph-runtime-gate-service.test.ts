@@ -25,6 +25,7 @@ import {
   compileApprovedGraphDraft,
   getCheckpointResumeDecisionSchemaGate,
   getCheckpointResumeAdapterSpike,
+  getCheckpointResumeExecutionDryRun,
   getCheckpointResumeWritePlan,
   getCheckpointReplayExecutionCandidate,
   getCheckpointReplayResumeExecutionGate,
@@ -154,6 +155,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointResumeDecisionSchemaGateBlocked: 0,
       checkpointResumeWritePlanReady: 0,
       checkpointResumeWritePlanBlocked: 0,
+      checkpointResumeExecutionDryRunReady: 0,
+      checkpointResumeExecutionDryRunBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -1003,6 +1006,187 @@ describe('graph-runtime-gate-service', () => {
     expect(plan.validationChecks.find((check) => check.id === 'schema-gate-ready')).toMatchObject({ status: 'fail' })
     expect(countRows('project_events')).toBe(beforeEvents)
     expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('builds checkpoint resume execution dry-run from a ready write plan without mutating runtime state', async () => {
+    const project = await createProject({ name: 'Checkpoint resume execution dry-run', goal: 'Simulate future resume writes' })
+    await createProjectTask({ projectId: project.id, title: 'Checkpoint resume execution dry-run task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Graph draft approved for execution dry-run.',
+    })
+    const checkpoint = await createProjectCheckpoint({
+      projectId: project.id,
+      label: 'Checkpoint resume execution dry-run checkpoint',
+      summary: 'Checkpoint for execution dry-run gate.',
+      createdBy: 'operator',
+    })
+    const replayApproval = await requestCheckpointReplayApproval({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(replayApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Replay approval approved for execution dry-run.',
+    })
+    await previewCheckpointReplayDryRun({ projectId: project.id })
+    const resumeApproval = await requestCheckpointReplayResumeApproval({
+      projectId: project.id,
+      requestedBy: 'operator',
+      reason: 'Authorize execution dry-run.',
+    })
+    await resolveProjectApproval(resumeApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Resume approval approved for execution dry-run.',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const dryRun = await getCheckpointResumeExecutionDryRun({ projectId: project.id })
+
+    expect(dryRun).toMatchObject({
+      projectId: project.id,
+      status: 'ready',
+      issueCount: 0,
+      writePlanId: `crwp_${resumeApproval.approval.approvalId}`,
+      idempotencyKey: `checkpoint_resume:${project.id}:${checkpoint.id}:${resumeApproval.approval.approvalId}:v2`,
+      duplicateDecisionId: null,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      expectedApprovalVersion: 2,
+      checkpointId: checkpoint.id,
+      executionPolicy: 'execution_dry_run_only_no_mutation',
+    })
+    expect(dryRun.validationChecks.every((check) => check.status === 'pass')).toBe(true)
+    expect(dryRun.impacts.map((impact) => [impact.id, impact.status, impact.expectedWrites])).toEqual([
+      ['checkpoint-resume-decision', 'simulated', 1],
+      ['resume-approval-execute', 'simulated', 1],
+      ['audit-evidence', 'simulated', 1],
+      ['checkpoint-state', 'unchanged', 0],
+      ['runner-state', 'unchanged', 0],
+    ])
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary).toMatchObject({
+      checkpointResumeExecutionDryRunReady: 1,
+      checkpointResumeExecutionDryRunBlocked: 0,
+    })
+    expect(snapshot.graphs[0]).toMatchObject({
+      checkpointResumeExecutionDryRunStatus: 'ready',
+      checkpointResumeExecutionDryRunIssueCount: 0,
+    })
+  })
+
+  it('blocks checkpoint resume execution dry-run when the write plan is blocked', async () => {
+    const project = await createProject({ name: 'Blocked checkpoint resume execution dry-run', goal: 'Require write plan first' })
+    await createProjectTask({ projectId: project.id, title: 'Blocked execution dry-run task', kind: 'planning' })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const dryRun = await getCheckpointResumeExecutionDryRun({ projectId: project.id })
+
+    expect(dryRun).toMatchObject({
+      projectId: project.id,
+      status: 'blocked',
+      idempotencyKey: null,
+      duplicateDecisionId: null,
+      executionPolicy: 'execution_dry_run_only_no_mutation',
+    })
+    expect(dryRun.blockedReasons).toContain('Checkpoint resume adapter spike requires an APPROVED replay resume execution gate.')
+    expect(dryRun.validationChecks.find((check) => check.id === 'write-plan-ready')).toMatchObject({ status: 'fail' })
+    expect(dryRun.impacts.every((impact) => impact.expectedWrites === 0)).toBe(true)
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume execution dry-run when a matching resume decision already exists', async () => {
+    const project = await createProject({ name: 'Duplicate checkpoint resume execution dry-run', goal: 'Reject duplicate resume writes' })
+    await createProjectTask({ projectId: project.id, title: 'Duplicate execution dry-run task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Graph draft approved for duplicate dry-run.',
+    })
+    const checkpoint = await createProjectCheckpoint({
+      projectId: project.id,
+      label: 'Duplicate checkpoint resume execution dry-run checkpoint',
+      summary: 'Checkpoint for duplicate execution dry-run gate.',
+      createdBy: 'operator',
+    })
+    const replayApproval = await requestCheckpointReplayApproval({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(replayApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Replay approval approved for duplicate dry-run.',
+    })
+    await previewCheckpointReplayDryRun({ projectId: project.id })
+    const resumeApproval = await requestCheckpointReplayResumeApproval({
+      projectId: project.id,
+      requestedBy: 'operator',
+      reason: 'Authorize duplicate dry-run.',
+    })
+    await resolveProjectApproval(resumeApproval.approval.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Resume approval approved for duplicate dry-run.',
+    })
+    ;(globalThis as TestGlobal).__testDb!.insert(schema.projectRecoveryDecisions).values({
+      id: 'prdec_duplicate_checkpoint_resume',
+      projectId: project.id,
+      checkpointId: checkpoint.id,
+      action: 'checkpoint_resume',
+      status: 'applied',
+      actorId: 'operator',
+      reason: 'Existing resume decision blocks duplicate dry-run.',
+      payload: {
+        resumeApprovalId: resumeApproval.approval.approvalId,
+        expectedApprovalVersion: 2,
+        checkpointId: checkpoint.id,
+        schemaGateId: `crdsg_${resumeApproval.approval.approvalId}`,
+      },
+      createdAt: Date.now(),
+    }).run()
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const dryRun = await getCheckpointResumeExecutionDryRun({ projectId: project.id })
+
+    expect(dryRun).toMatchObject({
+      projectId: project.id,
+      status: 'blocked',
+      issueCount: 1,
+      duplicateDecisionId: 'prdec_duplicate_checkpoint_resume',
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      expectedApprovalVersion: 2,
+      checkpointId: checkpoint.id,
+    })
+    expect(dryRun.validationChecks.find((check) => check.id === 'no-duplicate-resume-decision')).toMatchObject({
+      status: 'fail',
+    })
+    expect(dryRun.blockedReasons).toContain('Matching checkpoint_resume decision already exists: prdec_duplicate_checkpoint_resume.')
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
     expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
   })
 

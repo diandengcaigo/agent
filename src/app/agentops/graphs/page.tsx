@@ -56,7 +56,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(27,minmax(0,1fr))]">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(29,minmax(0,1fr))]">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -84,6 +84,8 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Schema blocked" value={snapshot.summary.checkpointResumeDecisionSchemaGateBlocked} />
               <Metric label="Write plan" value={snapshot.summary.checkpointResumeWritePlanReady} />
               <Metric label="Plan blocked" value={snapshot.summary.checkpointResumeWritePlanBlocked} />
+              <Metric label="Exec dry-run" value={snapshot.summary.checkpointResumeExecutionDryRunReady} />
+              <Metric label="Dry-run blocked" value={snapshot.summary.checkpointResumeExecutionDryRunBlocked} />
             </div>
           </CardHeader>
         </Card>
@@ -145,6 +147,9 @@ export default async function AgentOpsGraphsPage() {
                     <Badge variant={graph.checkpointResumeWritePlanStatus === 'ready' ? 'secondary' : 'outline'}>
                       write plan {graph.checkpointResumeWritePlanStatus}
                     </Badge>
+                    <Badge variant={graph.checkpointResumeExecutionDryRunStatus === 'ready' ? 'secondary' : 'outline'}>
+                      exec dry-run {graph.checkpointResumeExecutionDryRunStatus}
+                    </Badge>
                   </div>
                 </div>
                 <div className="grid gap-3 rounded-md border border-border/60 bg-muted/20 p-3 text-sm lg:grid-cols-[1fr_260px] lg:items-start">
@@ -203,6 +208,10 @@ export default async function AgentOpsGraphsPage() {
                     <div className="mt-2 text-xs text-muted-foreground">
                       Checkpoint resume write plan: {graph.checkpointResumeWritePlanStatus}
                       {graph.checkpointResumeWritePlanIssueCount > 0 ? ` / ${graph.checkpointResumeWritePlanIssueCount} issues` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint resume execution dry-run: {graph.checkpointResumeExecutionDryRunStatus}
+                      {graph.checkpointResumeExecutionDryRunIssueCount > 0 ? ` / ${graph.checkpointResumeExecutionDryRunIssueCount} issues` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>

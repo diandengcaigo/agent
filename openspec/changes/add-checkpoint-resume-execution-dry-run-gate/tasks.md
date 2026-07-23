@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint resume execution dry-run schemas to the roadmap domain contracts.
+- [x] 2. Add service logic that derives the dry-run from the write plan and existing recovery decisions without writes.
+- [x] 3. Add the GET API route and focused route tests.
+- [x] 4. Project dry-run state into the graph snapshot and page.
+- [x] 5. Add service tests proving ready/blocked/duplicate behavior and no runtime mutations.
+- [x] 6. Update the HTML roadmap with the completed dry-run gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, and local smoke.
