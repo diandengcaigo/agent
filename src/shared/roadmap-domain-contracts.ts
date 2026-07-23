@@ -489,6 +489,9 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   draftReviewCount: z.number().int().min(0).default(0),
   latestDraftReviewApprovalId: z.string().min(1).nullable().default(null),
   latestDraftReviewStatus: z.enum(['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED']).nullable().default(null),
+  runtimePlanCompileStatus: z.enum(['ready', 'blocked']).default('blocked'),
+  runtimePlanCompileIssueCount: z.number().int().min(0).default(0),
+  runtimePlanCompileApprovalId: z.string().min(1).nullable().default(null),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -504,6 +507,8 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     checkpoints: z.number().int().min(0),
     savedDrafts: z.number().int().min(0),
     draftReviews: z.number().int().min(0),
+    runtimePlanCompileReady: z.number().int().min(0),
+    runtimePlanCompileBlocked: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -532,6 +537,36 @@ export const GraphDraftReviewRecordSchema = z.object({
   reason: z.string().min(1).nullable(),
   sourceEventId: z.string().min(1).nullable(),
   requestedAt: z.number().int(),
+})
+
+export const RuntimePlanCompileCheckSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  status: z.enum(['pass', 'fail']),
+  detail: z.string().min(1),
+})
+
+export const RuntimePlanShapeSchema = z.object({
+  entryNodeId: z.string().min(1),
+  nodeIds: z.array(z.string().min(1)),
+  edgeIds: z.array(z.string().min(1)),
+  humanGateNodeIds: z.array(z.string().min(1)),
+  checkpointNodeIds: z.array(z.string().min(1)),
+  executionPolicy: z.literal('compile_only_no_execution'),
+})
+
+export const RuntimePlanCompileResultSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  graphId: z.string().min(1),
+  graphVersion: z.number().int().positive().nullable(),
+  graphDraftEventId: z.string().min(1).nullable(),
+  approvalId: z.string().min(1).nullable(),
+  status: z.enum(['ready', 'blocked']),
+  nodeCount: z.number().int().min(0),
+  edgeCount: z.number().int().min(0),
+  checks: z.array(RuntimePlanCompileCheckSchema),
+  plan: RuntimePlanShapeSchema.nullable(),
 })
 
 export const CheckpointContractSchema = z.object({
@@ -1055,5 +1090,6 @@ export type GraphRunProjection = z.infer<typeof GraphRunProjectionSchema>
 export type GraphRuntimeGateSnapshot = z.infer<typeof GraphRuntimeGateSnapshotSchema>
 export type GraphDraftRecord = z.infer<typeof GraphDraftRecordSchema>
 export type GraphDraftReviewRecord = z.infer<typeof GraphDraftReviewRecordSchema>
+export type RuntimePlanCompileResult = z.infer<typeof RuntimePlanCompileResultSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

@@ -18,8 +18,14 @@ import type {
   GraphRunNode,
   GraphRunProjection,
   GraphRuntimeGateSnapshot,
+  RuntimePlanCompileResult,
 } from '@/shared/roadmap-domain-contracts'
-import { GraphDraftRecordSchema, GraphDraftReviewRecordSchema, GraphRuntimeGateSnapshotSchema } from '@/shared/roadmap-domain-contracts'
+import {
+  GraphDraftRecordSchema,
+  GraphDraftReviewRecordSchema,
+  GraphRuntimeGateSnapshotSchema,
+  RuntimePlanCompileResultSchema,
+} from '@/shared/roadmap-domain-contracts'
 
 const MAX_PROJECTS = 10
 const GRAPH_DRAFT_SAVED_EVENT = 'graph.draft.saved'
@@ -33,6 +39,7 @@ export class GraphRuntimeGateServiceError extends Error {
       | 'GRAPH_RUNTIME_PROJECT_NOT_FOUND'
       | 'GRAPH_RUNTIME_DRAFT_NOT_FOUND'
       | 'GRAPH_RUNTIME_SAVED_DRAFT_NOT_FOUND'
+      | 'GRAPH_RUNTIME_REVIEW_NOT_APPROVED'
       | 'GRAPH_RUNTIME_INVALID_INPUT',
   ) {
     super(message)
@@ -53,6 +60,11 @@ export interface RequestGraphDraftReviewInput {
   sourceEventId?: string | null
   reason?: string | null
   idempotencyKey?: string | null
+}
+
+export interface CompileRuntimePlanInput {
+  projectId: string
+  approvalId?: string | null
 }
 
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
@@ -113,6 +125,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpoints: graphs.reduce((sum, graph) => sum + graph.nodes.filter((node) => node.nodeType === 'checkpoint').length, 0),
       savedDrafts: graphs.reduce((sum, graph) => sum + graph.savedDraftCount, 0),
       draftReviews: graphs.reduce((sum, graph) => sum + graph.draftReviewCount, 0),
+      runtimePlanCompileReady: graphs.filter((graph) => graph.runtimePlanCompileStatus === 'ready').length,
+      runtimePlanCompileBlocked: graphs.filter((graph) => graph.runtimePlanCompileStatus === 'blocked').length,
     },
     graphs,
   })
@@ -253,6 +267,89 @@ export async function listGraphDraftReviewRecords(projectId: string): Promise<Gr
     .filter((record): record is GraphDraftReviewRecord => record !== null)
 }
 
+export async function compileApprovedGraphDraft(input: CompileRuntimePlanInput): Promise<RuntimePlanCompileResult> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+
+  const [savedDrafts, reviews] = await Promise.all([
+    listSavedDraftRecords(projectId),
+    listGraphDraftReviewRecords(projectId),
+  ])
+  const requestedApprovalId = input.approvalId?.trim() || null
+  const selectedReview = requestedApprovalId
+    ? reviews.find((review) => review.approvalId === requestedApprovalId) ?? null
+    : [...reviews].reverse().find((review) => review.approvalStatus === 'APPROVED') ?? null
+  if (!selectedReview || selectedReview.approvalStatus !== 'APPROVED') {
+    return RuntimePlanCompileResultSchema.parse({
+      id: `gpc_${projectId}`,
+      projectId,
+      graphId: `graph_${projectId}`,
+      graphVersion: null,
+      graphDraftEventId: null,
+      approvalId: requestedApprovalId,
+      status: 'blocked',
+      nodeCount: 0,
+      edgeCount: 0,
+      checks: [{
+        id: 'approved-review-required',
+        label: 'Approved graph draft review exists',
+        status: 'fail',
+        detail: 'Runtime plan compile requires an APPROVED graph_draft_review approval.',
+      }],
+      plan: null,
+    })
+  }
+
+  const selectedDraft = savedDrafts.find((draft) => draft.sourceEventId === selectedReview.graphDraftEventId) ?? null
+  if (!selectedDraft) {
+    return RuntimePlanCompileResultSchema.parse({
+      id: `gpc_${projectId}`,
+      projectId,
+      graphId: selectedReview.graphId,
+      graphVersion: selectedReview.graphVersion,
+      graphDraftEventId: selectedReview.graphDraftEventId,
+      approvalId: selectedReview.approvalId,
+      status: 'blocked',
+      nodeCount: 0,
+      edgeCount: 0,
+      checks: [{
+        id: 'saved-draft-required',
+        label: 'Reviewed saved draft exists',
+        status: 'fail',
+        detail: `Saved graph draft event ${selectedReview.graphDraftEventId} was not found.`,
+      }],
+      plan: null,
+    })
+  }
+
+  const checks = buildRuntimePlanChecks(selectedDraft.graph)
+  const status = checks.every((check) => check.status === 'pass') ? 'ready' : 'blocked'
+  const plan = {
+    entryNodeId: selectedDraft.graph.plannerNode,
+    nodeIds: selectedDraft.graph.nodes.map((node) => node.id),
+    edgeIds: selectedDraft.graph.edges.map((edge) => edge.id),
+    humanGateNodeIds: selectedDraft.graph.nodes.filter((node) => node.nodeType === 'human_gate').map((node) => node.id),
+    checkpointNodeIds: selectedDraft.graph.nodes.filter((node) => node.nodeType === 'checkpoint').map((node) => node.id),
+    executionPolicy: 'compile_only_no_execution' as const,
+  }
+
+  return RuntimePlanCompileResultSchema.parse({
+    id: `gpc_${selectedReview.approvalId}`,
+    projectId,
+    graphId: selectedDraft.graphId,
+    graphVersion: selectedDraft.graphVersion,
+    graphDraftEventId: selectedDraft.sourceEventId,
+    approvalId: selectedReview.approvalId,
+    status,
+    nodeCount: selectedDraft.graph.nodes.length,
+    edgeCount: selectedDraft.graph.edges.length,
+    checks,
+    plan,
+  })
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -311,6 +408,7 @@ function projectToGraph(input: {
     .filter((record): record is GraphDraftReviewRecord => record !== null)
     .sort((a, b) => a.requestedAt - b.requestedAt)
   const latestDraftReview = draftReviews.at(-1) ?? null
+  const runtimePlanCompile = compileRuntimePlanProjection(input.project.id, input.savedDrafts, draftReviews)
 
   return {
     id: `graph_${input.project.id}`,
@@ -332,6 +430,9 @@ function projectToGraph(input: {
     draftReviewCount: draftReviews.length,
     latestDraftReviewApprovalId: latestDraftReview?.approvalId ?? null,
     latestDraftReviewStatus: latestDraftReview?.approvalStatus ?? null,
+    runtimePlanCompileStatus: runtimePlanCompile.status,
+    runtimePlanCompileIssueCount: runtimePlanCompile.checks.filter((check) => check.status === 'fail').length,
+    runtimePlanCompileApprovalId: runtimePlanCompile.approvalId,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -558,9 +659,133 @@ function blockedReasonForNodes(nodes: GraphRunNode[]): string | null {
 function emptySnapshot(): GraphRuntimeGateSnapshot {
   return {
     generatedAt: Date.now(),
-    summary: { graphs: 0, nodes: 0, waitingHuman: 0, blocked: 0, checkpoints: 0, savedDrafts: 0, draftReviews: 0 },
+    summary: {
+      graphs: 0,
+      nodes: 0,
+      waitingHuman: 0,
+      blocked: 0,
+      checkpoints: 0,
+      savedDrafts: 0,
+      draftReviews: 0,
+      runtimePlanCompileReady: 0,
+      runtimePlanCompileBlocked: 0,
+    },
     graphs: [],
   }
+}
+
+function compileRuntimePlanProjection(
+  projectId: string,
+  savedDrafts: GraphDraftRecord[],
+  reviews: GraphDraftReviewRecord[],
+): RuntimePlanCompileResult {
+  const selectedReview = [...reviews].reverse().find((review) => review.approvalStatus === 'APPROVED') ?? null
+  if (!selectedReview) {
+    return RuntimePlanCompileResultSchema.parse({
+      id: `gpc_${projectId}`,
+      projectId,
+      graphId: `graph_${projectId}`,
+      graphVersion: null,
+      graphDraftEventId: null,
+      approvalId: null,
+      status: 'blocked',
+      nodeCount: 0,
+      edgeCount: 0,
+      checks: [{
+        id: 'approved-review-required',
+        label: 'Approved graph draft review exists',
+        status: 'fail',
+        detail: 'Runtime plan compile requires an APPROVED graph_draft_review approval.',
+      }],
+      plan: null,
+    })
+  }
+
+  const selectedDraft = savedDrafts.find((draft) => draft.sourceEventId === selectedReview.graphDraftEventId) ?? null
+  if (!selectedDraft) {
+    return RuntimePlanCompileResultSchema.parse({
+      id: `gpc_${projectId}`,
+      projectId,
+      graphId: selectedReview.graphId,
+      graphVersion: selectedReview.graphVersion,
+      graphDraftEventId: selectedReview.graphDraftEventId,
+      approvalId: selectedReview.approvalId,
+      status: 'blocked',
+      nodeCount: 0,
+      edgeCount: 0,
+      checks: [{
+        id: 'saved-draft-required',
+        label: 'Reviewed saved draft exists',
+        status: 'fail',
+        detail: `Saved graph draft event ${selectedReview.graphDraftEventId} was not found.`,
+      }],
+      plan: null,
+    })
+  }
+
+  const checks = buildRuntimePlanChecks(selectedDraft.graph)
+  const status = checks.every((check) => check.status === 'pass') ? 'ready' : 'blocked'
+  return RuntimePlanCompileResultSchema.parse({
+    id: `gpc_${selectedReview.approvalId}`,
+    projectId,
+    graphId: selectedDraft.graphId,
+    graphVersion: selectedDraft.graphVersion,
+    graphDraftEventId: selectedDraft.sourceEventId,
+    approvalId: selectedReview.approvalId,
+    status,
+    nodeCount: selectedDraft.graph.nodes.length,
+    edgeCount: selectedDraft.graph.edges.length,
+    checks,
+    plan: {
+      entryNodeId: selectedDraft.graph.plannerNode,
+      nodeIds: selectedDraft.graph.nodes.map((node) => node.id),
+      edgeIds: selectedDraft.graph.edges.map((edge) => edge.id),
+      humanGateNodeIds: selectedDraft.graph.nodes.filter((node) => node.nodeType === 'human_gate').map((node) => node.id),
+      checkpointNodeIds: selectedDraft.graph.nodes.filter((node) => node.nodeType === 'checkpoint').map((node) => node.id),
+      executionPolicy: 'compile_only_no_execution',
+    },
+  })
+}
+
+function buildRuntimePlanChecks(graph: GraphRunProjection): RuntimePlanCompileResult['checks'] {
+  const nodeIds = graph.nodes.map((node) => node.id)
+  const uniqueNodeIds = new Set(nodeIds)
+  const missingEdgeRefs = graph.edges.filter((edge) => !uniqueNodeIds.has(edge.fromNodeId) || !uniqueNodeIds.has(edge.toNodeId))
+  const emptyGuards = graph.edges.filter((edge) => !edge.guard.trim())
+  return [
+    {
+      id: 'unique-node-ids',
+      label: 'Node ids are unique',
+      status: uniqueNodeIds.size === nodeIds.length ? 'pass' : 'fail',
+      detail: uniqueNodeIds.size === nodeIds.length ? `${nodeIds.length} unique nodes.` : 'Duplicate graph node ids were found.',
+    },
+    {
+      id: 'edge-endpoints-exist',
+      label: 'Edge endpoints reference existing nodes',
+      status: missingEdgeRefs.length === 0 ? 'pass' : 'fail',
+      detail: missingEdgeRefs.length === 0 ? `${graph.edges.length} edges have valid endpoints.` : `${missingEdgeRefs.length} edges reference missing nodes.`,
+    },
+    {
+      id: 'entry-node-exists',
+      label: 'Planner entry node exists',
+      status: uniqueNodeIds.has(graph.plannerNode) ? 'pass' : 'fail',
+      detail: uniqueNodeIds.has(graph.plannerNode) ? `Entry node ${graph.plannerNode} is present.` : `Entry node ${graph.plannerNode} is missing.`,
+    },
+    {
+      id: 'executor-node-present',
+      label: 'At least one executor node exists',
+      status: graph.executorNodes.some((nodeId) => uniqueNodeIds.has(nodeId)) ? 'pass' : 'fail',
+      detail: graph.executorNodes.some((nodeId) => uniqueNodeIds.has(nodeId))
+        ? `${graph.executorNodes.length} executor nodes are declared.`
+        : 'No executor node is available for future runtime planning.',
+    },
+    {
+      id: 'edge-guards-present',
+      label: 'Every edge has a guard',
+      status: emptyGuards.length === 0 ? 'pass' : 'fail',
+      detail: emptyGuards.length === 0 ? `${graph.edges.length} edge guards are present.` : `${emptyGuards.length} edges are missing guards.`,
+    },
+  ]
 }
 
 function groupSavedDraftEvents(events: ProjectEventRow[]): Map<string, GraphDraftRecord[]> {

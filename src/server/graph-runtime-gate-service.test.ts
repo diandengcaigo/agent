@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bootstrapDatabase } from '@/db/bootstrap'
 import * as schema from '@/db/schema'
-import { createProjectApproval } from '@/server/paac-approval-service'
+import { createProjectApproval, resolveProjectApproval } from '@/server/paac-approval-service'
 import { createProjectTask } from '@/server/paac-task-service'
 import { createProject } from '@/server/project-service'
 import { createProjectCheckpoint } from '@/server/project-recovery-service'
@@ -21,7 +21,7 @@ vi.mock('@/db/client', () => ({
   schema,
 }))
 
-import { getGraphRuntimeGateSnapshot, requestGraphDraftReview, saveGraphDraft } from './graph-runtime-gate-service'
+import { compileApprovedGraphDraft, getGraphRuntimeGateSnapshot, requestGraphDraftReview, saveGraphDraft } from './graph-runtime-gate-service'
 
 beforeEach(() => {
   sqliteMem = new Database(':memory:')
@@ -70,6 +70,8 @@ describe('graph-runtime-gate-service', () => {
       checkpoints: 1,
       savedDrafts: 0,
       draftReviews: 0,
+      runtimePlanCompileReady: 0,
+      runtimePlanCompileBlocked: 1,
     })
 
     const graph = snapshot.graphs[0]
@@ -104,6 +106,8 @@ describe('graph-runtime-gate-service', () => {
       checkpoints: 0,
       savedDrafts: 0,
       draftReviews: 0,
+      runtimePlanCompileReady: 0,
+      runtimePlanCompileBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -171,6 +175,7 @@ describe('graph-runtime-gate-service', () => {
       draftReviewCount: 1,
       latestDraftReviewApprovalId: result.review.approvalId,
       latestDraftReviewStatus: 'REQUESTED',
+      runtimePlanCompileStatus: 'blocked',
     })
   })
 
@@ -194,4 +199,65 @@ describe('graph-runtime-gate-service', () => {
     await expect(requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' }))
       .rejects.toMatchObject({ code: 'GRAPH_RUNTIME_SAVED_DRAFT_NOT_FOUND' })
   })
+
+  it('compiles an approved saved graph draft without writing project records', async () => {
+    const project = await createProject({ name: 'Compile graph gate', goal: 'Compile approved graph draft' })
+    await createProjectTask({ projectId: project.id, title: 'Compile plan task', kind: 'planning' })
+    const draft = await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+    await resolveProjectApproval(review.review.approvalId, {
+      expectedVersion: 1,
+      status: 'APPROVED',
+      resolvedBy: 'operator',
+      decisionReason: 'Draft shape approved for static compile.',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+
+    const compile = await compileApprovedGraphDraft({ projectId: project.id })
+
+    expect(compile).toMatchObject({
+      projectId: project.id,
+      graphDraftEventId: draft.sourceEventId,
+      approvalId: review.review.approvalId,
+      status: 'ready',
+      nodeCount: 3,
+      plan: {
+        entryNodeId: `graph:${project.id}:planner`,
+        executionPolicy: 'compile_only_no_execution',
+      },
+    })
+    expect(compile.checks.every((check) => check.status === 'pass')).toBe(true)
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary.runtimePlanCompileReady).toBe(1)
+    expect(snapshot.graphs[0]).toMatchObject({
+      runtimePlanCompileStatus: 'ready',
+      runtimePlanCompileIssueCount: 0,
+      runtimePlanCompileApprovalId: review.review.approvalId,
+    })
+  })
+
+  it('blocks runtime plan compile until graph draft review is approved', async () => {
+    const project = await createProject({ name: 'Blocked compile gate', goal: 'Require approved draft review' })
+    await createProjectTask({ projectId: project.id, title: 'Blocked compile task', kind: 'planning' })
+    await saveGraphDraft({ projectId: project.id, savedBy: 'operator' })
+    const review = await requestGraphDraftReview({ projectId: project.id, requestedBy: 'operator' })
+
+    const compile = await compileApprovedGraphDraft({ projectId: project.id, approvalId: review.review.approvalId })
+
+    expect(compile).toMatchObject({
+      projectId: project.id,
+      approvalId: review.review.approvalId,
+      status: 'blocked',
+      plan: null,
+    })
+    expect(compile.checks).toContainEqual(expect.objectContaining({ id: 'approved-review-required', status: 'fail' }))
+  })
 })
+
+function countRows(table: 'project_events' | 'project_approvals'): number {
+  return (sqliteMem.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count
+}
