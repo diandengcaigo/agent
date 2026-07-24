@@ -532,6 +532,9 @@ export const GraphRunProjectionSchema = GraphRunContractSchema.extend({
   checkpointResumeRestoreMutationStatus: z.enum(['ready', 'blocked', 'executed']).default('blocked'),
   checkpointResumeRestoreMutationIssueCount: z.number().int().min(0).default(0),
   checkpointResumeRestoreMutationAuditEventId: z.string().min(1).nullable().default(null),
+  checkpointResumeRestorePostMutationVerifyStatus: z.enum(['ready', 'blocked']).default('blocked'),
+  checkpointResumeRestorePostMutationVerifyIssueCount: z.number().int().min(0).default(0),
+  checkpointResumeRestorePostMutationVerifyAuditEventId: z.string().min(1).nullable().default(null),
   nextAction: z.string().min(1),
   blockedReason: z.string().min(1).nullable(),
   generatedAt: z.number().int(),
@@ -585,6 +588,8 @@ export const GraphRuntimeGateSnapshotSchema = z.object({
     checkpointResumeRestoreMutationReady: z.number().int().min(0),
     checkpointResumeRestoreMutationBlocked: z.number().int().min(0),
     checkpointResumeRestoreMutationExecuted: z.number().int().min(0),
+    checkpointResumeRestorePostMutationVerifyReady: z.number().int().min(0),
+    checkpointResumeRestorePostMutationVerifyBlocked: z.number().int().min(0),
   }),
   graphs: z.array(GraphRunProjectionSchema),
 })
@@ -1115,6 +1120,41 @@ export const CheckpointResumeRestoreMutationResultSchema = z.object({
   executionPolicy: z.literal('restore_mutation_adapter_intent_only_no_runtime_restore'),
   evidence: z.array(EvidenceRefSchema).default([]),
   executedAt: z.number().int(),
+})
+
+export const CheckpointResumeRestorePostMutationVerificationSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  status: z.enum(['ready', 'blocked']),
+  issueCount: z.number().int().min(0),
+  blockedReasons: z.array(z.string().min(1)).default([]),
+  restoreRecoveryDecisionId: z.string().min(1).nullable(),
+  sourceRecoveryDecisionId: z.string().min(1).nullable(),
+  resumeApprovalId: z.string().min(1).nullable(),
+  checkpointId: z.string().min(1).nullable(),
+  restoreMutationDryRunId: z.string().min(1).nullable(),
+  restoreExecutionPlanId: z.string().min(1).nullable(),
+  idempotencyKey: z.string().min(1).nullable(),
+  auditEventId: z.string().min(1).nullable(),
+  outboxId: z.string().min(1).nullable(),
+  graphProjectionStatus: z.enum(['ready', 'blocked', 'executed']).nullable(),
+  checks: z.array(z.object({
+    id: z.enum([
+      'restore-intent-decision-present',
+      'source-resume-decision-present',
+      'restore-audit-event-present',
+      'restore-outbox-present',
+      'graph-projection-executed',
+      'runtime-still-gated',
+    ]),
+    status: z.enum(['pass', 'fail']),
+    detail: z.string().min(1),
+    evidenceId: z.string().min(1).nullable(),
+  })),
+  forbiddenRuntimeActions: z.array(z.string().min(1)).default([]),
+  executionPolicy: z.literal('restore_post_mutation_verify_only_no_runtime_restore'),
+  evidence: z.array(EvidenceRefSchema).default([]),
+  generatedAt: z.number().int(),
 })
 
 export const CheckpointContractSchema = z.object({
@@ -1655,5 +1695,6 @@ export type CheckpointResumeRestoreReadiness = z.infer<typeof CheckpointResumeRe
 export type CheckpointResumeRestoreExecutionPlan = z.infer<typeof CheckpointResumeRestoreExecutionPlanSchema>
 export type CheckpointResumeRestoreMutationDryRun = z.infer<typeof CheckpointResumeRestoreMutationDryRunSchema>
 export type CheckpointResumeRestoreMutationResult = z.infer<typeof CheckpointResumeRestoreMutationResultSchema>
+export type CheckpointResumeRestorePostMutationVerification = z.infer<typeof CheckpointResumeRestorePostMutationVerificationSchema>
 export type RoadmapFirstSliceScope = z.infer<typeof RoadmapFirstSliceScopeSchema>
 export type RoadmapContractFixture = z.infer<typeof RoadmapContractFixtureSchema>

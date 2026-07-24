@@ -33,6 +33,7 @@ import {
   getCheckpointResumeRestoreReadiness,
   getCheckpointResumeRestoreExecutionPlan,
   getCheckpointResumeRestoreMutationDryRun,
+  getCheckpointResumeRestorePostMutationVerification,
   getCheckpointResumeWritePlan,
   getCheckpointReplayExecutionCandidate,
   getCheckpointReplayResumeExecutionGate,
@@ -178,6 +179,8 @@ describe('graph-runtime-gate-service', () => {
       checkpointResumeRestoreMutationReady: 0,
       checkpointResumeRestoreMutationBlocked: 0,
       checkpointResumeRestoreMutationExecuted: 0,
+      checkpointResumeRestorePostMutationVerifyReady: 0,
+      checkpointResumeRestorePostMutationVerifyBlocked: 0,
     })
     expect(snapshot.graphs).toEqual([])
   })
@@ -1750,6 +1753,167 @@ describe('graph-runtime-gate-service', () => {
     })).rejects.toMatchObject({ code: 'GRAPH_RUNTIME_RESTORE_MUTATION_IDEMPOTENCY_CONFLICT' })
 
     expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('verifies checkpoint resume restore post-mutation evidence without mutating state', async () => {
+    const { project, checkpoint, resumeApproval } = await createReadyCheckpointResumeChain('Checkpoint resume restore post mutation verify')
+    const mutation = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    const restore = await executeCheckpointResumeRestoreMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedIdempotencyKey: `checkpoint_restore:${project.id}:${checkpoint.id}:${mutation.recoveryDecisionId}:${resumeApproval.approval.approvalId}`,
+      executedBy: 'operator',
+    })
+    const beforeEvents = countRows('project_events')
+    const beforeApprovals = countRows('project_approvals')
+    const beforeCheckpoints = countRows('project_checkpoints')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+    const beforeOutbox = countRows('project_event_outbox')
+
+    const verification = await getCheckpointResumeRestorePostMutationVerification({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(verification).toMatchObject({
+      projectId: project.id,
+      status: 'ready',
+      issueCount: 0,
+      restoreRecoveryDecisionId: restore.recoveryDecisionId,
+      sourceRecoveryDecisionId: mutation.recoveryDecisionId,
+      resumeApprovalId: resumeApproval.approval.approvalId,
+      checkpointId: checkpoint.id,
+      restoreMutationDryRunId: restore.restoreMutationDryRunId,
+      restoreExecutionPlanId: restore.restoreExecutionPlanId,
+      idempotencyKey: restore.idempotencyKey,
+      auditEventId: restore.auditEventId,
+      graphProjectionStatus: 'executed',
+      executionPolicy: 'restore_post_mutation_verify_only_no_runtime_restore',
+    })
+    expect(verification.outboxId).toMatch(/^pobx_/)
+    expect(verification.checks.every((check) => check.status === 'pass')).toBe(true)
+    expect(verification.forbiddenRuntimeActions).toEqual(expect.arrayContaining([
+      'checkpoint_restore',
+      'agentrunner_dispatch',
+      'remote_runner_execution',
+    ]))
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_approvals')).toBe(beforeApprovals)
+    expect(countRows('project_checkpoints')).toBe(beforeCheckpoints)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+    expect(countRows('project_event_outbox')).toBe(beforeOutbox)
+
+    const snapshot = GraphRuntimeGateSnapshotSchema.parse(await getGraphRuntimeGateSnapshot())
+    expect(snapshot.summary).toMatchObject({
+      checkpointResumeRestorePostMutationVerifyReady: 1,
+      checkpointResumeRestorePostMutationVerifyBlocked: 0,
+    })
+    expect(snapshot.graphs[0]).toMatchObject({
+      checkpointResumeRestorePostMutationVerifyStatus: 'ready',
+      checkpointResumeRestorePostMutationVerifyIssueCount: 0,
+      checkpointResumeRestorePostMutationVerifyAuditEventId: restore.auditEventId,
+    })
+  })
+
+  it('blocks checkpoint resume restore post-mutation verification before restore intent exists', async () => {
+    const { project, resumeApproval } = await createReadyCheckpointResumeChain('Blocked checkpoint resume restore post mutation verify')
+    const beforeEvents = countRows('project_events')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const verification = await getCheckpointResumeRestorePostMutationVerification({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(verification).toMatchObject({
+      projectId: project.id,
+      status: 'blocked',
+      restoreRecoveryDecisionId: null,
+      auditEventId: null,
+      graphProjectionStatus: 'blocked',
+      executionPolicy: 'restore_post_mutation_verify_only_no_runtime_restore',
+    })
+    expect(verification.blockedReasons).toEqual(expect.arrayContaining([
+      'Restore intent recovery decision is required.',
+      'Source checkpoint resume decision is required.',
+      'Restore intent audit event is required.',
+      'Restore audit event outbox row is required.',
+    ]))
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume restore post-mutation verification when outbox is missing', async () => {
+    const { project, checkpoint, resumeApproval } = await createReadyCheckpointResumeChain('Missing outbox checkpoint resume restore verify')
+    const mutation = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    const restore = await executeCheckpointResumeRestoreMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedIdempotencyKey: `checkpoint_restore:${project.id}:${checkpoint.id}:${mutation.recoveryDecisionId}:${resumeApproval.approval.approvalId}`,
+      executedBy: 'operator',
+    })
+    ;(globalThis as TestGlobal).__testDb!.delete(schema.projectEventOutbox)
+      .where(eq(schema.projectEventOutbox.eventId, restore.auditEventId!))
+      .run()
+    const beforeEvents = countRows('project_events')
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const verification = await getCheckpointResumeRestorePostMutationVerification({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(verification).toMatchObject({
+      status: 'blocked',
+      auditEventId: restore.auditEventId,
+      outboxId: null,
+    })
+    expect(verification.checks.find((check) => check.id === 'restore-outbox-present')).toMatchObject({ status: 'fail' })
+    expect(countRows('project_events')).toBe(beforeEvents)
+    expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
+  })
+
+  it('blocks checkpoint resume restore post-mutation verification when graph projection is not executed', async () => {
+    const { project, checkpoint, resumeApproval } = await createReadyCheckpointResumeChain('Projection mismatch checkpoint resume restore verify')
+    const mutation = await executeCheckpointResumeMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedVersion: 2,
+      executedBy: 'operator',
+    })
+    const restore = await executeCheckpointResumeRestoreMutation({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+      expectedIdempotencyKey: `checkpoint_restore:${project.id}:${checkpoint.id}:${mutation.recoveryDecisionId}:${resumeApproval.approval.approvalId}`,
+      executedBy: 'operator',
+    })
+    ;(globalThis as TestGlobal).__testDb!.delete(schema.projectEvents)
+      .where(eq(schema.projectEvents.id, restore.auditEventId!))
+      .run()
+    const beforeRecoveryDecisions = countRows('project_recovery_decisions')
+
+    const verification = await getCheckpointResumeRestorePostMutationVerification({
+      projectId: project.id,
+      approvalId: resumeApproval.approval.approvalId,
+    })
+
+    expect(verification).toMatchObject({
+      status: 'blocked',
+      auditEventId: null,
+      graphProjectionStatus: 'ready',
+    })
+    expect(verification.checks.find((check) => check.id === 'graph-projection-executed')).toMatchObject({ status: 'fail' })
     expect(countRows('project_recovery_decisions')).toBe(beforeRecoveryDecisions)
   })
 

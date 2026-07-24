@@ -71,6 +71,8 @@ describe('/api/agentops/graphs', () => {
         checkpointResumeRestoreMutationReady: 0,
         checkpointResumeRestoreMutationBlocked: 1,
         checkpointResumeRestoreMutationExecuted: 0,
+        checkpointResumeRestorePostMutationVerifyReady: 0,
+        checkpointResumeRestorePostMutationVerifyBlocked: 1,
       },
       graphs: [
         {
@@ -134,6 +136,9 @@ describe('/api/agentops/graphs', () => {
           checkpointResumeRestoreMutationStatus: 'blocked',
           checkpointResumeRestoreMutationIssueCount: 6,
           checkpointResumeRestoreMutationAuditEventId: null,
+          checkpointResumeRestorePostMutationVerifyStatus: 'blocked',
+          checkpointResumeRestorePostMutationVerifyIssueCount: 6,
+          checkpointResumeRestorePostMutationVerifyAuditEventId: null,
           nodes: [
             node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic'),
             node('graph:prj_1:task:ptsk_1', 'Task', 'executor', 'running', 'task', 'ptsk_1'),
@@ -234,6 +239,9 @@ describe('/api/agentops/graphs', () => {
         checkpointResumeRestoreMutationStatus: 'blocked',
         checkpointResumeRestoreMutationIssueCount: 6,
         checkpointResumeRestoreMutationAuditEventId: null,
+        checkpointResumeRestorePostMutationVerifyStatus: 'blocked',
+        checkpointResumeRestorePostMutationVerifyIssueCount: 6,
+        checkpointResumeRestorePostMutationVerifyAuditEventId: null,
         nodes: [node('graph:prj_1:planner', 'Planner', 'planner', 'complete', 'synthetic')],
         edges: [],
         nextAction: 'Review draft.',

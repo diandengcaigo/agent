@@ -1,0 +1,7 @@
+- [x] 1. Add restore post-mutation verification schemas and graph projection fields to the roadmap domain contracts.
+- [x] 2. Add read-only service logic that verifies restore intent decision, source decision, audit event, outbox, graph projection, and runtime prohibitions.
+- [x] 3. Add the GET API route and focused route tests.
+- [x] 4. Project restore post-mutation verification state into the graph snapshot and page.
+- [x] 5. Add service tests proving ready, blocked, missing outbox, projection mismatch, and no-mutation behavior.
+- [x] 6. Update the HTML roadmap with the completed restore post-mutation verify gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, local smoke, and commit.

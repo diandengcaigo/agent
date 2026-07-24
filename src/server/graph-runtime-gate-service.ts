@@ -34,6 +34,7 @@ import type {
   CheckpointResumeRestoreReadiness,
   CheckpointResumeRestoreExecutionPlan,
   CheckpointResumeRestoreMutationDryRun,
+  CheckpointResumeRestorePostMutationVerification,
   CheckpointResumeRestoreMutationResult,
   CheckpointResumeWritePlan,
   GraphDraftRecord,
@@ -59,6 +60,7 @@ import {
   CheckpointResumeRestoreReadinessSchema,
   CheckpointResumeRestoreExecutionPlanSchema,
   CheckpointResumeRestoreMutationDryRunSchema,
+  CheckpointResumeRestorePostMutationVerificationSchema,
   CheckpointResumeRestoreMutationResultSchema,
   CheckpointResumeWritePlanSchema,
   GraphDraftRecordSchema,
@@ -208,6 +210,11 @@ export interface ExecuteCheckpointResumeRestoreMutationInput {
   reason?: string | null
 }
 
+export interface GetCheckpointResumeRestorePostMutationVerificationInput {
+  projectId: string
+  approvalId?: string | null
+}
+
 export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSnapshot> {
   const projects = await db.query.projects.findMany({
     orderBy: [desc(schema.projects.updatedAt)],
@@ -315,6 +322,8 @@ export async function getGraphRuntimeGateSnapshot(): Promise<GraphRuntimeGateSna
       checkpointResumeRestoreMutationReady: graphs.filter((graph) => graph.checkpointResumeRestoreMutationStatus === 'ready').length,
       checkpointResumeRestoreMutationBlocked: graphs.filter((graph) => graph.checkpointResumeRestoreMutationStatus === 'blocked').length,
       checkpointResumeRestoreMutationExecuted: graphs.filter((graph) => graph.checkpointResumeRestoreMutationStatus === 'executed').length,
+      checkpointResumeRestorePostMutationVerifyReady: graphs.filter((graph) => graph.checkpointResumeRestorePostMutationVerifyStatus === 'ready').length,
+      checkpointResumeRestorePostMutationVerifyBlocked: graphs.filter((graph) => graph.checkpointResumeRestorePostMutationVerifyStatus === 'blocked').length,
     },
     graphs,
   })
@@ -1390,6 +1399,47 @@ export async function executeCheckpointResumeRestoreMutation(
   })
 }
 
+export async function getCheckpointResumeRestorePostMutationVerification(
+  input: GetCheckpointResumeRestorePostMutationVerificationInput,
+): Promise<CheckpointResumeRestorePostMutationVerification> {
+  const projectId = input.projectId.trim()
+  if (!projectId) {
+    throw new GraphRuntimeGateServiceError('projectId is required', 'GRAPH_RUNTIME_INVALID_INPUT')
+  }
+  const approvalId = input.approvalId?.trim() || null
+  const decisions = await db.query.projectRecoveryDecisions.findMany({
+    where: and(
+      eq(schema.projectRecoveryDecisions.projectId, projectId),
+      eq(schema.projectRecoveryDecisions.action, 'checkpoint_resume'),
+    ),
+    orderBy: [desc(schema.projectRecoveryDecisions.createdAt)],
+  })
+  const restoreDecision = findCheckpointResumeRestoreIntentDecisionForVerification(decisions, approvalId)
+  const sourceDecisionId = stringPayload(restoreDecision?.payload, 'sourceRecoveryDecisionId')
+  const idempotencyKey = stringPayload(restoreDecision?.payload, 'restoreIdempotencyKey')
+  const [sourceDecision, auditEvent, graph] = await Promise.all([
+    sourceDecisionId
+      ? db.query.projectRecoveryDecisions.findFirst({ where: eq(schema.projectRecoveryDecisions.id, sourceDecisionId) }).then((row) => row ?? null)
+      : Promise.resolve(null),
+    idempotencyKey
+      ? findCheckpointResumeRestoreAuditEvent(projectId, idempotencyKey)
+      : Promise.resolve(null),
+    getGraphForProject(projectId),
+  ])
+  const outbox = auditEvent
+    ? await db.query.projectEventOutbox.findFirst({ where: eq(schema.projectEventOutbox.eventId, auditEvent.id) }).then((row) => row ?? null)
+    : null
+
+  return buildCheckpointResumeRestorePostMutationVerification({
+    projectId,
+    restoreDecision,
+    sourceDecision,
+    auditEvent,
+    outbox,
+    graphProjectionStatus: graph?.checkpointResumeRestoreMutationStatus ?? null,
+  })
+}
+
 function projectToGraph(input: {
   project: ProjectRow
   tasks: ProjectTaskRow[]
@@ -1490,6 +1540,12 @@ function projectToGraph(input: {
     checkpointResumeRestoreMutationDryRun,
     input.projectEvents,
   )
+  const checkpointResumeRestorePostMutationVerify = checkpointResumeRestorePostMutationVerifyProjection({
+    recoveryDecisions: input.recoveryDecisions,
+    projectEvents: input.projectEvents,
+    projectOutbox: input.projectOutbox,
+    graphProjectionStatus: checkpointResumeRestoreMutation.status,
+  })
 
   return {
     id: `graph_${input.project.id}`,
@@ -1554,6 +1610,9 @@ function projectToGraph(input: {
     checkpointResumeRestoreMutationStatus: checkpointResumeRestoreMutation.status,
     checkpointResumeRestoreMutationIssueCount: checkpointResumeRestoreMutation.issueCount,
     checkpointResumeRestoreMutationAuditEventId: checkpointResumeRestoreMutation.auditEventId,
+    checkpointResumeRestorePostMutationVerifyStatus: checkpointResumeRestorePostMutationVerify.status,
+    checkpointResumeRestorePostMutationVerifyIssueCount: checkpointResumeRestorePostMutationVerify.issueCount,
+    checkpointResumeRestorePostMutationVerifyAuditEventId: checkpointResumeRestorePostMutationVerify.auditEventId,
     nextAction: nextActionForStatus(status),
     blockedReason: blockedReasonForNodes(nodes),
     generatedAt,
@@ -1838,6 +1897,8 @@ function emptySnapshot(): GraphRuntimeGateSnapshot {
       checkpointResumeRestoreMutationReady: 0,
       checkpointResumeRestoreMutationBlocked: 0,
       checkpointResumeRestoreMutationExecuted: 0,
+      checkpointResumeRestorePostMutationVerifyReady: 0,
+      checkpointResumeRestorePostMutationVerifyBlocked: 0,
     },
     graphs: [],
   }
@@ -3115,6 +3176,134 @@ function checkpointResumeRestoreMutationProjection(
   }
 }
 
+function checkpointResumeRestorePostMutationVerifyProjection(input: {
+  recoveryDecisions: ProjectRecoveryDecisionRow[]
+  projectEvents: ProjectEventRow[]
+  projectOutbox: ProjectEventOutboxRow[]
+  graphProjectionStatus: GraphRunProjection['checkpointResumeRestoreMutationStatus']
+}): { status: GraphRunProjection['checkpointResumeRestorePostMutationVerifyStatus']; issueCount: number; auditEventId: string | null } {
+  const restoreDecision = input.recoveryDecisions.find(isCheckpointResumeRestoreIntentDecision) ?? null
+  const sourceDecisionId = stringPayload(restoreDecision?.payload, 'sourceRecoveryDecisionId')
+  const idempotencyKey = stringPayload(restoreDecision?.payload, 'restoreIdempotencyKey')
+  const sourceDecision = sourceDecisionId
+    ? input.recoveryDecisions.find((entry) => entry.id === sourceDecisionId && isCheckpointResumeMutationDecision(entry)) ?? null
+    : null
+  const auditEvent = idempotencyKey
+    ? input.projectEvents.find((event) => event.idempotencyKey === `checkpoint.resume.restore:${idempotencyKey}`) ?? null
+    : null
+  const outbox = auditEvent
+    ? input.projectOutbox.find((entry) => entry.eventId === auditEvent.id) ?? null
+    : null
+  const issueCount = [
+    restoreDecision ? null : 'restore-decision',
+    sourceDecision ? null : 'source-decision',
+    auditEvent ? null : 'audit',
+    outbox ? null : 'outbox',
+    input.graphProjectionStatus === 'executed' ? null : 'graph',
+  ].filter(Boolean).length
+  return {
+    status: issueCount === 0 ? 'ready' : 'blocked',
+    issueCount,
+    auditEventId: auditEvent?.id ?? null,
+  }
+}
+
+function buildCheckpointResumeRestorePostMutationVerification(input: {
+  projectId: string
+  restoreDecision: ProjectRecoveryDecisionRow | null
+  sourceDecision: ProjectRecoveryDecisionRow | null
+  auditEvent: ProjectEventRow | null
+  outbox: ProjectEventOutboxRow | null
+  graphProjectionStatus: GraphRunProjection['checkpointResumeRestoreMutationStatus'] | null
+}): CheckpointResumeRestorePostMutationVerification {
+  const restoreDecisionId = input.restoreDecision?.id ?? null
+  const sourceDecisionId = stringPayload(input.restoreDecision?.payload, 'sourceRecoveryDecisionId')
+    ?? input.sourceDecision?.id
+    ?? null
+  const resumeApprovalId = stringPayload(input.restoreDecision?.payload, 'resumeApprovalId')
+    ?? stringPayload(input.sourceDecision?.payload, 'resumeApprovalId')
+  const checkpointId = input.restoreDecision?.checkpointId ?? input.sourceDecision?.checkpointId ?? null
+  const idempotencyKey = stringPayload(input.restoreDecision?.payload, 'restoreIdempotencyKey')
+  const restoreMutationDryRunId = stringPayload(input.restoreDecision?.payload, 'restoreMutationDryRunId')
+  const restoreExecutionPlanId = stringPayload(input.restoreDecision?.payload, 'restoreExecutionPlanId')
+  const checks: CheckpointResumeRestorePostMutationVerification['checks'] = [
+    {
+      id: 'restore-intent-decision-present',
+      status: input.restoreDecision ? 'pass' : 'fail',
+      detail: input.restoreDecision
+        ? `Restore intent recovery decision ${input.restoreDecision.id} exists.`
+        : 'Restore intent recovery decision is required.',
+      evidenceId: input.restoreDecision?.id ?? null,
+    },
+    {
+      id: 'source-resume-decision-present',
+      status: input.sourceDecision && isCheckpointResumeMutationDecision(input.sourceDecision) ? 'pass' : 'fail',
+      detail: input.sourceDecision
+        ? `Source checkpoint_resume decision ${input.sourceDecision.id} exists.`
+        : 'Source checkpoint resume decision is required.',
+      evidenceId: input.sourceDecision?.id ?? sourceDecisionId,
+    },
+    {
+      id: 'restore-audit-event-present',
+      status: input.auditEvent ? 'pass' : 'fail',
+      detail: input.auditEvent
+        ? `Restore audit event ${input.auditEvent.id} exists.`
+        : 'Restore intent audit event is required.',
+      evidenceId: input.auditEvent?.id ?? null,
+    },
+    {
+      id: 'restore-outbox-present',
+      status: input.outbox ? 'pass' : 'fail',
+      detail: input.outbox
+        ? `Restore audit event outbox ${input.outbox.id} exists.`
+        : 'Restore audit event outbox row is required.',
+      evidenceId: input.outbox?.id ?? null,
+    },
+    {
+      id: 'graph-projection-executed',
+      status: input.graphProjectionStatus === 'executed' ? 'pass' : 'fail',
+      detail: input.graphProjectionStatus === 'executed'
+        ? 'Graph projection reports restore mutation executed.'
+        : `Graph projection is ${input.graphProjectionStatus ?? 'missing'}, not executed.`,
+      evidenceId: input.auditEvent?.id ?? null,
+    },
+    {
+      id: 'runtime-still-gated',
+      status: 'pass',
+      detail: 'Restore verification does not apply checkpoints, mutate runner state, dispatch AgentRunner, or invoke LangGraph.',
+      evidenceId: null,
+    },
+  ]
+  const blockedReasons = checks.filter((check) => check.status === 'fail').map((check) => check.detail)
+
+  return CheckpointResumeRestorePostMutationVerificationSchema.parse({
+    id: `crrpv_${restoreDecisionId ?? resumeApprovalId ?? input.projectId}`,
+    projectId: input.projectId,
+    status: blockedReasons.length === 0 ? 'ready' : 'blocked',
+    issueCount: blockedReasons.length,
+    blockedReasons,
+    restoreRecoveryDecisionId: restoreDecisionId,
+    sourceRecoveryDecisionId: sourceDecisionId,
+    resumeApprovalId,
+    checkpointId,
+    restoreMutationDryRunId,
+    restoreExecutionPlanId,
+    idempotencyKey,
+    auditEventId: input.auditEvent?.id ?? null,
+    outboxId: input.outbox?.id ?? null,
+    graphProjectionStatus: input.graphProjectionStatus,
+    checks,
+    forbiddenRuntimeActions: mutationForbiddenRuntimeActions(),
+    executionPolicy: 'restore_post_mutation_verify_only_no_runtime_restore',
+    evidence: [
+      ...(input.restoreDecision ? [{ kind: 'checkpoint' as const, id: input.restoreDecision.id, label: 'restore intent decision' }] : []),
+      ...(input.sourceDecision ? [{ kind: 'checkpoint' as const, id: input.sourceDecision.id, label: 'source checkpoint_resume decision' }] : []),
+      ...(input.auditEvent ? [{ kind: 'handoff' as const, id: input.auditEvent.id, label: CHECKPOINT_RESUME_RESTORE_INTENT_RECORDED_EVENT }] : []),
+    ],
+    generatedAt: Date.now(),
+  })
+}
+
 function buildCheckpointResumeRestoreMutationDryRun(input: {
   plan: CheckpointResumeRestoreExecutionPlan
   duplicateEvent: ProjectEventRow | null
@@ -3349,6 +3538,22 @@ function isCheckpointResumeMutationDecision(decision: ProjectRecoveryDecisionRow
     && typeof decision.payload.resumeApprovalId === 'string'
     && typeof decision.payload.expectedApprovalVersion === 'number'
     && typeof decision.payload.idempotencyKey === 'string'
+}
+
+function isCheckpointResumeRestoreIntentDecision(decision: ProjectRecoveryDecisionRow): boolean {
+  return decision.action === 'checkpoint_resume'
+    && typeof decision.payload.restoreIdempotencyKey === 'string'
+    && typeof decision.payload.restoreMutationDryRunId === 'string'
+    && typeof decision.payload.restoreExecutionPlanId === 'string'
+}
+
+function findCheckpointResumeRestoreIntentDecisionForVerification(
+  decisions: ProjectRecoveryDecisionRow[],
+  approvalId: string | null,
+): ProjectRecoveryDecisionRow | null {
+  const restoreDecisions = decisions.filter(isCheckpointResumeRestoreIntentDecision)
+  if (!approvalId) return restoreDecisions[0] ?? null
+  return restoreDecisions.find((decision) => decision.payload.resumeApprovalId === approvalId) ?? null
 }
 
 function findCheckpointResumeRestoreIntentDecisionTx(
