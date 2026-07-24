@@ -56,7 +56,7 @@ export default async function AgentOpsGraphsPage() {
                 </Link>
               </div>
             </div>
-            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(35,minmax(0,1fr))]">
+            <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-[repeat(8,minmax(0,1fr))] xl:grid-cols-[repeat(38,minmax(0,1fr))]">
               <Metric label="Graphs" value={snapshot.summary.graphs} />
               <Metric label="Nodes" value={snapshot.summary.nodes} />
               <Metric label="Human gates" value={snapshot.summary.waitingHuman} />
@@ -96,6 +96,9 @@ export default async function AgentOpsGraphsPage() {
               <Metric label="Plan blocked" value={snapshot.summary.checkpointResumeRestoreExecutionPlanBlocked} />
               <Metric label="Restore dry-run" value={snapshot.summary.checkpointResumeRestoreMutationDryRunReady} />
               <Metric label="Dry-run blocked" value={snapshot.summary.checkpointResumeRestoreMutationDryRunBlocked} />
+              <Metric label="Restore mutation" value={snapshot.summary.checkpointResumeRestoreMutationReady} />
+              <Metric label="Mutation blocked" value={snapshot.summary.checkpointResumeRestoreMutationBlocked} />
+              <Metric label="Restore done" value={snapshot.summary.checkpointResumeRestoreMutationExecuted} />
             </div>
           </CardHeader>
         </Card>
@@ -174,6 +177,9 @@ export default async function AgentOpsGraphsPage() {
                     </Badge>
                     <Badge variant={graph.checkpointResumeRestoreMutationDryRunStatus === 'ready' ? 'secondary' : 'outline'}>
                       restore dry-run {graph.checkpointResumeRestoreMutationDryRunStatus}
+                    </Badge>
+                    <Badge variant={graph.checkpointResumeRestoreMutationStatus === 'executed' ? 'secondary' : 'outline'}>
+                      restore mutation {graph.checkpointResumeRestoreMutationStatus}
                     </Badge>
                   </div>
                 </div>
@@ -262,6 +268,11 @@ export default async function AgentOpsGraphsPage() {
                       Checkpoint resume restore mutation dry-run: {graph.checkpointResumeRestoreMutationDryRunStatus}
                       {graph.checkpointResumeRestoreMutationDryRunIssueCount > 0 ? ` / ${graph.checkpointResumeRestoreMutationDryRunIssueCount} issues` : ''}
                       {graph.checkpointResumeRestoreMutationDryRunIdempotencyKey ? ` / ${graph.checkpointResumeRestoreMutationDryRunIdempotencyKey}` : ''}
+                    </div>
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Checkpoint resume restore mutation adapter: {graph.checkpointResumeRestoreMutationStatus}
+                      {graph.checkpointResumeRestoreMutationIssueCount > 0 ? ` / ${graph.checkpointResumeRestoreMutationIssueCount} issues` : ''}
+                      {graph.checkpointResumeRestoreMutationAuditEventId ? ` / ${graph.checkpointResumeRestoreMutationAuditEventId}` : ''}
                     </div>
                     {graph.blockedReason ? (
                       <div className="mt-2 text-xs text-destructive">{graph.blockedReason}</div>

@@ -1,0 +1,7 @@
+- [x] 1. Add restore mutation adapter schemas and graph projection fields to the roadmap domain contracts.
+- [x] 2. Add service-level restore mutation adapter logic with idempotency, transaction writes, and forbidden runtime actions.
+- [x] 3. Add the POST API route and focused route tests.
+- [x] 4. Project restore mutation adapter state into the graph snapshot and page.
+- [x] 5. Add service tests proving executed, already-applied, blocked, version/idempotency conflict, and no runtime restore behavior.
+- [x] 6. Update the HTML roadmap with the completed restore mutation adapter gate and next recommended slice.
+- [x] 7. Run focused tests, OpenSpec validation, typecheck, lint, local smoke, and commit.
