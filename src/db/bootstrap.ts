@@ -453,6 +453,29 @@ const DDL: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_context_summaries_conv_created ON conversation_context_summaries(conversation_id, created_at)`,
 
+  // ─── global agent draft reviews ──────────────────────────────
+  `CREATE TABLE IF NOT EXISTS agent_draft_reviews (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL,
+    status TEXT NOT NULL,
+    risk_level TEXT NOT NULL,
+    requested_by TEXT NOT NULL,
+    reason TEXT,
+    resolved_by TEXT,
+    decision_reason TEXT,
+    executed_agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+    draft TEXT NOT NULL,
+    fit_score INTEGER NOT NULL,
+    fit_band TEXT NOT NULL,
+    fit_reasons TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    resolved_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_agent_draft_reviews_status_created ON agent_draft_reviews(status, created_at)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uq_agent_draft_reviews_idempotency ON agent_draft_reviews(idempotency_key)`,
+
   // ─── app_settings ──────────────────────────────
   `CREATE TABLE IF NOT EXISTS app_settings (
     id TEXT PRIMARY KEY,
@@ -1030,6 +1053,9 @@ function ensureSchema(sqlite: Database.Database): void {
   safeAlter(sqlite, `ALTER TABLE conversations ADD COLUMN project_id TEXT`)
   safeAlter(sqlite, `ALTER TABLE conversations ADD COLUMN auto_retro_enabled INTEGER NOT NULL DEFAULT 1`)
   safeAlter(sqlite, `ALTER TABLE project_event_outbox ADD COLUMN consumer_key TEXT NOT NULL DEFAULT 'project_replay'`)
+  safeAlter(sqlite, `ALTER TABLE agent_draft_reviews ADD COLUMN resolved_by TEXT`)
+  safeAlter(sqlite, `ALTER TABLE agent_draft_reviews ADD COLUMN decision_reason TEXT`)
+  safeAlter(sqlite, `ALTER TABLE agent_draft_reviews ADD COLUMN executed_agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN auth_type TEXT NOT NULL DEFAULT 'none'`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_id TEXT`)
   safeAlter(sqlite, `ALTER TABLE mcp_servers ADD COLUMN oauth_client_secret TEXT`)

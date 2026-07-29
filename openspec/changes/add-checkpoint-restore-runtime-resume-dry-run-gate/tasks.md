@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint restore runtime resume dry-run schema and graph snapshot fields.
+- [x] 2. Add read-only service logic that derives dry-run state from runtime resume execution plan.
+- [x] 3. Simulate expected audit/outbox writes, duplicate idempotency evidence, and runner/lease/LangGraph guards.
+- [x] 4. Add GET API route and route tests.
+- [x] 5. Project the new dry-run status into `/agentops/graphs`.
+- [x] 6. Add service tests for ready, blocked plan, duplicate idempotency, and no runtime mutation.
+- [x] 7. Update roadmap HTML and run focused validation.

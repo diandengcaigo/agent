@@ -1,6 +1,7 @@
 'use client'
 
-import { Download, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { ClipboardCheck, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import Link from 'next/link'
 import { useRef, useState } from 'react'
 
 import { AgentInfoPopover } from '@/components/agent-info-popover'
@@ -103,6 +104,19 @@ export function AgentLibrary() {
             <Plus className="size-4" />
             创建 Agent
           </Button>
+          <Link
+            href="/agents/new"
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-3 py-2 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            女娲向导
+          </Link>
+          <Link
+            href="/agents/reviews"
+            title="Agent draft reviews"
+            className="inline-flex size-9 items-center justify-center rounded-md border border-input bg-background shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            <ClipboardCheck className="size-4" />
+          </Link>
           <Button
             className="gap-2"
             variant="outline"

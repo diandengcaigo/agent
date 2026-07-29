@@ -1,0 +1,7 @@
+- [x] Add shared lifecycle recovery execution plan schema and graph projection fields.
+- [x] Add read-only service that derives ready/blocked plans from approved recovery approvals.
+- [x] Add dedicated GET API and Next 16 catch-all dispatch coverage.
+- [x] Add `/agentops/graphs` metrics, badge, and detail projection.
+- [x] Add focused service and route tests.
+- [x] Update KaiWu roadmap HTML to mark this gate complete and set the next gate.
+- [ ] Run OpenSpec strict validation. Blocked locally because no `openspec` executable is installed.

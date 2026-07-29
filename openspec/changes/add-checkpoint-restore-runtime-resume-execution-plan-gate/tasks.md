@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint restore runtime resume execution plan schema and graph snapshot fields.
+- [x] 2. Add read-only service logic that derives plan state from runtime resume readiness.
+- [x] 3. Model touched domains, write order, deterministic idempotency key, rollback prerequisites, human confirmation points, and validation checks.
+- [x] 4. Add GET API route and route tests.
+- [x] 5. Project the new plan status into `/agentops/graphs`.
+- [x] 6. Add service tests for ready, blocked readiness, deterministic idempotency, and no runtime mutation.
+- [x] 7. Update roadmap HTML and run focused validation.

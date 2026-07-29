@@ -2,7 +2,7 @@
 
 > 用户在前端通过表单创建 / 编辑 Agent，不需要改代码。本 spec 定义可配置字段、Provider 支持矩阵、API key 优先级、内置 vs 自建的差异。
 
-源文件：`src/components/create-agent-dialog.tsx`、`src/components/agent-create-wizard.tsx`、`src/shared/agent-builder-config.ts`、`src/server/agent-draft-service.ts`、`src/server/agent-service.ts`、`src/db/seed.ts`、`src/app/api/agents/`
+源文件：`src/components/create-agent-dialog.tsx`、`src/components/agent-create-wizard.tsx`、`src/components/project-agent-gap-panel.tsx`、`src/shared/agent-builder-config.ts`、`src/server/agent-draft-service.ts`、`src/server/agent-service.ts`、`src/server/project-capability-service.ts`、`src/db/seed.ts`、`src/app/api/agents/`、`src/app/api/projects/[id]/agent-gaps/`
 
 ---
 
@@ -231,17 +231,90 @@ updateCustomAgent: 部分更新；切到 SDK adapter 时 modelProvider=null、to
 |---|---|---|
 | `GET` | `/api/agents` | 列出全部 agent（按 is_builtin desc + created_at desc） |
 | `POST` | `/api/agents/draft` | 根据用户描述生成创建草稿；只返回 `AgentConfigDraft`，不落库 |
+| `GET` | `/api/agents/draft/reviews` | 列出全局手动 draft review，供 `/agents/reviews` 管理面查看、筛选和处理 |
+| `POST` | `/api/agents/draft/reviews` | 为 `/agents/new` 手动 draft 创建或复用一条全局审阅事实记录；不创建 agent、不分配、不执行 |
+| `POST` | `/api/agents/draft/reviews/[id]/resolve` | 批准、拒绝或取消一条全局手动 draft review |
 | `POST` | `/api/agents` | 创建自建 agent |
 | `PATCH` | `/api/agents/[id]` | 更新（内置也可） |
 | `DELETE` | `/api/agents/[id]` | 删除（内置拒绝） |
 | `GET` | `/api/agents/[id]/export` | 导出单个 agent 的 JSON 配置 |
 | `POST` | `/api/agents/import` | 导入 agent JSON 配置，并做 schema 校验 |
+| `GET` | `/api/projects/[id]/agent-gaps` | 从项目 ready queue 和现有 agent capability 中推导 Nuwa queue gap 候选 |
+| `POST` | `/api/projects/[id]/agent-gaps/proposals` | 从一个 live queue gap 生成 reviewed draft proposal；不落库、不分配、不执行 |
 | `GET` | `/api/mcp-servers` | 列出全局外部 MCP server |
 | `POST` | `/api/mcp-servers` | 创建外部 MCP server |
 | `PATCH` | `/api/mcp-servers/[id]` | 更新 / 启停外部 MCP server |
 | `DELETE` | `/api/mcp-servers/[id]` | 删除外部 MCP server，并清理 Agent 引用 |
 
 zod 校验 body 在每个 route 文件内。
+
+## P3 Nuwa 创建向导
+
+源：`src/app/agents/new/page.tsx` + `src/components/nuwa-agent-create-page.tsx`
+
+- `/agents/new` 现在提供一个可直接打开的 Nuwa 创建向导入口，不再只依赖侧边栏里的弹窗创建。
+- 页面主流程复用现有 `POST /api/agents/draft` 和 `AgentCreateWizard`：
+  - 用户输入目标和补充约束
+  - 服务端返回 `AgentConfigDraft`
+  - 页面展示 draft 预览，允许直接创建，或切到详细配置继续收紧边界
+- 详细配置没有新造第二套协议，而是复用现有 `CreateAgentDialog` 字段模型；当用户从向导切到详细编辑时，会把 draft 作为初值注入。
+- 当前 `/agents/new` 仍然是 **P3 受控创建面**，它会：
+  - 允许用户为当前 `AgentConfigDraft` 请求一条全局审阅事实记录
+  - 把审阅事实写入 `agent_draft_reviews`，并追加 `projectId=null` 的 `audit_events` 证据
+  - 要求最新全局审阅事实为 `APPROVED` 后才允许创建 `agents` 表记录
+  - 创建成功后把对应全局审阅事实标记为 `EXECUTED` 并记录 created agent id
+  - 把 draft 变成一个可用但未自动执行的 agent 配置
+- 它不会：
+  - 把全局手动 draft 强塞进 `project_approvals` 或 dummy project
+  - 因为请求了 review 或批准了 review 就自动创建 agent
+  - 自动把新 agent 绑定到项目任务
+  - 自动从 queue gap 直接接管 ready task
+  - 自动启动 runtime、runner 或任何 graph execution
+
+## P3 全局 Draft Review 管理面
+
+源：`src/app/agents/reviews/page.tsx` + `src/components/global-agent-draft-reviews-panel.tsx`
+
+- `/agents/reviews` 是 `/agents/new` 全局手动 draft review 的运营管理面。
+- 页面读取 `GET /api/agents/draft/reviews` 的最新全局 review，并展示：
+  - 候选 agent 名称、capability、职责边界和工具范围
+  - `fitScore` / `fitBand` / `fitReasons`
+  - requested/resolved/executed 状态、处理人、决策原因和 created agent id
+- 页面只允许 `REQUESTED` 状态执行 approve/reject；已批准、已拒绝、已执行的 review 只作为证据留存。
+- 该管理面不会创建 agent、分配任务、入队或 dispatch runner；真实创建仍由 `/agents/new` 带 `draftReviewId` 进入 `POST /api/agents` 的 approved-before-create 门禁。
+
+这条路径的定位，是把 P3 从 “有 draft API” 推进到 “用户可检查、可预览、可审阅、批准后可创建的 Nuwa 创建向导”，同时继续保持 runtime 与队列接管边界收紧。当前统一批准门禁只覆盖 `/agents/new` 的手动 draft-derived agent；通用管理弹窗、agent 编辑、导入、skill/MCP 权限审批仍是后续切片。
+
+## 项目能力缺口到候选 Draft
+
+源：`src/server/project-capability-service.ts` + `src/components/project-agent-gap-panel.tsx`
+
+- `/projects/[projectId]/capabilities` 现在除了只读 Capability Index，还会显示 `Nuwa Queue Gaps`。
+- queue gap 只从**未分配的 ready/running 项目任务**和**当前 agent capability 覆盖**推导，不会因为草稿任务或已分配任务误报。
+- `GET /api/projects/[id]/agent-gaps` 返回 `AgentDraftRecord[]`，字段只包含：
+  - `requestedCapability`
+  - `proposedAgentName`
+  - `roleBoundary`
+  - `requiredTools`
+  - `requiredMemoryScopes`
+  - `fitScore`
+  - `fitBand`
+  - `fitReasons`
+  - `approvalState`
+  - `reviewApprovalId`
+  - `reviewApprovalStatus`
+- 页面上的 `Generate draft` 只会调用 `POST /api/projects/[id]/agent-gaps/proposals` 把 `approvalState` 推到 `draft`，表示“这是一份可审阅的候选配置”。
+- 页面上的 `Request review` 会调用 `POST /api/projects/[id]/agent-gaps/reviews`，为当前 queue-gap draft 创建或复用一条 `agent_gap_review` 人工审批记录。
+- `fitBand=blocked` 的候选只允许查看原因，不允许继续生成 reviewed draft proposal。
+- 当前 fit scoring 是确定性的 service 规则，不依赖 LLM 二次判断；它只看任务角色、任务文本、推导出的 capability、所需工具是否仍然 bounded，以及本地实现类任务是否具备 `fs_read/fs_write/bash`。
+- review gate 复用 `project_approvals` 与 append-only `project_events`；每次新建审阅请求都会追加 `agent_gap.review_requested` evidence event。
+- 这个 proposal **不会**：
+  - 创建 `agents` 表记录
+  - 自动把 agent 绑定到任务
+  - 自动进入执行队列
+  - 启动任何 runner runtime
+
+这条路径的定位，是把 P3 女娲从“泛化建议”推进到“有真实 queue context、有适配度评分、且受阻断逻辑约束的 draft 候选”，仍然停在人工审阅之前。
 
 ---
 

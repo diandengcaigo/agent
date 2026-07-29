@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint restore runtime resume post-mutation verification schema and graph snapshot fields.
+- [x] 2. Add read-only service logic that derives verification from execution plan, planned audit event, outbox, and graph projection.
+- [x] 3. Verify payload completeness and runtime forbidden actions.
+- [x] 4. Add GET API route and route tests.
+- [x] 5. Project verification status into `/agentops/graphs`.
+- [x] 6. Add service tests for ready, missing planned evidence, missing outbox, and no runtime mutation.
+- [x] 7. Update roadmap HTML and run focused validation.

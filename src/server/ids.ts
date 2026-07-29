@@ -27,6 +27,7 @@ export const newProjectTaskId = () => `ptsk_${nano()}`
 export const newProjectEventId = () => `pevt_${nano()}`
 export const newProjectEventOutboxId = () => `pobx_${nano()}`
 export const newProjectApprovalId = () => `papr_${nano()}`
+export const newAgentDraftReviewId = () => `agdrv_${nano()}`
 export const newProjectCheckpointId = () => `pchk_${nano()}`
 export const newProjectRecoveryDecisionId = () => `prdv_${nano()}`
 export const newProjectReleaseManifestId = () => `prlm_${nano()}`

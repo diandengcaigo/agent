@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint restore runtime resume readiness schema and graph snapshot fields.
+- [x] 2. Add read-only service logic that builds readiness from post-adapter verification, approvals, task leases, and worker leases.
+- [x] 3. Verify restored projection version/cursor, resume approval execution, idle task/worker leases, and forbidden runtime actions.
+- [x] 4. Add GET API route and route tests.
+- [x] 5. Project the new readiness status into `/agentops/graphs`.
+- [x] 6. Add service tests for ready, blocked post-adapter evidence, active task lease, active worker lease, and no runtime mutation.
+- [x] 7. Update roadmap HTML and run focused validation.

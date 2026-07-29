@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint restore runtime resume mutation result schema and graph snapshot fields.
+- [x] 2. Add transactional service logic gated by runtime resume dry-run readiness and expected idempotency key.
+- [x] 3. Write only planned audit event and replay outbox evidence, with idempotent already-applied behavior.
+- [x] 4. Add POST API route and route tests.
+- [x] 5. Project planned runtime resume status into `/agentops/graphs`.
+- [x] 6. Add service tests for executed, already applied, blocked dry-run, idempotency conflict, and no runtime mutation.
+- [x] 7. Update roadmap HTML and run focused validation.

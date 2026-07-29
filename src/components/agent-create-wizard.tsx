@@ -20,13 +20,21 @@ import {
   AGENT_BUILDER_PROVIDER_DEFAULTS,
   type AgentConfigDraft,
 } from '@/shared/agent-builder-config'
+import type { GlobalAgentDraftReviewRecord } from '@/shared/roadmap-domain-contracts'
 
 interface AgentCreateWizardProps {
   onBack: () => void
   onCancel: () => void
   onEditDetails: (draft: AgentConfigDraft) => void
   onCreate: (draft: AgentConfigDraft) => Promise<void>
+  onDraftGenerated?: (draft: AgentConfigDraft) => void
+  onRequestReview?: (draft: AgentConfigDraft) => Promise<GlobalAgentDraftReviewRecord>
+  onResolveReview?: (review: GlobalAgentDraftReviewRecord, status: 'APPROVED' | 'REJECTED') => Promise<GlobalAgentDraftReviewRecord>
   creating: boolean
+  reviewing?: boolean
+  resolvingReview?: boolean
+  latestReview?: GlobalAgentDraftReviewRecord | null
+  requireApprovedReview?: boolean
 }
 
 export function AgentCreateWizard({
@@ -34,7 +42,14 @@ export function AgentCreateWizard({
   onCancel,
   onEditDetails,
   onCreate,
+  onDraftGenerated,
+  onRequestReview,
+  onResolveReview,
   creating,
+  reviewing = false,
+  resolvingReview = false,
+  latestReview = null,
+  requireApprovedReview = false,
 }: AgentCreateWizardProps) {
   const [intent, setIntent] = useState('')
   const [followUp, setFollowUp] = useState('')
@@ -57,6 +72,7 @@ export function AgentCreateWizard({
         followUp: followUp.trim() || undefined,
       })
       setDraft(next)
+      onDraftGenerated?.(next)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -69,6 +85,26 @@ export function AgentCreateWizard({
     setError(null)
     try {
       await onCreate(draft)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const requestReview = async () => {
+    if (!draft || !onRequestReview) return
+    setError(null)
+    try {
+      await onRequestReview(draft)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const resolveReview = async (status: 'APPROVED' | 'REJECTED') => {
+    if (!latestReview || !onResolveReview) return
+    setError(null)
+    try {
+      await onResolveReview(latestReview, status)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
@@ -166,6 +202,41 @@ export function AgentCreateWizard({
               {draft.systemPrompt}
             </pre>
           </section>
+
+          {latestReview && (
+            <section className="rounded-md border px-3 py-2">
+              <div className="flex items-center gap-1.5 text-xs font-medium">
+                <ShieldCheck className="size-3.5" />
+                Review Record
+              </div>
+              <div className="mt-2 grid gap-1 text-[11px] text-muted-foreground sm:grid-cols-3">
+                <span>Status: {latestReview.approvalStatus}</span>
+                <span>Fit: {latestReview.fitBand}</span>
+                <span>Score: {latestReview.fitScore}</span>
+              </div>
+              {latestReview.approvalStatus === 'REQUESTED' && onResolveReview && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void resolveReview('APPROVED')}
+                    disabled={resolvingReview}
+                  >
+                    {resolvingReview ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+                    Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void resolveReview('REJECTED')}
+                    disabled={resolvingReview}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         {error && (
@@ -188,7 +259,16 @@ export function AgentCreateWizard({
               <Pencil className="size-4" />
               编辑详细配置
             </Button>
-            <Button onClick={() => void createFromDraft()} disabled={creating || generating}>
+            {onRequestReview && (
+              <Button variant="outline" onClick={() => void requestReview()} disabled={creating || generating || reviewing}>
+                {reviewing ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+                Request review
+              </Button>
+            )}
+            <Button
+              onClick={() => void createFromDraft()}
+              disabled={creating || generating || (requireApprovedReview && latestReview?.approvalStatus !== 'APPROVED')}
+            >
               {creating ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
               创建
             </Button>

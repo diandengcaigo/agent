@@ -1,0 +1,7 @@
+- [x] Add shared lifecycle recovery mutation result schema and graph projection fields.
+- [x] Add idempotent transaction service that writes recovery intent event/outbox only.
+- [x] Add dedicated POST API and Next 16 catch-all dispatch coverage.
+- [x] Add `/agentops/graphs` metrics, badge, and detail projection.
+- [x] Add focused service and route tests.
+- [x] Update KaiWu roadmap HTML to mark this gate complete and set the next gate.
+- [ ] Run OpenSpec strict validation. Blocked locally because no `openspec` executable is installed.

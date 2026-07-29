@@ -20,6 +20,7 @@ import type {
   RiskReason,
   TaskEvent,
 } from '@/shared/types'
+import type { AgentConfigDraft } from '@/shared/agent-builder-config'
 
 // ─── Agents ──────────────────────────────────────────────────
 export const agents = sqliteTable('agents', {
@@ -72,6 +73,33 @@ export const agents = sqliteTable('agents', {
 
   createdAt: integer('created_at').notNull(),
 })
+
+export const agentDraftReviews = sqliteTable(
+  'agent_draft_reviews',
+  {
+    id: text('id').primaryKey(),
+    source: text('source', { enum: ['user_create_agent'] }).notNull(),
+    status: text('status', { enum: ['REQUESTED', 'APPROVED', 'REJECTED', 'EXECUTED', 'EXPIRED', 'CANCELLED'] }).notNull(),
+    riskLevel: text('risk_level', { enum: ['low', 'medium', 'high'] }).notNull(),
+    requestedBy: text('requested_by').notNull(),
+    reason: text('reason'),
+    resolvedBy: text('resolved_by'),
+    decisionReason: text('decision_reason'),
+    executedAgentId: text('executed_agent_id').references(() => agents.id, { onDelete: 'set null' }),
+    draft: text('draft', { mode: 'json' }).$type<AgentConfigDraft>().notNull(),
+    fitScore: integer('fit_score').notNull(),
+    fitBand: text('fit_band', { enum: ['blocked', 'review', 'ready'] }).notNull(),
+    fitReasons: text('fit_reasons', { mode: 'json' }).$type<string[]>().notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    version: integer('version').notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+    resolvedAt: integer('resolved_at'),
+  },
+  (t) => [
+    index('idx_agent_draft_reviews_status_created').on(t.status, t.createdAt),
+    uniqueIndex('uq_agent_draft_reviews_idempotency').on(t.idempotencyKey),
+  ],
+)
 
 // ─── MCP Servers ────────────────────────────────────────────
 export const mcpServers = sqliteTable('mcp_servers', {
@@ -951,6 +979,8 @@ export type TraceSpanInsert = typeof traceSpans.$inferInsert
 // ─── 类型导出（推断行类型）─────────────────────────────────
 export type AgentRow = typeof agents.$inferSelect
 export type AgentInsert = typeof agents.$inferInsert
+export type AgentDraftReviewRow = typeof agentDraftReviews.$inferSelect
+export type AgentDraftReviewInsert = typeof agentDraftReviews.$inferInsert
 
 export type ConversationRow = typeof conversations.$inferSelect
 export type ConversationInsert = typeof conversations.$inferInsert

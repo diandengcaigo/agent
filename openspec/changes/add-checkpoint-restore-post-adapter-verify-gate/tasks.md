@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint restore post-adapter verification schema and graph snapshot fields.
+- [x] 2. Add read-only service logic that selects the applied checkpoint restore decision and associated audit/outbox evidence.
+- [x] 3. Verify restored projection consistency and audit-carried forbidden runtime actions.
+- [x] 4. Add GET API route and route tests.
+- [x] 5. Project the new verification status into `/agentops/graphs`.
+- [x] 6. Add service tests for ready, not-yet-applied, missing outbox, projection drift, and no runtime mutation.
+- [x] 7. Update roadmap HTML and run focused validation.

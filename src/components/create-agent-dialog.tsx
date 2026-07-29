@@ -79,6 +79,59 @@ const SDK_PERMISSION_BOUNDARY_TOOLS = [
 const DEFAULT_AGENT_AVATAR = '🤖'
 const AVATAR_PICKER_OPTIONS = ['🤖', '🧠', '✨', '🔍', '🛠️', '📚', '🧪', '📈']
 
+function applyDraftToAgentForm(
+  draft: AgentConfigDraft,
+  setters: {
+    setAdapterKind: (value: AdapterKind) => void
+    setName: (value: string) => void
+    setAvatar: (value: string) => void
+    setDescription: (value: string) => void
+    setCapabilitiesText: (value: string) => void
+    setSystemPrompt: (value: string) => void
+    setProvider: (value: Provider) => void
+    setModelId: (value: string) => void
+    setToolNames: (value: Set<string>) => void
+    setMcpServerIds: (value: Set<string>) => void
+    setWorkspacePathAllowlistText: (value: string) => void
+    setSupportsVision: (value: boolean) => void
+    setIsOrchestrator: (value: boolean) => void
+    setApiKey: (value: string) => void
+    setApiBaseUrl: (value: string) => void
+    setShowApiKey: (value: boolean) => void
+    setError: (value: string | null) => void
+    setActiveTab: (value: AgentTab) => void
+  },
+) {
+  const kind = draft.adapterName
+  const provider = draft.modelProvider ?? 'deepseek'
+
+  setters.setAdapterKind(kind)
+  setters.setName(draft.name)
+  setters.setAvatar(normalizeAgentAvatar(draft.avatar))
+  setters.setDescription(draft.description)
+  setters.setCapabilitiesText(draft.capabilities.join(', '))
+  setters.setSystemPrompt(draft.systemPrompt)
+  setters.setProvider(provider)
+  setters.setModelId(
+    draft.modelId ??
+      (kind === 'claude-code'
+        ? CLAUDE_CODE_DEFAULT_MODEL
+        : kind === 'codex'
+          ? CODEX_DEFAULT_MODEL
+          : PROVIDER_DEFAULTS[provider].defaultModel),
+  )
+  setters.setToolNames(new Set(draft.toolNames))
+  setters.setMcpServerIds(new Set())
+  setters.setWorkspacePathAllowlistText('')
+  setters.setSupportsVision(draft.supportsVision)
+  setters.setIsOrchestrator(false)
+  setters.setApiKey('')
+  setters.setApiBaseUrl('')
+  setters.setShowApiKey(false)
+  setters.setError(null)
+  setters.setActiveTab('basic')
+}
+
 /**
  * 创建 / 编辑 Agent 的对话框。
  *
@@ -89,10 +142,12 @@ export function CreateAgentDialog({
   open,
   onOpenChange,
   agent,
+  initialDraft,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   agent?: AgentRow
+  initialDraft?: AgentConfigDraft | null
 }) {
   const upsertAgent = useAppStore((s) => s.upsertAgent)
   const isEdit = !!agent
@@ -161,6 +216,28 @@ export function CreateAgentDialog({
       setIsOrchestrator(agent.isOrchestrator)
       setApiKey(agent.apiKey ?? '')
       setApiBaseUrl(agent.apiBaseUrl ?? '')
+    } else if (initialDraft) {
+      applyDraftToAgentForm(initialDraft, {
+        setAdapterKind,
+        setName,
+        setAvatar,
+        setDescription,
+        setCapabilitiesText,
+        setSystemPrompt,
+        setProvider,
+        setModelId,
+        setToolNames,
+        setMcpServerIds,
+        setWorkspacePathAllowlistText,
+        setSupportsVision,
+        setIsOrchestrator,
+        setApiKey,
+        setApiBaseUrl,
+        setShowApiKey,
+        setError,
+        setActiveTab,
+      })
+      setCreateStep('detail')
     } else {
       // 新建模式：重置状态
       setSkillIds([])
@@ -185,7 +262,7 @@ export function CreateAgentDialog({
     setShowApiKey(false)
     setError(null)
     setActiveTab('basic')
-  }, [open, agent])
+  }, [open, agent, initialDraft])
 
   const handleAdapterKindChange = (kind: AdapterKind) => {
     setAdapterKind(kind)
@@ -241,38 +318,27 @@ export function CreateAgentDialog({
   const isPresetActive = (tools: readonly ToolName[]) =>
     toolNames.size === tools.length && tools.every((toolName) => toolNames.has(toolName))
 
-  const applyDraftToForm = (draft: AgentConfigDraft) => {
-    const kind = draft.adapterName
-    const p = draft.modelProvider ?? 'deepseek'
-    setAdapterKind(kind)
-    setName(draft.name)
-    setAvatar(normalizeAgentAvatar(draft.avatar))
-    setDescription(draft.description)
-    setCapabilitiesText(draft.capabilities.join(', '))
-    setSystemPrompt(draft.systemPrompt)
-    setProvider(p)
-    setModelId(
-      draft.modelId ??
-        (kind === 'claude-code'
-          ? CLAUDE_CODE_DEFAULT_MODEL
-          : kind === 'codex'
-            ? CODEX_DEFAULT_MODEL
-            : PROVIDER_DEFAULTS[p].defaultModel),
-    )
-    setToolNames(new Set(draft.toolNames))
-    setMcpServerIds(new Set())
-    setWorkspacePathAllowlistText('')
-    setSupportsVision(draft.supportsVision)
-    setIsOrchestrator(false)
-    setApiKey('')
-    setApiBaseUrl('')
-    setShowApiKey(false)
-    setError(null)
-    setActiveTab('basic')
-  }
-
   const editDraftDetails = (draft: AgentConfigDraft) => {
-    applyDraftToForm(draft)
+    applyDraftToAgentForm(draft, {
+      setAdapterKind,
+      setName,
+      setAvatar,
+      setDescription,
+      setCapabilitiesText,
+      setSystemPrompt,
+      setProvider,
+      setModelId,
+      setToolNames,
+      setMcpServerIds,
+      setWorkspacePathAllowlistText,
+      setSupportsVision,
+      setIsOrchestrator,
+      setApiKey,
+      setApiBaseUrl,
+      setShowApiKey,
+      setError,
+      setActiveTab,
+    })
     setCreateStep('detail')
   }
 

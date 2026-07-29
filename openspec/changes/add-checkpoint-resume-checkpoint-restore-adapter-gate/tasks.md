@@ -1,0 +1,7 @@
+- [x] 1. Add checkpoint restore adapter gate/result schemas and graph snapshot fields.
+- [x] 2. Add read gate service logic that derives restored project projection from checkpoint snapshot.
+- [x] 3. Add controlled POST adapter that writes only recovery decision, audit event, and outbox evidence.
+- [x] 4. Add GET/POST API routes and route tests.
+- [x] 5. Project the new status into `/agentops/graphs`.
+- [x] 6. Add service tests for ready, executed, already-applied, blocked, idempotency conflict, and no runner/task/queue mutation.
+- [x] 7. Update roadmap HTML and run focused validation.

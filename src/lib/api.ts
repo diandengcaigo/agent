@@ -20,6 +20,7 @@ import type {
 } from '@/shared/types'
 import type { AgentConfigDraft, AgentDraftRequest } from '@/shared/agent-builder-config'
 import type { AgentConfigPayload } from '@/shared/agent-config'
+import type { GlobalAgentDraftReviewRecord } from '@/shared/roadmap-domain-contracts'
 
 export interface ArtifactListItem {
   id: string
@@ -78,6 +79,8 @@ export interface CreateAgentBody {
   isOrchestrator?: boolean
   /** Agent skill IDs to bind */
   skillIds?: string[]
+  /** Required by the Nuwa manual draft approval gate. */
+  draftReviewId?: string
 }
 
 export async function createAgent(body: CreateAgentBody): Promise<AgentRow> {
@@ -100,6 +103,53 @@ export async function createAgentDraft(body: AgentDraftRequest): Promise<AgentCo
     }),
   )
   return draft
+}
+
+export async function requestGlobalAgentDraftReview(body: {
+  requestedBy: string
+  draft: AgentConfigDraft
+  reason?: string
+}): Promise<{ review: GlobalAgentDraftReviewRecord; created: boolean }> {
+  return json<{ review: GlobalAgentDraftReviewRecord; created: boolean }>(
+    fetch('/api/agents/draft/reviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  )
+}
+
+export async function listGlobalAgentDraftReviews(params: {
+  status?: GlobalAgentDraftReviewRecord['approvalStatus']
+  limit?: number
+} = {}): Promise<GlobalAgentDraftReviewRecord[]> {
+  const query = new URLSearchParams()
+  if (params.status) query.set('status', params.status)
+  if (params.limit) query.set('limit', String(params.limit))
+  const suffix = query.size > 0 ? `?${query.toString()}` : ''
+  const { reviews } = await json<{ reviews: GlobalAgentDraftReviewRecord[] }>(
+    fetch(`/api/agents/draft/reviews${suffix}`, { cache: 'no-store' }),
+  )
+  return reviews
+}
+
+export async function resolveGlobalAgentDraftReview(
+  reviewId: string,
+  body: {
+    expectedVersion: number
+    status: 'APPROVED' | 'REJECTED' | 'CANCELLED'
+    resolvedBy: string
+    decisionReason?: string | null
+  },
+): Promise<GlobalAgentDraftReviewRecord> {
+  const { review } = await json<{ review: GlobalAgentDraftReviewRecord }>(
+    fetch(`/api/agents/draft/reviews/${reviewId}/resolve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  )
+  return review
 }
 
 export type UpdateAgentBody = Partial<

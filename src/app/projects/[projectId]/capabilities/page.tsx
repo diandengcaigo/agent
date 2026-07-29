@@ -4,7 +4,8 @@ import { Boxes, ShieldCheck } from 'lucide-react'
 import { ProjectWorkspaceShell } from '@/components/project-workspace-shell'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { getProjectCapabilityIndex } from '@/server/project-capability-service'
+import { ProjectAgentGapPanel } from '@/components/project-agent-gap-panel'
+import { getProjectCapabilityIndex, listProjectAgentGaps } from '@/server/project-capability-service'
 import { getProjectWorkspaceHeader } from '@/server/project-workspace'
 
 export const dynamic = 'force-dynamic'
@@ -17,7 +18,10 @@ export default async function ProjectCapabilitiesPage({
   const { projectId } = await params
   const header = await getProjectWorkspaceHeader(projectId)
   if (!header) notFound()
-  const capabilityIndex = await getProjectCapabilityIndex(projectId)
+  const [capabilityIndex, gaps] = await Promise.all([
+    getProjectCapabilityIndex(projectId),
+    listProjectAgentGaps(projectId),
+  ])
 
   return (
     <ProjectWorkspaceShell header={header} activeSection="capabilities">
@@ -31,12 +35,17 @@ export default async function ProjectCapabilitiesPage({
             WP4 is read-only: it indexes Nuwa draft suggestions, registered tools, policy classification, and tool receipts without enabling automatic agent creation or tool generation.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
+        <CardContent className="grid gap-3 md:grid-cols-4">
           <Metric label="Registered tools" value={capabilityIndex.sourceSummary.toolCount} />
           <Metric label="Tool receipts" value={capabilityIndex.sourceSummary.invocationCount} />
           <Metric label="Draft suggestions" value={capabilityIndex.sourceSummary.draftCount} />
+          <Metric label="Queue gaps" value={capabilityIndex.sourceSummary.gapCount} />
         </CardContent>
       </Card>
+
+      <div className="mt-4">
+        <ProjectAgentGapPanel projectId={projectId} initialGaps={gaps} />
+      </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         {capabilityIndex.cards.map((card) => (
